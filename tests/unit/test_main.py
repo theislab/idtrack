@@ -8,7 +8,7 @@ import pytest
 import idtrack
 import idtrack.__main__ as idtrack_main
 from idtrack.build.database_manager import DatabaseManager
-from idtrack.releases import release_date, release_dates
+from idtrack.releases import release_dates
 from tests._real_tables import SNAPSHOT, tables_path
 
 PIG = "sus_scrofa"
@@ -123,7 +123,7 @@ def test_info_shows_what_the_graph_holds(pig_graph, capsys) -> None:
     described = idtrack.API.load(pig_graph).describe()
     assert idtrack_main.main(["info", pig_graph]) == 0
     out = capsys.readouterr().out
-    first, last = (release_date(described.releases[i]) for i in (0, -1))
+    first, last = (release_dates()[described.releases[i]] for i in (0, -1))
     assert out.startswith(
         f"organism: {PIG}\nreleases: {first.release} ({first.text}) to {last.release} ({last.text}), "
         f"snapshot {described.snapshot_release}\n"
@@ -206,14 +206,14 @@ def test_releases_lists_the_table_without_a_graph(capsys) -> None:
 def test_releases_of_a_graph_name_the_assembly_that_serves_each(pig_graph, capsys) -> None:
     """With a graph file: its releases, each month and the assembly that serves it; ``--json`` the same as data."""
     api = idtrack.API.load(pig_graph)
-    serving = api.describe().serving_assembly
+    serving, dates = api.describe().serving_assembly, release_dates()
     assert idtrack_main.main(["releases", pig_graph]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert lines[0] == "release\tpublished\tassembly"
-    assert lines[1:] == [f"{r}\t{release_date(r).text}\t{serving[str(r)]}" for r in api.releases()]
+    assert lines[1:] == [f"{r}\t{dates[r].text}\t{serving[str(r)]}" for r in api.releases()]
     assert idtrack_main.main(["releases", pig_graph, "--json"]) == 0
     assert json.loads(capsys.readouterr().out) == [
-        {"release": r, "date": release_date(r).to_dict(), "assembly": serving[str(r)]} for r in api.releases()
+        {"release": r, "date": dates[r].to_dict(), "assembly": serving[str(r)]} for r in api.releases()
     ]
 
 

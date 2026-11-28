@@ -96,8 +96,12 @@ class Contradiction(ValueError):
 
     def __init__(self, release: int, message: str) -> None:
         """Keep the release and the message."""
-        super().__init__(f"release {release}: {message}")
+        super().__init__(release, message)
         self.release = release
+
+    def __str__(self) -> str:
+        """Return the message, after the release it names."""
+        return f"release {self.args[0]}: {self.args[1]}"
 
 
 @dataclass(frozen=True)
@@ -220,15 +224,15 @@ def combine(
     Raises:
         Contradiction: When the months fall as the release numbers rise.
     """
-    releases, disagreements = [], []
+    releases: list[dict[str, Any]] = []
+    disagreements: list[dict[str, Any]] = []
     for release in sorted(set(ens_release) | set(archive_list)):
         one, two = ens_release.get(release), archive_list.get(release)
         if one is not None and two is not None and one != two:
             disagreements.append(
                 {"release": release, "ens_release": _month(*one), "archive_list": _month(*two), "taken": "archive_list"}
             )
-        taken = two if two is not None else one
-        assert taken is not None
+        taken = two if two is not None else ens_release[release]
         sources = [code for code, date in (("ens_release", one), ("archive_list", two)) if date == taken]
         if releases and (releases[-1]["year"], releases[-1]["month"]) > taken:
             before = releases[-1]
@@ -273,11 +277,10 @@ def table(ens_release: Source, archive_list: Source, retrieved: str) -> tuple[di
 
 
 def render(content: dict[str, Any]) -> str:
-    """Return the shipped file's text: one release per line."""
-    head = {key: value for key, value in content.items() if key != "releases"}
-    text = json.dumps(head, indent=1, ensure_ascii=False)[:-2]
-    rows = ",\n".join("  " + json.dumps(row, ensure_ascii=False) for row in content["releases"])
-    return f'{text},\n "releases": [\n{rows}\n ]\n}}\n'
+    """Return the shipped file's text, as the repository's formatter (prettier) writes JSON: a list of codes on a line."""
+    text = json.dumps(content, indent=4, ensure_ascii=False)
+    codes = re.compile(r"\[\s+(\"[a-z_]+\"(?:,\s+\"[a-z_]+\")*)\s+\]")
+    return codes.sub(lambda found: "[" + re.sub(r",\s+", ", ", found.group(1)) + "]", text) + "\n"
 
 
 def render_csv(content: dict[str, Any]) -> str:

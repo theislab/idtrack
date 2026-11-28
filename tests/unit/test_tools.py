@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import gzip
 import json
-import re
 from pathlib import Path
 
 import pytest
@@ -155,7 +154,7 @@ def _release_dates(tmp_path, *, dump: str | Path | None = None, archive_list: st
         "--out",
         str(tmp_path / "out"),
         "--dump-release",
-        re.search(r"([0-9]+)", Path(dump).name).group(1),
+        Path(dump).name.removeprefix("ens_release_").removesuffix(".txt.gz"),
         "--ens-release",
         str(RELEASE_DATES / dump),
         "--archive-list",
@@ -172,7 +171,9 @@ def test_make_release_dates_writes_the_shipped_table_from_the_files_it_was_made_
     tool = load_tool("make_release_dates")
     assert tool.main([*_release_dates(tmp_path), "--check"]) == 0
     assert (tmp_path / "out" / tool.TABLE_NAME).read_text(encoding="utf-8") == tool.SHIPPED.read_text(encoding="utf-8")
-    assert (tmp_path / "out" / tool.CSV_NAME).read_text(encoding="utf-8") == tool.SHIPPED_CSV.read_text(encoding="utf-8")
+    assert (tmp_path / "out" / tool.CSV_NAME).read_text(encoding="utf-8") == tool.SHIPPED_CSV.read_text(
+        encoding="utf-8"
+    )
     sources = _shipped_release_dates()["sources"]
     assert sources["ens_release"]["sha256"] == tool.sha256((RELEASE_DATES / _shipped_dump()).read_bytes())
     assert sources["archive_list"]["sha256"] == tool.sha256(tool.read_file(RELEASE_DATES / "archive_list.html.xz"))
@@ -264,7 +265,9 @@ def test_make_release_dates_finds_the_newest_dump_and_keeps_what_it_fetched(tmp_
     repository.mkdir()
     arguments = ["--repository", str(repository), "--out", str(tmp_path / "out"), "--check"]
     assert tool.main(arguments) == 0
-    assert asked == [tool.ENS_RELEASE_URL.format(release=r) for r in (newest + 2, newest + 1, newest)] + [tool.ARCHIVE_LIST_URL]
+    assert asked == [tool.ENS_RELEASE_URL.format(release=r) for r in (newest + 2, newest + 1, newest)] + [
+        tool.ARCHIVE_LIST_URL
+    ]
     kept = sorted(path.name for path in (repository / tool.KEPT).iterdir())
     today = tool.datetime.date.today().isoformat()
     assert kept == [f"archive_list_{today}.address", f"archive_list_{today}.html", _shipped_dump()]
