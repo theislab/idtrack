@@ -598,7 +598,10 @@ def test_organism_and_snapshot_resolved_from_graph_files(tmp_path):
 
     empty = tmp_path / "empty"
     empty.mkdir()
-    with pytest.raises(InvalidArgumentError, match='Pass `organism`: the IDTrack local repository .*holds no graph.*organism="homo_sapiens"'):
+    with pytest.raises(
+        InvalidArgumentError,
+        match='Pass `organism`: the IDTrack local repository .*holds no graph.*organism="homo_sapiens"',
+    ):
         _bare_harmonizer(empty)._resolve_organism(None)
 
 
