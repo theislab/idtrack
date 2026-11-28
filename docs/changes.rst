@@ -28,6 +28,17 @@ are the same.
   (:doc:`cli`). ``idtrack info`` names the dates of the graph's first and last release
   (``releases: 91 (December 2017) to 115 (September 2025), snapshot 115``; it wrote ``releases: 91 to 115 (snapshot
   115)``); ``idtrack info --json`` is unchanged.
+* **The name IDTrack** in every text a person reads: the package's messages and help texts (a file that is no graph
+  "cannot be read as an IDTrack graph file"; the help sets the commands it names in backticks), its docstrings, the
+  README and these pages. ``idtrack`` stays where it is code: the package, its import and its command, file names, and the
+  program's name in what it prints (``idtrack 0.1.3`` of ``--version``, the prefix ``idtrack: error:``). A graph built
+  from a source folder records its version as ``none: built from a source folder, not an installed IDTrack``; a graph
+  built earlier keeps the text it recorded. Codes, statuses, reasons, error classes (``IdtrackError``) and field names
+  are unchanged.
+* **The documentation's look:** the theme furo, in the colours of IDTrack's web app (light and dark, as your system or
+  the switch at the top of each page sets it) and its three faces (Inter, Source Serif 4 and JetBrains Mono, served
+  with the pages); the first page is the documentation's own, with the logo, and the page ``readme.html`` is gone (its
+  text is the first page).
 
 
 0.1.2

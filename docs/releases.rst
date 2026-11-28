@@ -9,11 +9,6 @@ Every graph of IDTrack counts in Ensembl's releases: a release is read at ``from
 "release 67". IDTrack gives each release the month Ensembl published it, as Ensembl states it, from a small table
 that ships with the package: no network, no graph, the same answer for every organism.
 
-.. contents::
-    :local:
-    :depth: 1
-    :backlinks: none
-
 
 What a release is
 -----------------
