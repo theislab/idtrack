@@ -345,7 +345,7 @@ names it (``error.argument``) and the valid values (``error.allowed``): :py:clas
 (also a ``TypeError``) for a value of the wrong type, :py:class:`idtrack.errors.MissingValueError` for an empty
 identifier or a missing value, :py:class:`idtrack.errors.InvalidArgumentError` for an internal name or a string too
 long to be an identifier, :py:class:`idtrack.errors.UnknownReleaseError` and :py:class:`idtrack.errors.UnknownDatabaseError` (also
-``ValueError``) for a value the graph does not have. Every error idtrack raises is an
+``ValueError``) for a value the graph does not have. Every error IDTrack raises is an
 :py:class:`idtrack.errors.IdtrackError`; :py:mod:`idtrack.errors` describes the hierarchy.
 
 

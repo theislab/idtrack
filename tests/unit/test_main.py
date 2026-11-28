@@ -46,7 +46,9 @@ def test_without_a_command_the_help_says_what_the_program_does_and_how_to_start(
     assert idtrack_main.main([]) == 0
     out = capsys.readouterr().out
     assert out.startswith("usage: idtrack")
-    assert "converts gene identifiers" in out
+    words = " ".join(out.split())  # argparse wraps the help's lines
+    assert "IDTrack converts gene identifiers" in words
+    assert "(`idtrack build`; it downloads" in words and "(`idtrack <command> --help`)" in words
     for command in ("build", "verify", "info", "convert", "releases"):
         assert f"    {command} " in out
     assert "how to start:" in out and "idtrack build human 115" in out and "idtrack convert " in out

@@ -64,6 +64,17 @@ def test_classify_refuses_a_list_that_holds_other_values(api):
 
 
 @pytest.mark.wrong_argument_type
+def test_what_is_not_a_graph_is_refused_by_the_api_and_the_self_tests():
+    """``API`` and ``GraphChecks`` of a value that is not a graph name ``graph`` and say what it must be."""
+    from idtrack.checks import GraphChecks
+
+    error = raises(ArgumentTypeError, "graph", API, {"nodes": []})
+    assert str(error).startswith("`graph` must be an IDTrack graph (TheGraph), got dict;")
+    error = raises(ArgumentTypeError, "graph", GraphChecks, "graph.npz", None)
+    assert str(error) == "`graph` must be an IDTrack graph, got str."
+
+
+@pytest.mark.wrong_argument_type
 def test_load_checks_its_settings_before_reading_the_file(tmp_path):
     """Settings of the wrong type are refused before the file is looked at (the path does not exist)."""
     path = str(tmp_path / "absent.npz")

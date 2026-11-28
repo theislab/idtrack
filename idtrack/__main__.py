@@ -3,7 +3,7 @@
 # Kemal Inecik
 # k.inecik@gmail.com
 
-"""The command line of idtrack: ``idtrack <command>`` (or ``python -m idtrack <command>``).
+"""The command line of IDTrack: ``idtrack <command>`` (or ``python -m idtrack <command>``).
 
 Five commands, each a thin layer over the API:
 
@@ -15,7 +15,7 @@ Five commands, each a thin layer over the API:
 * ``idtrack releases``: the month Ensembl published each release (:py:mod:`idtrack.releases`), of the table or of a
   graph file.
 
-Without a command it prints its help. An error of idtrack (:py:class:`idtrack.errors.IdtrackError`) is printed as
+Without a command it prints its help. An error of IDTrack (:py:class:`idtrack.errors.IdtrackError`) is printed as
 ``idtrack: error: <message>`` and the exit status is 1; a command line that cannot be parsed exits with status 2.
 """
 
@@ -46,10 +46,10 @@ SELF_CHECKS: tuple[str, ...] = (
 )
 
 _DESCRIPTION = (
-    "idtrack converts gene identifiers (Ensembl ids, symbols and the ids of external databases) across Ensembl "
+    "IDTrack converts gene identifiers (Ensembl ids, symbols and the ids of external databases) across Ensembl "
     "releases, genome assemblies and databases, with a graph of an organism's identifier history built from "
-    "Ensembl's tables. Build a graph once (idtrack build; it downloads Ensembl's tables), then convert with its file "
-    "(idtrack convert), which needs no network."
+    "Ensembl's tables. Build a graph once (`idtrack build`; it downloads Ensembl's tables), then convert with its file "
+    "(`idtrack convert`), which needs no network."
 )
 
 _EPILOG = f"""\
@@ -58,7 +58,7 @@ how to start:
   idtrack info idtrack_cache/graph_homo_sapiens_assembly38_min48_max115.npz
   idtrack convert idtrack_cache/graph_homo_sapiens_assembly38_min48_max115.npz TP53 BRCA1
 
-Each command has its own help (idtrack <command> --help).
+Each command has its own help (`idtrack <command> --help`).
 
 idtrack {__version__}
 documentation: https://idtrack.readthedocs.io/"""
@@ -109,7 +109,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "verify",
         help="Check a graph file: format, record, content digest and, with its tables, the self-tests.",
         description=(
-            "Check a graph file: that this version of idtrack reads its format and that its record is valid for the "
+            "Check a graph file: that this version of IDTrack reads its format and that its record is valid for the "
             "organism table of this version, and that its content gives the digest the file records. With "
             "--repository, the self-tests also compare the graph with the tables of that repository (the folder the "
             "graph was built in; a table it lacks is downloaded). The exit status is 0 when everything holds."
@@ -251,7 +251,7 @@ def _info(args: argparse.Namespace) -> int:
         )
     print(f"external databases: {', '.join(described.external_databases)}")
     print(f"final databases: {', '.join(described.final_databases)}")
-    print(f"built by: idtrack {described.package_version} (commit {described.package_commit}), {described.build_date}")
+    print(f"built by: IDTrack {described.package_version} (commit {described.package_commit}), {described.build_date}")
     print(f"content digest: {described.content_digest}")
     return 0
 
@@ -343,7 +343,7 @@ def main(argv: list[str] | None = None) -> int:
         argv: Arguments without the program name; ``None`` means ``sys.argv[1:]``.
 
     Returns:
-        int: The exit status: 0 when the command did its work, 1 when idtrack raised an error or a check does not hold.
+        int: The exit status: 0 when the command did its work, 1 when IDTrack raised an error or a check does not hold.
         A command line that cannot be parsed makes :py:mod:`argparse` exit with status 2.
     """
     from idtrack.errors import IdtrackError

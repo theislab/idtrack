@@ -34,14 +34,14 @@ class VerifyOrganism:
     case-insensitive on both sides. A query equal to a formal name (also written with spaces, e.g.
     ``"Macaca mulatta"``) or to a taxon ID is never ambiguous: a taxon ID that Ensembl also gives to strains or
     breeds resolves to the species-level entry (``9823`` → ``sus_scrofa``). Any other synonym that several species
-    share raises an error that lists the candidates, unless idtrack declares it as the alias of one organism
+    share raises an error that lists the candidates, unless IDTrack declares it as the alias of one organism
     (:py:attr:`idtrack.organisms.ALIASES`: ``"pig"``, ``"human"``, ``"mouse"``, ``"rhesus"``, ``"cynomolgus"``;
     Ensembl lists ``"pig"`` as the common name of every pig breed).
 
     The species list comes from one call to the Ensembl REST API per process and day (``/info/species``, see
     :py:func:`idtrack.build.ensembl_access.rest_get_json` and :py:attr:`idtrack.settings.ENSEMBL.rest_species_cache_seconds`), made
     only when it is needed: the formal name of an organism
-    configured in idtrack (:py:attr:`idtrack.organisms.supported_organisms()`, also written with spaces) and its declared
+    configured in IDTrack (:py:attr:`idtrack.organisms.supported_organisms()`, also written with spaces) and its declared
     aliases resolve without the network; other synonyms, taxon IDs and the latest release need it.
 
     After construction the instance offers two high-level helpers::
@@ -60,7 +60,7 @@ class VerifyOrganism:
 
     The names of the assemblies of the organism table (also of earlier assemblies, e.g. ``"GRCh37"``) resolve to their
     organism without the network; they name the organism, not the assembly. A malformed species entry of Ensembl is
-    left out with a warning, unless it is one of idtrack's organisms (then it is an error).
+    left out with a warning, unless it is one of IDTrack's organisms (then it is an error).
     """
 
     # Species tables per REST URL with the time they were fetched; shared by the instances of a process.
@@ -169,8 +169,8 @@ class VerifyOrganism:
         Resolution, in this order (all comparisons on normalised, lower-case strings):
 
         1. the query is a formal name (``"homo_sapiens"``), also with spaces or hyphens for underscores
-           (``"Macaca mulatta"``), or an alias that idtrack declares for an organism (``"pig"``); for an organism
-           configured in idtrack this needs no network;
+           (``"Macaca mulatta"``), or an alias that IDTrack declares for an organism (``"pig"``); for an organism
+           configured in IDTrack this needs no network;
         2. the query is a taxon ID: the organism with that ID, or—when Ensembl gives the ID to several strains or
            breeds—the species-level entry (the formal name of two words, ``sus_scrofa`` for ``9823``);
         3. any other synonym of :py:data:`~VerifyOrganism.name_synonyms_dataframe` (common names, display names,
@@ -199,7 +199,7 @@ class VerifyOrganism:
         if len(matches) == 0:
             raise UnknownOrganismError(
                 f"`name`={query!r} names no species of Ensembl (its species list matches names, common names, taxon "
-                "IDs and assembly names without letter case). idtrack's own organisms are "
+                "IDs and assembly names without letter case). IDTrack's own organisms are "
                 f"{', '.join(organisms.supported_organisms())}.",
                 argument="name",
                 value=query,

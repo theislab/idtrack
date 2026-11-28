@@ -1,4 +1,4 @@
-"""Settings of idtrack: how Ensembl is reached (for building), how a search is bounded, and how a graph is cached.
+"""Settings of IDTrack: how Ensembl is reached (for building), how a search is bounded, and how a graph is cached.
 
 Three kinds, each one object:
 

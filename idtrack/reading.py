@@ -13,8 +13,8 @@ few members of that property that remain after NFKC (each such constant below sa
 changed, so that a conversion reports it (:py:attr:`idtrack.results.ConversionResult.match`, whose prefixes
 ``unicode``, ``punctuation`` and ``par_y`` :py:data:`idtrack.results.MATCH_PREFIXES` describes).
 
-Every rule here is a rule of the string alone, the same in every graph. This module imports nothing of idtrack except
-:py:mod:`idtrack.errors` and :py:mod:`idtrack.ids`.
+Every rule here is a rule of the string alone, the same in every graph. This module imports no module of the package
+except :py:mod:`idtrack.errors` and :py:mod:`idtrack.ids`.
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from idtrack.errors import ArgumentTypeError, InvalidArgumentError, MissingValue
 
 #: The longest identifier that is read (after surrounding white space is removed). A bound on the work a string can
 #: cause, not a rule of identifiers: it is set where it is read, before any graph is consulted, so that one string
-#: gets one answer in every graph; the longest name in the graphs of the five organisms of idtrack's table has about
+#: gets one answer in every graph; the longest name in the graphs of the five organisms of IDTrack's table has about
 #: a hundred characters, and every bound above that gives the same answers.
 MAX_IDENTIFIER_LENGTH = 1000
 
@@ -66,7 +66,7 @@ PANDAS_MISSING_VALUES: frozenset[str] = frozenset(
     }
 )
 #: The spellings of a missing value, compared without letter case after the reading below: pandas' missing values
-#: (:py:data:`PANDAS_MISSING_VALUES`) and two that idtrack adds, pandas' text of a missing date or time
+#: (:py:data:`PANDAS_MISSING_VALUES`) and two that IDTrack adds, pandas' text of a missing date or time
 #: (``NaT``) and UniProt's placeholder name (``unknown``). They stand for nothing far more often than for a gene
 #: (``NaN`` is an old alias of SCN11A, ``NA`` a synonym of a few genes); a caller who names the source database
 #: (``from_database``) has them looked up as identifiers of that database.
@@ -106,7 +106,7 @@ _PAR_Y = re.compile(rf"(?i)^({ids.STABLE_ID_FORM}(?:\.\d+)?)_PAR_Y$")
 
 @dataclass(frozen=True)
 class Reading:
-    """A string as idtrack reads it.
+    """A string as IDTrack reads it.
 
     Attributes:
         text (str): The text that is looked up.
@@ -205,7 +205,7 @@ def internal_name(text: str) -> str | None:
 
 
 def read_identifier(value: Any, argument: str = "identifier", from_database: str | None = None) -> Reading:
-    """Read an identifier as idtrack looks it up, or refuse it.
+    """Read an identifier as IDTrack looks it up, or refuse it.
 
     In this order: surrounding white space is removed; the string is refused when it is empty, longer than
     :py:data:`MAX_IDENTIFIER_LENGTH`, a spelling of a missing value (unless ``from_database`` is named) or one of the

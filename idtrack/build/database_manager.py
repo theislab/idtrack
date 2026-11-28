@@ -148,7 +148,7 @@ GENE_ANNOTATION_COLUMNS = [
     "seq_region_strand",
 ]
 
-#: The columns of Ensembl's ``assembly_exception`` table that idtrack reads (:py:meth:`DatabaseManager.create_assembly_exceptions`).
+#: The columns of Ensembl's ``assembly_exception`` table that IDTrack reads (:py:meth:`DatabaseManager.create_assembly_exceptions`).
 ASSEMBLY_EXCEPTION_COLUMNS = [
     "seq_region_id",
     "seq_region_start",
@@ -159,7 +159,7 @@ ASSEMBLY_EXCEPTION_COLUMNS = [
     "exc_seq_region_end",
 ]
 
-#: The columns of Ensembl's ``xref`` table that idtrack reads: the entry, its database, its accession and label, and the
+#: The columns of Ensembl's ``xref`` table that IDTrack reads: the entry, its database, its accession and label, and the
 #: version of the accession that the cross reference attaches (``xref.version``; ``0`` where the database gives none).
 XREF_COLUMNS = ["xref_id", "external_db_id", "dbprimary_acc", "display_label", "version"]
 
@@ -270,7 +270,7 @@ class DatabaseManager:
       the local repository (:py:attr:`tables_directory`), written atomically and named by everything it depends on
       (release, form, externals selection), so a table computed for other parameters is never
       served.
-    * **Versioned ids only** - idtrack follows ``<id>.<version>`` through the releases. A release whose Ensembl
+    * **Versioned ids only** - IDTrack follows ``<id>.<version>`` through the releases. A release whose Ensembl
       ids carry no versions (some organisms, e.g. *S. cerevisiae*) is refused where its id table is read
       (:py:meth:`~DatabaseManager.create_ids`), with an error that says so: no table is made up for it.
 
@@ -323,7 +323,7 @@ class DatabaseManager:
 
     @staticmethod
     def _release_window(organism: str, assembly: int) -> tuple[int, int | None]:
-        """Return the releases an assembly may have: its ``ReleaseRange`` clipped to idtrack's floor (48).
+        """Return the releases an assembly may have: its ``ReleaseRange`` clipped to IDTrack's floor (48).
 
         Both discovery paths (the MySQL probe and the HTTPS scan) accept only releases inside this window, so they
         agree on what an assembly is even where two assemblies share a core-database suffix.
@@ -2987,7 +2987,7 @@ class DatabaseManager:
         return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
     def renamed_label_names(self) -> dict[str, str]:
-        """Return the names that Ensembl gives a database's labels in the window and idtrack does not, with idtrack's.
+        """Return the names that Ensembl gives a database's labels in the window and IDTrack does not, with IDTrack's.
 
         The same holds for their synonyms, with the synonym prefix. A name that is also a database's own name
         (``db_name``) is not listed (it names that database's accessions), nor is a name Ensembl gave the labels of
@@ -3727,7 +3727,7 @@ class DatabaseManager:
     def _require_versions(self, df: pd.DataFrame, version_column: str, form: str) -> pd.DataFrame:
         """Return *df* with the versions of its ids as integers; refuse ids that carry no version.
 
-        idtrack follows ``<id>.<version>`` through the releases: the graph's nodes, the history and the tables that
+        IDTrack follows ``<id>.<version>`` through the releases: the graph's nodes, the history and the tables that
         feed them are named that way. Ensembl gives the ids of some organisms no versions (*S. cerevisiae*:
         ``YAL001C``), in all or in some releases. Such an organism is not supported, and nothing is made up for it
         (no synthetic version, no table without versions): the id table of the release is refused here, and with it
@@ -3750,7 +3750,7 @@ class DatabaseManager:
             raise BuildError(
                 f"Organisms whose Ensembl ids carry no versions are not supported: the {form} ids of {self.organism} "
                 f"have {found} at Ensembl release {self.release} (genome assembly {self.assembly}). "
-                "idtrack follows `<id>.<version>` through the releases."
+                "IDTrack follows `<id>.<version>` through the releases."
             )
         df[version_column] = df[version_column].astype(int)
         return df

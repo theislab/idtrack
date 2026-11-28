@@ -1,10 +1,10 @@
-"""The vocabulary of idtrack's graph and the one rule of Ensembl ids with versions (``<id>.<version>``).
+"""The vocabulary of IDTrack's graph and the one rule of Ensembl ids with versions (``<id>.<version>``).
 
 Node types, the marks of a gene id's birth and retirement (``<id>.Void``, ``<id>.Retired``), the prefix under which
 the graph keeps synonyms, and the functions that join and split an Ensembl id and its version. Every module that
 needs one of these takes it from here.
 
-This module imports nothing of idtrack except :py:mod:`idtrack.errors`.
+This module imports no module of the package except :py:mod:`idtrack.errors`.
 """
 
 from __future__ import annotations

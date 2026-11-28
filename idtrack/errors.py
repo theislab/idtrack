@@ -1,4 +1,4 @@
-"""The errors of idtrack, in one hierarchy rooted in :py:class:`IdtrackError`.
+"""The errors of IDTrack, in one hierarchy rooted in :py:class:`IdtrackError`.
 
 A caller (a script, a notebook, a web server) can tell from the class alone whose fault an error is:
 
@@ -17,7 +17,7 @@ A caller (a script, a notebook, a web server) can tell from the class alone whos
 - :py:class:`IntegrityError`: the package or a graph contradicts itself; a bug or a damaged file, never the caller's
   input.
 
-This module imports nothing of idtrack.
+This module imports no other module of the package.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ from typing import Any
 
 
 class IdtrackError(Exception):
-    """The root of every error idtrack raises on purpose."""
+    """The root of every error IDTrack raises on purpose."""
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -86,7 +86,7 @@ class MissingValueError(InputError, ValueError):
 
 
 class UnknownOrganismError(InputError, ValueError):
-    """The organism is not in idtrack's organism table (:py:mod:`idtrack.organisms`)."""
+    """The organism is not in IDTrack's organism table (:py:mod:`idtrack.organisms`)."""
 
 
 class UnknownReleaseError(InputError, ValueError):
@@ -179,7 +179,7 @@ class UnknownVersionError(InputError, ValueError):
 
 
 class GraphFileError(IdtrackError):
-    """A graph file is missing, cannot be read, or is of a format this version of idtrack does not read.
+    """A graph file is missing, cannot be read, or is of a format this version of IDTrack does not read.
 
     Attributes:
         path (str): The file.
@@ -318,7 +318,7 @@ class EnsemblSchemaError(BuildError, LookupError):
 
 
 class TableFormatError(BuildError, ValueError):
-    """A stored table cannot be read by this version of idtrack, or a table cannot be stored."""
+    """A stored table cannot be read by this version of IDTrack, or a table cannot be stored."""
 
 
 class HistoryValidationError(BuildError, ValueError):

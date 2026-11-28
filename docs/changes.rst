@@ -75,7 +75,7 @@ selection of external databases, not the package version; a graph's record names
   :py:class:`idtrack.checks.GraphChecks` against its tables), ``idtrack info <graph file>`` shows what it holds
   (:py:meth:`idtrack.API.describe`, ``--json``), and ``idtrack convert <graph file> <identifiers>`` converts (one line
   per identifier, or ``--json``; ``--file`` reads a list). ``idtrack`` without a command prints its help. Errors of
-  idtrack exit with status 1 and one line on standard error.
+  IDTrack exit with status 1 and one line on standard error.
 * **Setting up.** ``SETUP.md`` at the root of the repository: install, configure, build and check graphs, use, test,
   release; one ``Makefile`` with working targets (``make`` lists them).
 * **Documentation.** The documentation builds with every warning an error and every cross-reference to an ``idtrack``

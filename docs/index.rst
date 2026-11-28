@@ -5,7 +5,7 @@ Start here
 
 * :doc:`installation`, then the :doc:`usage`: your first conversions in a few minutes.
 * :doc:`concepts`: what an answer means, how it was found; :doc:`reading`: how a typed string is read.
-* :doc:`limitations`: when an answer can be wrong or missing, with how often it matters; :doc:`comparison`: idtrack
+* :doc:`limitations`: when an answer can be wrong or missing, with how often it matters; :doc:`comparison`: IDTrack
   beside the other tools, on the same lines.
 * :doc:`cli`, :doc:`organisms`, :doc:`databases`, :doc:`harmonization`, :doc:`performance`.
 * :doc:`tutorials`: notebooks from installation to production patterns.
@@ -14,7 +14,7 @@ Start here
 
 .. toctree::
    :maxdepth: 2
-   :caption: Using idtrack
+   :caption: Using IDTrack
    :hidden:
 
    installation

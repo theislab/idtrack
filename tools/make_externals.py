@@ -13,7 +13,7 @@ release alone), then :py:meth:`idtrack.build.ExternalDatabases.create_template_y
 (:py:data:`idtrack.build.default_externals.DEFAULT_EXTERNALS`) writes the modified file. The two files are written to
 ``--out``; copy them into ``idtrack/default_config/`` to ship them.
 
-Reads: the tables of ``--repository``, a local repository of idtrack; what it lacks is downloaded from Ensembl into it
+Reads: the tables of ``--repository``, a local repository of IDTrack; what it lacks is downloaded from Ensembl into it
 (a repository in which the organism's graph was built holds every table but the last release's, if that is later
 than the graph's snapshot). Writes: the two YAML files in ``--out``, and the tables it computes or downloads in the
 repository.

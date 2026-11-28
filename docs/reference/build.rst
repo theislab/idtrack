@@ -2,7 +2,7 @@ Building graphs (for maintainers)
 =================================
 
 The build stack: how a graph is made from Ensembl's tables. A user needs none of it beyond
-:py:meth:`idtrack.API.build`; it is documented for maintainers and for those who extend idtrack.
+:py:meth:`idtrack.API.build`; it is documented for maintainers and for those who extend IDTrack.
 
 .. automodule:: idtrack.build
 

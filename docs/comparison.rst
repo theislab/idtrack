@@ -1,15 +1,15 @@
 .. _comparison:
 
 =======================
-idtrack and Other Tools
+IDTrack and Other Tools
 =======================
 
 Which tool answers which question about gene identifiers, and how often it is right, measured: the benchmark
 repository `idtrack-reproducibility <https://github.com/theislab/idtrack-reproducibility>`_ asked the tools people use
-for these questions the same lines idtrack answers, judged every answer by the same truth and the same scorer, and
-read a sample of every disagreement with idtrack (its family G, ``docs/families/g.md``). Every number below is copied
+for these questions the same lines IDTrack answers, judged every answer by the same truth and the same scorer, and
+read a sample of every disagreement with IDTrack (its family G, ``docs/families/g.md``). Every number below is copied
 from its published tables at commit ``49f1e31`` (``results/g/main/all/``) and its table of known limitations at commit
-``72eeb8a``; idtrack's answers are this version's, on its graphs of Ensembl 115.
+``72eeb8a``; IDTrack's answers are this version's, on its graphs of Ensembl 115.
 
 .. contents::
     :local:
@@ -28,16 +28,16 @@ Five tasks, each a kind of question a user asks of a list of identifiers:
 * **d**: a previous symbol, an alias or a synonym;
 * **e**: an external identifier: an NCBI gene id, a RefSeq or a UniProt accession.
 
-The lines are seeded samples of the benchmarks' families of idtrack (their published lines, with the truth they hold):
+The lines are seeded samples of the benchmarks' families of IDTrack (their published lines, with the truth they hold):
 per organism and family up to 10,000 lines asked of each web service and up to 100,000 of each local tool. A tool is
 asked a line only where it can pose it (its organisms, tasks and releases); every other line is ``not_supported`` and
 stays out of its rate. A tool that answers at another release than 115 is judged only on the lines whose truth is the
 same at its release as at 115 (the rule of equal truth: at most 4.3 % of a tool's posed lines are left out). A
-tool is asked an identifier without its version (``.<n>``), as none of them documents versioned input; idtrack is
+tool is asked an identifier without its version (``.<n>``), as none of them documents versioned input; IDTrack is
 asked the line as it stands.
 
 A **rate** is right / (right + wrong + error), the lines the truth cannot decide set apart, under the view ``all``: the
-answer must be exactly the truth's genes (compared without versions). idtrack's rate is on the same lines as the
+answer must be exactly the truth's genes (compared without versions). IDTrack's rate is on the same lines as the
 tool's.
 
 
@@ -140,12 +140,12 @@ biomaRt send BioMart's own query and are scored as BioMart.
 The rates
 ---------
 
-Each cell is the tool's rate / idtrack's rate on the same lines, in per cent, with the number of lines (a dash where
+Each cell is the tool's rate / IDTrack's rate on the same lines, in per cent, with the number of lines (a dash where
 the tool does not pose the task for the organism).
 
-Only Ensembl REST (``archive/id``) and idtrack pose task a, 44 to 50 % of the lines asked of the web services. On
-Ensembl ids at their own release (task b) most tools and idtrack are right on every line. On symbols (c), previous
-symbols and aliases (d) and external identifiers (e) no tool's rate reaches idtrack's on the same lines in any organism.
+Only Ensembl REST (``archive/id``) and IDTrack pose task a, 44 to 50 % of the lines asked of the web services. On
+Ensembl ids at their own release (task b) most tools and IDTrack are right on every line. On symbols (c), previous
+symbols and aliases (d) and external identifiers (e) no tool's rate reaches IDTrack's on the same lines in any organism.
 
 **a: an old Ensembl id to its gene at 115**
 
@@ -480,7 +480,7 @@ symbols and aliases (d) and external identifiers (e) no tool's rate reaches idtr
 What the disagreements are
 --------------------------
 
-The rates are no ranking of the tools on what each is built for. Of every disagreement with idtrack, a seeded sample
+The rates are no ranking of the tools on what each is built for. Of every disagreement with IDTrack, a seeded sample
 of at most 200 lines per tool, task and organism was read, each from the stored responses and Ensembl's tables of the
 release the tool answers at; a line where the tool is wrong falls in one of four groups:
 
@@ -800,27 +800,27 @@ When another tool is the better choice
 --------------------------------------
 
 * **The current release.** The web services answer at Ensembl's current release (116 when they were asked) and at
-  today's state of the authorities; a graph of idtrack answers up to its snapshot release (115 here) until a graph of a
+  today's state of the authorities; a graph of IDTrack answers up to its snapshot release (115 here) until a graph of a
   later release is built.
-* **No graph to build.** A service or an annotation package answers at once; idtrack needs its graph, which takes 8
+* **No graph to build.** A service or an annotation package answers at once; IDTrack needs its graph, which takes 8
   minutes (cynomolgus) to about 2.5 hours (human) to build once (:doc:`performance`).
 * **Other databases and attributes.** BioMart, MyGene.info, g:Profiler and UniProt's ID mapping reach databases and
-  attributes that a graph's selection of databases does not hold (:doc:`databases`); idtrack converts only between the
+  attributes that a graph's selection of databases does not hold (:doc:`databases`); IDTrack converts only between the
   databases its graph holds.
 * **The authority's own answer.** For today's official human symbol, HGNC is the authority, and NCBI's files are
-  NCBI's own assignment of its gene ids; idtrack answers by Ensembl's records, which can differ from the authority's
+  NCBI's own assignment of its gene ids; IDTrack answers by Ensembl's records, which can differ from the authority's
   file (:ref:`limitation-cross-references`).
 * **Ensembl ids of one release.** Asked at their own release (task b), Ensembl REST, BioMart, gget, pyensembl and
-  EnsDb are right on every line, as idtrack is.
+  EnsDb are right on every line, as IDTrack is.
 
-What idtrack adds is history: an identifier, a name or an accession read as the release that wrote it read it, carried
+What IDTrack adds is history: an identifier, a name or an accession read as the release that wrote it read it, carried
 to the target through Ensembl's own history, with the path that led there and a tie where the evidence cannot decide.
 
 
-Where idtrack was wrong on these lines
+Where IDTrack was wrong on these lines
 --------------------------------------
 
-Of the sampled lines where idtrack is wrong (1,015: pig 163, mouse 375, human 408, rhesus 52, cynomolgus 17), every one
+Of the sampled lines where IDTrack is wrong (1,015: pig 163, mouse 375, human 408, rhesus 52, cynomolgus 17), every one
 was read to its cause:
 
 .. list-table::
@@ -846,7 +846,7 @@ was read to its cause:
     * - A name read at an old release whose genes' history ends, answered through a bridge
       - 74
       - :ref:`limitation-bridges`, :ref:`limitation-assembly-mapping`
-    * - A name only copies on patches or haplotypes display, or one in the truth's answer: idtrack answers the gene of
+    * - A name only copies on patches or haplotypes display, or one in the truth's answer: IDTrack answers the gene of
         the reference sequence and lists the copies apart
       - 68
       - :ref:`reading-copies`
@@ -877,7 +877,7 @@ was read to its cause:
     * - The benchmark's truth: UniProt's gene names of releases 62 to 72 not read, a name of Ensembl's Vega or
         Havana records not read, a string read at an earlier release than the target
       - 29
-      - not idtrack's
+      - not IDTrack's
 
 Of the 1,015 lines, 97 are the benchmark's own truth (the last row and 68 lines of copies, where the answer is the
 gene of the reference sequence at the copies' place, :ref:`reading-copies`); the benchmark repository's
@@ -897,4 +897,4 @@ The limits of the comparison
 * NCBI's files and the org.*.eg.db packages name no Ensembl release; they are judged at 116 and 115.
 * The reading is a seeded sample of at most 200 lines per tool, task and organism, its shares weighted back to every
   disagreement; a group is what Ensembl's tables show, not a statement of a tool's intent.
-* idtrack's graphs are of release 115; no graph of 116 was built.
+* IDTrack's graphs are of release 115; no graph of 116 was built.

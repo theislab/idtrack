@@ -76,10 +76,10 @@ class GraphRecord:
         assembly_mappings (dict[str, dict[str, Any]]): Ensembl's mappings of one assembly onto a later one that the
             graph carried places by: per chain file, ``from`` and ``to`` (assembly keys), the
             ``release`` whose ``assembly_chain`` folder held it and its ``sha256``; empty where Ensembl publishes none.
-        package_version (str | None): The idtrack version that built the graph; for a graph built from a source folder
-            that is not an installed idtrack, the statement :py:data:`idtrack._version.SOURCE_FOLDER_BUILD` (no
+        package_version (str | None): The IDTrack version that built the graph; for a graph built from a source folder
+            that is not an installed IDTrack, the statement :py:data:`idtrack._version.SOURCE_FOLDER_BUILD` (no
             released version names that code; the commit does, where it was known).
-        package_commit (str | None): The git commit of idtrack that built the graph, where it was known.
+        package_commit (str | None): The git commit of IDTrack that built the graph, where it was known.
         build_date (str | None): When the graph was built (UTC, ISO 8601).
         tables (dict[str, Any]): The kinds of tables read and their row counts.
         source_tables (dict[str, Any]): Per assembly, the number of table files and a fingerprint over them.

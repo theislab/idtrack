@@ -2,7 +2,7 @@
 Reference
 =========
 
-Every public class, function and constant of idtrack, one page per module. Names without a leading underscore are
+Every public class, function and constant of IDTrack, one page per module. Names without a leading underscore are
 public. The names a user needs most are importable from ``idtrack`` itself (``from idtrack import API``); they are
 documented under the module that holds them.
 

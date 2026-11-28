@@ -4,7 +4,7 @@
 Organisms
 =========
 
-Which organisms idtrack supports, how their genome assemblies are named, how an organism is named in a call, and how
+Which organisms IDTrack supports, how their genome assemblies are named, how an organism is named in a call, and how
 another organism is added.
 
 .. contents::
@@ -16,7 +16,7 @@ another organism is added.
 Supported organisms
 -------------------
 
-idtrack supports the following organisms. Each is declared once, in the organism table
+IDTrack supports the following organisms. Each is declared once, in the organism table
 :py:data:`idtrack.organisms.ORGANISM_TABLE`, and ships a default external-database configuration
 (``idtrack/default_config/<organism>_externals_modified.yml``).
 
@@ -52,14 +52,14 @@ idtrack supports the following organisms. Each is declared once, in the organism
 The releases are Ensembl's numbered releases; Ensembl published release 48 in December 2007, 91 in December 2017 and
 115 in September 2025, and :doc:`releases` dates every one.
 
-The **key** of an assembly is what idtrack uses everywhere (the ``assembly`` argument of
+The **key** of an assembly is what IDTrack uses everywhere (the ``assembly`` argument of
 :py:class:`idtrack.build.DatabaseManager`, labels such as ``assembly_801_ensembl_gene``, the table folders
 ``idtrack_tables/<organism>_assembly-<key>/``, the graph file names and the assembly keys of the externals YAML). It is
 Ensembl's code from the core database name ``<organism>_core_<release>_<code>`` wherever that is unambiguous. Rhesus is
 the exception: Ensembl names both MMUL_1 (releases up to 85) and Mmul_10 (from 98)
-``macaca_mulatta_core_<release>_10``, so Mmul_10 keeps key ``10`` and MMUL_1 has the key ``1``; idtrack tells them
-apart by release. Releases before 48 are not available in idtrack. Except for human (GRCh37 and GRCh38 overlap),
-every organism has one assembly per release, and idtrack links the assemblies through Ensembl's own history. A graph
+``macaca_mulatta_core_<release>_10``, so Mmul_10 keeps key ``10`` and MMUL_1 has the key ``1``; IDTrack tells them
+apart by release. Releases before 48 are not available in IDTrack. Except for human (GRCh37 and GRCh38 overlap),
+every organism has one assembly per release, and IDTrack links the assemblies through Ensembl's own history. A graph
 converts on the assembly that Ensembl maintained at each release (human: GRCh38 from 76); GRCh37 ids after release
 75 are in the human graph as ids to convert from.
 
@@ -73,7 +73,7 @@ The symbol databases (:py:data:`idtrack.organisms.SYMBOL_DATABASES`) are the def
 :py:class:`idtrack.harmonize.HarmonizeFeatures` (the first one) and the ones to try for gene symbols. In current Ensembl, macaque genes carry mostly VGNC symbols on the newest assemblies
 and HGNC symbols on earlier ones, and cynomolgus 6.0 has few symbols of either kind.
 
-idtrack reads Ensembl ids with their versions: an organism whose Ensembl ids carry no versions is not supported (a
+IDTrack reads Ensembl ids with their versions: an organism whose Ensembl ids carry no versions is not supported (a
 graph build refuses it with an error that says so). The five organisms above all have versions.
 
 
@@ -110,7 +110,7 @@ from it. Rhesus and cynomolgus macaque were added this way. The recipe, for a co
    and may be listed for human GRCh37 only, see :py:attr:`idtrack.settings.EnsemblSettings.mysql_port_assembly`); ``Priority`` 1 is the preferred, newest
    assembly. Add the organism's symbol databases to ``SYMBOL_DATABASES`` (e.g. ``("VGNC Symbol", "HGNC
    Symbol")``) and its short names to ``ALIASES`` (lower case, unique across organisms, e.g.
-   ``("rhesus",)``). The table is validated at import. idtrack reads Ensembl ids with versions: an organism whose ids
+   ``("rhesus",)``). The table is validated at import. IDTrack reads Ensembl ids with versions: an organism whose ids
    carry no versions is not supported.
 
 3. **Try it without editing the package.** ``idtrack.organisms.register_organism(name, assemblies,

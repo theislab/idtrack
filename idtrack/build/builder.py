@@ -1211,7 +1211,7 @@ class GraphMaker:
 
         A session takes the pair that most of its events between different ids fit; where it ties, the recorded
         pair if it is among the best, and otherwise the history cannot be read from the tables (no such session
-        exists in the graphs of the organisms idtrack ships, so no rule that would choose between the pairs is
+        exists in the graphs of the organisms IDTrack ships, so no rule that would choose between the pairs is
         guessed). An event takes its session's pair. An event whose old version did not exist at the session's
         old release, while its stable id did and its new id exists at the session's new release, is placed with the
         version the id had at the old release (Ensembl's event names the gene; the version field is its slip); it is
@@ -2116,7 +2116,7 @@ def _nearest_pair(
 
     Raises:
         HistoryValidationError: If two pairs are equally near, or the session has no pair to measure from and the
-            event fits several (none does in the graphs of the organisms idtrack ships; no choice is guessed).
+            event fits several (none does in the graphs of the organisms IDTrack ships; no choice is guessed).
     """
     if used is None:
         if len(candidates) > 1:

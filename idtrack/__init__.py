@@ -1,4 +1,4 @@
-"""idtrack: tracks gene identifiers through Ensembl releases, genome assemblies and external databases.
+"""IDTrack: tracks gene identifiers through Ensembl releases, genome assemblies and external databases.
 
 A graph of one organism (:py:class:`idtrack.TheGraph`) holds Ensembl's gene, transcript and translation ids of the
 releases it covers, Ensembl's history between the gene ids and the identifiers of external databases that Ensembl

@@ -1,4 +1,4 @@
-"""The public API of idtrack: load (or build) a graph, convert identifiers, describe the graph, look up names.
+"""The public API of IDTrack: load (or build) a graph, convert identifiers, describe the graph, look up names.
 
 An :py:class:`API` holds one loaded graph (one organism, one snapshot release) and nothing else that changes between
 calls: every conversion is a function of its arguments and the graph, every result is a frozen dataclass of
@@ -239,7 +239,7 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
 
 
 class API:
-    """The public interface of idtrack over one loaded graph.
+    """The public interface of IDTrack over one loaded graph.
 
     Make one with :py:meth:`load` (a graph file), :py:meth:`build` (from Ensembl, or the file of the same graph in a
     local repository) or ``API(graph)`` (a graph in memory).
@@ -262,7 +262,7 @@ class API:
         """
         if not isinstance(graph, TheGraph):
             raise ArgumentTypeError(
-                f"`graph` must be an idtrack graph (TheGraph), got {type(graph).__name__}; load a file with "
+                f"`graph` must be an IDTrack graph (TheGraph), got {type(graph).__name__}; load a file with "
                 "`API.load(path)`.",
                 argument="graph",
             )
@@ -289,7 +289,7 @@ class API:
         """Load the graph in a file. Never builds, never uses the network, never imports the build stack.
 
         The file's own record says which graph it holds (organism, window, selection of external databases); it is
-        checked against the format this version of idtrack reads and against the organism table of this process
+        checked against the format this version of IDTrack reads and against the organism table of this process
         (an organism registered otherwise than when the graph was built would order its assemblies otherwise).
 
         Args:
@@ -489,10 +489,10 @@ class API:
 
     @staticmethod
     def configure_logger(level: int | str | None = None) -> None:
-        """Show the messages of idtrack on the console, at *level* and above.
+        """Show the messages of IDTrack on the console, at *level* and above.
 
         Attaches one console handler (time, level, logger name, message) to the package logger ``"idtrack"`` and
-        sets that logger's level. Only idtrack's loggers are affected. Calling it again changes the level and never
+        sets that logger's level. Only IDTrack's loggers are affected. Calling it again changes the level and never
         adds a second handler. Applications that configure logging themselves can instead set
         ``logging.getLogger("idtrack").setLevel(...)`` and leave this method alone.
 
@@ -513,7 +513,7 @@ class API:
     def ensembl_organism(name: str | int) -> tuple[str, int]:
         """Resolve an organism's name and fetch Ensembl's latest release of it (Ensembl REST: needs the network).
 
-        A name of idtrack's own table (``homo_sapiens``, ``human``) resolves without the network
+        A name of IDTrack's own table (``homo_sapiens``, ``human``) resolves without the network
         (:py:func:`idtrack.organisms.resolve_organism`); for the latest release, and for other names (common names,
         taxon ids, assembly names), Ensembl's species list is read (kept for the process for a day).
 

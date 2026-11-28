@@ -278,6 +278,7 @@ def test_release_without_id_versions_is_refused_and_no_table_is_made_up_for_it(t
         assert "the gene ids of homo_sapiens have no version at Ensembl release 112 (genome assembly 38)" in str(
             error.value
         )
+        assert str(error.value).endswith("IDTrack follows `<id>.<version>` through the releases.")
     with pytest.raises(BuildError, match="the transcript ids of homo_sapiens have no version at Ensembl release 112"):
         _dm(tmp_path, release=112, form="transcript").get_db("ids")
     stored = os.listdir(refused.tables_directory)

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 r"""Write the expected answers of the consumer-contract test, for ``tools/consumer_contract.py``.
 
-The test (``tests/unit/test_consumer_contract.py``) makes the calls of idtrack's main consumer, the rosetta project
+The test (``tests/unit/test_consumer_contract.py``) makes the calls of IDTrack's main consumer, the rosetta project
 (``src/rosetta/reference/idtrack_graph.py`` and ``src/rosetta/preprocessing/genes.py``), with the API of this version
 on the cut test graphs, and compares the answers with those that the calls rosetta made before the API changed gave.
 This script made those answers: it holds rosetta's functions as they were (``draw_queries``, ``answer``, ``convert``,
 ``bins``, ``GraphView``, read on 2026-11-17, with only rosetta's imports and its ``Graph`` record removed), written
-for the API of idtrack before version 0.1.0, and runs them on the cut graphs of ``tests/_real_tables.py``.
+for the API of IDTrack before version 0.1.0, and runs them on the cut graphs of ``tests/_real_tables.py``.
 
 Usage, from a checkout of commit ``d4c2dda`` (the last commit with that API), with the cut tables of this checkout
 copied into it (``tests/data/real/<organism>.{genes.txt,tables.json.xz,truth.jsonl}``)::

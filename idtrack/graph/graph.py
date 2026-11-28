@@ -1850,13 +1850,13 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
             document = json.loads(arrays["document"].tobytes().decode("utf-8"))
         except (OSError, ValueError, KeyError, zipfile.BadZipFile, EOFError, zlib.error) as error:
             raise GraphFileError(
-                f"`{path}` cannot be read as an idtrack graph file ({type(error).__name__}: {error}). {_REBUILD_HINT}",
+                f"`{path}` cannot be read as an IDTrack graph file ({type(error).__name__}: {error}). {_REBUILD_HINT}",
                 path,
             ) from error
         if not isinstance(document, dict) or document.get("format_version") != GRAPH_FORMAT_VERSION:
             found = document.get("format_version") if isinstance(document, dict) else None
             raise GraphMismatchError(
-                f"`{path}` has graph format version {found!r}; this version of idtrack reads version "
+                f"`{path}` has graph format version {found!r}; this version of IDTrack reads version "
                 f"{GRAPH_FORMAT_VERSION}. {_REBUILD_HINT}",
                 path,
             )

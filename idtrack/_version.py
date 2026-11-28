@@ -1,8 +1,8 @@
-"""The version of the running idtrack and, where it can be known, its git commit.
+"""The version of the running IDTrack and, where it can be known, its git commit.
 
 The version has one source: ``version`` in ``pyproject.toml``, read at run time from the installed distribution's
 metadata. When the running code is not the installed distribution (a source tree put on ``sys.path`` beside an
-installed idtrack of another place, or no installation at all), the version is ``"unknown"`` rather than the number
+installed IDTrack of another place, or no installation at all), the version is ``"unknown"`` rather than the number
 of some other code.
 """
 
@@ -16,7 +16,7 @@ _PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 def _distribution() -> metadata.Distribution | None:
-    """Return the installed distribution of idtrack if it is the code that runs, else ``None``."""
+    """Return the installed distribution of IDTrack if it is the code that runs, else ``None``."""
     try:
         dist = metadata.distribution("idtrack")
     except metadata.PackageNotFoundError:
@@ -44,13 +44,13 @@ def _direct_url(dist: metadata.Distribution) -> dict:
 
 
 #: What a graph records as the version that built it when the code ran from a source folder that is not an installed
-#: idtrack: such code has no released version (the version written in its ``pyproject.toml`` names a release, not
+#: IDTrack: such code has no released version (the version written in its ``pyproject.toml`` names a release, not
 #: the state of the folder), and only the git commit, where it is recorded, names the code that built the graph.
-SOURCE_FOLDER_BUILD = "none: built from a source folder, not an installed idtrack"
+SOURCE_FOLDER_BUILD = "none: built from a source folder, not an installed IDTrack"
 
 
 def package_version() -> str:
-    """Return the version of the running idtrack (``"unknown"`` when it is not the installed distribution).
+    """Return the version of the running IDTrack (``"unknown"`` when it is not the installed distribution).
 
     Returns:
         str: The version.
@@ -63,7 +63,7 @@ def build_version() -> str:
     """Return the version a graph records as the one that built it.
 
     Returns:
-        str: The version of the installed idtrack that runs, or :py:data:`SOURCE_FOLDER_BUILD` when the code runs from
+        str: The version of the installed IDTrack that runs, or :py:data:`SOURCE_FOLDER_BUILD` when the code runs from
         a source folder that is not installed (the graph then names its code by the commit alone).
     """
     dist = _distribution()
@@ -73,7 +73,7 @@ def build_version() -> str:
 def _git_commit(root: str) -> str | None:
     """Return the commit checked out in the git work tree whose root is *root*, read from ``.git`` without git.
 
-    Only the folder that holds the package is looked at (a source checkout of idtrack), never a folder above it,
+    Only the folder that holds the package is looked at (a source checkout of IDTrack), never a folder above it,
     so that an installation inside another project's work tree is not given that project's commit.
     """
     git = os.path.join(root, ".git")
@@ -119,7 +119,7 @@ def _git_commit(root: str) -> str | None:
 
 
 def package_commit() -> str | None:
-    """Return the git commit of the running idtrack, where it is known.
+    """Return the git commit of the running IDTrack, where it is known.
 
     Known for an installation from a git URL (pip records the commit, PEP 610) and for code that runs from a git
     checkout (read from its ``.git`` folder); ``None`` otherwise (a wheel from an index, a source archive).

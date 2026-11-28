@@ -1,4 +1,4 @@
-"""The typed results of idtrack's public calls: frozen dataclasses with a lossless, strict-JSON ``to_dict()``.
+"""The typed results of IDTrack's public calls: frozen dataclasses with a lossless, strict-JSON ``to_dict()``.
 
 Every result is plain data: strings, integers, floats (never NaN or infinity: a missing number is ``None``),
 booleans, ``None``, tuples and nested results. ``to_dict()`` turns a result into ``dict``/``list``/scalars that
@@ -439,7 +439,7 @@ class GenePlace(_Result):
     """Where a gene lies at some releases: an assembly, a sequence region, its first and last base, a strand.
 
     Attributes:
-        assembly (int): The assembly key of idtrack's organism table.
+        assembly (int): The assembly key of IDTrack's organism table.
         region (str): The sequence region as Ensembl names it (a chromosome, a scaffold, a patch).
         start (int): The first base of the gene (1-based).
         end (int): The last base of the gene (inclusive).
@@ -770,7 +770,7 @@ class AssemblyDescription(_Result):
     """One genome assembly of a loaded graph.
 
     Attributes:
-        assembly (int): The assembly key of idtrack's organism table.
+        assembly (int): The assembly key of IDTrack's organism table.
         name (str | None): Ensembl's name of the assembly.
         releases (tuple[int, ...]): The releases at which the graph holds data of it.
         serves (tuple[int, ...]): The releases it serves (is the assembly whose annotation counts).
@@ -804,8 +804,8 @@ class GraphDescription(_Result):
         final_databases (tuple[str, ...]): The databases a conversion to the snapshot release can end in.
         forms (tuple[str, ...]): The Ensembl forms of the graph (``gene``, ``transcript``, ``translation``).
         format_version (int | None): The graph file's format version (``None`` for a graph made in memory).
-        package_version (str | None): The idtrack version that built the graph.
-        package_commit (str | None): The git commit of idtrack that built the graph, where it was known.
+        package_version (str | None): The IDTrack version that built the graph.
+        package_commit (str | None): The git commit of IDTrack that built the graph, where it was known.
         content_digest (str | None): The digest of the graph's content.
         build_date (str | None): When the graph was built.
         counts (dict[str, int]): Counts of the build (nodes, edges, ...), as the graph file records them.

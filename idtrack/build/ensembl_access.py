@@ -3,7 +3,7 @@
 # Kemal Inecik
 # k.inecik@gmail.com
 
-"""How idtrack reaches Ensembl: the access mode and the per-process reachability of TCP ports.
+"""How IDTrack reaches Ensembl: the access mode and the per-process reachability of TCP ports.
 
 Ensembl serves the same core databases two ways: the public MySQL service (``ensembldb.ensembl.org``, ports 3306,
 5306 and 3337) and the MySQL dumps on ``https://ftp.ensembl.org/pub/``. Many networks block the MySQL ports, and a
@@ -15,7 +15,7 @@ blocked port costs a full connect timeout every time it is tried. This module ma
 * :py:data:`reachability` (a :py:class:`PortReachability`) probes a ``(host, port)`` once per process with a short
   timeout and remembers the answer. Every code path that would open a MySQL connection asks it first, and a
   connection that fails after a successful probe marks the port unreachable for the rest of the process.
-* :py:func:`rest_get_json` is the one way idtrack asks Ensembl REST, and :py:func:`https_get` the one way it reads
+* :py:func:`rest_get_json` is the one way IDTrack asks Ensembl REST, and :py:func:`https_get` the one way it reads
   the HTTPS dumps: both with the timeouts of :py:attr:`idtrack.settings.ENSEMBL.connection_timeout` and
   :py:attr:`idtrack.settings.ENSEMBL.reading_timeout`, the same retries, and an error that says what failed and what to change
   (:py:class:`idtrack.EnsemblRestError`, :py:class:`EnsemblDownloadError`). :py:func:`https_get` tells "absent"
@@ -340,5 +340,5 @@ class PortReachability:
             )
 
 
-#: The process-wide reachability memory used by every idtrack code path that would open a MySQL connection.
+#: The process-wide reachability memory used by every IDTrack code path that would open a MySQL connection.
 reachability = PortReachability()

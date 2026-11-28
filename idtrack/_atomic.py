@@ -2,10 +2,10 @@
 
 A file is written under a temporary name in its own folder (``<name>.tmp-<pid>-<random>``, unique per process and
 call), flushed to disk, and renamed over the target in one step; on any failure the temporary file is removed and the
-target is left as it was. Every file idtrack writes (tables, graph files, the externals YAML, Ensembl's index, the
+target is left as it was. Every file IDTrack writes (tables, graph files, the externals YAML, Ensembl's index, the
 harmonizer's result cache) goes through :py:func:`replacing`.
 
-This module imports nothing of idtrack.
+This module imports no other module of the package.
 """
 
 from __future__ import annotations

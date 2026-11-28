@@ -1,7 +1,7 @@
 """Building graphs.
 
 Ensembl access (MySQL and HTTPS dumps, REST), the table store, the derived tables, the externals configuration and the
-graph builder. This is the only part of idtrack that needs pandas, h5py, PyMySQL and PyYAML.
+graph builder. This is the only part of IDTrack that needs pandas, h5py, PyMySQL and PyYAML.
 
 The names are imported on first access.
 """

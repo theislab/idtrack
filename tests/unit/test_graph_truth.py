@@ -1987,7 +1987,7 @@ def test_graph_of_another_format_version_is_refused(monkeypatch, tmp_path):
     maker.get_graph(forms=["gene"])
 
     monkeypatch.setattr(module, "GRAPH_FORMAT_VERSION", module.GRAPH_FORMAT_VERSION + 1)
-    with pytest.raises(GraphMismatchError, match="format version"):
+    with pytest.raises(GraphMismatchError, match="format version .*; this version of IDTrack reads version"):
         TheGraph.load(maker.create_file_name(forms=["gene"]))
 
 

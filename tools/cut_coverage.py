@@ -15,7 +15,7 @@ database, prints the gaps the gene list leaves (assembly, release, database, num
 genes that close them (each with the number of gaps it closes, chosen greedily). Run it before ``cut_tables.py``
 when the selection or the gene list changes; add the genes it names to the gene list.
 
-Reads: the tables of ``--repository`` (a local repository of idtrack; a table it lacks is downloaded into it), the
+Reads: the tables of ``--repository`` (a local repository of IDTrack; a table it lacks is downloaded into it), the
 shipped selection and the gene list. Writes nothing but the tables it downloads. The exit status is 1 when a gap is
 left that no gene closes.
 """

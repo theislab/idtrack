@@ -177,7 +177,7 @@ class HarmonizeFeatures:
         project_name (str): Label used in log messages and cache file names.
         data_h5ad_dict (dict[str, str]): ``{dataset name: path of an .h5ad file}``; at least one.
         project_local_repository (str): Writable folder for the result cache (created if missing).
-        idtrack_local_repository (str): idtrack's local repository holding the graph.
+        idtrack_local_repository (str): IDTrack's local repository holding the graph.
         to_release (int): Ensembl release all features are converted to; a release of the graph.
         final_database (Optional[str]): Database of the feature names in the output (e.g. ``"HGNC Symbol"``).
             Defaults to the organism's first symbol database (:py:attr:`idtrack.organisms.SYMBOL_DATABASES`: HGNC Symbol for
@@ -457,7 +457,7 @@ class HarmonizeFeatures:
                     else "holds no graph built by `API.build`"
                 )
                 raise InvalidArgumentError(
-                    f"Pass `organism`: the idtrack local repository {self.idtrack_local_repository!r} {found}, "
+                    f"Pass `organism`: the IDTrack local repository {self.idtrack_local_repository!r} {found}, "
                     "so the organism cannot be read from it. Use an Ensembl species name of "
                     f"`idtrack.organisms.supported_organisms()` ({', '.join(organisms.supported_organisms())}), e.g. "
                     '`organism="homo_sapiens"`, or a taxon ID or name that `API.ensembl_organism` accepts.'

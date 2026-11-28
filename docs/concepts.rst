@@ -1,7 +1,7 @@
 .. _concepts:
 
 ===================
-How idtrack Answers
+How IDTrack Answers
 ===================
 
 This page says what an answer of :py:meth:`idtrack.API.convert` means, how it was found, and when it can be wrong.
@@ -53,7 +53,7 @@ A graph is fixed by four things, and the same graph gives the same answer to the
 * the **organism** (:doc:`organisms`);
 * the **snapshot release**: the last Ensembl release the graph holds (``snapshot_release``: 115 in these pages). A
   graph knows nothing after it;
-* the **window**: every release from the organism's first release in idtrack (48 for human, mouse and rhesus, 56 for
+* the **window**: every release from the organism's first release in IDTrack (48 for human, mouse and rhesus, 56 for
   pig, 91 for cynomolgus) to the snapshot release (:py:meth:`idtrack.API.releases`). A conversion goes from any
   release of the window to any release of the window, so a graph of release 115 also converts to release 93;
 * the **externals configuration**: the YAML file that selects the external databases (:doc:`databases`). Every
@@ -125,7 +125,7 @@ Bridges and their checks
 Where Ensembl's history leads to no gene at the target release (a gene retired without a successor), the search may
 pass from that gene to another through an identifier the two genes carried one after the other: a **bridge**
 (``Candidate.bridges`` counts them; :py:attr:`idtrack.settings.SearchSettings.bridge_limit`, 2 by default, bounds them
-per path; ``allow_bridges=False`` turns them off). No record of Ensembl states a bridge: it is idtrack's inference that
+per path; ``allow_bridges=False`` turns them off). No record of Ensembl states a bridge: it is IDTrack's inference that
 one gene became the other, so it is taken only where the identifier is evidence of that:
 
 .. list-table::
@@ -266,7 +266,7 @@ the identifier names at the starting release) are compared by the lineage criter
 Then, among the successors of those entry genes at the target release, ``score``, ``same_as_query`` and
 ``annotation`` decide. What remains is the best answer. When it holds more than one (gene, target) pair, the result is
 a **tie** (``result.tie`` is true, ``status == "tie"``), its targets in ascending order of gene id and target id:
-idtrack returns a tie rather than a guess.
+IDTrack returns a tie rather than a guess.
 
 So a split is a tie only where its descendants are also equal in score and annotation: the successors of one entry
 gene share its lineage, and Ensembl's mapping scores usually tell them apart (then ``decided_by`` is ``"score"`` or

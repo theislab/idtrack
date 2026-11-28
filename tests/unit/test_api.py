@@ -101,7 +101,7 @@ class TestAPIErrorHandling:
         path = os.path.join(temp_dir, "graph_homo_sapiens_assembly38_min48_max115.npz")
         with open(path, "wb") as handle:
             handle.write(b"not a graph")
-        with pytest.raises(errors.GraphFileError, match="cannot be read") as raised:
+        with pytest.raises(errors.GraphFileError, match="cannot be read as an IDTrack graph file") as raised:
             API.load(path)
         assert not isinstance(raised.value, errors.GraphMismatchError)
 

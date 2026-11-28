@@ -114,8 +114,9 @@ class TestGetFormalName:
 
             resolver = VerifyOrganism("unknown_organism")
 
-            with pytest.raises(UnknownOrganismError, match="`name`='unknown_organism' names no species of Ensembl"):
+            with pytest.raises(UnknownOrganismError, match="`name`='unknown_organism' names no species of Ensembl") as e:
                 resolver.get_formal_name()
+            assert "IDTrack's own organisms are " in str(e.value)
 
 
 class TestGetLatestRelease:

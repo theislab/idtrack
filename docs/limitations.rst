@@ -15,7 +15,7 @@ judges this version's answers against Ensembl's files and the naming authorities
 known limitations (``results/limitations/limitations.tsv`` at commit ``72eeb8a``) counts each limitation in the
 complete run of the families on the graphs of 115. Such a count is of the answers the benchmark judged wrong (each
 line answered under the views ``best`` and ``all``), or, for the comparison with other tools, of the lines of its read
-sample where idtrack is wrong (1,015 lines: pig 163, mouse 375, human 408, rhesus 52, cynomolgus 17;
+sample where IDTrack is wrong (1,015 lines: pig 163, mouse 375, human 408, rhesus 52, cynomolgus 17;
 :doc:`comparison`).
 
 .. contents::
@@ -127,7 +127,7 @@ An id that Ensembl moves to another place
 
 **An id that Ensembl's history carries to another place answers that id, and the result does not say that the gene
 moved.** Where Ensembl keeps a stable id across a version event that puts the gene on another chromosome or strand,
-idtrack follows the id as Ensembl does; only the explained path marks the step (``PathStep.places`` is
+IDTrack follows the id as Ensembl does; only the explained path marks the step (``PathStep.places`` is
 ``"places_apart"``), and ``Candidate.score``, the product of Ensembl's scores along the path, shows how weak the event
 is.
 
@@ -443,7 +443,7 @@ Ensembl's cross references against the databases' own files
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 **An identifier of another database answers the gene Ensembl's cross-references give it, also where the database's own
-file says otherwise.** Ensembl's tables are the record idtrack reads; where NCBI, RefSeq or UniProt give an identifier
+file says otherwise.** Ensembl's tables are the record IDTrack reads; where NCBI, RefSeq or UniProt give an identifier
 another gene, or none, in their own files, the answer is still Ensembl's gene. At release 115 the databases' own files
 (NCBI's ``gene2ensembl`` and ``gene2refseq`` and UniProt's ``idmapping_selected``, as fetched in November 2026) give
 another gene or none to these shares of the identifiers that Ensembl gives a gene: NCBI gene ids cynomolgus 52.8 %
@@ -473,7 +473,7 @@ The first conversion that meets a copy of a gene computes a table of every gene,
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Where a bridge would join a copy on a patch, a haplotype or an LRG record to another gene through an identifier both
-carry, idtrack asks whether the genes that carry it are one gene (:ref:`concept-bridges`), and the first such question
+carry, IDTrack asks whether the genes that carry it are one gene (:ref:`concept-bridges`), and the first such question
 in a process computes the facts of every gene of the graph and keeps them: about 10 s and 0.8 GB in human, 9 s and 0.7
 GB in mouse; later calls do not pay it. Pig and the macaques have no such copies, and none of their conversions computes
 it. A server that loads the graph and then forks its workers computes it again in every worker that meets such a copy (a

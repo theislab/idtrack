@@ -121,7 +121,7 @@ class GraphChecks:
             ArgumentTypeError: If *graph* is not a graph or *details_limit* not a positive integer.
         """
         if not isinstance(graph, TheGraph):
-            raise ArgumentTypeError(f"`graph` must be an idtrack graph, got {type(graph).__name__}.", argument="graph")
+            raise ArgumentTypeError(f"`graph` must be an IDTrack graph, got {type(graph).__name__}.", argument="graph")
         if isinstance(details_limit, bool) or not isinstance(details_limit, int) or details_limit < 1:
             raise ArgumentTypeError(f"`details_limit` must be a positive integer, got {details_limit!r}.")
         self.log = logging.getLogger(__name__)

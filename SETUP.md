@@ -1,12 +1,12 @@
-# Setting up idtrack
+# Setting up IDTrack
 
-How to install idtrack, configure it, build and check its data, run its tests and its checks, use it, and release it. Every command below is meant to be run as written, from the folder the section starts in, on Linux or macOS with `bash` (on Windows, use the same commands in WSL, or activate a virtual environment with `idtrack-env\Scripts\activate`). Times were measured on a Linux server. The documentation (<https://idtrack.readthedocs.io/>) explains what the package does; this file is about getting it to run.
+How to install IDTrack, configure it, build and check its data, run its tests and its checks, use it, and release it. Every command below is meant to be run as written, from the folder the section starts in, on Linux or macOS with `bash` (on Windows, use the same commands in WSL, or activate a virtual environment with `idtrack-env\Scripts\activate`). Times were measured on a Linux server. The documentation (<https://idtrack.readthedocs.io/>) explains what the package does; this file is about getting it to run.
 
 Contents: [1. Install](#1-install) · [2. Configure](#2-configure) · [3. Data: build and check a graph](#3-data-build-and-check-a-graph) · [4. Use it](#4-use-it) · [5. Develop: tests and checks](#5-develop-tests-and-checks) · [6. Release](#6-release)
 
 ## 1. Install
 
-idtrack needs Python 3.12 to 3.15. The commands below name the interpreter as `python3.12` (`python3.12 --version` checks that it is there), since a plain `python3` is often older (an older system or conda Python: `python3 --version`); any of 3.12 to 3.15 works in its place (`python3.14`, ...). Where none is installed, get one from the system's packages (`sudo apt-get install python3.12`, `sudo dnf install python3.12`, `brew install python@3.12`), from <https://www.python.org/downloads/>, or as a conda environment (`conda create -n py312 python=3.12`, then its `bin/python3.12`).
+IDTrack needs Python 3.12 to 3.15. The commands below name the interpreter as `python3.12` (`python3.12 --version` checks that it is there), since a plain `python3` is often older (an older system or conda Python: `python3 --version`); any of 3.12 to 3.15 works in its place (`python3.14`, ...). Where none is installed, get one from the system's packages (`sudo apt-get install python3.12`, `sudo dnf install python3.12`, `brew install python@3.12`), from <https://www.python.org/downloads/>, or as a conda environment (`conda create -n py312 python=3.12`, then its `bin/python3.12`).
 
 ### For use
 
@@ -41,22 +41,22 @@ poetry run idtrack --version
 poetry env info --path
 ```
 
-`make install` (`poetry install`) installs idtrack in editable mode with the development tools at the versions of `poetry.lock`, into a virtual environment that Poetry manages, of the Python that `poetry env use` names (without it Poetry takes the Python it runs on, or one it finds, and `poetry env info --path` prints nothing when that Python is too old); the last line shows where the environment is. The clone is the current `main` (the code under development); `git checkout v0.1.2` gives the code of this release. The block takes about 4 minutes. Every development command runs in it through `poetry run` (the `make` targets do so: `make` lists them). The tools folder `../idtrack-tools` holds Poetry and nox only; any other installation of them works (with pipx, for example), as long as the export plugin sits beside Poetry and nox-poetry beside nox.
+`make install` (`poetry install`) installs IDTrack in editable mode with the development tools at the versions of `poetry.lock`, into a virtual environment that Poetry manages, of the Python that `poetry env use` names (without it Poetry takes the Python it runs on, or one it finds, and `poetry env info --path` prints nothing when that Python is too old); the last line shows where the environment is. The clone is the current `main` (the code under development); `git checkout v0.1.2` gives the code of this release. The block takes about 4 minutes. Every development command runs in it through `poetry run` (the `make` targets do so: `make` lists them). The tools folder `../idtrack-tools` holds Poetry and nox only; any other installation of them works (with pipx, for example), as long as the export plugin sits beside Poetry and nox-poetry beside nox.
 
 What else the checks need: [pandoc](https://pandoc.org/installing.html) for the documentation (`make docs` stops with "Please check that pandoc is installed" without it; without root, unpack the `linux-amd64` tarball of its [GitHub release](https://github.com/jgm/pandoc/releases) and put its `bin/` on the `PATH`), Node.js for the prettier hook of `nox -s pre-commit` (pre-commit installs one if `node` is not on the path), and, for the sessions of several Python versions, each interpreter on the path as `python3.12` to `python3.15`.
 
 ## 2. Configure
 
-idtrack has no configuration file. What it needs:
+IDTrack has no configuration file. What it needs:
 
-- **The local repository**: a folder you choose, where idtrack keeps what it downloads from Ensembl (`idtrack_tables/`, per assembly one compressed HDF5 file per table and release; `ensembl_https_index_*.json`, the listing of Ensembl's dumps; `assembly_chain/`, Ensembl's mappings between assemblies) and the graph files it builds (`graph_<organism>_assembly<key>_min<first>_max<snapshot>.npz`). It is the `local_repository` argument of `idtrack.API.build` and the `--repository` of `idtrack build` (default `idtrack_cache` in the working folder; the command makes it). The API does not make it: `API.build` refuses a folder that does not exist. A graph file can be copied anywhere and loaded alone (`idtrack.API.load(<file>)`, `idtrack convert <file> ...`): loading needs no tables, no network and no repository. Several graphs (organisms, snapshot releases) share one repository. A file `<organism>_externals_modified.yml` in the repository replaces the selection of external databases shipped with the package (the documentation's page External databases, and tutorial 6); a graph records the selection it was built with and is refused under another.
+- **The local repository**: a folder you choose, where IDTrack keeps what it downloads from Ensembl (`idtrack_tables/`, per assembly one compressed HDF5 file per table and release; `ensembl_https_index_*.json`, the listing of Ensembl's dumps; `assembly_chain/`, Ensembl's mappings between assemblies) and the graph files it builds (`graph_<organism>_assembly<key>_min<first>_max<snapshot>.npz`). It is the `local_repository` argument of `idtrack.API.build` and the `--repository` of `idtrack build` (default `idtrack_cache` in the working folder; the command makes it). The API does not make it: `API.build` refuses a folder that does not exist. A graph file can be copied anywhere and loaded alone (`idtrack.API.load(<file>)`, `idtrack convert <file> ...`): loading needs no tables, no network and no repository. Several graphs (organisms, snapshot releases) share one repository. A file `<organism>_externals_modified.yml` in the repository replaces the selection of external databases shipped with the package (the documentation's page External databases, and tutorial 6); a graph records the selection it was built with and is refused under another.
 - **How Ensembl is reached**: over HTTPS (`https://ftp.ensembl.org/pub/`, its MySQL dumps, and `https://rest.ensembl.org/`) or over Ensembl's public MySQL server (`ensembldb.ensembl.org`, ports 3306, 5306 and 3337). The tables are the same either way. Many institutional networks and clusters block the MySQL ports; then set `IDTRACK_ENSEMBL_ACCESS=https` (the default, `auto`, probes each port once per process with a short timeout and falls back to HTTPS). The same setting from Python, with the timeouts and retries: `idtrack.settings.configure_ensembl(access="https", reading_timeout=120, rest_attempts=5)`. An HTTPS proxy is read from `HTTPS_PROXY`.
-- **Environment variables**: idtrack itself reads `IDTRACK_ENSEMBL_ACCESS` only (`auto` or `https`). The test suite reads `IDTRACK_SKIP_SLOW` (`0` runs the tests marked slow, as `--runslow` does). The tutorial notebooks read `IDTRACK_LOCAL_REPO` for their local repository (default `idtrack_cache`).
-- **Logging**: idtrack logs through Python's `logging` under the logger `idtrack`; `idtrack.API.configure_logger("INFO")` shows its messages on the console (`idtrack build` does so).
+- **Environment variables**: IDTrack itself reads `IDTRACK_ENSEMBL_ACCESS` only (`auto` or `https`). The test suite reads `IDTRACK_SKIP_SLOW` (`0` runs the tests marked slow, as `--runslow` does). The tutorial notebooks read `IDTRACK_LOCAL_REPO` for their local repository (default `idtrack_cache`).
+- **Logging**: IDTrack logs through Python's `logging` under the logger `idtrack`; `idtrack.API.configure_logger("INFO")` shows its messages on the console (`idtrack build` does so).
 
 ## 3. Data: build and check a graph
 
-A graph holds the identifier history of one organism from its first release in idtrack to a snapshot release. It is built once from Ensembl's tables of every release and then loaded from its file. With the environment of section 1 active, in its folder (the smallest organism first, 12 to 14 minutes):
+A graph holds the identifier history of one organism from its first release in IDTrack to a snapshot release. It is built once from Ensembl's tables of every release and then loaded from its file. With the environment of section 1 active, in its folder (the smallest organism first, 12 to 14 minutes):
 
 ```bash
 export IDTRACK_ENSEMBL_ACCESS=https
@@ -86,7 +86,7 @@ With the repository it was built in, `idtrack verify` also runs the graph's self
 idtrack verify idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz --repository idtrack_cache
 ```
 
-What a graph holds (organism, releases, assemblies, databases, the idtrack version and commit that built it):
+What a graph holds (organism, releases, assemblies, databases, the IDTrack version and commit that built it):
 
 ```bash
 idtrack info idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz
@@ -175,7 +175,7 @@ The tools need a local repository with the organism's complete tables (one in wh
 
 The version is written in one place, `version` in `[project]` of `pyproject.toml`; the package, the documentation and the graph files read it from the installed metadata. For a release:
 
-1. Set the version in `pyproject.toml`, add its section to `docs/changes.rst` (what a user must do, the answers that change, what is new), set the install lines of section 1, of the README and of the installation page to the new tag, commit on `main`, and check that the workflows pass on that commit. idtrack, its web app (github.com/theislab/idtrack-web) and its benchmark repository (github.com/theislab/idtrack-reproducibility) carry one version number: a release sets the same version in all three, the web app pins the package's tag of that version, and the benchmark repository's default tree is that tag.
+1. Set the version in `pyproject.toml`, add its section to `docs/changes.rst` (what a user must do, the answers that change, what is new), set the install lines of section 1, of the README and of the installation page to the new tag, commit on `main`, and check that the workflows pass on that commit. IDTrack, its web app (github.com/theislab/idtrack-web) and its benchmark repository (github.com/theislab/idtrack-reproducibility) carry one version number: a release sets the same version in all three, the web app pins the package's tag of that version, and the benchmark repository's default tree is that tag.
 2. Build and check the distributions locally:
 
     ```bash

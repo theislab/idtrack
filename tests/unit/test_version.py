@@ -75,7 +75,7 @@ def test_a_graph_built_from_a_source_folder_says_so(monkeypatch):
     version is not recorded as it is.
     """
     monkeypatch.setattr(_version, "_distribution", lambda: None)
-    assert build_version() == SOURCE_FOLDER_BUILD and "source folder" in SOURCE_FOLDER_BUILD
+    assert build_version() == SOURCE_FOLDER_BUILD == "none: built from a source folder, not an installed IDTrack"
     assert _version.package_version() == "unknown"  # idtrack.__version__ of such code is unchanged
 
     class Installed:

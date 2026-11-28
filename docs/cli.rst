@@ -60,7 +60,7 @@ are not downloaded again; if the repository holds the file of this graph, it is 
       - The local repository: the folder of downloaded tables and graph files; made if missing (default
         ``idtrack_cache``).
     * - ``--first-release``
-      - The first release of the graph (default: the organism's first release in idtrack).
+      - The first release of the graph (default: the organism's first release in IDTrack).
     * - ``--rebuild``
       - Build even if the graph file exists, and replace it.
     * - ``-q``, ``--quiet``
@@ -89,7 +89,7 @@ verified``; the exit status is 0 when everything holds and 1 otherwise.
     idtrack info [--json] graph
 
 Shows what a graph file holds (:py:meth:`idtrack.API.describe`): organism, releases, primary assembly, the assemblies
-with the releases they serve, the external and final databases, the idtrack version and commit that built it, and its
+with the releases they serve, the external and final databases, the IDTrack version and commit that built it, and its
 content digest. ``--json`` prints the description as JSON. The line of releases names the month Ensembl published the
 first and the last (:doc:`releases`):
 
@@ -183,6 +183,6 @@ tab-separated line each after a header line. Without a graph file, every release
 Exit status
 -----------
 
-0 when the command did its work (``convert``: whatever the statuses of the identifiers); 1 when idtrack raised an
+0 when the command did its work (``convert``: whatever the statuses of the identifiers); 1 when IDTrack raised an
 error (printed as one line, ``idtrack: error: <message>``, on standard error) or, for ``verify``, a check does not
 hold; 2 when the command line cannot be parsed. ``idtrack`` without a command prints its help.

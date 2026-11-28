@@ -4,7 +4,7 @@
 Installation
 ============
 
-idtrack runs on Python 3.12 to 3.15, on Linux, macOS and Windows, and installs with pip.
+IDTrack runs on Python 3.12 to 3.15, on Linux, macOS and Windows, and installs with pip.
 
 .. contents::
     :local:
@@ -41,7 +41,7 @@ of these pages):
     $ pip install "git+https://github.com/theislab/idtrack.git@v0.1.2"
     $ pip install "idtrack[harmonize] @ git+https://github.com/theislab/idtrack.git@v0.1.2"
 
-In a conda or mamba environment, install Python from conda-forge and idtrack with pip (idtrack is not on
+In a conda or mamba environment, install Python from conda-forge and IDTrack with pip (IDTrack is not on
 conda-forge or bioconda):
 
 .. code-block:: console
@@ -64,10 +64,10 @@ in `SETUP.md <https://github.com/theislab/idtrack/blob/main/SETUP.md>`_.
 Python 3.15 and HDF5
 --------------------
 
-idtrack stores Ensembl's tables with h5py. Its wheels bundle HDF5 for Python 3.12 to 3.14 on Linux, macOS (Intel and
+IDTrack stores Ensembl's tables with h5py. Its wheels bundle HDF5 for Python 3.12 to 3.14 on Linux, macOS (Intel and
 Apple Silicon) and Windows, so nothing else is needed there. h5py publishes no wheels for Python 3.15 yet (h5py
 3.16.0, November 2026), so on 3.15 pip compiles h5py from source, which needs a C compiler and the HDF5 library with
-its headers, installed before idtrack:
+its headers, installed before IDTrack:
 
 .. code-block:: console
 
@@ -179,10 +179,10 @@ holds, and a table that would have to be computed raises :py:class:`PermissionEr
 Environment variables
 ---------------------
 
-idtrack reads one environment variable, ``IDTRACK_ENSEMBL_ACCESS`` (``auto`` or ``https``, above). The HTTP library
+IDTrack reads one environment variable, ``IDTRACK_ENSEMBL_ACCESS`` (``auto`` or ``https``, above). The HTTP library
 it uses, requests, honours ``HTTPS_PROXY`` (and ``REQUESTS_CA_BUNDLE`` for a certificate bundle) for the downloads.
 The tutorials read ``IDTRACK_LOCAL_REPO`` for their local repository (default ``idtrack_cache``); that is a convention
-of the tutorials, which pass it on to :py:meth:`idtrack.API.build`: idtrack itself takes the folder as an argument
+of the tutorials, which pass it on to :py:meth:`idtrack.API.build`: IDTrack itself takes the folder as an argument
 and reads no variable for it.
 
 
@@ -191,7 +191,7 @@ Troubleshooting
 
 **h5py fails to install or import.** On Python 3.15, or where pip finds no h5py wheel, install HDF5 first
 (:ref:`python-315`). An h5py that imports but fails with an HDF5 version error was built against another HDF5 than
-the one it finds: install h5py from conda-forge into a fresh environment, then idtrack with pip:
+the one it finds: install h5py from conda-forge into a fresh environment, then IDTrack with pip:
 
 .. code-block:: console
 
@@ -209,7 +209,7 @@ or point ``REQUESTS_CA_BUNDLE`` at your institution's bundle.
 proxy, set ``HTTPS_PROXY``.
 
 If something is not covered here, see the `GitHub issues <https://github.com/theislab/idtrack/issues>`_ or open one
-with your operating system, Python and idtrack versions, the complete error message and the steps that reproduce it
+with your operating system, Python and IDTrack versions, the complete error message and the steps that reproduce it
 (:doc:`contributing`). The tutorial :doc:`_notebooks/01_installation_guide` checks an environment step by step.
 
 Next: :doc:`usage`.

@@ -11,7 +11,7 @@ What it does:
 1. It builds the graph of the organism with the production code (``DatabaseManager``, ``GraphMaker``) in a scratch
    repository, and answers every download of a raw Ensembl table with that table restricted to the genes of
    ``tests/data/real/<organism>.genes.txt``. The complete tables come from ``--repository``: a local repository of
-   idtrack, which holds them already or downloads them from Ensembl's HTTPS dumps and keeps them (a build of the
+   IDTrack, which holds them already or downloads them from Ensembl's HTTPS dumps and keeps them (a build of the
    organism's complete graph in that repository leaves every table there; an empty one works too, with the
    downloads of a complete build: tens of GB for human).
 2. It writes what was served (and which columns Ensembl's schema of a release lacks) to the table file.

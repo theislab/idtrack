@@ -1,4 +1,4 @@
-"""The organisms idtrack knows: their genome assemblies, release ranges and order, symbol databases and short names.
+"""The organisms IDTrack knows: their genome assemblies, release ranges and order, symbol databases and short names.
 
 The one table of organisms is :py:data:`ORGANISM_TABLE` (``{organism: {assembly key: entry}}``); change it only with
 :py:func:`register_organism`, which validates the whole table first and recomputes what is derived from it. The
@@ -20,7 +20,7 @@ from typing import Any
 from idtrack import ids, settings
 from idtrack.errors import InvalidArgumentError, UnknownAssemblyError, UnknownOrganismError, UnknownReleaseError
 
-#: The table of the organisms of idtrack, ``{organism: {assembly key: entry}}``, each entry with the assembly's
+#: The table of the organisms of IDTrack, ``{organism: {assembly key: entry}}``, each entry with the assembly's
 #: ``Name``, MySQL ``Ports``, ``Priority`` and ``ReleaseRange`` (and ``DbSuffix`` where Ensembl reuses a code).
 ORGANISM_TABLE: dict[str, dict[int, dict[str, Any]]] = {
     # The one table of organisms. Change it with `register_organism`, which validates it and recomputes everything
@@ -353,7 +353,7 @@ def register_organism(
 ) -> None:
     """Add an organism to the organism table, or replace its entry, and recompute what is derived from the table.
 
-    This is the supported way to try an organism that idtrack does not declare (or to change a declared one) within a
+    This is the supported way to try an organism that IDTrack does not declare (or to change a declared one) within a
     Python session; to make it permanent, add the same entry to :py:data:`ORGANISM_TABLE` in
     ``idtrack/organisms.py``. The whole table is validated before anything changes, so a rejected entry leaves the
     table as it was. The table, :py:data:`SYMBOL_DATABASES` and the derived values are updated in place, so references
@@ -456,7 +456,7 @@ def resolve_organism(name: str) -> str:
             if name.strip().lower() in names:
                 return organism
     raise UnknownOrganismError(
-        f"{name!r} names no organism of idtrack's table ({', '.join(supported_organisms())}, or a short name: "
+        f"{name!r} names no organism of IDTrack's table ({', '.join(supported_organisms())}, or a short name: "
         f"{', '.join(a for names in ALIASES.values() for a in names)}).",
         argument="organism",
         value=name,
@@ -556,7 +556,7 @@ def first_release(organism: str) -> int:
 
     This is the default start of every release window (``first_release`` of
     :py:class:`idtrack.build.DatabaseManager` and of the graphs :py:meth:`idtrack.API.build` builds): a window that
-    starts there covers the whole history that idtrack can read for the organism.
+    starts there covers the whole history that IDTrack can read for the organism.
 
     Args:
         organism: Ensembl production name.

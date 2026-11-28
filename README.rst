@@ -1,5 +1,5 @@
-**idtrack**
-===========
+IDTrack
+=======
 
 |PyPI| |Python Version| |License| |Downloads| |Docs| |Tests| |Build| |Dependencies| |Codecov|
 
@@ -33,12 +33,12 @@
 
 .. image:: https://raw.githubusercontent.com/theislab/idtrack/main/docs/_logo/logo.png
     :width: 350
-    :alt: idtrack logo
+    :alt: IDTrack logo
 
 Cross-Temporal and Cross-Database Biological Identifier Mapping
 --------------------------------------------------------------------
 
-**idtrack** converts gene identifiers (Ensembl gene, transcript and translation ids, symbols, and the ids of external
+**IDTrack** converts gene identifiers (Ensembl gene, transcript and translation ids, symbols, and the ids of external
 databases such as HGNC, NCBI Gene, RefSeq and UniProt) to the genes of one chosen Ensembl release, or to their ids in
 a chosen database. It is for anyone with gene lists or matrices made with different Ensembl releases, genome
 assemblies or databases. It follows each identifier through Ensembl's own history of retired, merged and split ids,
@@ -72,7 +72,7 @@ The same from the command line:
 What it does
 ------------
 
-* **Across releases**: an identifier of any release from the organism's first one in idtrack to the graph's
+* **Across releases**: an identifier of any release from the organism's first one in IDTrack to the graph's
   snapshot release converts to any other, through Ensembl's id history (versions, replacements, splits, merges, with
   Ensembl's mapping scores).
 * **Across assemblies**: identifiers of earlier genome builds (human NCBI36 and GRCh37, mouse NCBIM37 and GRCm38, ...)
@@ -90,7 +90,7 @@ What it does
 Documentation
 -------------
 
-https://idtrack.readthedocs.io/: the `Quickstart <https://idtrack.readthedocs.io/en/stable/usage.html>`_, `how idtrack
+https://idtrack.readthedocs.io/: the `Quickstart <https://idtrack.readthedocs.io/en/stable/usage.html>`_, `how IDTrack
 answers <https://idtrack.readthedocs.io/en/stable/concepts.html>`_, its `limitations
 <https://idtrack.readthedocs.io/en/stable/limitations.html>`_, the `comparison with other tools
 <https://idtrack.readthedocs.io/en/latest/comparison.html>`_, the `command line
@@ -102,17 +102,17 @@ checking graphs, testing and releasing: `SETUP.md`_.
 Related repositories
 --------------------
 
-idtrack, its web app and its benchmarks carry one version number, and each release tags all three ``v<version>``.
+IDTrack, its web app and its benchmarks carry one version number, and each release tags all three ``v<version>``.
 
 * `idtrack-web <https://github.com/theislab/idtrack-web>`_: the web app (an HTTP api and a frontend) that converts
-  identifiers with idtrack from a browser, without installing the package or building graphs.
+  identifiers with IDTrack from a browser, without installing the package or building graphs.
 * `idtrack-reproducibility <https://github.com/theislab/idtrack-reproducibility>`_: the benchmarks that measure
-  idtrack's answers against Ensembl's own files and the naming authorities, their results, the known limitations
+  IDTrack's answers against Ensembl's own files and the naming authorities, their results, the known limitations
   with their measured sizes, and the comparison with other tools on the same lines.
 
 Help and license
 ----------------
 
 Questions and problems: the `issue tracker <https://github.com/theislab/idtrack/issues>`_; how to contribute:
-`Contributing <https://idtrack.readthedocs.io/en/stable/contributing.html>`_. idtrack is distributed under the BSD
+`Contributing <https://idtrack.readthedocs.io/en/stable/contributing.html>`_. IDTrack is distributed under the BSD
 3-Clause license (`LICENSE <https://github.com/theislab/idtrack/blob/main/LICENSE>`_).

@@ -2,7 +2,7 @@
 Contributor Guide
 =================
 
-Thank you for your interest in contributing to idtrack! This project is open-source
+Thank you for your interest in contributing to IDTrack! This project is open-source
 under the `BSD 3-Clause License`_ and welcomes contributions from the community.
 
 .. contents::
@@ -14,7 +14,7 @@ under the `BSD 3-Clause License`_ and welcomes contributions from the community.
 Ways to Contribute
 ------------------
 
-There are many ways to contribute to idtrack, regardless of your experience level:
+There are many ways to contribute to IDTrack, regardless of your experience level:
 
 .. list-table::
     :header-rows: 1
@@ -64,7 +64,7 @@ Found a bug? Please report it on the `Issue Tracker`_.
 A good bug report includes:
 
 1. **Summary** - A clear, concise description of the problem
-2. **Environment** - Python version, idtrack version, operating system
+2. **Environment** - Python version, IDTrack version, operating system
 3. **Steps to reproduce** - Minimal code example that triggers the bug
 4. **Expected behavior** - What you expected to happen
 5. **Actual behavior** - What actually happened (include error messages)
@@ -364,7 +364,7 @@ If you have questions or need help:
 - **Questions, bug reports and features**: Use the `Issue Tracker`_
 - **Direct contact**: See :doc:`authors`
 
-We appreciate all contributions, no matter how small. Thank you for helping make idtrack better!
+We appreciate all contributions, no matter how small. Thank you for helping make IDTrack better!
 
 
 .. _BSD 3-Clause License: https://opensource.org/licenses/BSD-3-Clause

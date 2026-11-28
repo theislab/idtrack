@@ -265,8 +265,9 @@ class TestLoadModifiedYaml:
             assembly=38,
         )
 
-        with pytest.raises(ExternalsError, match="No externals YAML file for organism 'nonexistent_organism'"):
+        with pytest.raises(ExternalsError, match="No externals YAML file for organism 'nonexistent_organism'") as error:
             edb.load_modified_yaml()
+        assert "(shipped with IDTrack) exists" in str(error.value)
 
 
 class TestValidateYamlFileUpToDate:

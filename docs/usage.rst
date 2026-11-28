@@ -3,7 +3,7 @@ Quickstart
 ==========
 
 From a list of gene identifiers to their genes at one Ensembl release, in a few minutes once a graph is on disk.
-Install idtrack first (``pip install idtrack``; :doc:`installation`). What an answer means is on :doc:`concepts`; when
+Install IDTrack first (``pip install idtrack``; :doc:`installation`). What an answer means is on :doc:`concepts`; when
 it can be wrong, on :doc:`limitations`.
 
 .. contents::
@@ -15,7 +15,7 @@ it can be wrong, on :doc:`limitations`.
 1. Build or load a graph
 ------------------------
 
-idtrack answers from a **graph** of one organism's identifier history, built once from Ensembl's tables and then
+IDTrack answers from a **graph** of one organism's identifier history, built once from Ensembl's tables and then
 loaded from its file (:ref:`concept-graph`). The graph and the tables it is built from live in a folder you choose,
 the **local repository**:
 
@@ -36,7 +36,7 @@ gives the same answers in every run, while a script that builds at Ensembl's new
 release. A graph of release 115 converts to and from every release from the organism's first one (human 48) to 115.
 Ensembl published release 48 in December 2007 and 115 in September 2025: ``api.release_dates()`` dates every release
 of the graph (:doc:`releases`).
-How long a build takes and how much memory it needs, per organism: :doc:`performance`. To try idtrack before a
+How long a build takes and how much memory it needs, per organism: :doc:`performance`. To try IDTrack before a
 build of hours, start with the smallest graph, cynomolgus (``API.build("macaca_fascicularis", 115, "./idtrack_cache")``,
 12 to 14 minutes from nothing): every example below works the same on it with cynomolgus identifiers.
 
@@ -71,7 +71,7 @@ raises :py:class:`idtrack.errors.GraphMismatchError` rather than answering from 
     converted ('ENSG00000141510.20',)
 
 The target is the Ensembl gene id with its version at the target release. ``result.targets()`` is the best answer;
-it holds several targets when they are equal in all evidence (``status == "tie"``: idtrack returns a tie rather than a
+it holds several targets when they are equal in all evidence (``status == "tie"``: IDTrack returns a tie rather than a
 guess; :ref:`concept-ties` says when). A result without a target says why:
 
 .. code-block:: python

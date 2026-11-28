@@ -3,7 +3,7 @@
 # Kemal Inecik
 # k.inecik@gmail.com
 
-"""Storage of idtrack's cached tables: one immutable HDF5 file per table, written atomically.
+"""Storage of IDTrack's cached tables: one immutable HDF5 file per table, written atomically.
 
 Every table that :py:class:`idtrack.DatabaseManager` downloads or computes is kept in a file of
 its own (``<directory>/<table key>.h5``). A table is written completely to a private temporary file in the same
@@ -126,7 +126,7 @@ def validate_dataframe(df: pd.DataFrame) -> list[str]:
     """Check that *df* can be stored loss-lessly and return the storage tag of each column.
 
     Requirements: column labels are unique strings; every column has a supported dtype (see :py:func:`_column_tag`);
-    the index is a :py:class:`pandas.RangeIndex` (every table idtrack caches has one: tables are built with
+    the index is a :py:class:`pandas.RangeIndex` (every table IDTrack caches has one: tables are built with
     ``reset_index``/``ignore_index``) and unnamed, and the columns index is unnamed.
 
     Args:

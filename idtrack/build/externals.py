@@ -37,7 +37,7 @@ _EXTERNALS_RECIPE = (
 
 
 def _assembly_window(organism: str, assembly: int) -> tuple[int, int | None]:
-    """Return the releases an assembly may have: its ``ReleaseRange`` clipped to idtrack's floor (48)."""
+    """Return the releases an assembly may have: its ``ReleaseRange`` clipped to IDTrack's floor (48)."""
     first, last = organisms.release_range(organism, int(assembly))
     floor = int(min(settings.ENSEMBL.mysql_port_min_release.values()))
     return max(int(first), floor), (None if last is None else int(last))
@@ -49,14 +49,14 @@ def validate_externals_yaml(data: Any, path: str, shipped: bool) -> dict:
     Every entry must have a boolean ``Include`` (a quoted ``"false"`` would otherwise count as enabled) and a list of
     integer releases. For an organism of the organism table, every assembly key must be one of the organism's keys
     and every release must lie in that assembly's release window (``ReleaseRange`` clipped to release 48). A file
-    shipped with idtrack must satisfy all of this (anything else is an error); in a user file, entries of unknown
+    shipped with IDTrack must satisfy all of this (anything else is an error); in a user file, entries of unknown
     assemblies and releases outside an assembly's window are reported in one warning and left out, because nothing
     can be built from them.
 
     Args:
         data: The parsed YAML.
         path: The file, for the messages.
-        shipped: The file is one of idtrack's ``default_config`` files.
+        shipped: The file is one of IDTrack's ``default_config`` files.
 
     Returns:
         dict: *data* without the entries left out (a new object; *data* is not changed).
@@ -134,7 +134,7 @@ def load_externals_yaml(path: str, shipped: bool) -> dict:
 
     Args:
         path: The file.
-        shipped: The file is one of idtrack's ``default_config`` files.
+        shipped: The file is one of IDTrack's ``default_config`` files.
 
     Returns:
         dict: The usable content. Callers must not modify it.
@@ -410,7 +410,7 @@ class ExternalDatabases:
         A helper that deterministically builds the filename used by
         :py:meth:`ExternalDatabases.create_template_yaml` when it first scaffolds the
         external-database configuration for *organism*.  Centralising the logic here
-        keeps every component of *idtrack* that may need the path (tests, CLI tools,
+        keeps every component of IDTrack that may need the path (tests, CLI tools,
         future maintenance scripts) in perfect sync with a single implementation.  The
         method performs **no** I/O; it merely concatenates
         :py:attr:`ExternalDatabases.local_repository` and the conventional filename
@@ -488,7 +488,7 @@ class ExternalDatabases:
 
         raise ExternalsError(
             f"No externals YAML file for organism {self.organism!r}: neither `{configured}` (local repository) nor "
-            f"`{default}` (shipped with idtrack) exists. Create `{configured}`: make a template with "
+            f"`{default}` (shipped with IDTrack) exists. Create `{configured}`: make a template with "
             "`DatabaseManager.create_database_content()` and `ExternalDatabases.create_template_yaml()`, set "
             "`Include: true` for the databases to use (e.g. with `idtrack.build.default_externals.apply_allowlist`) and "
             f"save it under that name. The documented recipe is {_EXTERNALS_RECIPE}."
