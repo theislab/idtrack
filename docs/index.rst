@@ -1,4 +1,21 @@
-.. include:: readme.rst
+=======
+IDTrack
+=======
+
+.. image:: _logo/logo.svg
+   :class: only-light idtrack-logo
+   :alt: IDTrack
+
+.. image:: _logo/logo_white.svg
+   :class: only-dark idtrack-logo
+   :alt: IDTrack
+
+.. rst-class:: idtrack-lede
+
+|description|
+
+.. include:: ../README.rst
+   :start-after: .. The documentation's first page (docs/index.rst) includes this file from here on.
 
 Start here
 ----------

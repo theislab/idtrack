@@ -1,4 +1,6 @@
-{% extends "!layout.html" %} {% block extrahead %} {{ super() }}
+{#- The theme's pages extend base.html (furo does not support extending layout.html), so the analytics tag is added
+    to the head of every page here. -#}
+{% extends "!base.html" %} {% block extrahead %} {{ super() }}
 <!-- Google tag (gtag.js) -->
 <script
     async

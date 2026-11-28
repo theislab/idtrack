@@ -1,7 +1,7 @@
 # The documentation's own tools. The package itself is installed beside them, with its `harmonize` extra (autodoc
 # imports every module): `pip install ".[harmonize]" -r docs/requirements.txt` (.readthedocs.yml, build_docs.yml).
 Sphinx>=4.0.1
-sphinx_rtd_theme>=0.5.2
+furo>=2025.12.19
 sphinx-design>=0.6.0
 nbsphinx>=0.9.8
 # Note: pandoc binary must be installed via apt/brew/choco; pip package does not provide the CLI

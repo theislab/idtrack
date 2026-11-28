@@ -38,6 +38,8 @@ IDTrack
 Cross-Temporal and Cross-Database Biological Identifier Mapping
 --------------------------------------------------------------------
 
+.. The documentation's first page (docs/index.rst) includes this file from here on.
+
 **IDTrack** converts gene identifiers (Ensembl gene, transcript and translation ids, symbols, and the ids of external
 databases such as HGNC, NCBI Gene, RefSeq and UniProt) to the genes of one chosen Ensembl release, or to their ids in
 a chosen database. It is for anyone with gene lists or matrices made with different Ensembl releases, genome
