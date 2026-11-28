@@ -175,9 +175,9 @@ tab-separated line each after a header line. Without a graph file, every release
     68	July 2012
     69	October 2012
 
-``--json`` prints a JSON list: without a graph, :py:meth:`ReleaseDate.to_dict() <idtrack.results.ReleaseDate>` of
-each release; with one, ``{"release", "date", "assembly"}`` per release of the graph, ``date`` the release's
-``ReleaseDate.to_dict()`` or ``null``. What a date is, and where it comes from: :doc:`releases`.
+``--json`` prints a JSON list: without a graph, the ``to_dict()`` of each release's
+:py:class:`~idtrack.results.ReleaseDate`; with one, ``{"release", "date", "assembly"}`` per release of the graph,
+``date`` the release's ``ReleaseDate.to_dict()`` or ``null``. What a date is, and where it comes from: :doc:`releases`.
 
 
 Exit status
