@@ -4,8 +4,8 @@
 Command Line
 ============
 
-``idtrack`` (or ``python -m idtrack``) builds, checks, describes and converts with graph files, without writing
-Python. Each command is a thin layer over the API, and gives the same answers. ``idtrack --help`` and
+``idtrack`` (or ``python -m idtrack``) builds, checks, describes and converts with graph files, and dates Ensembl's
+releases, without writing Python. Each command is a thin layer over the API, and gives the same answers. ``idtrack --help`` and
 ``idtrack <command> --help`` print the options below; ``idtrack --version`` the version.
 
 .. contents::
@@ -90,7 +90,13 @@ verified``; the exit status is 0 when everything holds and 1 otherwise.
 
 Shows what a graph file holds (:py:meth:`idtrack.API.describe`): organism, releases, primary assembly, the assemblies
 with the releases they serve, the external and final databases, the idtrack version and commit that built it, and its
-content digest. ``--json`` prints the description as JSON.
+content digest. ``--json`` prints the description as JSON. The line of releases names the month Ensembl published the
+first and the last (:doc:`releases`):
+
+.. code-block:: text
+
+    organism: macaca_fascicularis
+    releases: 91 (December 2017) to 115 (September 2025), snapshot 115
 
 
 ``idtrack convert``
@@ -144,6 +150,34 @@ symbols, so ``--final-database "VGNC Symbol"`` answers these ``no_target``; UniP
     TP53	converted	TP53
     BRCA1	converted	BRCA1
     MT-CO1	converted	COX1
+
+
+``idtrack releases``
+--------------------
+
+.. code-block:: text
+
+    idtrack releases [--json] [graph]
+
+Prints the month and the year Ensembl published each release (:py:mod:`idtrack.releases`; no network), one
+tab-separated line each after a header line. Without a graph file, every release of the table (``release``,
+``published``); with one, the graph's releases and the assembly key that serves each (``release``, ``published``,
+``assembly``), an empty ``published`` where the table states no date.
+
+.. code-block:: console
+
+    $ idtrack releases | grep 2012
+
+.. code-block:: text
+
+    66	February 2012
+    67	May 2012
+    68	July 2012
+    69	October 2012
+
+``--json`` prints a JSON list: without a graph, :py:meth:`ReleaseDate.to_dict() <idtrack.results.ReleaseDate>` of
+each release; with one, ``{"release", "date", "assembly"}`` per release of the graph, ``date`` the release's
+``ReleaseDate.to_dict()`` or ``null``. What a date is, and where it comes from: :doc:`releases`.
 
 
 Exit status

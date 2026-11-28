@@ -162,13 +162,14 @@ The sessions are `pre-commit`, `pip-audit`, `mypy`, `tests`, `typeguard`, `xdoct
 
 ### Files written by tools
 
-Some files of the repository are written by scripts in `tools/` (not part of the package), never by hand: the externals YAML files the package ships (`idtrack/default_config/`), the cut Ensembl tables of the tests (`tests/data/real/<organism>.tables.json.xz`) and the expectations of the consumer-contract test (`tests/data/real/consumer_contract.json`). `tools/README.md` says what each tool writes, from what, how long it takes and how to check the result against the file in the repository. They must be written again:
+Some files of the repository are written by scripts in `tools/` (not part of the package), never by hand: the externals YAML files the package ships (`idtrack/default_config/`), the table of the months Ensembl published its releases (`idtrack/default_config/ensembl_release_dates.json`, with `docs/release_dates.csv`), the cut Ensembl tables of the tests (`tests/data/real/<organism>.tables.json.xz`) and the expectations of the consumer-contract test (`tests/data/real/consumer_contract.json`). `tools/README.md` says what each tool writes, from what, how long it takes and how to check the result against the file in the repository. They must be written again:
 
 - when an organism's selection of external databases changes (`idtrack/build/default_externals.py`) or a newer Ensembl release is to be listed: `tools/make_externals.py` for the organism, then the cut tables and the contract;
+- when Ensembl publishes a release newer than the table of release dates (`tests/unit/test_releases.py` fails when the externals files list it): `tools/make_release_dates.py`;
 - when a test needs genes that the cut tables lack: the gene list, `tools/cut_coverage.py`, `tools/cut_tables.py`, then the contract's answers (`tools/contract_answers.py`, in a checkout of the tag `manuscript-2026-03`, commit `d4c2dda`, the last commit with the API before 0.1.0: the answers are those of the main consumer's calls as written for that API) and `tools/consumer_contract.py --answers ...`;
 - when a change of the build changes the cut graphs (`tests/unit/test_consumer_contract.py` fails on the content digest): `tools/consumer_contract.py`.
 
-The tools need a local repository with the organism's complete tables (one in which its graph was built, section 3); their tests (`tests/unit/test_tools.py`) run them on the cut tables.
+The tools need a local repository with the organism's complete tables (one in which its graph was built, section 3); their tests (`tests/unit/test_tools.py`) run them on the cut tables (`make_release_dates.py` on the files of `tests/data/release_dates`).
 
 ## 6. Release
 

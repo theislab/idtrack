@@ -35,6 +35,8 @@ The public API at a glance
         :py:meth:`~idtrack.API.final_databases`, :py:meth:`~idtrack.API.databases_by_assembly`,
         :py:meth:`~idtrack.API.database_forms`
       - What a graph holds.
+    * - :py:meth:`~idtrack.API.release_dates`
+      - The month Ensembl published each release of the graph.
     * - :py:meth:`~idtrack.API.ensembl_organism`, :py:meth:`~idtrack.API.database_manager`,
         :py:meth:`~idtrack.API.configure_logger`
       - Ensembl's name and newest release of an organism (network); the manager of a graph's tables; logging.
@@ -44,8 +46,8 @@ The public API at a glance
 :py:class:`~idtrack.results.ErrorInfo` and, with ``explain=True``, :py:class:`~idtrack.results.ExplainedPath`
 (:py:class:`~idtrack.results.PathNode`, :py:class:`~idtrack.results.PathStep`,
 :py:class:`~idtrack.results.BridgeCheck`); :py:class:`~idtrack.results.NameMatch`,
-:py:class:`~idtrack.results.SourceInference`, :py:class:`~idtrack.results.GraphDescription` and
-:py:class:`~idtrack.results.AssemblyDescription`. Their vocabularies: :py:data:`~idtrack.results.STATUSES`,
+:py:class:`~idtrack.results.SourceInference`, :py:class:`~idtrack.results.GraphDescription`,
+:py:class:`~idtrack.results.AssemblyDescription` and :py:class:`~idtrack.results.ReleaseDate`. Their vocabularies: :py:data:`~idtrack.results.STATUSES`,
 :py:data:`~idtrack.results.REASONS`, :py:data:`~idtrack.results.CRITERIA`, :py:data:`~idtrack.results.MATCH_STEPS`,
 :py:data:`~idtrack.results.MATCH_PREFIXES`, :py:data:`~idtrack.results.READING_REASONS`,
 :py:data:`~idtrack.results.STEP_REASONS`, :py:data:`~idtrack.results.BRIDGE_RULES` (explained in :doc:`../concepts`).
@@ -56,6 +58,10 @@ The public API at a glance
 **Settings** (:doc:`settings`): :py:class:`idtrack.settings.SearchSettings` (budget and bridges of a search),
 :py:class:`~idtrack.settings.GraphSettings` (a loaded graph's caches), :py:func:`~idtrack.settings.configure_ensembl`
 (how Ensembl is reached).
+
+**Release dates** (:doc:`releases`): :py:func:`idtrack.releases.release_date`,
+:py:func:`~idtrack.releases.release_dates`, :py:func:`~idtrack.releases.releases_in` and
+:py:func:`~idtrack.releases.provenance`, from the table that ships with the package (:doc:`../releases`).
 
 **Harmonization** (:doc:`harmonize`): :py:class:`idtrack.harmonize.HarmonizeFeatures` and its pure core.
 
@@ -73,6 +79,7 @@ Modules
    errors
    settings
    organisms
+   releases
    reading
    harmonize
    ids

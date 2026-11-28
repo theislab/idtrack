@@ -14,6 +14,7 @@ booleans, ``None``, tuples and nested results. ``to_dict()`` turns a result into
   with every bridge the search considered and the rule that took or refused it (:py:class:`BridgeCheck`).
 - :py:class:`GraphDescription`: what a loaded graph holds, without the network.
 - :py:class:`NameMatch`: a name of an external database attached to a gene at releases.
+- :py:class:`ReleaseDate`: the month Ensembl published a release (:py:mod:`idtrack.releases`).
 
 This module imports only :py:mod:`idtrack.errors`.
 """
@@ -828,6 +829,54 @@ class GraphDescription(_Result):
     counts: dict[str, int] = field(default_factory=dict)
 
 
+# The calendar's months in English, January first: the words of `ReleaseDate.text`, as Ensembl writes them.
+_MONTH_NAMES: tuple[str, ...] = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
+
+
+@dataclass(frozen=True)
+class ReleaseDate(_Result):
+    """The month in which Ensembl published a release (:py:func:`idtrack.releases.release_date`).
+
+    Ensembl states a month and a year, never a day; so does a release date. It is the date of the release of
+    Ensembl, the same for every organism and every graph, not the date a dataset was made.
+
+    Attributes:
+        release (int): The Ensembl release.
+        year (int): The year Ensembl published it.
+        month (int): The month, 1 to 12.
+        sources (tuple[str, ...]): The statements of Ensembl that give this month, as codes of
+            :py:data:`idtrack.releases.RELEASE_DATE_SOURCES`.
+    """
+
+    release: int
+    year: int
+    month: int
+    sources: tuple[str, ...]
+
+    @property
+    def text(self) -> str:
+        """The month and the year in words, as Ensembl writes them: ``May 2012``."""
+        return f"{_MONTH_NAMES[self.month - 1]} {self.year}"
+
+    @property
+    def iso(self) -> str:
+        """The month and the year as ISO 8601 writes a month: ``2012-05``."""
+        return f"{self.year:04d}-{self.month:02d}"
+
+
 __all__ = [
     "BRIDGE_RULES",
     "BRIDGE_RULES_TAKEN",
@@ -852,6 +901,7 @@ __all__ = [
     "OtherReading",
     "PathNode",
     "PathStep",
+    "ReleaseDate",
     "SourceInference",
     "check_strategy",
 ]

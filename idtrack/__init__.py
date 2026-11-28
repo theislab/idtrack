@@ -13,8 +13,9 @@ The names of the package, each ``idtrack.<name>``:
 - the results: :py:class:`~idtrack.ConversionResult` (with :py:class:`~idtrack.Candidate`,
   :py:class:`~idtrack.OtherReading`, :py:class:`~idtrack.ErrorInfo`, :py:class:`~idtrack.ExplainedPath`,
   :py:class:`~idtrack.PathNode` and :py:class:`~idtrack.PathStep`), :py:class:`~idtrack.NameMatch`,
-  :py:class:`~idtrack.SourceInference`, :py:class:`~idtrack.GraphDescription` and
-  :py:class:`~idtrack.AssemblyDescription`;
+  :py:class:`~idtrack.SourceInference`, :py:class:`~idtrack.GraphDescription`,
+  :py:class:`~idtrack.AssemblyDescription` and :py:class:`~idtrack.ReleaseDate` (the month Ensembl published a
+  release, :py:mod:`idtrack.releases`);
 - the settings: :py:class:`~idtrack.SearchSettings` (how a search runs) and :py:class:`~idtrack.GraphSettings`
   (the graph's caches, and when an external id is too common to identify a gene);
 - the graph, its self-tests and building: :py:class:`~idtrack.TheGraph`, :py:class:`~idtrack.GraphChecks` and
@@ -31,7 +32,8 @@ that every install has; ``HarmonizeFeatures`` is imported by its name only.
 
 Modules: :py:mod:`idtrack.api` (the API), :py:mod:`idtrack.results` (typed results), :py:mod:`idtrack.errors`
 (the error hierarchy), :py:mod:`idtrack.settings`, :py:mod:`idtrack.organisms` (the organism table),
-:py:mod:`idtrack.ids` (the graph's vocabulary), :py:mod:`idtrack.graph` (the graph and its file),
+:py:mod:`idtrack.releases` (the months Ensembl published its releases), :py:mod:`idtrack.ids` (the graph's
+vocabulary), :py:mod:`idtrack.graph` (the graph and its file),
 :py:mod:`idtrack.engine` (the search and its ranking), :py:mod:`idtrack.checks` (the self-tests of a graph),
 :py:mod:`idtrack.build` (Ensembl access, tables and the graph builder) and :py:mod:`idtrack.harmonize`.
 """
@@ -56,6 +58,7 @@ _EXPORTS: dict[str, str] = {
     "PathNode": "idtrack.results",
     "PathStep": "idtrack.results",
     "OtherReading": "idtrack.results",
+    "ReleaseDate": "idtrack.results",
     "SourceInference": "idtrack.results",
     # settings
     "GraphSettings": "idtrack.settings",

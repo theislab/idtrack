@@ -3,7 +3,8 @@
 
 Each tool runs on the smallest real input the repository holds (the cut Ensembl tables of ``tests/data/real``, served
 without network by :py:class:`tests._real_tables.RealTables`) and its result is compared with the file it writes:
-the shipped externals YAML files, the cut tables themselves, the consumer-contract file. ``tools/README.md`` says how
+the shipped externals YAML files, the cut tables themselves, the consumer-contract file; the table of release dates
+is made from the files of ``tests/data/release_dates``, as Ensembl served them. ``tools/README.md`` says how
 each is run on Ensembl's complete tables. ``tools/contract_answers.py`` runs only in a checkout of ``d4c2dda`` (the
 API its answers were written for) and has no test here; its output passes through ``tools/consumer_contract.py``,
 whose merge is tested below.
@@ -11,7 +12,9 @@ whose merge is tested below.
 
 from __future__ import annotations
 
+import gzip
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -127,3 +130,147 @@ def test_consumer_contract_takes_the_answers_of_an_answers_file_and_describes_wi
     assert {key: value for key, value in contract.items() if key != "organisms"} == {
         key: value for key, value in present.items() if key != "organisms"
     }
+
+
+RELEASE_DATES = Path(__file__).resolve().parents[1] / "data" / "release_dates"
+
+
+def _shipped_release_dates() -> dict:
+    return json.loads(load_tool("make_release_dates").SHIPPED.read_text(encoding="utf-8"))
+
+
+def _shipped_dump() -> str:
+    """Return the name of the fixture of the dump the shipped table was made from."""
+    return f"ens_release_{_shipped_release_dates()['sources']['ens_release']['release']}.txt.gz"
+
+
+def _release_dates(tmp_path, *, dump: str | Path | None = None, archive_list: str | Path | None = None):
+    """Return the arguments of ``make_release_dates.py`` on given files (by default the two fixtures)."""
+    shipped = _shipped_release_dates()
+    dump = dump or _shipped_dump()
+    (tmp_path / "repository").mkdir(exist_ok=True)
+    return [
+        "--repository",
+        str(tmp_path / "repository"),
+        "--out",
+        str(tmp_path / "out"),
+        "--dump-release",
+        re.search(r"([0-9]+)", Path(dump).name).group(1),
+        "--ens-release",
+        str(RELEASE_DATES / dump),
+        "--archive-list",
+        str(archive_list or RELEASE_DATES / "archive_list.html.xz"),
+        "--archive-address",
+        shipped["sources"]["archive_list"]["address"],
+        "--retrieved",
+        shipped["retrieved"],
+    ]
+
+
+def test_make_release_dates_writes_the_shipped_table_from_the_files_it_was_made_from(tmp_path, capsys):
+    """The two fixtures, as Ensembl served them, give the shipped file and the documentation's CSV byte for byte."""
+    tool = load_tool("make_release_dates")
+    assert tool.main([*_release_dates(tmp_path), "--check"]) == 0
+    assert (tmp_path / "out" / tool.TABLE_NAME).read_text(encoding="utf-8") == tool.SHIPPED.read_text(encoding="utf-8")
+    assert (tmp_path / "out" / tool.CSV_NAME).read_text(encoding="utf-8") == tool.SHIPPED_CSV.read_text(encoding="utf-8")
+    sources = _shipped_release_dates()["sources"]
+    assert sources["ens_release"]["sha256"] == tool.sha256((RELEASE_DATES / _shipped_dump()).read_bytes())
+    assert sources["archive_list"]["sha256"] == tool.sha256(tool.read_file(RELEASE_DATES / "archive_list.html.xz"))
+    assert "disagreements: none" in capsys.readouterr().out
+
+
+def test_make_release_dates_takes_the_archive_list_over_a_planned_month(tmp_path):
+    """The dump of 113 states September 2024 for 113, the archive list October 2024: the list's month, recorded."""
+    tool = load_tool("make_release_dates")
+    assert tool.main(_release_dates(tmp_path, dump="ens_release_113.txt.gz")) == 0
+    made = json.loads((tmp_path / "out" / tool.TABLE_NAME).read_text(encoding="utf-8"))
+    assert made["disagreements"] == [
+        {"release": 113, "ens_release": "2024-09", "archive_list": "2024-10", "taken": "archive_list"}
+    ]
+    row = next(row for row in made["releases"] if row["release"] == 113)
+    assert (row["year"], row["month"], row["sources"]) == (2024, 10, ["archive_list"])
+    assert made["sources"]["ens_release"]["release"] == 113
+
+
+def _damaged_dump(tmp_path, change) -> Path:
+    """Write the dump of 116 with its lines changed by *change* (a function of the list of lines)."""
+    lines = gzip.decompress((RELEASE_DATES / "ens_release_116.txt.gz").read_bytes()).decode("utf-8").splitlines()
+    path = tmp_path / "ens_release_116.txt.gz"
+    path.write_bytes(gzip.compress(("\n".join(change(lines)) + "\n").encode("utf-8")))
+    return path
+
+
+def _replace(old: str, new: str):
+    def change(lines: list[str]) -> list[str]:
+        assert old in lines
+        return [new if line == old else line for line in lines]
+
+    return change
+
+
+@pytest.mark.parametrize(
+    ("change", "release", "words"),
+    [
+        (lambda lines: [*lines, "200\t113\tNovember 2024\tNov2024\tY\tY\t\\N"], 113, "two months"),
+        (_replace("67\t67\tMay 2012\tMay2012\tN\tY\t\\N", "67\t67\tMay 2012\tJun2012\tN\tY\t\\N"), 67, "archive site"),
+        (_replace("21\t21\tMay 2004\t\tN\tN\t\\N", "21\t21\tMarch 2004\t\tN\tN\t\\N"), 21, "before release 20"),
+    ],
+)
+def test_make_release_dates_stops_where_a_source_contradicts_itself(tmp_path, capsys, change, release, words):
+    """Two months for a release, an archive site that is not the row's month, months that fall: it stops, naming it."""
+    tool = load_tool("make_release_dates")
+    dump = _damaged_dump(tmp_path, change)
+    assert tool.main(_release_dates(tmp_path, dump=dump)) == 2
+    stopped = capsys.readouterr().err
+    assert f"make_release_dates: release {release}: " in stopped and words in stopped
+    assert not (tmp_path / "out").exists()
+
+
+def test_make_release_dates_stops_where_the_archive_list_states_two_months(tmp_path, capsys):
+    """A head cell of the archive list that gives a release another month stops the tool."""
+    tool = load_tool("make_release_dates")
+    page = tool.read_file(RELEASE_DATES / "archive_list.html.xz").decode("utf-8")
+    damaged = tmp_path / "archive_list.html"
+    damaged.write_text(page.replace("</tr>", "<th>Nov 2012<br />v67</th></tr>", 1), encoding="utf-8")
+    assert tool.main(_release_dates(tmp_path, archive_list=damaged)) == 2
+    assert "release 67: archive_list states two months, 2012-11 and 2012-05" in capsys.readouterr().err
+
+
+def test_make_release_dates_finds_the_newest_dump_and_keeps_what_it_fetched(tmp_path, monkeypatch):
+    """Down from the release REST names, the first dump that exists is read; what is fetched is kept, never fetched again.
+
+    A release whose folder has no dump (absent) is passed over; the kept files are read on the next run of the day.
+    """
+    tool = load_tool("make_release_dates")
+    newest = _shipped_release_dates()["sources"]["ens_release"]["release"]
+    dump = (RELEASE_DATES / _shipped_dump()).read_bytes()
+    page = tool.read_file(RELEASE_DATES / "archive_list.html.xz")
+    asked = []
+
+    class Answer:
+        def __init__(self, content: bytes, url: str) -> None:
+            self.content, self.url = content, url
+
+    def https_get(url, *, what):
+        asked.append(url)
+        if url == tool.ARCHIVE_LIST_URL:
+            return Answer(page, "https://archive.example/assembly.html")
+        return Answer(dump, url) if f"release-{newest}/" in url else None
+
+    monkeypatch.setattr(tool, "https_get", https_get)
+    monkeypatch.setattr(tool, "rest_get_json", lambda path, what: {"release": newest + 2})
+    monkeypatch.setattr(tool, "PAUSE_SECONDS", 0.0)
+    repository = tmp_path / "repository"
+    repository.mkdir()
+    arguments = ["--repository", str(repository), "--out", str(tmp_path / "out"), "--check"]
+    assert tool.main(arguments) == 0
+    assert asked == [tool.ENS_RELEASE_URL.format(release=r) for r in (newest + 2, newest + 1, newest)] + [tool.ARCHIVE_LIST_URL]
+    kept = sorted(path.name for path in (repository / tool.KEPT).iterdir())
+    today = tool.datetime.date.today().isoformat()
+    assert kept == [f"archive_list_{today}.address", f"archive_list_{today}.html", _shipped_dump()]
+    made = json.loads((tmp_path / "out" / tool.TABLE_NAME).read_text(encoding="utf-8"))
+    assert made["sources"]["archive_list"]["address"] == "https://archive.example/assembly.html"
+    assert made["retrieved"] == today
+    asked.clear()
+    assert tool.main([*arguments[:-1], "--dump-release", str(newest)]) == 0
+    assert asked == []  # read from what was kept

@@ -41,6 +41,7 @@ from idtrack.graph.graph import TheGraph
 from idtrack.graph.names import Readings
 from idtrack.graph.types import served_mask
 from idtrack.reading import Reading, read_identifier
+from idtrack.releases import release_date
 from idtrack.results import (
     REASONS,
     AssemblyDescription,
@@ -52,6 +53,7 @@ from idtrack.results import (
     GraphDescription,
     NameMatch,
     OtherReading,
+    ReleaseDate,
     SourceInference,
     check_strategy,
 )
@@ -545,6 +547,18 @@ class API:
             list[int]: The releases.
         """
         return [int(r) for r in self.graph.releases]
+
+    def release_dates(self) -> dict[int, ReleaseDate | None]:
+        """Return the month Ensembl published each release of the graph (:py:func:`idtrack.releases.release_date`).
+
+        The dates are Ensembl's, the same for every graph: they are read from the table that ships with the package,
+        not from the graph.
+
+        Returns:
+            dict[int, ReleaseDate | None]: Every release of :py:meth:`releases`, ascending, to its date (``None`` where
+            the table states none).
+        """
+        return {release: release_date(release) for release in self.releases()}
 
     def external_databases(self) -> list[str]:
         """Return the external databases of the graph, sorted (the valid ``from_database``).

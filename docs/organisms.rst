@@ -49,6 +49,9 @@ idtrack supports the following organisms. Each is declared once, in the organism
       - 6: Macaca_fascicularis_6.0, 103+; 5: Macaca_fascicularis_5.0, 91-102
       - VGNC Symbol, HGNC Symbol
 
+The releases are Ensembl's numbered releases; Ensembl published release 48 in December 2007, 91 in December 2017 and
+115 in September 2025, and :doc:`releases` dates every one.
+
 The **key** of an assembly is what idtrack uses everywhere (the ``assembly`` argument of
 :py:class:`idtrack.build.DatabaseManager`, labels such as ``assembly_801_ensembl_gene``, the table folders
 ``idtrack_tables/<organism>_assembly-<key>/``, the graph file names and the assembly keys of the externals YAML). It is

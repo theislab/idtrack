@@ -38,6 +38,7 @@ Start here
    :hidden:
 
    organisms
+   releases
    databases
    harmonization
    performance

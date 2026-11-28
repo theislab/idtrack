@@ -8,6 +8,28 @@ Version numbers follow ``pyproject.toml``; the package, its web app (`idtrack-we
 ``v<version>``.
 
 
+0.1.3 (in preparation)
+----------------------
+
+**What you must do:** nothing. Conversions, graphs and file formats are those of 0.1.0 to 0.1.2
+(:py:data:`idtrack.settings.RULES_VERSION` is unchanged); graphs built with 0.1.0 to 0.1.2 are read, and their answers
+are the same.
+
+**Answers that change:** none.
+
+**What is new:**
+
+* **The dates of Ensembl's releases** (:doc:`releases`): the month and the year Ensembl published each release, as
+  Ensembl states them (no day), from a table that ships with the package; no network, no graph.
+  :py:func:`idtrack.releases.release_date` (a :py:class:`idtrack.ReleaseDate`, with ``text``, ``May 2012``, and
+  ``iso``, ``2012-05``), :py:func:`~idtrack.releases.release_dates`, :py:func:`~idtrack.releases.releases_in` (the
+  releases of a year) and :py:func:`~idtrack.releases.provenance` (the two sources, their sha256, and where they
+  disagree); :py:meth:`idtrack.API.release_dates` for the releases of a graph; the command ``idtrack releases``
+  (:doc:`cli`). ``idtrack info`` names the dates of the graph's first and last release
+  (``releases: 91 (December 2017) to 115 (September 2025), snapshot 115``; it wrote ``releases: 91 to 115 (snapshot
+  115)``); ``idtrack info --json`` is unchanged.
+
+
 0.1.2
 -----
 

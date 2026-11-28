@@ -34,6 +34,8 @@ the **local repository**:
 gives the same answers in every run, while a script that builds at Ensembl's newest release
 (:py:meth:`idtrack.API.ensembl_organism` gives it) builds a new graph, with possibly other answers, after every Ensembl
 release. A graph of release 115 converts to and from every release from the organism's first one (human 48) to 115.
+Ensembl published release 48 in December 2007 and 115 in September 2025: ``api.release_dates()`` dates every release
+of the graph (:doc:`releases`).
 How long a build takes and how much memory it needs, per organism: :doc:`performance`. To try idtrack before a
 build of hours, start with the smallest graph, cynomolgus (``API.build("macaca_fascicularis", 115, "./idtrack_cache")``,
 12 to 14 minutes from nothing): every example below works the same on it with cynomolgus identifiers.

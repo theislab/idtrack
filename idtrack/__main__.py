@@ -5,13 +5,15 @@
 
 """The command line of idtrack: ``idtrack <command>`` (or ``python -m idtrack <command>``).
 
-Four commands, each a thin layer over the API:
+Five commands, each a thin layer over the API:
 
 * ``idtrack build``: build the graph of an organism and a snapshot release (:py:meth:`idtrack.API.build`);
 * ``idtrack verify``: check a graph file: its format and record, its content against the digest it records and,
   with the tables it was built from, the self-tests of :py:class:`idtrack.checks.GraphChecks`;
 * ``idtrack info``: what a graph file holds (:py:meth:`idtrack.API.describe`);
-* ``idtrack convert``: convert identifiers with a graph file (:py:meth:`idtrack.API.convert_many`).
+* ``idtrack convert``: convert identifiers with a graph file (:py:meth:`idtrack.API.convert_many`);
+* ``idtrack releases``: the month Ensembl published each release (:py:mod:`idtrack.releases`), of the table or of a
+  graph file.
 
 Without a command it prints its help. An error of idtrack (:py:class:`idtrack.errors.IdtrackError`) is printed as
 ``idtrack: error: <message>`` and the exit status is 1; a command line that cannot be parsed exits with status 2.
@@ -149,6 +151,19 @@ def _build_parser() -> argparse.ArgumentParser:
     convert.add_argument("--all", action="store_true", help="Print every candidate's target, not only the best.")
     convert.add_argument("--no-bridges", action="store_true", help="Follow Ensembl's history only, without bridges.")
     convert.add_argument("--json", action="store_true", help="Print the full results as a JSON list.")
+
+    releases = commands.add_parser(
+        "releases",
+        help="Show the month Ensembl published each release.",
+        description=(
+            "Show the month and the year Ensembl published each release, as Ensembl states them (no day), from the "
+            "table that ships with IDTrack; no network. Without a graph file, every release of the table: one "
+            "tab-separated line each, the release and the month. With one, the releases of the graph and the assembly "
+            "that serves each; a release the table does not date has an empty month."
+        ),
+    )
+    releases.add_argument("graph", nargs="?", help="A graph file (optional).")
+    releases.add_argument("--json", action="store_true", help="Print the dates as a JSON list.")
     return parser
 
 
@@ -208,6 +223,14 @@ def _verify(args: argparse.Namespace) -> int:
     return 0 if holds else 1
 
 
+def _dated(release: int) -> str:
+    """Return a release with the month Ensembl published it (``91 (December 2017)``), or alone where it has none."""
+    from idtrack.releases import release_date
+
+    date = release_date(release)
+    return str(release) if date is None else f"{release} ({date.text})"
+
+
 def _info(args: argparse.Namespace) -> int:
     """Run ``idtrack info``."""
     from idtrack import API
@@ -218,7 +241,7 @@ def _info(args: argparse.Namespace) -> int:
         return 0
     releases = described.releases
     print(f"organism: {described.organism}")
-    print(f"releases: {releases[0]} to {releases[-1]} (snapshot {described.snapshot_release})")
+    print(f"releases: {_dated(releases[0])} to {_dated(releases[-1])}, snapshot {described.snapshot_release}")
     print(f"primary assembly: {described.primary_assembly}")
     for assembly in described.assemblies:
         served = f"serves {assembly.serves[0]} to {assembly.serves[-1]}" if assembly.serves else "serves no release"
@@ -230,6 +253,37 @@ def _info(args: argparse.Namespace) -> int:
     print(f"final databases: {', '.join(described.final_databases)}")
     print(f"built by: idtrack {described.package_version} (commit {described.package_commit}), {described.build_date}")
     print(f"content digest: {described.content_digest}")
+    return 0
+
+
+def _releases(args: argparse.Namespace) -> int:
+    """Run ``idtrack releases``."""
+    from idtrack.releases import release_dates
+
+    if args.graph is None:
+        dates = release_dates()
+        if args.json:
+            print(json.dumps([date.to_dict() for date in dates.values()], indent=1, allow_nan=False))
+            return 0
+        print("release\tpublished")
+        for release, date in dates.items():
+            print(f"{release}\t{date.text}")
+        return 0
+    from idtrack import API
+
+    api = API.load(args.graph)
+    serving = api.describe().serving_assembly
+    rows = [(release, date, serving[str(release)]) for release, date in api.release_dates().items()]
+    if args.json:
+        listed = [
+            {"release": release, "date": None if date is None else date.to_dict(), "assembly": assembly}
+            for release, date, assembly in rows
+        ]
+        print(json.dumps(listed, indent=1, allow_nan=False))
+        return 0
+    print("release\tpublished\tassembly")
+    for release, date, assembly in rows:
+        print(f"{release}\t{'' if date is None else date.text}\t{assembly}")
     return 0
 
 
@@ -273,7 +327,13 @@ def _convert(args: argparse.Namespace) -> int:
     return 0
 
 
-_COMMANDS: dict[str, Any] = {"build": _build, "verify": _verify, "info": _info, "convert": _convert}
+_COMMANDS: dict[str, Any] = {
+    "build": _build,
+    "verify": _verify,
+    "info": _info,
+    "convert": _convert,
+    "releases": _releases,
+}
 
 
 def main(argv: list[str] | None = None) -> int:
