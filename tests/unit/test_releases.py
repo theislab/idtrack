@@ -85,13 +85,21 @@ def test_the_months_ensembl_corrected_are_those_of_its_site():
 
 
 def test_a_release_the_table_does_not_hold_has_no_date():
-    """An integer that is no release of the table gives ``None``; any integer type is read."""
+    """An integer that is no release of the table gives ``None``."""
     held = releases.release_dates()
     for release in (-1, 0, min(held) - 1, max(held) + 1, 10**6):
         assert release not in held and releases.release_date(release) is None
-    assert releases.release_date(np.int64(67)) == releases.release_date(67) == held[67]
+    assert releases.release_date(67) == held[67]
 
 
+@pytest.mark.wrong_argument_type
+def test_an_integer_of_another_type_is_read_as_the_integer():
+    """A NumPy integer names the release or the year a Python integer of its value names."""
+    assert releases.release_date(np.int64(67)) == releases.release_date(67)
+    assert releases.releases_in(np.int64(2012)) == releases.releases_in(2012)
+
+
+@pytest.mark.wrong_argument_type
 @pytest.mark.parametrize("value", [True, np.True_, 67.0, "67", None])
 def test_a_release_that_is_not_an_integer_is_refused(value):
     """``True``, ``67.0``, ``"67"`` are not releases: an ``ArgumentTypeError`` that names the argument."""
@@ -101,15 +109,19 @@ def test_a_release_that_is_not_an_integer_is_refused(value):
 
 
 def test_the_releases_of_a_year():
-    """``releases_in(2012)`` is 66 to 69, ascending; a year without a release is ``()``; the year is an integer."""
+    """``releases_in(2012)`` is 66 to 69, ascending; a year without a release is ``()``."""
     assert [d.release for d in releases.releases_in(2012)] == [66, 67, 68, 69]
-    assert releases.releases_in(np.int64(2012)) == releases.releases_in(2012)
     assert all(d.year == 2012 for d in releases.releases_in(2012))
     assert releases.releases_in(1999) == () and releases.releases_in(3000) == ()
-    for value in (True, 2012.0, "2012"):
-        with pytest.raises(ArgumentTypeError, match="`year` must be an integer year") as caught:
-            releases.releases_in(value)
-        assert caught.value.argument == "year"
+
+
+@pytest.mark.wrong_argument_type
+@pytest.mark.parametrize("value", [True, 2012.0, "2012"])
+def test_a_year_that_is_not_an_integer_is_refused(value):
+    """``True``, ``2012.0``, ``"2012"`` are not years: an ``ArgumentTypeError`` that names the argument."""
+    with pytest.raises(ArgumentTypeError, match="`year` must be an integer year") as caught:
+        releases.releases_in(value)
+    assert caught.value.argument == "year"
 
 
 def test_a_release_date_is_a_month_and_a_year_in_words_and_in_iso_form():
