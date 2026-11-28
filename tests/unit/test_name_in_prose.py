@@ -217,9 +217,9 @@ def python_texts(path: Path, *, messages: bool, comments: bool) -> Iterator[tupl
         for node in ast.walk(tree):
             if id(node) in documentation or id(node) in inside or not isinstance(node, ast.expr):
                 continue
-            text = _string_text(node)
-            if text is not None:
-                yield "message", node.lineno, text, message_prose(text)
+            string = _string_text(node)
+            if string is not None:
+                yield "message", node.lineno, string, message_prose(string)
     if comments:
         block: list[str] = []
         start = 0

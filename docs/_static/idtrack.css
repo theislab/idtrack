@@ -338,7 +338,11 @@ div.nbinput.container div.input_area {
 }
 
 div.nboutput.container div.output_area.stderr {
-    background: color-mix(in srgb, var(--color-problematic) 10%, var(--color-background-primary));
+    background: color-mix(
+        in srgb,
+        var(--color-problematic) 10%,
+        var(--color-background-primary)
+    );
 }
 
 /* The "Download notebook" link that conf.py's nbsphinx_prolog adds to every notebook's page. */
