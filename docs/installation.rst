@@ -6,11 +6,6 @@ Installation
 
 IDTrack runs on Python 3.12 to 3.15, on Linux, macOS and Windows, and installs with pip.
 
-.. contents::
-    :local:
-    :depth: 1
-    :backlinks: none
-
 
 Install with pip
 ----------------

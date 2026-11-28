@@ -11,11 +11,6 @@ read a sample of every disagreement with IDTrack (its family G, ``docs/families/
 from its published tables at commit ``49f1e31`` (``results/g/main/all/``) and its table of known limitations at commit
 ``72eeb8a``; IDTrack's answers are this version's, on its graphs of Ensembl 115.
 
-.. contents::
-    :local:
-    :depth: 1
-    :backlinks: none
-
 
 The questions and the lines
 ---------------------------

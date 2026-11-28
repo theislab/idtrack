@@ -6,11 +6,6 @@ From a list of gene identifiers to their genes at one Ensembl release, in a few 
 Install IDTrack first (``pip install idtrack``; :doc:`installation`). What an answer means is on :doc:`concepts`; when
 it can be wrong, on :doc:`limitations`.
 
-.. contents::
-    :local:
-    :depth: 1
-    :backlinks: none
-
 
 1. Build or load a graph
 ------------------------

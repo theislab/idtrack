@@ -8,11 +8,6 @@ Command Line
 releases, without writing Python. Each command is a thin layer over the API, and gives the same answers. ``idtrack --help`` and
 ``idtrack <command> --help`` print the options below; ``idtrack --version`` the version.
 
-.. contents::
-    :local:
-    :depth: 1
-    :backlinks: none
-
 
 A first session
 ---------------

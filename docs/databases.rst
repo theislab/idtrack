@@ -8,11 +8,6 @@ Which external databases a graph holds, why the names that :py:meth:`idtrack.API
 :py:meth:`idtrack.API.final_databases` list are not the names of the externals configuration, which name to pass as
 ``final_database`` or ``from_database``, and how to change the selection.
 
-.. contents::
-    :local:
-    :depth: 1
-    :backlinks: none
-
 
 .. _selected-databases:
 

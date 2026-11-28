@@ -5,11 +5,6 @@ Credits
 IDTrack is developed and maintained by researchers committed to reproducible
 and transparent biological identifier mapping.
 
-.. contents::
-    :local:
-    :depth: 2
-    :backlinks: none
-
 
 Development Lead
 ----------------

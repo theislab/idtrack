@@ -138,9 +138,9 @@
         U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* The faces' stacks, each with the system's faces after it; the three weights of the web app (text, a label, what
- * is strong). */
-:root {
+/* The faces' stacks, each with the system's faces after it, and the three weights of the web app (text, a label,
+ * what is strong); on body, where furo sets its own stacks. */
+body {
     --font-stack:
         "Inter Variable", "Inter", "Segoe UI", system-ui, -apple-system,
         sans-serif;
@@ -201,7 +201,9 @@ h2 {
     font-size: 1.75rem;
     letter-spacing: -0.015em;
     line-height: 1.15;
-    padding-bottom: 0.375rem;
+    margin-left: 0;
+    margin-right: 0;
+    padding: 0 0 0.375rem;
     border-bottom: 1px solid var(--color-background-border);
     border-radius: 0;
 }
@@ -245,6 +247,16 @@ h6 {
 
 /* ---- The first page: its own logo, light or dark, and the package's one sentence under it ---------------------- */
 
+/* The logo is the first page's visible title (it is the name drawn); its h1 stays for the page's outline and readers. */
+section.idtrack-home > h1 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 img.idtrack-logo {
     display: block;
     width: 22rem;
@@ -267,10 +279,6 @@ pre,
 .sig {
     font-variant-numeric: tabular-nums slashed-zero;
     font-feature-settings: "zero", "tnum";
-}
-
-code.literal {
-    border: 1px solid var(--color-background-border);
 }
 
 div.highlight {
@@ -297,6 +305,18 @@ table.docutils th {
     border-right: none;
 }
 
+/* The general index: on a phone its two columns become one, so that no entry is cut at the page's edge (Sphinx
+ * writes each column's width into the page, hence !important). */
+@media (max-width: 46em) {
+    table.genindextable,
+    table.genindextable tbody,
+    table.genindextable tr,
+    table.genindextable td {
+        display: block;
+        width: auto !important;
+    }
+}
+
 /* ---- Notebooks: no prompts, a download link, callouts, collapsible outputs ------------------------------------ */
 
 /* nbsphinx: no In[ ] / Out[ ] gutters, so that a notebook reads as a page. */
@@ -308,6 +328,17 @@ div.nboutput div.prompt {
 div.nbinput div.input_area,
 div.nboutput div.output_area {
     margin-left: 0;
+}
+
+/* A code cell in the hairline of the theme, and an output written to standard error on a faint tint of the colour of
+ * a fault (nbsphinx draws both in fixed light colours). */
+div.nbinput.container div.input_area {
+    border: 1px solid var(--color-background-border);
+    border-radius: 4px;
+}
+
+div.nboutput.container div.output_area.stderr {
+    background: color-mix(in srgb, var(--color-problematic) 10%, var(--color-background-primary));
 }
 
 /* The "Download notebook" link that conf.py's nbsphinx_prolog adds to every notebook's page. */
@@ -387,7 +418,7 @@ table.idtrack-tutorials-table {
 table.idtrack-tutorials-table td,
 table.idtrack-tutorials-table th {
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     vertical-align: top;
 }
 
@@ -399,6 +430,22 @@ table.idtrack-tutorials-table td:nth-child(1) {
 table.idtrack-tutorials-table th:nth-child(3),
 table.idtrack-tutorials-table td:nth-child(3) {
     width: 14rem;
+}
+
+/* On a phone the columns share the width by their content. */
+@media (max-width: 46em) {
+    table.idtrack-tutorials-table {
+        table-layout: auto;
+    }
+
+    table.idtrack-tutorials-table th:nth-child(n),
+    table.idtrack-tutorials-table td:nth-child(n) {
+        width: auto;
+    }
+
+    table.idtrack-tutorials-table td:nth-child(1) {
+        white-space: nowrap;
+    }
 }
 
 /* sphinx-design's cards on the tutorials' pages. */

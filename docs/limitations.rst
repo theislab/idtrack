@@ -18,11 +18,6 @@ line answered under the views ``best`` and ``all``), or, for the comparison with
 sample where IDTrack is wrong (1,015 lines: pig 163, mouse 375, human 408, rhesus 52, cynomolgus 17;
 :doc:`comparison`).
 
-.. contents::
-    :local:
-    :depth: 2
-    :backlinks: none
-
 
 Limitations
 -----------

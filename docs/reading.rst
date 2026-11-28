@@ -10,11 +10,6 @@ never read. The result says each of these (``from_release``, ``from_release_infe
 ``other_readings``), so an answer can always be traced back to the string. What happens after the string is read is
 on :doc:`concepts`.
 
-.. contents::
-    :local:
-    :depth: 1
-    :backlinks: none
-
 
 .. _reading-an-identifier:
 .. _reading-starting-release:

@@ -7,11 +7,6 @@ Organisms
 Which organisms IDTrack supports, how their genome assemblies are named, how an organism is named in a call, and how
 another organism is added.
 
-.. contents::
-    :local:
-    :depth: 1
-    :backlinks: none
-
 
 Supported organisms
 -------------------

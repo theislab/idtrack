@@ -1,3 +1,5 @@
+.. rst-class:: idtrack-home
+
 =======
 IDTrack
 =======

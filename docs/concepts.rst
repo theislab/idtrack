@@ -9,11 +9,6 @@ Each term is defined once, here, and the other pages link to it. How the typed s
 happens is on its own page, :doc:`reading`; the cases in which the rules below give a wrong or a missing answer,
 with how often they occur, are in :doc:`limitations`.
 
-.. contents::
-    :local:
-    :depth: 2
-    :backlinks: none
-
 
 .. _concept-graph:
 

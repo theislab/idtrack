@@ -5,11 +5,6 @@ Contributor Guide
 Thank you for your interest in contributing to IDTrack! This project is open-source
 under the `BSD 3-Clause License`_ and welcomes contributions from the community.
 
-.. contents::
-    :local:
-    :depth: 2
-    :backlinks: none
-
 
 Ways to Contribute
 ------------------
@@ -176,7 +171,7 @@ Documentation Guidelines
 
 When contributing to the documentation website:
 
-- **Keep pages scannable**: start with a short summary, then use ``.. contents::`` and tables for structured material.
+- **Keep pages scannable**: start with a short summary, then sections and tables for structured material (the theme lists a page's sections beside it).
 - **Prefer cross-links over duplication**: use ``:doc:`...``` for pages and ``:meth:`...``` / ``:class:`...``` for API items.
 - **Tutorial notebooks are source of truth for narrative workflows**: notebooks live in ``docs/_notebooks`` and are
   rendered by *nbsphinx* without execution during builds.

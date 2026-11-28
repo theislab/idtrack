@@ -10,11 +10,6 @@ the ``harmonize`` extra (anndata and scipy: ``pip install "idtrack[harmonize]"``
 (:py:func:`idtrack.harmonize.convert_features`, :py:func:`idtrack.harmonize.feature_table`,
 :py:func:`idtrack.harmonize.output_plan`) works on a list of names without files and needs pandas only.
 
-.. contents::
-    :local:
-    :depth: 1
-    :backlinks: none
-
 
 A small example
 ---------------
