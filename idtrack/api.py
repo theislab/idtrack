@@ -1508,8 +1508,7 @@ class API:
                 keeps beside the one that serves the release (human GRCh37 with its names of release 75).
 
         Returns:
-            frozenset: The origins; empty when the identifier counts at none (not in the graph, or read only as a
-                synonym).
+            frozenset: The origins; empty when the identifier counts at no origin.
         """
         graph = self.graph
         serving = graph.serving_assembly

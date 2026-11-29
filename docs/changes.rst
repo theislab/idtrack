@@ -39,6 +39,13 @@ are the same.
   the switch at the top of each page sets it) and its three faces (Inter, Source Serif 4 and JetBrains Mono, served
   with the pages); the first page is the documentation's own, with the logo, and the page ``readme.html`` is gone (its
   text is the first page).
+* **Where a list comes from, said exactly:** a list none of whose strings counts at any origin is refused by
+  :py:meth:`idtrack.API.source_inference` and :py:meth:`~idtrack.API.infer_source` with "None of the 1 identifiers
+  counts at any origin, so their source cannot be inferred: a string counts only where the graph reads it as an
+  identifier, never where it is only a synonym." (it said that the strings were not in the graph, which is not so of a
+  string the graph reads only as a synonym); the warning on the strings a list does not use says the same, and the
+  field ``not_found`` of :py:class:`idtrack.results.SourceInference` is described as what it counts, the strings that
+  count at no origin. The refusal is raised where it was, as an ``UnknownIdentifierError``.
 
 
 0.1.2
