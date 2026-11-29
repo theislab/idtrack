@@ -32,7 +32,7 @@ import tokenize
 from collections import Counter
 from collections.abc import Iterator
 from pathlib import Path
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import pytest
 
@@ -382,7 +382,7 @@ def test_what_is_code(text: str, kind: str, bare: int) -> None:
 
 def test_what_a_notebook_shows_is_read() -> None:
     """A code cell's comments and every text it printed or showed are prose; IPython's lines and HTML tags are code."""
-    cell = {
+    cell: dict[str, Any] = {
         "cell_type": "code",
         "source": ["%%collapse Click to show idtrack's log\n", "import idtrack  # the idtrack way\n", "x = 1\n"],
         "outputs": [
