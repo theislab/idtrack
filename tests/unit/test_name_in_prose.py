@@ -387,7 +387,7 @@ def test_what_a_notebook_shows_is_read() -> None:
         "source": ["%%collapse Click to show idtrack's log\n", "import idtrack  # the idtrack way\n", "x = 1\n"],
         "outputs": [
             {"output_type": "stream", "name": "stdout", "text": ["idtrack version: 0.1.3\n", "INFO:idtrack.api: ok\n"]},
-            {"output_type": "display_data", "data": {"text/html": ["<pre class=\"idtrack-x\">idtrack said</pre>"]}},
+            {"output_type": "display_data", "data": {"text/html": ['<pre class="idtrack-x">idtrack said</pre>']}},
             {"output_type": "execute_result", "data": {"text/plain": ["'shipped with idtrack'"]}},
         ],
     }
@@ -395,4 +395,3 @@ def test_what_a_notebook_shows_is_read() -> None:
     assert comments == [(1, "# the idtrack way")]
     shown = [len(list(_bare_lines(message_prose(text), text))) for _kind, text in cell_outputs(cell)]
     assert shown == [1, 1, 1]
-
