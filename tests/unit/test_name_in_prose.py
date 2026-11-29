@@ -305,8 +305,7 @@ def test_the_package_writes_idtrack_in_prose() -> None:
 
 @needs_repository
 def test_the_documents_write_idtrack_in_prose() -> None:
-    """The README, the pages, the notebooks' prose, the guides, the tools' docstrings and the workflows' titles write
-    IDTrack in prose."""
+    """The README, the pages, the notebooks, the guides, the tools and the workflows' titles write IDTrack in prose."""
     found = document_bare()
     assert not found, "\n" + _report(found)
 
