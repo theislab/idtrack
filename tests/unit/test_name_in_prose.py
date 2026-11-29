@@ -2,7 +2,8 @@
 
 Read: every string constant and docstring of the package (with :py:mod:`ast`) and every ``#:`` comment of it; the
 docstrings of ``tools/``; the prose of ``README.rst``, of every page of ``docs/``, of the Markdown cells of the
-tutorial notebooks, of ``SETUP.md`` and of ``tools/README.md``. A use of the name in lower case (or as ``Idtrack``)
+tutorial notebooks, of ``SETUP.md`` and of ``tools/README.md``; the titles of the workflows, their jobs and their
+steps (every ``name:`` of ``.github/workflows``). A use of the name in lower case (or as ``Idtrack``)
 that is not code fails, with its file, line and text.
 
 Code is defined once, by these rules:
@@ -51,6 +52,9 @@ ADDRESS = re.compile(r"\b(?:https?|ftp)://\S+|\bwww\.\S+")
 PROGRAM = re.compile(r"^idtrack(?: (?:\d|\{[^}]*version[^}]*\})|:)", re.MULTILINE)
 #: A command line of a help text's example: an indented line that starts with the program's name.
 COMMAND_LINE = re.compile(r"^[ \t]+(?:\$ )?idtrack\b.*$", re.MULTILINE)
+
+#: The title of a workflow, of a job or of a step, as GitHub shows it: the value of a ``name:`` key.
+WORKFLOW_NAME = re.compile(r"^\s*(?:- )?name:\s*(.+?)\s*$")
 
 # RST: what is code within a line of prose. The title of a role or of a link (before ``<target>``) stays prose.
 RST_LITERAL = re.compile(r"``(?:(?!``).)+?``", re.DOTALL)
@@ -277,6 +281,12 @@ def document_bare() -> list[Bare]:
             text = "".join(cell["source"])
             file = f"{path.relative_to(REPOSITORY)} cell {number}"
             found += _found("notebook", file, 1, text, markdown_prose(text))
+    for path in sorted((REPOSITORY / ".github" / "workflows").glob("*.yml")):
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+            title = WORKFLOW_NAME.match(line)
+            if title:
+                text = title.group(1)
+                found += _found("workflow", str(path.relative_to(REPOSITORY)), number, text, markdown_prose(text))
     return found
 
 
@@ -295,7 +305,8 @@ def test_the_package_writes_idtrack_in_prose() -> None:
 
 @needs_repository
 def test_the_documents_write_idtrack_in_prose() -> None:
-    """The README, the pages, the notebooks' prose, the guides and the tools' docstrings write IDTrack in prose."""
+    """The README, the pages, the notebooks' prose, the guides, the tools' docstrings and the workflows' titles write
+    IDTrack in prose."""
     found = document_bare()
     assert not found, "\n" + _report(found)
 

@@ -6,7 +6,7 @@
 # - Installs the wheel with `--no-deps` to avoid downloading heavy scientific stacks on all platforms.
 # - `test-wheel` then installs the wheel built on Linux with its dependencies, on every supported Python, with and
 #   without the `harmonize` extra, and runs the unit suite against the installed package (.github/scripts/test_wheel.sh).
-name: Build idtrack Package
+name: Build IDTrack Package
 
 on:
     push:

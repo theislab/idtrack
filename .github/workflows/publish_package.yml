@@ -4,7 +4,7 @@
 # every release so far did. A release whose version exists on PyPI already fails: a version is published once.
 # PyPI's trusted publishing (OpenID Connect, no stored token) can replace the token once the PyPI project lists this
 # repository and this workflow file as a trusted publisher (PyPI: project settings, "Publishing").
-name: Publish idtrack to PyPI
+name: Publish IDTrack to PyPI
 
 on:
     release:

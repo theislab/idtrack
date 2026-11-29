@@ -162,5 +162,5 @@ jobs:
                   python -m pip install -c constraints.txt "$wheel[harmonize]"
                   python -m pip check
 
-            - name: Import idtrack
+            - name: Import the package
               run: python -c "import idtrack; print(idtrack.__version__)"

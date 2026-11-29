@@ -5,7 +5,7 @@
 # - Reproducibility: pin action major versions and runner images where practical.
 # - Robustness: avoid doing expensive system setup (apt) unless a job needs it.
 # - Least privilege: keep the default GITHUB_TOKEN permissions read-only.
-name: Run idtrack Tests
+name: Run IDTrack Tests
 
 on:
     push:
