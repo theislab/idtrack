@@ -753,8 +753,9 @@ class SourceInference(_Result):
             when every origin is in the band.
         counts (tuple[tuple[Any, int], ...]): Every origin with the number of distinct identifiers found there, by
             descending count, then origin.
-        identifiers (int): The distinct identifiers found in the graph.
-        not_found (int): The distinct strings not in the graph, or refused as identifiers (missing values).
+        identifiers (int): The distinct identifiers that count at one origin at least.
+        not_found (int): The distinct strings that count at no origin: refused as identifiers (missing values), not in
+            the graph, or read only as a synonym.
     """
 
     mode: str

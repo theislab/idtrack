@@ -1410,9 +1410,10 @@ class API:
         so that a name renamed later counts as the name it was where it was one, and not at the releases where it is
         only a synonym (a synonym says the string was once a name or an alias, not that a table of that release wrote
         it). An Ensembl id counts at every origin of its node
-        (:py:meth:`idtrack.graph.TheGraph.trios`). Strings refused as identifiers (missing values, the graph's
-        internal names), missing values as a table holds them (``None``, NaN, ``pd.NA``, ``NaT``) and strings not in
-        the graph are counted in :py:attr:`SourceInference.not_found`.
+        (:py:meth:`idtrack.graph.TheGraph.trios`). A string that counts at no origin is counted in
+        :py:attr:`SourceInference.not_found`: a string refused as an identifier (a missing value, one of the graph's
+        internal names), a missing value as a table holds it (``None``, NaN, ``pd.NA``, ``NaT``), a string not in the
+        graph, and a string the graph reads only as a synonym.
 
         The best origin is the one where most identifiers are found. Another origin belongs to the *band* of origins
         the list cannot tell apart from the best unless the identifiers found at one of the two and not at the other
@@ -1433,7 +1434,7 @@ class API:
         Raises:
             idtrack.errors.InvalidArgumentError: If *mode* is unknown.
             idtrack.errors.ArgumentTypeError: If *identifiers* is not a sequence of strings.
-            idtrack.errors.UnknownIdentifierError: If none of the identifiers is in the graph.
+            idtrack.errors.UnknownIdentifierError: If none of the identifiers counts at any origin.
         """
         mode = self.engine._check_mode(mode)
         items = _arguments.strings(identifiers, "identifiers", missing=True)
@@ -1456,10 +1457,14 @@ class API:
             else:
                 not_found += 1
         if not_found:
-            self.log.warning(f"{not_found} of {len(items)} identifiers are not in the graph and are not used.")
+            self.log.warning(
+                f"{not_found} of {len(items)} identifiers count at no origin and are not used: a string counts only "
+                "where the graph reads it as an identifier, never where it is only a synonym."
+            )
         if not origins_of:
             raise UnknownIdentifierError(
-                f"None of the {len(items)} identifiers is in the graph, so their source cannot be inferred.",
+                f"None of the {len(items)} identifiers counts at any origin, so their source cannot be inferred: a "
+                "string counts only where the graph reads it as an identifier, never where it is only a synonym.",
                 argument="identifiers",
             )
         counts: Counter = Counter()
@@ -1503,7 +1508,8 @@ class API:
                 keeps beside the one that serves the release (human GRCh37 with its names of release 75).
 
         Returns:
-            frozenset: The origins; empty when the identifier is not in the graph.
+            frozenset: The origins; empty when the identifier counts at none (not in the graph, or read only as a
+                synonym).
         """
         graph = self.graph
         serving = graph.serving_assembly
@@ -1565,7 +1571,7 @@ class API:
         Raises:
             idtrack.errors.InvalidArgumentError: If *mode* is unknown.
             idtrack.errors.ArgumentTypeError: If *identifiers* is not a sequence of strings.
-            idtrack.errors.UnknownIdentifierError: If none of the identifiers is in the graph.
+            idtrack.errors.UnknownIdentifierError: If none of the identifiers counts at any origin.
         """
         report_only_winner = _arguments.boolean(report_only_winner, "report_only_winner")
         inference = self.source_inference(identifiers, mode)

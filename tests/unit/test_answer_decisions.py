@@ -11,7 +11,7 @@ import math
 import pytest
 
 from idtrack import API
-from idtrack.errors import InvalidArgumentError, UnknownDatabaseError
+from idtrack.errors import InvalidArgumentError, UnknownDatabaseError, UnknownIdentifierError
 from idtrack.graph.store import _Places
 from idtrack.graph.types import ReleaseSet
 from idtrack.results import ConversionResult, SourceInference
@@ -316,6 +316,33 @@ def test_a_list_is_read_at_each_release_and_answered_as_a_band():
     again = api.source_inference(names + names[:7] + [" EARLY0", "'EARLY1'"], mode="release")
     assert again.band == inference.band and again.counts == inference.counts
     assert SourceInference.from_dict(inference.to_dict()) == inference
+
+
+def test_a_string_read_only_as_a_synonym_counts_nowhere_and_is_not_called_absent(caplog):
+    """A synonym the graph reads (convert answers it) places no list, and the refusal says why, not that it is absent.
+
+    Fails if a synonym counts at an origin, if the refusal or the warning says such a string is not in the graph, or if
+    either leaves out that a string counts only where the graph reads it as an identifier, never as a synonym.
+    """
+    w = _Writer()
+    w.gene("S", [(1, 1, 9)]).xref("CURRENT", "S.1", "HGNC Symbol", ALL)
+    w.xref("synonym_id::FORMER", "S.1", "synonym_id::HGNC Symbol", ALL)
+    api = API(w.graph)
+    assert best(api.convert("FORMER")) == ["S.1"]  # the graph reads the string
+    with pytest.raises(UnknownIdentifierError) as refused:
+        api.source_inference(["FORMER"], mode="release")
+    message = str(refused.value)
+    assert message.startswith("None of the 1 identifiers counts at any origin, so their source cannot be inferred")
+    assert "only a synonym" in message and "in the graph," not in message and "is in the graph" not in message
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="idtrack"):
+        inference = api.source_inference(["FORMER", "CURRENT"], mode="release")
+    assert (inference.identifiers, inference.not_found) == (1, 1) and sorted(inference.band) == list(ALL)
+    warned = [r.getMessage() for r in caplog.records if "count at no origin" in r.getMessage()]
+    assert warned == [
+        "1 of 2 identifiers count at no origin and are not used: a string counts only where the graph reads it as an "
+        "identifier, never where it is only a synonym."
+    ]
 
 
 def test_a_band_holds_the_releases_a_small_difference_cannot_tell_apart():

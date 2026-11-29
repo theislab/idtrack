@@ -1,9 +1,10 @@
 """The name in every text a person reads: IDTrack in prose, ``idtrack`` only where it is code.
 
 Read: every string constant and docstring of the package (with :py:mod:`ast`) and every ``#:`` comment of it; the
-docstrings of ``tools/``; the prose of ``README.rst``, of every page of ``docs/``, of the Markdown cells of the
-tutorial notebooks, of ``SETUP.md`` and of ``tools/README.md``; the titles of the workflows, their jobs and their
-steps (every ``name:`` of ``.github/workflows``). A use of the name in lower case (or as ``Idtrack``)
+docstrings of ``tools/``; the prose of ``README.rst``, of every page of ``docs/``, of the tutorial notebooks (their
+Markdown cells, the comments of their code cells and every text their code cells print or show), of ``SETUP.md`` and of
+``tools/README.md``; the titles of the workflows, their jobs and their steps (every ``name:`` of
+``.github/workflows``). A use of the name in lower case (or as ``Idtrack``)
 that is not code fails, with its file, line and text.
 
 Code is defined once, by these rules:
@@ -14,8 +15,8 @@ Code is defined once, by these rules:
   comment of RST (it is not shown);
 * an address or a path, and the name joined to another by ``.`` ``-`` ``_`` ``/`` ``[`` ``:`` or ``@``
   (``idtrack.API``, ``idtrack-web``, ``idtrack_cache``, ``idtrack[harmonize]``);
-* a command line of an example: a line of a console block, or an indented line of a help text that starts with the
-  program's name;
+* a command line of an example: a line of a console block, or an indented line of a help text or of a printed snippet
+  that starts with the program's name (as a string of the snippet, in quotes, too);
 * the program's own name in what the command prints: a line that starts with the name and a version (``--version``),
   or with the name and a colon (the prefix of an error); argparse's usage is a code block in the pages;
 * a string constant of the package without white space: a name, a key or a path, never a sentence.
@@ -50,8 +51,13 @@ BARE = re.compile(r"(?<![\w.\-/:@])[Ii]dtrack(?![\w\-/\[@])(?![.:]\w)")
 ADDRESS = re.compile(r"\b(?:https?|ftp)://\S+|\bwww\.\S+")
 #: The program's own name in what the command prints: its name and a version, or its name and a colon, opening a line.
 PROGRAM = re.compile(r"^idtrack(?: (?:\d|\{[^}]*version[^}]*\})|:)", re.MULTILINE)
-#: A command line of a help text's example: an indented line that starts with the program's name.
-COMMAND_LINE = re.compile(r"^[ \t]+(?:\$ )?idtrack\b.*$", re.MULTILINE)
+#: A command line of a help text's example or of a printed snippet: an indented line that starts with the program's
+#: name, or with a quote and the name (the command as a string of the snippet).
+COMMAND_LINE = re.compile(r"^[ \t]+(?:\$ )?['\"]?idtrack\b.*$", re.MULTILINE)
+#: A line of a code cell that IPython reads, not Python: a magic (``%load_ext``, ``%%collapse``) or a shell command.
+IPYTHON_LINE = re.compile(r"^[ \t]*[%!].*$", re.MULTILINE)
+#: A tag of an HTML output (within one line).
+HTML_TAG = re.compile(r"<[^>\n]*>")
 
 #: The title of a workflow, of a job or of a step, as GitHub shows it: the value of a ``name:`` key.
 WORKFLOW_NAME = re.compile(r"^\s*(?:- )?name:\s*(.+?)\s*$")
@@ -242,6 +248,45 @@ def python_texts(path: Path, *, messages: bool, comments: bool) -> Iterator[tupl
             yield "comment", start, text, rst_prose(text)
 
 
+def code_cell_comments(source: str) -> Iterator[tuple[int, str]]:
+    """Yield ``(line from 0, text)`` of each comment of a notebook's code cell (IPython's own lines left out)."""
+    for token in tokenize.generate_tokens(io.StringIO(IPYTHON_LINE.sub("", source)).readline):
+        if token.type == tokenize.COMMENT:
+            yield token.start[0] - 1, token.string
+
+
+def cell_outputs(cell: dict) -> Iterator[tuple[str, str]]:
+    """Yield ``(kind, text)`` of every text a code cell printed or showed: its streams and its text and HTML data."""
+    for output in cell.get("outputs", []):
+        if output.get("output_type") == "stream":
+            yield "notebook output", "".join(output["text"])
+        for mime, data in output.get("data", {}).items():
+            text = "".join(data) if isinstance(data, list) else str(data)
+            if mime == "text/html":
+                yield "notebook output", HTML_TAG.sub("", text)  # a tag is not shown; removed, it indents no line
+            elif mime.startswith("text/"):
+                yield "notebook output", text
+        if output.get("output_type") == "error":
+            yield "notebook output", f"{output.get('ename', '')}: {output.get('evalue', '')}"
+
+
+def notebook_bare(path: Path) -> list[Bare]:
+    """Every prose use of the lower-case name in a notebook: its Markdown, its code cells' comments and outputs."""
+    found: list[Bare] = []
+    for number, cell in enumerate(json.loads(path.read_text(encoding="utf-8"))["cells"]):
+        text = "".join(cell["source"])
+        file = f"{path.relative_to(REPOSITORY)} cell {number}"
+        if cell["cell_type"] == "markdown":
+            found += _found("notebook", file, 1, text, markdown_prose(text))
+        if cell["cell_type"] != "code":
+            continue
+        for line, comment in code_cell_comments(text):
+            found += _found("notebook comment", file, line + 1, comment, markdown_prose(comment))
+        for kind, output in cell_outputs(cell):
+            found += _found(kind, file, 1, output, message_prose(output))
+    return found
+
+
 def _found(kind: str, file: str, first: int, text: str, prose: str) -> list[Bare]:
     """The bare names of one text, by the line of the file they are on."""
     return [Bare(kind, file, first + line, line_text) for line, line_text in _bare_lines(prose, text)]
@@ -274,13 +319,7 @@ def document_bare() -> list[Bare]:
         text = path.read_text(encoding="utf-8")
         found += _found("markdown", str(path.relative_to(REPOSITORY)), 1, text, markdown_prose(text))
     for path in sorted((REPOSITORY / "docs" / "_notebooks").glob("*.ipynb")):
-        cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
-        for number, cell in enumerate(cells):
-            if cell["cell_type"] != "markdown":
-                continue
-            text = "".join(cell["source"])
-            file = f"{path.relative_to(REPOSITORY)} cell {number}"
-            found += _found("notebook", file, 1, text, markdown_prose(text))
+        found += notebook_bare(path)
     for path in sorted((REPOSITORY / ".github" / "workflows").glob("*.yml")):
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
             title = WORKFLOW_NAME.match(line)
@@ -320,6 +359,7 @@ def test_the_documents_write_idtrack_in_prose() -> None:
         ("built by: idtrack {version} (commit x)", "message", 1),
         ("idtrack: error: no identifiers", "message", 0),
         ("examples:\n  idtrack build human 115", "message", 0),
+        ("rule:\n    shell:\n        'idtrack build human 115'\nas idtrack builds it", "message", 1),
         ("idtrack_cache", "message", 0),
         ("pip install idtrack[harmonize] or idtrack-web, idtrack/ and @idtrack", "message", 0),
         ("The name is idtrack. And idtrack's graph.", "message", 2),
@@ -338,3 +378,21 @@ def test_what_is_code(text: str, kind: str, bare: int) -> None:
     """The definition of code, on one example of each of its rules and of prose beside them."""
     prose = {"message": message_prose, "rst": rst_prose, "markdown": markdown_prose}[kind](text)
     assert len(list(_bare_lines(prose, text))) == bare
+
+
+def test_what_a_notebook_shows_is_read() -> None:
+    """A code cell's comments and every text it printed or showed are prose; IPython's lines and HTML tags are code."""
+    cell = {
+        "cell_type": "code",
+        "source": ["%%collapse Click to show idtrack's log\n", "import idtrack  # the idtrack way\n", "x = 1\n"],
+        "outputs": [
+            {"output_type": "stream", "name": "stdout", "text": ["idtrack version: 0.1.3\n", "INFO:idtrack.api: ok\n"]},
+            {"output_type": "display_data", "data": {"text/html": ["<pre class=\"idtrack-x\">idtrack said</pre>"]}},
+            {"output_type": "execute_result", "data": {"text/plain": ["'shipped with idtrack'"]}},
+        ],
+    }
+    comments = list(code_cell_comments("".join(cell["source"])))
+    assert comments == [(1, "# the idtrack way")]
+    shown = [len(list(_bare_lines(message_prose(text), text))) for _kind, text in cell_outputs(cell)]
+    assert shown == [1, 1, 1]
+
