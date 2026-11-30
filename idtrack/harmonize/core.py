@@ -8,6 +8,7 @@ list of names; :py:class:`idtrack.harmonize.HarmonizeFeatures` applies them to `
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
@@ -122,7 +123,7 @@ def convert_features(
 
 def feature_table(
     feature_names: list[str],
-    matchings: list[ConversionResult],
+    matchings: Sequence[ConversionResult],
     gene_names: dict[str, list[str]],
 ) -> pd.DataFrame:
     """Classify each input feature of one dataset by its conversion; a pure function of that dataset alone.
@@ -130,7 +131,7 @@ def feature_table(
     Args:
         feature_names: The dataset's feature names, in file order.
         matchings: :py:meth:`idtrack.API.convert` results, one per feature, in the same order (their best view
-            counts).
+            counts): a list of them, or the table :py:meth:`idtrack.API.convert_many` returns.
         gene_names: ``{ensembl_gene: names}``: the final-database names of every gene reached (empty: none).
 
     Returns:
