@@ -552,8 +552,8 @@ class TestResolution:
 
     def test_unknown_query(self):
         """Unknown query."""
-        with pytest.raises(UnknownOrganismError, match="`name`='zebrafish' names no species of Ensembl"):
-            _resolver_for(SPECIES, "zebrafish").get_formal_name()
+        with pytest.raises(UnknownOrganismError, match="`name`='fugu' names no species of Ensembl"):
+            _resolver_for(SPECIES, "fugu").get_formal_name()
 
     def test_integer_query_is_normalised(self):
         """Integer query is normalised."""

@@ -163,7 +163,8 @@ One :py:class:`idtrack.API` holds one graph; use one object per organism:
     Brca1 ('ENSMUSG00000017146.13',)
     Egfr ('ENSMUSG00000020122.17',)
 
-Human, mouse, pig, rhesus and cynomolgus macaque are supported (:doc:`organisms`).
+Human, mouse, rat, zebrafish, pig, rhesus and cynomolgus macaque, common marmoset, chimpanzee, gorilla, rabbit and
+grey mouse lemur are supported (:doc:`organisms`).
 
 
 6. Why this answer

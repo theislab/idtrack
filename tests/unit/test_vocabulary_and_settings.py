@@ -130,6 +130,13 @@ class TestOrganismTable:
             "sus_scrofa": 111,
             "macaca_mulatta": 10,
             "macaca_fascicularis": 6,
+            "rattus_norvegicus": 1,
+            "danio_rerio": 11,
+            "callithrix_jacchus": 1,
+            "pan_troglodytes": 3,
+            "gorilla_gorilla": 4,
+            "oryctolagus_cuniculus": 2,
+            "microcebus_murinus": 3,
         }
         for organism, assembly in expected.items():
             assert organisms.assemblies_by_priority(organism)[0] == assembly
@@ -157,9 +164,9 @@ class TestOrganismTable:
         assert organisms.resolve_organism(" Homo sapiens ") == "homo_sapiens"
         assert organisms.resolve_organism("PIG") == "sus_scrofa"
         with pytest.raises(errors.UnknownOrganismError, match="names no organism"):
-            organisms.resolve_organism("danio_rerio")
+            organisms.resolve_organism("takifugu_rubripes")
         with pytest.raises(errors.UnknownOrganismError, match="not configured"):
-            organisms.check_organism("danio_rerio")
+            organisms.check_organism("takifugu_rubripes")
 
     def test_primary_assembly_at_the_boundaries_of_the_ranges(self):
         """The last release of an assembly's range is still that assembly's; the next is the next assembly's."""

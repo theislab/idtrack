@@ -1,0 +1,818 @@
+oryctolagus_cuniculus:
+    gene:
+        ArrayExpress:
+            Assembly:
+                "2":
+                    Ensembl release: 85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+        Ens_Hs_gene:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+        Ensembl Human Gene:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+        EntrezGene:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: true
+        Expression Atlas:
+            Assembly:
+                "2":
+                    Ensembl release: 85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+        HGNC:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "3":
+                    Ensembl release: 61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: false
+        HGNC (automatic):
+            Assembly:
+                "1":
+                    Ensembl release: 51,52,53,54,55,56
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: "60"
+                    Include: false
+        HGNC (curated):
+            Assembly:
+                "1":
+                    Ensembl release: 51,52,53,54,55,56
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: "60"
+                    Include: false
+        HGNC Symbol:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+                "3":
+                    Ensembl release: 61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: true
+        HGNC_automatic_gene:
+            Assembly:
+                "1":
+                    Ensembl release: 51,52,53,54,55,56
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: "60"
+                    Include: false
+        HGNC_curated_gene:
+            Assembly:
+                "1":
+                    Ensembl release: 51,52,53,54,55,56
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: "60"
+                    Include: false
+        NCBI gene (formerly Entrezgene):
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: true
+        RFAM:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+                "3":
+                    Ensembl release: 63,64,65,66,67,68,69,70,71,72
+                    Include: true
+        RFAM label:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: true
+        UniGene:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92
+                    Include: false
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: false
+        UniProtKB Gene Name:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: true
+        Uniprot_genename:
+            Assembly:
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: false
+        Uniprot_gn:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+        WikiGene:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: false
+        WikiGene label:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: false
+        miRBase:
+            Assembly:
+                "2":
+                    Ensembl release: 80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+        miRBase label:
+            Assembly:
+                "2":
+                    Ensembl release: 80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+        synonym_id::HGNC (automatic):
+            Assembly:
+                "1":
+                    Ensembl release: 54,55,56
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: "60"
+                    Include: false
+        synonym_id::HGNC (curated):
+            Assembly:
+                "1":
+                    Ensembl release: 54,55,56
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: "60"
+                    Include: false
+        synonym_id::HGNC Symbol:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98
+                    Include: true
+                "3":
+                    Ensembl release: 61,63,64,65,66,67,68,69,70,71,72
+                    Include: true
+        synonym_id::NCBI gene (formerly Entrezgene):
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: true
+        synonym_id::UniProtKB Gene Name:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,114,115,116
+                    Include: true
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: true
+    transcript:
+        Ens_Hs_transcript:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+        Ensembl Human Transcript:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+        EntrezGene:
+            Assembly:
+                "1":
+                    Ensembl release: "48"
+                    Include: true
+                "3":
+                    Ensembl release: 70,71,72
+                    Include: true
+        EntrezGene transcript name:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+        EntrezGene_trans_name:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+        GO:
+            Assembly:
+                "2":
+                    Ensembl release: 89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+        HGNC:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49
+                    Include: false
+        HGNC (automatic):
+            Assembly:
+                "1":
+                    Ensembl release: "50"
+                    Include: false
+                "257":
+                    Ensembl release: "57"
+                    Include: false
+        HGNC (curated):
+            Assembly:
+                "1":
+                    Ensembl release: "50"
+                    Include: false
+        HGNC Symbol:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49
+                    Include: false
+        HGNC transcript name:
+            Assembly:
+                "3":
+                    Ensembl release: 70,71,72
+                    Include: false
+        HGNC_automatic_gene:
+            Assembly:
+                "1":
+                    Ensembl release: "50"
+                    Include: false
+        HGNC_automatic_transcript:
+            Assembly:
+                "257":
+                    Ensembl release: "57"
+                    Include: false
+        HGNC_curated_gene:
+            Assembly:
+                "1":
+                    Ensembl release: "50"
+                    Include: false
+        HGNC_trans_name:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+        HGNC_transcript_name:
+            Assembly:
+                "3":
+                    Ensembl release: 70,71,72
+                    Include: false
+        IMGT/GENE-DB:
+            Assembly:
+                "1":
+                    Ensembl release: "48"
+                    Include: false
+        IMGT/GENE_DB:
+            Assembly:
+                "1":
+                    Ensembl release: "48"
+                    Include: false
+        NCBI gene (formerly Entrezgene):
+            Assembly:
+                "1":
+                    Ensembl release: "48"
+                    Include: true
+                "3":
+                    Ensembl release: 70,71,72
+                    Include: true
+        RFAM:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: 60,61,70,71
+                    Include: false
+        RFAM label:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+        RFAM transcript name:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "3":
+                    Ensembl release: "72"
+                    Include: false
+        RFAM_trans_name:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+        RFAM_transcript_name:
+            Assembly:
+                "3":
+                    Ensembl release: "72"
+                    Include: false
+        RNACentral:
+            Assembly:
+                "2":
+                    Ensembl release: 80,81,82,83,84,85,86,87,88,89
+                    Include: false
+        RNAcentral:
+            Assembly:
+                "2":
+                    Ensembl release: 90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+        RefSeq DNA:
+            Assembly:
+                "1":
+                    Ensembl release: "48"
+                    Include: false
+        RefSeq mRNA:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: false
+        RefSeq mRNA predicted:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: false
+        RefSeq ncRNA:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: false
+        RefSeq ncRNA predicted:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: false
+        RefSeq peptide:
+            Assembly:
+                "1":
+                    Ensembl release: "48"
+                    Include: false
+        RefSeq_dna:
+            Assembly:
+                "1":
+                    Ensembl release: "48"
+                    Include: false
+        RefSeq_mRNA:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: true
+        RefSeq_mRNA_predicted:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: true
+        RefSeq_ncRNA:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: true
+        RefSeq_ncRNA_predicted:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: true
+        RefSeq_peptide:
+            Assembly:
+                "1":
+                    Ensembl release: "48"
+                    Include: false
+        Transcript name:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+        UniProt transcript name:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "3":
+                    Ensembl release: "72"
+                    Include: false
+        UniProtKB Gene Name:
+            Assembly:
+                "3":
+                    Ensembl release: 70,71
+                    Include: false
+        Uniprot_genename:
+            Assembly:
+                "3":
+                    Ensembl release: 70,71
+                    Include: false
+        Uniprot_genename_transcript_name:
+            Assembly:
+                "3":
+                    Ensembl release: "72"
+                    Include: false
+        Uniprot_gn_trans_name:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+        miRBase transcript name:
+            Assembly:
+                "2":
+                    Ensembl release: 80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+        miRBase_trans_name:
+            Assembly:
+                "2":
+                    Ensembl release: 80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+        synonym_id::HGNC (automatic):
+            Assembly:
+                "1":
+                    Ensembl release: "50"
+                    Include: false
+        synonym_id::HGNC (curated):
+            Assembly:
+                "1":
+                    Ensembl release: "50"
+                    Include: false
+        synonym_id::HGNC Symbol:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49
+                    Include: false
+        synonym_id::NCBI gene (formerly Entrezgene):
+            Assembly:
+                "1":
+                    Ensembl release: "48"
+                    Include: true
+    translation:
+        BioGRID:
+            Assembly:
+                "2":
+                    Ensembl release: 113,114,115,116
+                    Include: false
+        BioGRID Interaction data, The General Repository for Interaction Datasets:
+            Assembly:
+                "2":
+                    Ensembl release: 113,114,115,116
+                    Include: false
+        ChEMBL:
+            Assembly:
+                "2":
+                    Ensembl release: 76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+        EMBL:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: false
+        Ens_Hs_translation:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+        Ensembl Human Translation:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+        European Nucleotide Archive:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "257":
+                    Ensembl release: "59"
+                    Include: false
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: false
+        GO:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: false
+        GOSlim GOA:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: false
+        INSDC protein ID:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: false
+        KEGG Pathway and Enzyme:
+            Assembly:
+                "2":
+                    Ensembl release: 96,97,98,99,100,101,102,103,104
+                    Include: false
+        KEGG_Enzyme:
+            Assembly:
+                "2":
+                    Ensembl release: 96,97,98,99,100,101,102,103,104
+                    Include: false
+        MEROPS:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: false
+        MEROPS - the Peptidase Database:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: false
+        PDB:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: false
+        RefSeq peptide:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: false
+        RefSeq peptide predicted:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: false
+        RefSeq_peptide:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: true
+        RefSeq_peptide_predicted:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: true
+        STRING:
+            Assembly:
+                "2":
+                    Ensembl release: 114,115,116
+                    Include: false
+        UniParc:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "3":
+                    Ensembl release: 69,70,71,72
+                    Include: false
+        UniProtKB isoform:
+            Assembly:
+                "2":
+                    Ensembl release: 113,114,115,116
+                    Include: false
+        UniProtKB/SpliceVariant:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+        UniProtKB/Swiss-Prot:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: false
+        UniProtKB/TrEMBL:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: false
+        Uniprot/SPTREMBL:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: true
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: true
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: true
+        Uniprot/SWISSPROT:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: true
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: true
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: true
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: true
+        Uniprot/Varsplic:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+        Uniprot_isoform:
+            Assembly:
+                "2":
+                    Ensembl release: 113,114,115,116
+                    Include: false
+        goslim_goa:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: false
+        protein_id:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: false
+        synonym_id::UniProtKB/Swiss-Prot:
+            Assembly:
+                "1":
+                    Ensembl release: 48,49,50,51,52,53,54,55,56
+                    Include: false
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,85,86,87,88,89,90,91
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: false
+        synonym_id::UniProtKB/TrEMBL:
+            Assembly:
+                "2":
+                    Ensembl release: 73,74,75,76,77,78,79,85,86,87,88,89,90,91
+                    Include: false
+                "257":
+                    Ensembl release: 57,58,59
+                    Include: false
+                "3":
+                    Ensembl release: 60,61,62,63,64,65,66,67,68,69,70,71,72
+                    Include: false

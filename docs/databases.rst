@@ -29,9 +29,10 @@ organism, with the species' own symbol databases:
     * - Form
       - Selected (where the organism's template has them)
     * - gene
-      - the species' symbol databases (``HGNC Symbol``, ``MGI Symbol``, ``VGNC Symbol``), NCBI's gene ids and symbols
-        (``EntrezGene``, ``NCBI gene (formerly Entrezgene)``), ``UniProtKB Gene Name``, ``RFAM`` and ``miRBase`` with
-        their labels, Havana, Vega and clone-based names, and the synonyms the symbol databases record
+      - the species' symbol databases (``HGNC Symbol``, ``MGI Symbol``, ``RGD Symbol``, ``ZFIN``, ``VGNC Symbol``),
+        NCBI's gene ids and symbols (``EntrezGene``, ``NCBI gene (formerly Entrezgene)``), ``UniProtKB Gene Name``,
+        ``RFAM`` and ``miRBase`` with their labels, Havana, Vega and clone-based names, and the synonyms the symbol
+        databases record
     * - transcript
       - ``CCDS`` with its labels, Havana transcripts, RefSeq mRNA and ncRNA, curated and predicted
         (``RefSeq_mRNA``, ``RefSeq_ncRNA``, ``RefSeq_mRNA_predicted``, ``RefSeq_ncRNA_predicted``)
@@ -40,10 +41,12 @@ organism, with the species' own symbol databases:
         (``Uniprot/SWISSPROT``, ``Uniprot/SPTREMBL``)
 
 Not selected in any shipped configuration: RNAcentral, the name authorities' own ids (``HGNC:11998``, ``MGI:98834``,
-``VGNC:...``), UniProt's secondary accessions, entry names and isoforms, and most databases of other kinds
-(ArrayExpress, Reactome, ...). An identifier of a database the graph does not hold is not found, never another gene
-(:ref:`limitation-databases`). Whatever the selection, the graph holds every gene's **display name** at every release
-(Ensembl's own name of the gene there, :ref:`concept-ranking`), under whatever database Ensembl filed it.
+``VGNC:...``, RGD's numbers, ZFIN's ``ZDB-GENE-...``), UniProt's secondary accessions, entry names and isoforms, and
+most databases of other kinds (ArrayExpress, Reactome, ...); nor the symbols of another species that Ensembl attaches to
+some genes (HGNC symbols on mouse, rat and zebrafish genes, MGI symbols on rat genes). An identifier of a database the
+graph does not hold is not found, never another gene (:ref:`limitation-databases`). Whatever the selection, the graph
+holds every gene's **display name** at every release (Ensembl's own name of the gene there, :ref:`concept-ranking`),
+under whatever database Ensembl filed it.
 
 A graph records the selection it was built with (:py:class:`idtrack.graph.GraphRecord`), and a graph file under the
 expected name that was built with another selection is refused by :py:meth:`idtrack.API.build` with

@@ -581,22 +581,22 @@ class TestMissingYaml:
         from idtrack.build.externals import ExternalDatabases
 
         edb = ExternalDatabases(
-            organism="danio_rerio", release=110, form="gene", local_repository=temp_dir, assembly=11
+            organism="takifugu_rubripes", release=110, form="gene", local_repository=temp_dir, assembly=12
         )
-        with pytest.raises(ExternalsError, match="No externals YAML file for organism 'danio_rerio'") as info:
+        with pytest.raises(ExternalsError, match="No externals YAML file for organism 'takifugu_rubripes'") as info:
             edb.load_modified_yaml()
         message = str(info.value)
-        assert os.path.join(temp_dir, "danio_rerio_externals_modified.yml") in message
+        assert os.path.join(temp_dir, "takifugu_rubripes_externals_modified.yml") in message
         assert "create_template_yaml" in message and "06_prepare_new_external_yaml" in message
 
     def test_file_without_the_organism_means_no_externals(self, temp_dir):
         """File without the organism means no externals."""
         from idtrack.build.externals import ExternalDatabases
 
-        with open(os.path.join(temp_dir, "danio_rerio_externals_modified.yml"), "w") as handle:
+        with open(os.path.join(temp_dir, "takifugu_rubripes_externals_modified.yml"), "w") as handle:
             yaml.safe_dump({"other_organism": {}}, handle)
         edb = ExternalDatabases(
-            organism="danio_rerio", release=110, form="gene", local_repository=temp_dir, assembly=11
+            organism="takifugu_rubripes", release=110, form="gene", local_repository=temp_dir, assembly=12
         )
         assert edb.give_list_for_case("db") == []
         assert edb.give_list_for_case("assembly") == []
@@ -713,6 +713,13 @@ class TestShippedFiles:
             "DEFAULT_SS_EXTERNALS": "sus_scrofa",
             "DEFAULT_MMUL_EXTERNALS": "macaca_mulatta",
             "DEFAULT_MFAS_EXTERNALS": "macaca_fascicularis",
+            "DEFAULT_RN_EXTERNALS": "rattus_norvegicus",
+            "DEFAULT_DR_EXTERNALS": "danio_rerio",
+            "DEFAULT_CJ_EXTERNALS": "callithrix_jacchus",
+            "DEFAULT_PT_EXTERNALS": "pan_troglodytes",
+            "DEFAULT_GG_EXTERNALS": "gorilla_gorilla",
+            "DEFAULT_OC_EXTERNALS": "oryctolagus_cuniculus",
+            "DEFAULT_MMUR_EXTERNALS": "microcebus_murinus",
         }
         found = {}
         for cell in cells:

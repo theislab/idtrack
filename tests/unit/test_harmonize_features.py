@@ -608,7 +608,7 @@ def test_organism_and_snapshot_resolved_from_graph_files(tmp_path):
 def test_organism_without_symbol_database_needs_to_database():
     """Organism without symbol database needs final database."""
     with pytest.raises(InvalidArgumentError, match="pass `to_database`"):
-        HarmonizeFeatures.default_to_database("danio_rerio")
+        HarmonizeFeatures.default_to_database("takifugu_rubripes")
 
 
 def test_result_cache_header_holds_organism_database_and_releases(tmp_path):

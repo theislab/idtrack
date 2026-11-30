@@ -114,7 +114,7 @@ class TestAPIErrorHandling:
                 API.build("homo_sapiens", 115, "/nonexistent/path/that/does/not/exist")
             mock_dm.assert_not_called()
         with pytest.raises(errors.UnknownOrganismError):
-            API.build("danio_rerio", 115, "/tmp")  # noqa: S108 - any existing folder; nothing is written
+            API.build("takifugu_rubripes", 115, "/tmp")  # noqa: S108 - any existing folder; nothing is written
 
     @pytest.mark.wrong_argument_type
     def test_graph_path_needs_no_network(self, temp_dir):

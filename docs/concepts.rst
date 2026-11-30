@@ -48,8 +48,8 @@ A graph is fixed by four things, and the same graph gives the same answer to the
 * the **organism** (:doc:`organisms`);
 * the **snapshot release**: the last Ensembl release the graph holds (``snapshot_release``: 115 in these pages). A
   graph knows nothing after it;
-* the **window**: every release from the organism's first release in IDTrack (48 for human, mouse and rhesus, 56 for
-  pig, 91 for cynomolgus) to the snapshot release (:py:meth:`idtrack.API.releases`). A conversion goes from any
+* the **window**: every release from the organism's first release in IDTrack (48 for most organisms, 52 for gorilla,
+  56 for pig and marmoset, 91 for cynomolgus) to the snapshot release (:py:meth:`idtrack.API.releases`). A conversion goes from any
   release of the window to any release of the window, so a graph of release 115 also converts to release 93;
 * the **externals configuration**: the YAML file that selects the external databases (:doc:`databases`). Every
   organism ships one, so a graph is built without writing any.

@@ -101,7 +101,7 @@ Checking the install
 .. code-block:: text
 
     idtrack version: 0.1.3
-    Organisms: homo_sapiens, macaca_fascicularis, macaca_mulatta, mus_musculus, sus_scrofa
+    Organisms: callithrix_jacchus, danio_rerio, gorilla_gorilla, homo_sapiens, macaca_fascicularis, macaca_mulatta, microcebus_murinus, mus_musculus, oryctolagus_cuniculus, pan_troglodytes, rattus_norvegicus, sus_scrofa
     Resolved organism: homo_sapiens
     Latest Ensembl release: 116
 

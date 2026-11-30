@@ -35,7 +35,7 @@ class VerifyOrganism:
     ``"Macaca mulatta"``) or to a taxon ID is never ambiguous: a taxon ID that Ensembl also gives to strains or
     breeds resolves to the species-level entry (``9823`` → ``sus_scrofa``). Any other synonym that several species
     share raises an error that lists the candidates, unless IDTrack declares it as the alias of one organism
-    (:py:attr:`idtrack.organisms.ALIASES`: ``"pig"``, ``"human"``, ``"mouse"``, ``"rhesus"``, ``"cynomolgus"``;
+    (:py:attr:`idtrack.organisms.ALIASES`: ``"pig"``, ``"human"``, ``"mouse"``, ``"rat"``, ``"zebrafish"``, ...;
     Ensembl lists ``"pig"`` as the common name of every pig breed).
 
     The species list comes from one call to the Ensembl REST API per process and day (``/info/species``, see

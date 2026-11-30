@@ -85,8 +85,9 @@ are not downloaded again; if the repository holds the file of this graph, it is 
     :widths: 32 68
 
     * - ``organism``
-      - ``homo_sapiens``, ``mus_musculus``, ``sus_scrofa``, ``macaca_mulatta``, ``macaca_fascicularis``, or the short
-        names ``human``, ``mouse``, ``pig``, ``rhesus``, ``cynomolgus`` (:doc:`organisms`).
+      - An organism of :doc:`organisms` (``homo_sapiens``, ``mus_musculus``, ``rattus_norvegicus``, ``danio_rerio``,
+        ...) or its short name (``human``, ``mouse``, ``rat``, ``zebrafish``, ``pig``, ``rhesus``, ``cynomolgus``,
+        ``marmoset``, ``chimpanzee``, ``gorilla``, ``rabbit``, ``"mouse lemur"``).
     * - ``snapshot_release``
       - The last Ensembl release of the graph (e.g. ``115``).
     * - ``-r``, ``--repository``

@@ -43,6 +43,34 @@ IDTrack supports the following organisms. Each is declared once, in the organism
       - ``"macaca_fascicularis"``, ``"cynomolgus"`` or ``9541``
       - 6: Macaca_fascicularis_6.0, 103+; 5: Macaca_fascicularis_5.0, 91-102
       - VGNC Symbol, HGNC Symbol
+    * - Rat
+      - ``"rattus_norvegicus"``, ``"rat"`` or ``10116``
+      - 1: GRCr8, 114+; 72: mRatBN7.2, 105-113; 6: Rnor_6.0, 80-104; 5: Rnor_5.0, 70-79; 34: RGSC3.4, 48-69
+      - RGD Symbol
+    * - Zebrafish
+      - ``"danio_rerio"``, ``"zebrafish"`` or ``7955``
+      - 11: GRCz11, 92+; 10: GRCz10, 80-91; 9: Zv9, 60-79; 8: Zv8, 54-59; 7: Zv7 (``ZFISH7``), 48-53
+      - ZFIN
+    * - Common marmoset
+      - ``"callithrix_jacchus"``, ``"marmoset"`` or ``9483``
+      - 1: mCalJac1.pat.X, 105+; 275486: ASM275486v1, 92-104; 321: C_jacchus3.2.1, 58-91; 3: calJac3, 56-57
+      - VGNC Symbol, HGNC Symbol
+    * - Chimpanzee
+      - ``"pan_troglodytes"``, ``"chimpanzee"`` or ``9598``
+      - 3: Pan_tro_3.0, 91+; 214: CHIMP2.1.4, 65-90; 21: CHIMP2.1, 48-64
+      - VGNC Symbol, HGNC Symbol
+    * - Gorilla
+      - ``"gorilla_gorilla"``, ``"gorilla"`` or ``9595``
+      - 4: gorGor4, 91+; 31: gorGor3.1, 64-90; 3: gorGor3, 57-63; 1: gorGor1, 52-56
+      - HGNC Symbol
+    * - Rabbit
+      - ``"oryctolagus_cuniculus"``, ``"rabbit"`` or ``9986``
+      - 2: OryCun2.0, 73+; 3: oryCun2, 60-72; 257: oryCun2, 57-59; 1: RABBIT, 48-56
+      - HGNC Symbol
+    * - Grey mouse lemur
+      - ``"microcebus_murinus"``, ``"mouse lemur"`` or ``30608``
+      - 3: Mmur_3.0, 91+; 20: Mmur_2.0, 86-90; 1: micMur1, 48-85
+      - VGNC Symbol, HGNC Symbol
 
 The releases are Ensembl's numbered releases; Ensembl published release 48 in December 2007, 91 in December 2017 and
 115 in September 2025, and :doc:`releases` dates every one.
@@ -50,11 +78,18 @@ The releases are Ensembl's numbered releases; Ensembl published release 48 in De
 The **key** of an assembly is what IDTrack uses everywhere (the ``assembly`` argument of
 :py:class:`idtrack.build.DatabaseManager`, labels such as ``assembly_801_ensembl_gene``, the table folders
 ``idtrack_tables/<organism>_assembly-<key>/``, the graph file names and the assembly keys of the externals YAML). It is
-Ensembl's code from the core database name ``<organism>_core_<release>_<code>`` wherever that is unambiguous. Rhesus is
-the exception: Ensembl names both MMUL_1 (releases up to 85) and Mmul_10 (from 98)
-``macaca_mulatta_core_<release>_10``, so Mmul_10 keeps key ``10`` and MMUL_1 has the key ``1``; IDTrack tells them
-apart by release. Releases before 48 are not available in IDTrack. Except for human (GRCh37 and GRCh38 overlap),
-every organism has one assembly per release, and IDTrack links the assemblies through Ensembl's own history. A graph
+Ensembl's code from the core database name ``<organism>_core_<release>_<code>`` wherever that is unambiguous. Where
+Ensembl gives one code to two entries, the later keeps the code as its key and the earlier has a key of its own, and
+IDTrack tells them apart by release: rhesus ``macaca_mulatta_core_<release>_10`` is MMUL_1 (key ``1``) up to release 85
+and Mmul_10 (key ``10``) from 98; marmoset ``callithrix_jacchus_core_<release>_1`` is ASM275486v1 (key ``275486``) at
+92 to 104 and mCalJac1.pat.X (key ``1``) from 105. Rabbit has one genome from release 57, OryCun2.0 (GenBank
+GCA_000003625.1), which Ensembl named ``oryCun2`` up to release 72 and filed under three codes:
+``oryctolagus_cuniculus_core_<release>_2`` at 57 to 59, ``_3`` at 60 to 72 and ``_2`` again from 73. An entry of the
+table has one code and one name, so this genome has three entries, ``257`` (57 to 59), ``3`` (60 to 72) and ``2`` (from
+73), and IDTrack treats each change of code as a change of assembly: no mapping between them is published, so a bridge
+across 59 to 60 or 72 to 73 compares the places of two genes by the names of their chromosomes alone
+(:ref:`limitation-assembly-mapping`). Releases before 48 are not available in IDTrack. Except for human (GRCh37 and GRCh38
+overlap), every organism has one assembly per release, and IDTrack links the assemblies through Ensembl's own history. A graph
 converts on the assembly that Ensembl maintained at each release (human: GRCh38 from 76); GRCh37 ids after release
 75 are in the human graph as ids to convert from.
 
@@ -66,10 +101,16 @@ species share raises an error listing the candidates.
 
 The symbol databases (:py:data:`idtrack.organisms.SYMBOL_DATABASES`) are the default final database of
 :py:class:`idtrack.harmonize.HarmonizeFeatures` (the first one) and the ones to try for gene symbols. In current Ensembl, macaque genes carry mostly VGNC symbols on the newest assemblies
-and HGNC symbols on earlier ones, and cynomolgus 6.0 has few symbols of either kind.
+and HGNC symbols on earlier ones, and cynomolgus 6.0 has few symbols of either kind. Marmoset, chimpanzee and mouse
+lemur genes carry VGNC symbols on their newest assemblies and HGNC symbols, gorilla and rabbit genes HGNC symbols only.
+Rat genes carry RGD's symbols and zebrafish genes ZFIN's; the HGNC symbols that Ensembl also links to mouse, rat and
+zebrafish genes, and the MGI symbols it links to rat genes, are not selected (:doc:`databases`). Ensembl's tables of
+marmoset release 105, the first release of mCalJac1.pat.X, hold no cross references at all, so a marmoset graph holds
+no symbol or other external identifier at that release.
 
 IDTrack reads Ensembl ids with their versions: an organism whose Ensembl ids carry no versions is not supported (a
-graph build refuses it with an error that says so). The five organisms above all have versions.
+graph build refuses it with an error that says so). The ids of every organism above carry versions at every release
+of its window.
 
 
 .. _adding-an-organism:
@@ -79,7 +120,7 @@ Adding an organism
 
 An organism is declared in one place, the organism table ``ORGANISM_TABLE`` in ``idtrack/organisms.py``
 (:py:data:`idtrack.organisms.ORGANISM_TABLE`); everything else (supported organisms, assembly labels, assembly priorities) is derived
-from it. Rhesus and cynomolgus macaque were added this way. The recipe, for a contributor with a clone of the repository
+from it. Every organism but human, mouse and pig was added this way. The recipe, for a contributor with a clone of the repository
 (:doc:`contributing`):
 
 1. **Establish the assemblies.** List the organism's core databases in Ensembl's dump listings
@@ -139,9 +180,11 @@ from it. Rhesus and cynomolgus macaque were added this way. The recipe, for a co
    extend the shipped files with ``ExternalDatabases.extend_modified_yaml`` instead of regenerating them.
 
 5. **Teach the tests.** Add a row per assembly to ``EXPECTED_RANGES`` in
-   ``tests/integration/test_ensembl_ftp_fallback.py`` and the organism's defaults (assembly, release window, seed
-   genes) to ``REAL_GRAPH_DEFAULTS`` in ``tests/conftest.py``. The unit tests check the table, the allowlist and
-   the shipped files; the live MySQL tests check ports and releases where MySQL is reachable.
+   ``tests/integration/test_ensembl_ftp_fallback.py``, the organism's entries (names, codes, release ranges) to
+   ``tests/unit/test_organism_table.py``, its preferred assembly to ``tests/unit/test_vocabulary_and_settings.py`` and
+   the name of its allowlist in tutorial 6 to ``tests/unit/test_external_databases.py``. The unit tests check the
+   table, the allowlist and the shipped files; the live tests check releases over HTTPS, and ports and assembly names
+   where MySQL is reachable.
 
 6. **Document it.** Add the organism to the table of this page and to the tutorials that list organisms.
 

@@ -57,19 +57,26 @@ def _entry(**overrides):
 
 
 class TestShippedTable:
-    """The shipped table passes its own validation and declares the five organisms."""
+    """The shipped table passes its own validation and declares the twelve organisms."""
 
     def test_shipped_table_is_valid(self):
         """Shipped table is valid."""
         organisms._validate(organisms.ORGANISM_TABLE, organisms.SYMBOL_DATABASES)
 
-    def test_five_organisms(self):
-        """Five organisms."""
+    def test_twelve_organisms(self):
+        """Twelve organisms."""
         assert organisms.supported_organisms() == (
+            "callithrix_jacchus",
+            "danio_rerio",
+            "gorilla_gorilla",
             "homo_sapiens",
             "macaca_fascicularis",
             "macaca_mulatta",
+            "microcebus_murinus",
             "mus_musculus",
+            "oryctolagus_cuniculus",
+            "pan_troglodytes",
+            "rattus_norvegicus",
             "sus_scrofa",
         )
 
@@ -92,6 +99,108 @@ class TestShippedTable:
         assert organisms.assemblies_by_priority("macaca_mulatta") == [10, 801, 1]
         assert organisms.assemblies_by_priority("macaca_fascicularis") == [6, 5]
 
+    @pytest.mark.parametrize(
+        ("organism", "assemblies"),
+        [
+            (
+                "rattus_norvegicus",
+                {
+                    1: ("GRCr8", "1", (114, None)),
+                    72: ("mRatBN7.2", "72", (105, 113)),
+                    6: ("Rnor_6.0", "6", (80, 104)),
+                    5: ("Rnor_5.0", "5", (70, 79)),
+                    34: ("RGSC3.4", "34", (48, 69)),
+                },
+            ),
+            (
+                "danio_rerio",
+                {
+                    11: ("GRCz11", "11", (92, None)),
+                    10: ("GRCz10", "10", (80, 91)),
+                    9: ("Zv9", "9", (60, 79)),
+                    8: ("Zv8", "8", (54, 59)),
+                    7: ("ZFISH7", "7", (48, 53)),
+                },
+            ),
+            (
+                "callithrix_jacchus",
+                {
+                    1: ("mCalJac1.pat.X", "1", (105, None)),
+                    275486: ("ASM275486v1", "1", (92, 104)),
+                    321: ("C_jacchus3.2.1", "321", (58, 91)),
+                    3: ("calJac3", "3", (56, 57)),
+                },
+            ),
+            (
+                "pan_troglodytes",
+                {
+                    3: ("Pan_tro_3.0", "3", (91, None)),
+                    214: ("CHIMP2.1.4", "214", (65, 90)),
+                    21: ("CHIMP2.1", "21", (48, 64)),
+                },
+            ),
+            (
+                "gorilla_gorilla",
+                {
+                    4: ("gorGor4", "4", (91, None)),
+                    31: ("gorGor3.1", "31", (64, 90)),
+                    3: ("gorGor3", "3", (57, 63)),
+                    1: ("gorGor1", "1", (52, 56)),
+                },
+            ),
+            (
+                "oryctolagus_cuniculus",
+                {
+                    2: ("OryCun2.0", "2", (73, None)),
+                    3: ("oryCun2", "3", (60, 72)),
+                    257: ("oryCun2", "2", (57, 59)),
+                    1: ("RABBIT", "1", (48, 56)),
+                },
+            ),
+            (
+                "microcebus_murinus",
+                {
+                    3: ("Mmur_3.0", "3", (91, None)),
+                    20: ("Mmur_2.0", "20", (86, 90)),
+                    1: ("micMur1", "1", (48, 85)),
+                },
+            ),
+        ],
+    )
+    def test_vertebrate_entries(self, organism, assemblies):
+        """The assemblies of the other vertebrates: names, codes and releases, preferred first."""
+        entries = organisms.ORGANISM_TABLE[organism]
+        found = {
+            k: (v["Name"], organisms.db_suffix(organism, k), organisms.release_range(organism, k))
+            for k, v in entries.items()
+        }
+        assert found == assemblies
+        assert organisms.assemblies_by_priority(organism) == list(assemblies)
+
+    @pytest.mark.parametrize(
+        ("organism", "release", "assembly"),
+        [
+            ("callithrix_jacchus", 104, 275486),
+            ("callithrix_jacchus", 105, 1),
+            ("oryctolagus_cuniculus", 59, 257),
+            ("oryctolagus_cuniculus", 60, 3),
+            ("oryctolagus_cuniculus", 72, 3),
+            ("oryctolagus_cuniculus", 73, 2),
+        ],
+    )
+    def test_a_shared_code_is_told_apart_by_release(self, organism, release, assembly):
+        """Marmoset `_1` and rabbit `_2` name two entries each; the release says which one a core database is."""
+        name = f"{organism}_core_{release}_{organisms.db_suffix(organism, assembly)}"
+        holders = [
+            key
+            for key in organisms.ORGANISM_TABLE[organism]
+            if organisms.core_db_name_pattern(organism, key).match(name)
+            and organisms.release_range(organism, key)[0] <= release
+            and release <= (organisms.release_range(organism, key)[1] or release)
+        ]
+        assert holders == [assembly]
+        assert organisms.primary_assembly(organism, release) == assembly
+
     def test_every_assembly_has_a_name(self):
         """Every assembly has a name."""
         for organism, entries in organisms.ORGANISM_TABLE.items():
@@ -102,12 +211,23 @@ class TestShippedTable:
         """Symbol databases."""
         assert organisms.SYMBOL_DATABASES["homo_sapiens"][0] == "HGNC Symbol"
         assert organisms.SYMBOL_DATABASES["mus_musculus"][0] == "MGI Symbol"
-        for organism in ("sus_scrofa", "macaca_mulatta", "macaca_fascicularis"):
+        assert organisms.SYMBOL_DATABASES["rattus_norvegicus"] == ("RGD Symbol",)
+        assert organisms.SYMBOL_DATABASES["danio_rerio"] == ("ZFIN",)
+        assert organisms.SYMBOL_DATABASES["gorilla_gorilla"] == ("HGNC Symbol",)
+        assert organisms.SYMBOL_DATABASES["oryctolagus_cuniculus"] == ("HGNC Symbol",)
+        for organism in (
+            "sus_scrofa",
+            "macaca_mulatta",
+            "macaca_fascicularis",
+            "callithrix_jacchus",
+            "pan_troglodytes",
+            "microcebus_murinus",
+        ):
             assert organisms.SYMBOL_DATABASES[organism] == ("VGNC Symbol", "HGNC Symbol")
 
     def test_derived_attributes_cover_new_keys(self):
         """Derived attributes cover new keys."""
-        for key in (1, 5, 6, 10, 801):
+        for key in (1, 5, 6, 10, 801, 257, 275486):
             assert key in organisms.ASSEMBLY_LABELS
             assert organisms.ASSEMBLY_LABELS[key]["gene"] == f"assembly_{key}_ensembl_gene"
             assert organisms.ASSEMBLY_LABELS[key]["transcript"] == f"assembly_{key}_ensembl_transcript"
@@ -123,27 +243,27 @@ class TestValidator:
 
     def test_accepts_minimal_table(self):
         """Accepts minimal table."""
-        self._check({"danio_rerio": {11: _entry()}})
+        self._check({"takifugu_rubripes": {12: _entry()}})
 
     @pytest.mark.parametrize(
         ("table", "message"),
         [
-            ({"Danio rerio": {11: _entry()}}, "production name"),
-            ({"danio_rerio": {}}, "at least one assembly"),
-            ({"danio_rerio": {"11": _entry()}}, "positive integers"),
-            ({"danio_rerio": {0: _entry()}}, "positive integers"),
-            ({"danio_rerio": {11: _entry(Ports=[1234])}}, "unknown MySQL ports"),
+            ({"Takifugu rubripes": {12: _entry()}}, "production name"),
+            ({"takifugu_rubripes": {}}, "at least one assembly"),
+            ({"takifugu_rubripes": {"12": _entry()}}, "positive integers"),
+            ({"takifugu_rubripes": {0: _entry()}}, "positive integers"),
+            ({"takifugu_rubripes": {12: _entry(Ports=[1234])}}, "unknown MySQL ports"),
             ({"sus_scrofa": {102: _entry(Ports=[3306, 5306, 3337])}}, r"serve only \[\('homo_sapiens', 37\)\]"),
             ({"homo_sapiens": {38: _entry(Ports=[3306, 3337])}}, r"serve only \[\('homo_sapiens', 37\)\]"),
-            ({"danio_rerio": {11: _entry(Ports=[])}}, "non-empty list"),
-            ({"danio_rerio": {11: _entry(Priority=2)}}, "start at 1"),
-            ({"danio_rerio": {11: _entry(), 10: _entry()}}, "unique"),
-            ({"danio_rerio": {11: _entry(ReleaseRange=[90])}}, "ReleaseRange"),
-            ({"danio_rerio": {11: _entry(ReleaseRange=[90, 80])}}, "None or >= 90"),
-            ({"danio_rerio": {11: _entry(DbSuffix="10a")}}, "string of digits"),
-            ({"danio_rerio": {11: _entry(Name="")}}, "non-empty string"),
-            ({"danio_rerio": {11: _entry(Typo=1)}}, "unknown fields"),
-            ({"danio_rerio": {11: {"Ports": [3306], "Priority": 1}}}, "missing required fields"),
+            ({"takifugu_rubripes": {12: _entry(Ports=[])}}, "non-empty list"),
+            ({"takifugu_rubripes": {12: _entry(Priority=2)}}, "start at 1"),
+            ({"takifugu_rubripes": {12: _entry(), 5: _entry()}}, "unique"),
+            ({"takifugu_rubripes": {12: _entry(ReleaseRange=[90])}}, "ReleaseRange"),
+            ({"takifugu_rubripes": {12: _entry(ReleaseRange=[90, 80])}}, "None or >= 90"),
+            ({"takifugu_rubripes": {12: _entry(DbSuffix="10a")}}, "string of digits"),
+            ({"takifugu_rubripes": {12: _entry(Name="")}}, "non-empty string"),
+            ({"takifugu_rubripes": {12: _entry(Typo=1)}}, "unknown fields"),
+            ({"takifugu_rubripes": {12: {"Ports": [3306], "Priority": 1}}}, "missing required fields"),
         ],
     )
     def test_rejects(self, table, message):
@@ -180,9 +300,9 @@ class TestValidator:
     def test_symbol_table_must_match_organisms(self):
         """Symbol table must match organisms."""
         with pytest.raises(InvalidArgumentError, match="exactly the organisms"):
-            self._check({"danio_rerio": {11: _entry()}}, symbols={})
+            self._check({"takifugu_rubripes": {12: _entry()}}, symbols={})
         with pytest.raises(InvalidArgumentError, match="sequence of names"):
-            self._check({"danio_rerio": {11: _entry()}}, symbols={"danio_rerio": "ZFIN"})
+            self._check({"takifugu_rubripes": {12: _entry()}}, symbols={"takifugu_rubripes": "UniProtKB Gene Name"})
 
 
 class TestArchiveFolders:
@@ -205,17 +325,17 @@ class TestArchiveFolders:
         assert roots(organism="homo_sapiens", assembly=38, release=80) == (f"https://{host}/pub/release-80/mysql/",)
         with restored_organism_table():
             organisms.register_organism(
-                "danio_rerio",
+                "takifugu_rubripes",
                 {
-                    11: {"Name": "GRCz11", "Ports": [3306, 5306], "Priority": 1, "ReleaseRange": [92, None]},
-                    10: {"Name": "GRCz10", "Ports": [3306, 5306], "Priority": 2, "ReleaseRange": [80, None]},
+                    12: {"Name": "fTakRub1.2", "Ports": [3306, 5306], "Priority": 1, "ReleaseRange": [99, None]},
+                    5: {"Name": "FUGU5", "Ports": [3306, 5306], "Priority": 2, "ReleaseRange": [94, None]},
                 },
-                symbol_databases=["ZFIN"],
+                symbol_databases=["UniProtKB Gene Name"],
             )
-            assert roots(organism="danio_rerio", assembly=10, release=100)[0] == (
-                f"https://{host}/pub/grcz10/release-100/mysql/"
+            assert roots(organism="takifugu_rubripes", assembly=5, release=100)[0] == (
+                f"https://{host}/pub/fugu5/release-100/mysql/"
             )
-            assert len(roots(organism="danio_rerio", assembly=10, release=85)) == 1
+            assert len(roots(organism="takifugu_rubripes", assembly=5, release=85)) == 1
 
 
 class TestRegisterOrganism:
@@ -226,48 +346,53 @@ class TestRegisterOrganism:
         with restored_organism_table():
             version = organisms.table_version()
             organisms.register_organism(
-                "danio_rerio",
-                {11: {"Name": "GRCz11", "Ports": [3306, 5306], "Priority": 1, "ReleaseRange": [92, None]}},
-                symbol_databases=["ZFIN"],
+                "takifugu_rubripes",
+                {12: {"Name": "fTakRub1.2", "Ports": [3306, 5306], "Priority": 1, "ReleaseRange": [99, None]}},
+                symbol_databases=["UniProtKB Gene Name"],
             )
-            assert "danio_rerio" in organisms.supported_organisms()
-            assert 11 in organisms.ASSEMBLY_LABELS
-            assert organisms.ASSEMBLY_LABELS[11]["gene"] == "assembly_11_ensembl_gene"
-            assert organisms.SYMBOL_DATABASES["danio_rerio"] == ("ZFIN",)
+            assert "takifugu_rubripes" in organisms.supported_organisms()
+            assert 12 in organisms.ASSEMBLY_LABELS
+            assert organisms.ASSEMBLY_LABELS[12]["gene"] == "assembly_12_ensembl_gene"
+            assert organisms.SYMBOL_DATABASES["takifugu_rubripes"] == ("UniProtKB Gene Name",)
             assert organisms.table_version() == version + 1
             # DatabaseManager now accepts the organism (it fails later, on the missing directory, not on the name).
             with pytest.raises(InvalidArgumentError, match="existing directory"):
-                DatabaseManager(organism="danio_rerio", form="gene", local_repository="/nonexistent/dir")
-        assert "danio_rerio" not in organisms.supported_organisms()
-        assert 11 not in organisms.ASSEMBLY_LABELS
+                DatabaseManager(organism="takifugu_rubripes", form="gene", local_repository="/nonexistent/dir")
+        assert "takifugu_rubripes" not in organisms.supported_organisms()
+        assert 12 not in organisms.ASSEMBLY_LABELS
 
     def test_read_only_mappings_are_stored_as_independent_dicts(self):
         """Entries given as read-only mappings are accepted and stored as plain dicts, detached from the input."""
         ports = [3306, 5306]
-        entry = MappingProxyType({"Name": "GRCz11", "Ports": ports, "Priority": 1, "ReleaseRange": [92, None]})
+        entry = MappingProxyType({"Name": "fTakRub1.2", "Ports": ports, "Priority": 1, "ReleaseRange": [99, None]})
         with restored_organism_table():
-            organisms.register_organism("danio_rerio", MappingProxyType({11: entry}), symbol_databases=["ZFIN"])
-            stored = organisms.ORGANISM_TABLE["danio_rerio"]
-            assert type(stored) is dict and type(stored[11]) is dict
-            assert stored[11] == dict(entry)
+            organisms.register_organism(
+                "takifugu_rubripes", MappingProxyType({12: entry}), symbol_databases=["UniProtKB Gene Name"]
+            )
+            stored = organisms.ORGANISM_TABLE["takifugu_rubripes"]
+            assert type(stored) is dict and type(stored[12]) is dict
+            assert stored[12] == dict(entry)
             ports.append(3337)
-            assert stored[11]["Ports"] == [3306, 5306]
+            assert stored[12]["Ports"] == [3306, 5306]
 
     def test_rejected_entry_leaves_table_unchanged(self):
         """Rejected entry leaves table unchanged."""
         before = copy.deepcopy(organisms.ORGANISM_TABLE)
         with pytest.raises(InvalidArgumentError, match="start at 1"):
-            organisms.register_organism("danio_rerio", {11: _entry(Priority=3)}, symbol_databases=["ZFIN"])
+            organisms.register_organism(
+                "takifugu_rubripes", {12: _entry(Priority=3)}, symbol_databases=["UniProtKB Gene Name"]
+            )
         assert organisms.ORGANISM_TABLE == before
-        assert "danio_rerio" not in organisms.supported_organisms()
+        assert "takifugu_rubripes" not in organisms.supported_organisms()
 
     def test_replaces_organism_and_drops_unused_keys(self):
         """Replaces organism and drops unused keys."""
         with restored_organism_table():
-            organisms.register_organism("macaca_fascicularis", {7: _entry(ReleaseRange=[117, None])}, ["VGNC Symbol"])
-            assert list(organisms.ORGANISM_TABLE["macaca_fascicularis"]) == [7]
+            organisms.register_organism("macaca_mulatta", {12: _entry(ReleaseRange=[117, None])}, ["VGNC Symbol"])
+            assert list(organisms.ORGANISM_TABLE["macaca_mulatta"]) == [12]
             held = organisms.ASSEMBLY_LABELS
-            assert 7 in held and 5 not in held and 6 not in held
+            # 801 is rhesus's alone; keys 1 and 10 stay, other organisms have them
+            assert 12 in held and 801 not in held and 1 in held and 10 in held
 
     def test_replacing_without_symbol_databases_keeps_them(self):
         """Replacing an organism without `symbol_databases` keeps its symbol databases; references stay current."""
@@ -284,11 +409,11 @@ class TestRegisterOrganism:
     def test_new_organism_needs_symbol_databases(self):
         """A new organism must name its symbol databases (an empty list is allowed)."""
         with pytest.raises(InvalidArgumentError, match="pass `symbol_databases`"):
-            organisms.register_organism("danio_rerio", {11: _entry()})
-        assert "danio_rerio" not in organisms.supported_organisms()
+            organisms.register_organism("takifugu_rubripes", {12: _entry()})
+        assert "takifugu_rubripes" not in organisms.supported_organisms()
         with restored_organism_table():
-            organisms.register_organism("danio_rerio", {11: _entry()}, symbol_databases=[])
-            assert organisms.SYMBOL_DATABASES["danio_rerio"] == ()
+            organisms.register_organism("takifugu_rubripes", {12: _entry()}, symbol_databases=[])
+            assert organisms.SYMBOL_DATABASES["takifugu_rubripes"] == ()
 
     def test_aliases_are_declared_with_the_organism(self):
         """Decision 22: an alias belongs to one organism of the table and is registered with it."""
@@ -298,33 +423,44 @@ class TestRegisterOrganism:
             "sus_scrofa": ("pig",),
             "macaca_mulatta": ("rhesus",),
             "macaca_fascicularis": ("cynomolgus",),
+            "rattus_norvegicus": ("rat",),
+            "danio_rerio": ("zebrafish",),
+            "callithrix_jacchus": ("marmoset",),
+            "pan_troglodytes": ("chimpanzee",),
+            "gorilla_gorilla": ("gorilla",),
+            "oryctolagus_cuniculus": ("rabbit",),
+            "microcebus_murinus": ("mouse lemur",),
         }
         with restored_organism_table():
-            organisms.register_organism("danio_rerio", {11: _entry()}, symbol_databases=["ZFIN"], aliases=["zebrafish"])
-            assert organisms.ALIASES["danio_rerio"] == ("zebrafish",)
+            organisms.register_organism(
+                "takifugu_rubripes", {12: _entry()}, symbol_databases=["UniProtKB Gene Name"], aliases=["fugu"]
+            )
+            assert organisms.ALIASES["takifugu_rubripes"] == ("fugu",)
             from idtrack.build.species import VerifyOrganism
 
-            assert VerifyOrganism("Zebrafish").get_formal_name() == "danio_rerio"
+            assert VerifyOrganism("Fugu").get_formal_name() == "takifugu_rubripes"
             # replacing the organism without `aliases` keeps them
-            organisms.register_organism("danio_rerio", {11: _entry(ReleaseRange=[95, None])})
-            assert organisms.ALIASES["danio_rerio"] == ("zebrafish",)
-        assert "danio_rerio" not in organisms.ALIASES
+            organisms.register_organism("takifugu_rubripes", {12: _entry(ReleaseRange=[95, None])})
+            assert organisms.ALIASES["takifugu_rubripes"] == ("fugu",)
+        assert "takifugu_rubripes" not in organisms.ALIASES
         for bad, message in (
             (["pig"], "declared twice"),
-            (["Zebrafish"], "lower-case"),
+            (["Fugu"], "lower-case"),
             (["homo_sapiens"], "not an organism name"),
             ([""], "non-empty"),
-            ("zebrafish", "sequence of names"),
+            ("fugu", "sequence of names"),
         ):
             before = (copy.deepcopy(organisms.ORGANISM_TABLE), dict(organisms.ALIASES))
             with pytest.raises(InvalidArgumentError, match=message):
-                organisms.register_organism("danio_rerio", {11: _entry()}, symbol_databases=["ZFIN"], aliases=bad)
+                organisms.register_organism(
+                    "takifugu_rubripes", {12: _entry()}, symbol_databases=["UniProtKB Gene Name"], aliases=bad
+                )
             assert (organisms.ORGANISM_TABLE, organisms.ALIASES) == before
 
     def test_unregistered_organism_error_points_to_register(self, tmp_path):
         """Unregistered organism error points to register."""
         with pytest.raises(UnknownOrganismError, match="register_organism"):
-            DatabaseManager(organism="danio_rerio", form="gene", local_repository=str(tmp_path))
+            DatabaseManager(organism="takifugu_rubripes", form="gene", local_repository=str(tmp_path))
 
 
 class TestCoreDatabaseNames:
@@ -659,8 +795,11 @@ class TestFirstRelease:
         assert organisms.first_release("sus_scrofa") == 56
         assert organisms.first_release("macaca_mulatta") == 48
         assert organisms.first_release("macaca_fascicularis") == 91
+        assert organisms.first_release("rattus_norvegicus") == 48
+        assert organisms.first_release("callithrix_jacchus") == 56
+        assert organisms.first_release("gorilla_gorilla") == 52
         with pytest.raises(UnknownOrganismError, match="not configured"):
-            organisms.first_release("danio_rerio")
+            organisms.first_release("takifugu_rubripes")
 
     @pytest.mark.parametrize(
         ("organism", "assembly", "first"),

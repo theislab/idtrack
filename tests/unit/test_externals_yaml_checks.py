@@ -85,15 +85,15 @@ def test_releases_before_the_first_release_of_ensembl_s_databases_are_left_out(t
 
     with restored_organism_table():
         organisms.register_organism(
-            "danio_rerio",
-            {9: {"Name": "Zv9", "Ports": [3306, 5306], "Priority": 1, "ReleaseRange": [40, None]}},
-            symbol_databases=["ZFIN"],
+            "takifugu_rubripes",
+            {4: {"Name": "FUGU4", "Ports": [3306, 5306], "Priority": 1, "ReleaseRange": [40, None]}},
+            symbol_databases=["UniProtKB Gene Name"],
         )
-        path = tmp_path / "danio_rerio_externals_modified.yml"
-        _write(path, {"danio_rerio": {"gene": {"ZFIN": _entry("45,47,48,50", assembly="9")}}})
+        path = tmp_path / "takifugu_rubripes_externals_modified.yml"
+        _write(path, {"takifugu_rubripes": {"gene": {"UniProtKB Gene Name": _entry("45,47,48,50", assembly="4")}}})
         with caplog.at_level(logging.WARNING, logger="idtrack.build.externals"):
             data = load_externals_yaml(str(path), shipped=False)
-        assert data["danio_rerio"]["gene"]["ZFIN"]["Assembly"]["9"]["Ensembl release"] == "48,50"
+        assert data["takifugu_rubripes"]["gene"]["UniProtKB Gene Name"]["Assembly"]["4"]["Ensembl release"] == "48,50"
         assert "[45, 47] lie outside its window 48..None" in " ".join(r.getMessage() for r in caplog.records)
 
 

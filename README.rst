@@ -47,7 +47,8 @@ assemblies or databases. It follows each identifier through Ensembl's own histor
 across assemblies; it says how each string was read and which evidence decided; it returns a tie instead of a guess
 when the evidence cannot decide; and it states its own limits with how often they matter.
 
-It supports human, mouse, pig, rhesus macaque and cynomolgus macaque, on Python 3.12 to 3.15.
+It supports human, mouse, rat, zebrafish, pig, rhesus macaque, cynomolgus macaque, common marmoset, chimpanzee,
+gorilla, rabbit and grey mouse lemur, on Python 3.12 to 3.15.
 
 .. code-block:: console
 

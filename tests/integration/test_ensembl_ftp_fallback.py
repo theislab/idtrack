@@ -14,6 +14,8 @@ These tests download small real tables from `https://ftp.ensembl.org/pub/...` to
    - rhesus macaque MMUL_1/Mmul_8.0.1/Mmul_10 (assemblies 1/801/10; MMUL_1 and Mmul_10 share the core-database
      suffix `10`, told apart by release)
    - cynomolgus macaque Macaca_fascicularis_5.0/6.0 (assemblies 5/6)
+   - rat, zebrafish, common marmoset, chimpanzee, gorilla, rabbit and grey mouse lemur (every assembly of each;
+     marmoset 275486 and 1 share the suffix `1`, rabbit 257 and 2 the suffix `2`)
 
 The tests are marked as slow/network and will be skipped if the FTP host is unreachable.
 """
@@ -68,6 +70,41 @@ EXPECTED_RANGES: dict[tuple[str, int], dict[str, int | str]] = {
     # Cynomolgus macaque: clean handoff at release 103.
     ("macaca_fascicularis", 6): {"min": 103, "max": "latest"},
     ("macaca_fascicularis", 5): {"min": 91, "max": 102},
+    # Rat: clean handoffs.
+    ("rattus_norvegicus", 1): {"min": 114, "max": "latest"},
+    ("rattus_norvegicus", 72): {"min": 105, "max": 113},
+    ("rattus_norvegicus", 6): {"min": 80, "max": 104},
+    ("rattus_norvegicus", 5): {"min": 70, "max": 79},
+    ("rattus_norvegicus", 34): {"min": 48, "max": 69},
+    # Zebrafish: clean handoffs.
+    ("danio_rerio", 11): {"min": 92, "max": "latest"},
+    ("danio_rerio", 10): {"min": 80, "max": 91},
+    ("danio_rerio", 9): {"min": 60, "max": 79},
+    ("danio_rerio", 8): {"min": 54, "max": 59},
+    ("danio_rerio", 7): {"min": 48, "max": 53},
+    # Common marmoset: key 275486 (ASM275486v1) and key 1 (mCalJac1.pat.X) are both `callithrix_jacchus_core_<r>_1`.
+    ("callithrix_jacchus", 1): {"min": 105, "max": "latest"},
+    ("callithrix_jacchus", 275486): {"min": 92, "max": 104},
+    ("callithrix_jacchus", 321): {"min": 58, "max": 91},
+    ("callithrix_jacchus", 3): {"min": 56, "max": 57},
+    # Chimpanzee: clean handoffs.
+    ("pan_troglodytes", 3): {"min": 91, "max": "latest"},
+    ("pan_troglodytes", 214): {"min": 65, "max": 90},
+    ("pan_troglodytes", 21): {"min": 48, "max": 64},
+    # Gorilla: clean handoffs.
+    ("gorilla_gorilla", 4): {"min": 91, "max": "latest"},
+    ("gorilla_gorilla", 31): {"min": 64, "max": 90},
+    ("gorilla_gorilla", 3): {"min": 57, "max": 63},
+    ("gorilla_gorilla", 1): {"min": 52, "max": 56},
+    # Rabbit: OryCun2.0 under the codes 2 (57-59, key 257), 3 (60-72) and 2 (from 73, key 2).
+    ("oryctolagus_cuniculus", 2): {"min": 73, "max": "latest"},
+    ("oryctolagus_cuniculus", 3): {"min": 60, "max": 72},
+    ("oryctolagus_cuniculus", 257): {"min": 57, "max": 59},
+    ("oryctolagus_cuniculus", 1): {"min": 48, "max": 56},
+    # Grey mouse lemur: clean handoffs.
+    ("microcebus_murinus", 3): {"min": 91, "max": "latest"},
+    ("microcebus_murinus", 20): {"min": 86, "max": 90},
+    ("microcebus_murinus", 1): {"min": 48, "max": 85},
 }
 
 REQUIRED_CORE_TABLES: set[str] = {

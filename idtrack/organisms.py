@@ -108,6 +108,70 @@ ORGANISM_TABLE: dict[str, dict[int, dict[str, Any]]] = {
         # Macaca_fascicularis_5.0 (Ensembl release 91–102)
         5: {"Name": "Macaca_fascicularis_5.0", "Ports": [3306, 5306], "Priority": 2, "ReleaseRange": [91, 102]},
     },
+    "rattus_norvegicus": {
+        # Rat. Clean handoffs: RGSC3.4 up to 69 (`..._48_34r` to `..._62_34d` carry patch letters), Rnor_5.0 70-79,
+        # Rnor_6.0 80-104, mRatBN7.2 105-113, GRCr8 from 114.
+        1: {"Name": "GRCr8", "Ports": [3306, 5306], "Priority": 1, "ReleaseRange": [114, None]},
+        72: {"Name": "mRatBN7.2", "Ports": [3306, 5306], "Priority": 2, "ReleaseRange": [105, 113]},
+        6: {"Name": "Rnor_6.0", "Ports": [3306, 5306], "Priority": 3, "ReleaseRange": [80, 104]},
+        5: {"Name": "Rnor_5.0", "Ports": [3306, 5306], "Priority": 4, "ReleaseRange": [70, 79]},
+        34: {"Name": "RGSC3.4", "Ports": [3306, 5306], "Priority": 5, "ReleaseRange": [48, 69]},
+    },
+    "danio_rerio": {
+        # Zebrafish. Clean handoffs: Zv7 up to 53 (`assembly.default` ZFISH7; `..._48_7b` to `..._53_7e`), Zv8 54-59,
+        # Zv9 60-79, GRCz10 80-91, GRCz11 from 92.
+        11: {"Name": "GRCz11", "Ports": [3306, 5306], "Priority": 1, "ReleaseRange": [92, None]},
+        10: {"Name": "GRCz10", "Ports": [3306, 5306], "Priority": 2, "ReleaseRange": [80, 91]},
+        9: {"Name": "Zv9", "Ports": [3306, 5306], "Priority": 3, "ReleaseRange": [60, 79]},
+        8: {"Name": "Zv8", "Ports": [3306, 5306], "Priority": 4, "ReleaseRange": [54, 59]},
+        7: {"Name": "ZFISH7", "Ports": [3306, 5306], "Priority": 5, "ReleaseRange": [48, 53]},
+    },
+    "callithrix_jacchus": {
+        # Common marmoset (from release 56). Clean handoffs: calJac3 56-57, C_jacchus3.2.1 58-91, ASM275486v1 92-104,
+        # mCalJac1.pat.X from 105. ASM275486v1 and mCalJac1.pat.X share the code `1`
+        # (`callithrix_jacchus_core_<release>_1`), so ASM275486v1 has its own key and names the shared code.
+        1: {"Name": "mCalJac1.pat.X", "Ports": [3306, 5306], "Priority": 1, "ReleaseRange": [105, None]},
+        275486: {
+            "Name": "ASM275486v1",
+            "DbSuffix": "1",
+            "Ports": [3306, 5306],
+            "Priority": 2,
+            "ReleaseRange": [92, 104],
+        },
+        321: {"Name": "C_jacchus3.2.1", "Ports": [3306, 5306], "Priority": 3, "ReleaseRange": [58, 91]},
+        3: {"Name": "calJac3", "Ports": [3306, 5306], "Priority": 4, "ReleaseRange": [56, 57]},
+    },
+    "pan_troglodytes": {
+        # Chimpanzee. Clean handoffs: CHIMP2.1 up to 64 (`..._48_21g` to `..._62_21q`), CHIMP2.1.4 65-90,
+        # Pan_tro_3.0 from 91.
+        3: {"Name": "Pan_tro_3.0", "Ports": [3306, 5306], "Priority": 1, "ReleaseRange": [91, None]},
+        214: {"Name": "CHIMP2.1.4", "Ports": [3306, 5306], "Priority": 2, "ReleaseRange": [65, 90]},
+        21: {"Name": "CHIMP2.1", "Ports": [3306, 5306], "Priority": 3, "ReleaseRange": [48, 64]},
+    },
+    "gorilla_gorilla": {
+        # Western gorilla (from release 52). Clean handoffs: gorGor1 52-56, gorGor3 57-63, gorGor3.1 64-90, gorGor4
+        # from 91.
+        4: {"Name": "gorGor4", "Ports": [3306, 5306], "Priority": 1, "ReleaseRange": [91, None]},
+        31: {"Name": "gorGor3.1", "Ports": [3306, 5306], "Priority": 2, "ReleaseRange": [64, 90]},
+        3: {"Name": "gorGor3", "Ports": [3306, 5306], "Priority": 3, "ReleaseRange": [57, 63]},
+        1: {"Name": "gorGor1", "Ports": [3306, 5306], "Priority": 4, "ReleaseRange": [52, 56]},
+    },
+    "oryctolagus_cuniculus": {
+        # Rabbit. One assembly per release: RABBIT up to 56, then OryCun2.0 (GenBank GCA_000003625.1, named oryCun2
+        # up to release 72) under three codes: `_2` at 57-59, `_3` at 60-72, `_2` from 73. The table keys a code
+        # and a name, so the oryCun2 releases have keys of their own: 3 (`_3`) and 257 (`_2` at 57-59, the shared
+        # code named in `DbSuffix`).
+        2: {"Name": "OryCun2.0", "Ports": [3306, 5306], "Priority": 1, "ReleaseRange": [73, None]},
+        3: {"Name": "oryCun2", "Ports": [3306, 5306], "Priority": 2, "ReleaseRange": [60, 72]},
+        257: {"Name": "oryCun2", "DbSuffix": "2", "Ports": [3306, 5306], "Priority": 3, "ReleaseRange": [57, 59]},
+        1: {"Name": "RABBIT", "Ports": [3306, 5306], "Priority": 4, "ReleaseRange": [48, 56]},
+    },
+    "microcebus_murinus": {
+        # Grey mouse lemur. Clean handoffs: micMur1 up to 85, Mmur_2.0 86-90, Mmur_3.0 from 91.
+        3: {"Name": "Mmur_3.0", "Ports": [3306, 5306], "Priority": 1, "ReleaseRange": [91, None]},
+        20: {"Name": "Mmur_2.0", "Ports": [3306, 5306], "Priority": 2, "ReleaseRange": [86, 90]},
+        1: {"Name": "micMur1", "Ports": [3306, 5306], "Priority": 3, "ReleaseRange": [48, 85]},
+    },
 }
 
 
@@ -121,6 +185,13 @@ SYMBOL_DATABASES: dict[str, tuple[str, ...]] = {
     "sus_scrofa": ("VGNC Symbol", "HGNC Symbol"),
     "macaca_mulatta": ("VGNC Symbol", "HGNC Symbol"),
     "macaca_fascicularis": ("VGNC Symbol", "HGNC Symbol"),
+    "rattus_norvegicus": ("RGD Symbol",),
+    "danio_rerio": ("ZFIN",),
+    "callithrix_jacchus": ("VGNC Symbol", "HGNC Symbol"),
+    "pan_troglodytes": ("VGNC Symbol", "HGNC Symbol"),
+    "gorilla_gorilla": ("HGNC Symbol",),
+    "oryctolagus_cuniculus": ("HGNC Symbol",),
+    "microcebus_murinus": ("VGNC Symbol", "HGNC Symbol"),
 }
 
 #: Ensembl's name of NCBI Gene's database (``external_db.db_name``, the same at every release). Its accessions are the
@@ -154,6 +225,13 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "sus_scrofa": ("pig",),
     "macaca_mulatta": ("rhesus",),
     "macaca_fascicularis": ("cynomolgus",),
+    "rattus_norvegicus": ("rat",),
+    "danio_rerio": ("zebrafish",),
+    "callithrix_jacchus": ("marmoset",),
+    "pan_troglodytes": ("chimpanzee",),
+    "gorilla_gorilla": ("gorilla",),
+    "oryctolagus_cuniculus": ("rabbit",),
+    "microcebus_murinus": ("mouse lemur",),
 }
 
 #: The label under which a graph reports the Ensembl ids of each form on each assembly key,
@@ -362,20 +440,21 @@ def register_organism(
     Example:
         >>> from idtrack import organisms
         >>> organisms.register_organism(
-        ...     "danio_rerio",
-        ...     {11: {"Name": "GRCz11", "Ports": [3306, 5306], "Priority": 1, "ReleaseRange": [92, None]}},
-        ...     symbol_databases=["ZFIN"],
+        ...     "gallus_gallus",
+        ...     {7: {"Name": "bGalGal1.mat.broiler.GRCg7b", "Ports": [3306, 5306], "Priority": 1,
+        ...          "ReleaseRange": [107, None]}},
+        ...     symbol_databases=[],
         ... )
 
     Args:
-        name: Ensembl production name of the organism (e.g. ``"danio_rerio"``).
+        name: Ensembl production name of the organism (e.g. ``"gallus_gallus"``).
         assemblies: ``{assembly key: entry}`` with the fields described in the comment block of
             :py:data:`ORGANISM_TABLE`.
         symbol_databases: Ordered gene-symbol databases of the organism (names as in its externals YAML). Required
             for a new organism (an empty list if it has none, in which case
             :py:class:`idtrack.harmonize.HarmonizeFeatures` needs an explicit ``to_database``). When an organism
             already in the table is replaced and this is omitted (``None``), its current symbol databases are kept.
-        aliases: Short names of the organism (lower case, e.g. ``["zebrafish"]``), which then resolve to it wherever
+        aliases: Short names of the organism (lower case, e.g. ``["chicken"]``), which then resolve to it wherever
             an organism is asked for. ``None`` keeps the aliases of an organism that is replaced and gives a new
             organism none.
 
