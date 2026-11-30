@@ -308,6 +308,13 @@ def test_every_match_kind_is_documented():
         MATCH_STEPS
     )
     assert {"copy", "unicode", "punctuation", "par_y", "lrg", "synonym"} == set(MATCH_PREFIXES)
-    assert {"symbol_without_case", "make_unique_suffix", "same_step", "other_release", "unversioned_database"} == set(
-        READING_REASONS
-    )
+    assert {
+        "symbol_without_case",
+        "make_unique_suffix",
+        "same_step",
+        "other_release",
+        "unversioned_database",
+        "synonym_of_another_gene",
+        "spreadsheet_date",
+        "greek_letter",
+    } == set(READING_REASONS)

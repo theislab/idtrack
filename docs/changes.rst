@@ -9,6 +9,57 @@ Version numbers follow ``pyproject.toml``; the package, its web app (`idtrack-we
 ``v<version>``.
 
 
+0.2.0 (not yet released)
+------------------------
+
+**What you must do:** rename what your code calls, as the table says; nothing is kept under its old name.
+
+.. list-table::
+    :header-rows: 1
+    :widths: 45 55
+
+    * - 0.1.3
+      - 0.2.0
+    * - ``convert(..., final_database=...)``, ``convert_many(..., final_database=...)``,
+        ``gene_to_database(gene, final_database, ...)``, ``HarmonizeFeatures(final_database=...)``
+      - ``to_database=`` (beside ``to_release``); the harmonizer's ``default_final_database`` is
+        ``default_to_database``
+    * - ``convert(..., allow_bridges=False)``
+      - ``inference=False`` (IDTrack's inferred links, the bridges, turned off)
+    * - status ``no_conversion``
+      - ``unresolved``; the harmonizer's ``unconverted_no_conversion`` is ``unconverted_unresolved``, and its
+        report's ``no_conversion`` is ``unresolved``
+    * - ``result.reason``, ``result.reasons``, ``idtrack.results.REASONS``, ``API.reason_text``
+      - ``result.notes`` (:py:class:`idtrack.results.Note`: the same codes, with a tone and a sentence),
+        ``result.note_codes()``, :py:data:`idtrack.results.NOTE_CODES`
+    * - ``result.from_release``, ``from_release_given``, ``from_release_fallback``
+      - ``result.read_at``, ``read_at_given`` (each a :py:class:`idtrack.releases.ReleaseRange`; ``.release`` is
+        its one release), ``read_at_fallback``
+    * - ``result.from_release_inferred``
+      - removed: the release was chosen by the rule without a release where ``read_at_given is None`` or
+        ``read_at_fallback``
+    * - ``convert_many`` returns a list
+      - a :py:class:`idtrack.results.ConversionTable`: a sequence of the results with their provenance
+    * - ``API.classify``, ``API.classification_summary``, ``idtrack.api.BINS``
+      - removed; ``table.summary()`` counts the results by status, route, change and note
+    * - ``idtrack convert --final-database``, ``--no-bridges``; its column ``reason``
+      - ``--to-database``, ``--no-inference``; the column ``notes`` (the codes of the notes)
+    * - ``idtrack verify --repository``
+      - ``idtrack verify --tables``
+
+**Answers that change:** none; the same identifiers give the same genes.
+
+**What is new:**
+
+* **One vocabulary for every output** (:doc:`glossary`): the tables of :py:mod:`idtrack.results` give every word
+  with its meaning: :py:data:`idtrack.results.STATUSES`, :py:data:`idtrack.results.ROUTES` (what an answer rests on),
+  :py:data:`idtrack.results.CHANGES` (what became of the identifier), :py:data:`idtrack.results.NOTE_CODES` with
+  their tones, :py:data:`idtrack.results.REPORT_CLASSES`, :py:data:`idtrack.results.STEP_KINDS`. A result has the
+  fields ``route`` and ``change`` beside its ``status``, and each candidate ``route``, ``links`` and its places.
+* **A batch's provenance**: ``convert_many`` gives the version of IDTrack, the graph's content digest and the options
+  of the call (:py:class:`idtrack.results.Provenance`).
+
+
 0.1.3 (2026-11-30)
 ------------------
 
@@ -75,7 +126,7 @@ with 0.1.0 or 0.1.1 are read, and their answers are the same.
   harmonization extra); PyPI's earlier release, 0.0.5, had another API.
 * **The documentation** is reorganized: a short :doc:`usage`; pages of their own for the :doc:`cli`, for
   :doc:`concepts` (the graph, history travel, bridges, ranking, ties, statuses and reasons, and a table that maps the
-  statuses of a conversion, the bins of :py:meth:`idtrack.API.classify` and the harmonizer's statuses onto each
+  statuses of a conversion, the bins of ``API.classify`` and the harmonizer's statuses onto each
   other), :doc:`reading`, :doc:`limitations`, :doc:`organisms`, :doc:`databases`, :doc:`harmonization` and
   :doc:`performance`; the :doc:`reference/index` one page per module, after an overview of the public API; the
   tutorials in the order a reader needs them (the externals configuration after the API). The tutorials' numbers of
@@ -147,7 +198,7 @@ What a user of 0.0.5 must do
       * - ``the_path`` (untyped edge lists)
         - ``convert(..., explain=True)``: ``result.path`` (:ref:`concept-explained-path`)
       * - ``classify_multiple_conversion``, ``binned_conversion_summary``, ``print_binned_conversion``
-        - :py:meth:`idtrack.API.classify`, :py:meth:`idtrack.API.classification_summary`
+        - ``API.classify``, ``API.classification_summary``
       * - ``graph_releases``, ``list_ensembl_releases``
         - :py:meth:`idtrack.API.releases`
       * - ``valid_final_databases``, ``list_external_databases``, ``list_external_databases_by_assembly``,
@@ -288,7 +339,7 @@ New
   once, and accept any sequence of strings.
 * ``from_database`` (read an identifier as an id of one database), :py:meth:`idtrack.API.genes_named` and
   :py:meth:`idtrack.API.names_of` (names per database and release), :py:meth:`idtrack.API.describe` (what a graph
-  holds, offline), :py:meth:`idtrack.API.reason_text`.
+  holds, offline), ``API.reason_text``.
 * **One error hierarchy** (:py:mod:`idtrack.errors`): every error is an :py:class:`idtrack.errors.IdtrackError`; a
   caller's mistake is an :py:class:`idtrack.errors.InputError` naming the argument and the valid values (also a
   ``ValueError``, or a ``TypeError`` for a wrong type).

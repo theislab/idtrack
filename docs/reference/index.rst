@@ -24,9 +24,6 @@ The public API at a glance
       - Build a graph (or load its file from the local repository); load a graph file; the path of a graph's file.
     * - :py:meth:`~idtrack.API.convert`, :py:meth:`~idtrack.API.convert_many`
       - Convert one identifier, or a batch.
-    * - :py:meth:`~idtrack.API.classify`, :py:meth:`~idtrack.API.classification_summary`,
-        :py:meth:`~idtrack.API.reason_text`
-      - Bin a batch's results (1→0, 1→1, 1→n), count them, and give the sentence of a result's reason.
     * - :py:meth:`~idtrack.API.source_inference`, :py:meth:`~idtrack.API.infer_source`
       - Say which release, assembly or database a list comes from.
     * - :py:meth:`~idtrack.API.genes_named`, :py:meth:`~idtrack.API.names_of`, :py:meth:`~idtrack.API.gene_to_database`
@@ -42,15 +39,25 @@ The public API at a glance
       - Ensembl's name and newest release of an organism (network); the manager of a graph's tables; logging.
 
 **Results** (:doc:`results`): :py:class:`idtrack.results.ConversionResult` with its
-:py:class:`~idtrack.results.Candidate` objects, :py:class:`~idtrack.results.OtherReading`,
-:py:class:`~idtrack.results.ErrorInfo` and, with ``explain=True``, :py:class:`~idtrack.results.ExplainedPath`
-(:py:class:`~idtrack.results.PathNode`, :py:class:`~idtrack.results.PathStep`,
-:py:class:`~idtrack.results.BridgeCheck`); :py:class:`~idtrack.results.NameMatch`,
-:py:class:`~idtrack.results.SourceInference`, :py:class:`~idtrack.results.GraphDescription`,
-:py:class:`~idtrack.results.AssemblyDescription` and :py:class:`~idtrack.results.ReleaseDate`. Their vocabularies: :py:data:`~idtrack.results.STATUSES`,
-:py:data:`~idtrack.results.REASONS`, :py:data:`~idtrack.results.CRITERIA`, :py:data:`~idtrack.results.MATCH_STEPS`,
-:py:data:`~idtrack.results.MATCH_PREFIXES`, :py:data:`~idtrack.results.READING_REASONS`,
-:py:data:`~idtrack.results.STEP_REASONS`, :py:data:`~idtrack.results.BRIDGE_RULES` (explained in :doc:`../concepts`).
+:py:class:`~idtrack.results.Candidate` objects, its :py:class:`~idtrack.results.Note` objects,
+:py:class:`~idtrack.results.OtherReading`, :py:class:`~idtrack.results.ErrorInfo` and, with ``explain=True``,
+:py:class:`~idtrack.results.ExplainedPath` (:py:class:`~idtrack.results.PathNode`,
+:py:class:`~idtrack.results.PathStep`, :py:class:`~idtrack.results.BridgeCheck`); a batch's
+:py:class:`~idtrack.results.ConversionTable` with its :py:class:`~idtrack.results.Provenance`;
+:py:class:`~idtrack.results.NameMatch`, :py:class:`~idtrack.results.SourceInference`,
+:py:class:`~idtrack.results.GraphDescription`, :py:class:`~idtrack.results.AssemblyDescription`,
+:py:class:`~idtrack.results.ReleaseDate` and :py:class:`idtrack.releases.ReleaseRange`; and the results of lists,
+joins, crosswalks, vocabularies and genes (:py:class:`~idtrack.results.GeneList`,
+:py:class:`~idtrack.results.ListDate`, :py:class:`~idtrack.results.JoinReport`,
+:py:class:`~idtrack.results.Crosswalk`, :py:class:`~idtrack.results.VocabularyMap`,
+:py:class:`~idtrack.results.VocabularyCard`, :py:class:`~idtrack.results.GeneLife`). Their vocabularies (every word
+with its meaning, gathered in the :doc:`../glossary`): :py:data:`~idtrack.results.STATUSES`,
+:py:data:`~idtrack.results.ROUTES`, :py:data:`~idtrack.results.CHANGES`, :py:data:`~idtrack.results.NOTE_CODES`,
+:py:data:`~idtrack.results.NOTE_TONES`, :py:data:`~idtrack.results.REPORT_CLASSES`,
+:py:data:`~idtrack.results.STEP_KINDS`, :py:data:`~idtrack.results.LINK_KINDS`, :py:data:`~idtrack.results.CRITERIA`,
+:py:data:`~idtrack.results.MATCH_STEPS`, :py:data:`~idtrack.results.MATCH_PREFIXES`,
+:py:data:`~idtrack.results.READING_REASONS`, :py:data:`~idtrack.results.STEP_REASONS`,
+:py:data:`~idtrack.results.BRIDGE_RULES` (explained in :doc:`../concepts`).
 
 **Errors** (:doc:`errors`): every error is an :py:class:`idtrack.errors.IdtrackError`; a caller's mistake is an
 :py:class:`~idtrack.errors.InputError` that names the argument and the valid values.

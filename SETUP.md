@@ -83,7 +83,7 @@ idtrack verify idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.np
 With the repository it was built in, `idtrack verify` also runs the graph's self-tests against those tables (cynomolgus under a minute, human about 8 minutes); the exit status is 0 when everything holds:
 
 ```bash
-idtrack verify idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz --repository idtrack_cache
+idtrack verify idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz --tables idtrack_cache
 ```
 
 What a graph holds (organism, releases, assemblies, databases, the IDTrack version and commit that built it):
@@ -94,14 +94,14 @@ idtrack info idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz
 
 ## 4. Use it
 
-From the command line, with the graph of section 3 (to the snapshot release; `--final-database "VGNC Symbol"` for symbols, `--from-release` for identifiers of an older table, `--json` for the full results, `--file` for a list):
+From the command line, with the graph of section 3 (to the snapshot release; `--to-database "VGNC Symbol"` for symbols, `--from-release` for identifiers of an older table, `--json` for the full results, `--file` for a list):
 
 ```bash
 idtrack convert idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz TP53 BRCA1 MT-CO1 NOT_A_GENE
 ```
 
 ```text
-query	status	targets	reason
+query	status	targets	notes
 TP53	converted	ENSMFAG00000038506.2
 BRCA1	converted	ENSMFAG00000043956.2
 MT-CO1	converted	ENSMFAG00000060073.1

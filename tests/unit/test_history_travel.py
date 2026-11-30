@@ -186,8 +186,8 @@ class TestBridgeLimit:
             assert nothing(result)
 
     def test_without_bridges_allowed_there_are_none(self, chain):
-        """``allow_bridges=False`` is a limit of 0, whatever the settings."""
-        assert nothing(chain.track().convert("A.1", from_release=1, to_release=9, allow_bridges=False))
+        """``inference=False`` is a limit of 0, whatever the settings."""
+        assert nothing(chain.track().convert("A.1", from_release=1, to_release=9, inference=False))
 
 
 # ----------------------------------------------------------------------------------------- decision 57's scope

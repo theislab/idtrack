@@ -32,6 +32,7 @@ from idtrack.errors import InactiveAtReleaseError, UnknownVersionError
 from idtrack.results import BRIDGE_RULES_TAKEN
 from idtrack.settings import GraphSettings, SearchSettings
 from tests._real_tables import ORGANISMS, SNAPSHOT, RealTables, fold, read_truth, tables_path, truth_path, verdict
+from tests._results import first_note, release_given, release_inferred, release_read
 
 SYNONYM = ids.SYNONYM_PREFIX
 AVAILABLE = [organism for organism in ORGANISMS if tables_path(organism).is_file()]
@@ -172,7 +173,7 @@ def test_gene_gets_the_ids_a_database_has_for_it_at_the_target_release(real_worl
         for gene in sample(having, 6) + lacking[:1]:
             expected = view.ids_of_gene.get((gene, database), set())
             node = view.node(gene)
-            result = api.convert(node, from_release=release, to_release=release, final_database=database)
+            result = api.convert(node, from_release=release, to_release=release, to_database=database)
             asked += 1
             got = list(result.targets("all"))
             if expected:
@@ -223,7 +224,7 @@ def test_id_of_a_named_database_stands_for_the_genes_of_that_database(real_world
                 and the_best.tie is (len(best) > 1)
                 and list(the_best.targets("best")) == sorted(list(the_best.targets("best")))
                 and list(the_best.from_databases) == [database]
-                and (the_best.from_release, the_best.from_release_fallback) == (release, False)
+                and (release_read(the_best), the_best.read_at_fallback) == (release, False)
                 and the_best.graph_id.lower() == value.lower()
             )
             if not right:
@@ -314,18 +315,18 @@ def test_every_gene_id_of_a_release_is_itself_at_that_release(real_world, organi
                         and not any(t.startswith("LRG_") for t in result.targets(strategy))
                     )
                     if not right:
-                        wrong.append((identifier, inferred, list(result.targets(strategy)), result.from_release))
+                        wrong.append((identifier, inferred, list(result.targets(strategy)), release_read(result)))
                     continue
                 right = (
                     list(result.targets(strategy)) == [node]
                     and [[c.gene, c.target] for c in result.view(strategy)] == [[node, node]]
                     and (result.graph_id, result.match) == (identifier, "exact")
-                    and (result.from_release, result.from_release_inferred) == (release, inferred)
-                    and not (result.tie or len(result.targets(strategy)) > 1 or result.from_release_fallback)
+                    and (release_read(result), release_inferred(result)) == (release, inferred)
+                    and not (result.tie or len(result.targets(strategy)) > 1 or result.read_at_fallback)
                     and result.final_database == "ensembl_gene"
                 )
                 if not right:
-                    wrong.append((identifier, inferred, list(result.targets(strategy)), result.from_release))
+                    wrong.append((identifier, inferred, list(result.targets(strategy)), release_read(result)))
     assert not wrong, wrong[:10]
 
 
@@ -365,7 +366,7 @@ def test_gene_id_that_exists_at_the_target_release_is_its_own_answer(real_world,
                 and everyone[:1] == [node]
                 and [c.target for c in result.view("best")] == best
                 and [c.target for c in result.view("all")][: len(result.view("best"))] == best
-                and result.from_release == source
+                and release_read(result) == source
                 and node not in list(result.alternative_locus_genes)
                 # whatever else the history reaches is a gene of the target release
                 and all(there.get(other.rpartition(".")[0]) == int(other.rpartition(".")[2]) for other in everyone)
@@ -491,7 +492,7 @@ def test_transcripts_and_translations_stand_for_their_gene_of_the_release(real_w
                 if not (
                     list(result.targets("all")) == [node]
                     and result.graph_id == f"{identifier}.{version}"
-                    and result.from_release == release
+                    and release_read(result) == release
                     and not (result.status in ("not_found", "unknown_version"))
                 ):
                     wrong.append((typed, node, list(result.targets("all")), result.graph_id))
@@ -631,7 +632,7 @@ def test_harmonizer_reads_a_dataset_in_the_database_it_is_told(real_world, organ
     def harmonized(folder, **more):
         harmonizer = HarmonizeFeatures(
             "real", {"study": str(path)}, str(tmp_path / folder), world.repository, SNAPSHOT,
-            final_database=database, api=world.api, verbosity=0, **more,
+            to_database=database, api=world.api, verbosity=0, **more,
         )  # fmt: skip
         table = harmonizer.feature_table("study")
         return {name: (row["status"], row["ensembl_gene"]) for name, row in table.iterrows()}
@@ -683,7 +684,7 @@ def ask(api, query, **more):
     """Ask a query of the truth file (its strategy is the view :py:func:`tests._real_tables.verdict` reads)."""
     return api.convert(
         query["id"], from_release=query["from_release"], to_release=query["to_release"],
-        final_database=query["final_database"], **more,
+        to_database=query["final_database"], **more,
     )  # fmt: skip
 
 
@@ -799,16 +800,16 @@ def test_engine_is_strict_about_the_release_and_the_api_falls_back_with_a_flag(r
     result = world.api.convert(gene, from_release=before, to_release=SNAPSHOT)
     version = world.ensembl.genes(world.backbone[SNAPSHOT], SNAPSHOT)[gene]
     assert list(result.targets("all")) == [f"{gene}.{version}"]
-    assert (result.from_release_fallback, result.from_release_given) == (True, before)
-    assert result.from_release != before and result.from_release_inferred is True
+    assert (result.read_at_fallback, release_given(result)) == (True, before)
+    assert release_read(result) != before and release_inferred(result) is True
     # the fall-back is the reading without a release: the same node, the same release, the same answer
     free = world.api.convert(gene, to_release=SNAPSHOT)
-    assert (free.from_release, free.graph_id, list(free.targets("all"))) == (
-        result.from_release,
+    assert (release_read(free), free.graph_id, list(free.targets("all"))) == (
+        release_read(result),
         result.graph_id,
         list(result.targets("all")),
     )
-    assert free.from_release_fallback is False
+    assert free.read_at_fallback is False
 
 
 @pytest.mark.parametrize("organism, query", lines(shows="mirna_name"))
@@ -821,7 +822,7 @@ def test_mirna_name_is_read_at_its_release(real_world, organism, query):
     world = real_world(organism)
     world.api.engine.convert(query["id"], from_release=query["from_release"], to_release=query["to_release"])
     result = ask(world.api, query)
-    assert result.from_release == query["from_release"] and result.from_release_fallback is False
+    assert release_read(result) == query["from_release"] and result.read_at_fallback is False
     assert verdict(query, result) is None
 
 
@@ -856,7 +857,11 @@ def test_version_suffix_is_cut_off_an_accession_and_never_off_a_symbol(real_worl
     for value in sample(sorted(a for a in by_counter if "." not in a), 8):
         result = world.api.convert(f"{value}.1", to_release=SNAPSHOT)
         plain = world.api.convert(value, to_release=SNAPSHOT)
-        assert (result.match, result.reason, result.graph_id) == ("version_not_judged", "version_not_judged", value)
+        assert (result.match, first_note(result), result.graph_id) == (
+            "version_not_judged",
+            "version_not_judged",
+            value,
+        )
         assert list(result.targets("best")) == list(plain.targets("best")) and result.known_versions == ()
     symbol_databases = [d for d in organisms.SYMBOL_DATABASES[organism] if d in view.databases]
     assert versions and symbol_databases
@@ -882,7 +887,7 @@ def test_version_suffix_is_cut_off_an_accession_and_never_off_a_symbol(real_worl
         if any(own_identifier(f"{value}.{v}") for v in range(1, max(held) + 2)):
             continue
         result = world.api.convert(f"{value}.{current}", to_release=SNAPSHOT)
-        assert (result.match, result.graph_id, result.from_release) == ("version", value, SNAPSHOT), value
+        assert (result.match, result.graph_id, release_read(result)) == ("version", value, SNAPSHOT), value
         carriers = {gene for v, releases in held.items() if v == current for gene in releases[SNAPSHOT]}
         assert {c.gene for c in result.best} <= carriers, value
         newer = world.api.convert(f"{value}.{max(held) + 1}", to_release=SNAPSHOT)
@@ -935,7 +940,7 @@ def test_spelling_returned_is_that_of_the_target_release(real_world, organism):
             continue
         release = earlier[-1]
         node = f"{gene}.{world.genes_at(release)[gene]}"
-        result = world.api.convert(node, from_release=release, to_release=release, final_database=database)
+        result = world.api.convert(node, from_release=release, to_release=release, to_database=database)
         (then,), (now,) = spellings[release], latest
         assert then in list(result.targets("all")) and now not in list(result.targets("all")), (
             gene,
@@ -1066,7 +1071,7 @@ def test_copies_outside_the_reference_sequence_are_reported_apart(real_world, or
                 assert not set(list(result.alternative_locus_genes)) & set(list(result.targets(strategy)))
             # the ids of a copy in the target database are no answer for the gene: the symbol comes back once
             named = api.convert(
-                value, from_release=release, to_release=release, from_database=database, final_database=database
+                value, from_release=release, to_release=release, from_database=database, to_database=database
             )
             assert list(named.targets("best")) == [value] and list(named.alternative_locus_genes) == sorted(apart)
             if owners - copies:
@@ -1164,7 +1169,7 @@ def test_frozen_parallel_assembly_supplies_nothing_at_a_release_the_primary_asse
                 here = {written.lower() for written in view.ids_of_gene.get((gene, name), ())}
                 if value.lower() in here or taken >= 25:
                     continue
-                result = api.convert(view.node(gene), from_release=release, to_release=release, final_database=name)
+                result = api.convert(view.node(gene), from_release=release, to_release=release, to_database=name)
                 found = {target.lower() for target in list(result.targets("all"))} if not result.no_target else set()
                 assert found == here, (release, gene, name, value)
                 taken += 1

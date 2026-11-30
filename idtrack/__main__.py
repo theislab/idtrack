@@ -31,7 +31,7 @@ from typing import Any
 
 from idtrack import __version__
 
-#: The self-tests that ``idtrack verify --repository`` runs: the checks of :py:class:`idtrack.checks.GraphChecks` that
+#: The self-tests that ``idtrack verify --tables`` runs: the checks of :py:class:`idtrack.checks.GraphChecks` that
 #: compare the whole graph with its tables or with itself. ``is_final_external_conversion_robust`` (it converts the
 #: genes of a release to a database) and the conversion runs (``history_...``) are left to Python.
 SELF_CHECKS: tuple[str, ...] = (
@@ -111,12 +111,12 @@ def _build_parser() -> argparse.ArgumentParser:
         description=(
             "Check a graph file: that this version of IDTrack reads its format and that its record is valid for the "
             "organism table of this version, and that its content gives the digest the file records. With "
-            "--repository, the self-tests also compare the graph with the tables of that repository (the folder the "
+            "--tables, the self-tests also compare the graph with the tables of that repository (the folder the "
             "graph was built in; a table it lacks is downloaded). The exit status is 0 when everything holds."
         ),
     )
     verify.add_argument("graph", help="The graph file (graph_<organism>_assembly<key>_min<first>_max<last>.npz).")
-    verify.add_argument("-r", "--repository", help="The folder of the tables the graph was built from.")
+    verify.add_argument("--tables", help="The folder of the tables the graph was built from (a build's repository).")
 
     info = commands.add_parser(
         "info",
@@ -133,8 +133,8 @@ def _build_parser() -> argparse.ArgumentParser:
             "Convert identifiers with a graph file, to the graph's snapshot release unless --to-release says "
             "otherwise, and print one tab-separated line per identifier: the identifier, the status, the targets "
             "(separated by commas; several targets of the best answer are a tie, of genes or of ids of one gene) "
-            "and the reason. An identifier that cannot be converted is a line with its status, never an error of the "
-            "command."
+            "and the codes of its notes (separated by semicolons). An identifier that cannot be converted is a line "
+            "with its status, never an error of the command."
         ),
     )
     convert.add_argument("graph", help="The graph file.")
@@ -145,11 +145,15 @@ def _build_parser() -> argparse.ArgumentParser:
     convert.add_argument("--from-release", type=int, help="The release the identifiers are read at.")
     convert.add_argument("--to-release", type=int, help="The target release (default: the graph's snapshot).")
     convert.add_argument(
-        "--final-database", help="The database of the targets, e.g. 'HGNC Symbol' (default: Ensembl gene ids)."
+        "--to-database", help="The database of the targets, e.g. 'HGNC Symbol' (default: Ensembl gene ids)."
     )
     convert.add_argument("--from-database", help="The external database the identifiers are ids of.")
     convert.add_argument("--all", action="store_true", help="Print every candidate's target, not only the best.")
-    convert.add_argument("--no-bridges", action="store_true", help="Follow Ensembl's history only, without bridges.")
+    convert.add_argument(
+        "--no-inference",
+        action="store_true",
+        help="Follow Ensembl's record only, without IDTrack's inferred links (bridges).",
+    )
     convert.add_argument("--json", action="store_true", help="Print the full results as a JSON list.")
 
     releases = commands.add_parser(
@@ -202,12 +206,12 @@ def _verify(args: argparse.Namespace) -> int:
         print(f"content digest: ok ({computed})")
     else:
         print(f"content digest: DIFFERS (recorded {record.content_digest}, computed {computed})")
-    if args.repository is not None:
-        if not os.path.isdir(args.repository):
-            print(f"idtrack: error: the repository {args.repository!r} is not a folder", file=sys.stderr)
+    if args.tables is not None:
+        if not os.path.isdir(args.tables):
+            print(f"idtrack: error: the folder of tables {args.tables!r} is not a folder", file=sys.stderr)
             return 1
         manager = API.database_manager(
-            record.organism, record.snapshot_release, args.repository, first_release=record.first_release
+            record.organism, record.snapshot_release, args.tables, first_release=record.first_release
         )
         checks = GraphChecks(api.graph, manager)
         for name in SELF_CHECKS:
@@ -313,17 +317,19 @@ def _convert(args: argparse.Namespace) -> int:
         identifiers,
         args.from_release,
         args.to_release,
-        args.final_database,
+        args.to_database,
         from_database=args.from_database,
-        allow_bridges=not args.no_bridges,
+        inference=not args.no_inference,
     )
     if args.json:
         print(json.dumps([result.to_dict() for result in results], indent=1, allow_nan=False))
         return 0
     strategy = "all" if args.all else "best"
-    print("query\tstatus\ttargets\treason")
+    print("query\tstatus\ttargets\tnotes")
     for result in results:
-        print(f"{result.query_id}\t{result.status}\t{','.join(result.targets(strategy))}\t{result.reason or ''}")
+        print(
+            f"{result.query_id}\t{result.status}\t{','.join(result.targets(strategy))}\t{';'.join(result.note_codes())}"
+        )
     return 0
 
 

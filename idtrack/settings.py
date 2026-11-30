@@ -31,8 +31,8 @@ from idtrack.errors import ArgumentTypeError, InvalidArgumentError
 #: content digest, not the package's version.
 RULES_VERSION = 4
 
-#: External databases whose entries name a family of genes, by the database's own definition (Rfam: families of RNA):
-#: an accession of such a database says what kind of gene something is, not which gene, so it is never a bridge
+#: External databases whose entries name a family of genes, by the database's own definition (Rfam, families of RNA).
+#: An accession of such a database says what kind of gene something is, not which gene, so it is never a bridge
 #: between two genes, and its labels name a gene only where the label is the gene's display name
 #: (:py:data:`idtrack.build.database_manager.DISPLAY_LABEL_ONLY`).
 FAMILY_DATABASES: frozenset[str] = frozenset({"RFAM"})

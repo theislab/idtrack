@@ -37,7 +37,7 @@ Two toy datasets, one with symbols and an Ensembl id, one with a name that is no
         to_release=115,
         organism="homo_sapiens",
         snapshot_release=115,
-        final_database="HGNC Symbol",
+        to_database="HGNC Symbol",
         verbosity=0,
     )
     report = harmonizer.conversion_report()        # one row per input feature
@@ -122,7 +122,7 @@ Statuses
       - shares its gene with another input feature that names the gene itself (``merge="flag"``).
     * - ``unconverted_ambiguous``
       - stands for several genes: the best answer of its conversion is a tie of genes (:ref:`concept-ties`).
-    * - ``unconverted_no_conversion``
+    * - ``unconverted_unresolved``
       - is in the graph but has no gene at the target release (a retired id).
     * - ``unconverted_not_in_graph``
       - is no identifier of the graph (or an id with a version the graph does not hold).
@@ -132,7 +132,7 @@ Statuses
       - raised an error that concerns it alone (a search over its budget).
 
 ``conversion_report()`` gives the same per input feature in shorter words (``converted``, ``converted_no_final_id``,
-``ambiguous``, ``no_conversion``, ``not_in_graph``, ``missing_value``, ``error``), with the reason, the gene and the
+``ambiguous``, ``unresolved``, ``not_in_graph``, ``missing_value``, ``error``), with the reason, the gene and the
 final-database id; :ref:`concept-statuses` maps both to the statuses of a conversion.
 
 

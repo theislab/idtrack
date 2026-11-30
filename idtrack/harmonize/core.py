@@ -15,7 +15,7 @@ import pandas as pd
 
 from idtrack import ids
 from idtrack.errors import IntegrityError
-from idtrack.results import REASONS, ConversionResult
+from idtrack.results import NOTE_CODES, ConversionResult
 
 #: Status of an output feature (``var["idtrack_status"]``); see :py:class:`HarmonizeFeatures`.
 STATUSES = (
@@ -25,7 +25,7 @@ STATUSES = (
     "merged_no_final_id",
     "unconverted_merge_partner",
     "unconverted_ambiguous",
-    "unconverted_no_conversion",
+    "unconverted_unresolved",
     "unconverted_not_in_graph",
     "unconverted_missing_value",
     "unconverted_error",
@@ -82,12 +82,12 @@ def convert_features(
     api: Any,
     feature_names: list[str],
     to_release: int,
-    final_database: str,
+    to_database: str,
     from_release: int | None = None,
     from_database: str | None = None,
     progress: bool = False,
 ) -> tuple[list[ConversionResult], dict[str, list[str]]]:
-    """Convert the feature names of one dataset, then name every gene reached in the final database.
+    """Convert the feature names of one dataset, then name every gene reached in the database asked.
 
     The names of a gene in the final database depend on the gene, the database and the release only, so they are
     read from the gene itself (:py:meth:`idtrack.API.gene_to_database`: a few look-ups per gene, no search), whatever
@@ -97,7 +97,7 @@ def convert_features(
         api: An :py:class:`idtrack.API` with the graph.
         feature_names: The feature names.
         to_release: The target release.
-        final_database: The final database.
+        to_database: The database of the output names.
         from_release: The release the names come from; ``None``: read each where the graph holds it.
         from_database: The external database the names are meant as; ``None``: any.
         progress: Show a progress bar.
@@ -111,13 +111,13 @@ def convert_features(
         from_release=from_release,
         from_database=from_database,
         to_release=to_release,
-        final_database=final_database,
+        to_database=to_database,
         progress=progress,
     )
     genes = sorted({candidate.gene for result in results for candidate in result.view("best")})
-    if final_database == ids.GENE:
-        return results, {gene: [gene] for gene in genes}
-    return results, {gene: api.gene_to_database(gene, final_database, to_release)[0] for gene in genes}
+    if to_database == ids.GENE:
+        return list(results), {gene: [gene] for gene in genes}
+    return list(results), {gene: api.gene_to_database(gene, to_database, to_release)[0] for gene in genes}
 
 
 def feature_table(
@@ -135,9 +135,9 @@ def feature_table(
 
     Returns:
         pandas.DataFrame: Indexed by the input names, in file order, with the columns ``status`` (one of
-        ``"converted"``, ``"converted_no_final_id"``, ``"ambiguous"``, ``"no_conversion"``, ``"not_in_graph"``,
-        ``"missing_value"``, ``"error"``), ``reason`` (the text of the conversion's reason,
-        :py:data:`idtrack.results.REASONS`; for ``"converted"`` missing, unless the feature had to be read at another
+        ``"converted"``, ``"converted_no_final_id"``, ``"ambiguous"``, ``"unresolved"``, ``"not_in_graph"``,
+        ``"missing_value"``, ``"error"``), ``reason`` (the text of the conversion's first note,
+        :py:data:`idtrack.results.NOTE_CODES`; for ``"converted"`` missing, unless the feature had to be read at another
         release than the dataset's source release because the graph does not hold it there, or is a copy of another
         feature made unique by a single-cell tool), ``ensembl_gene`` (the gene at the target release
         when there is exactly one), ``final_id`` (the gene's final-database name: the first in sorted order of
@@ -162,9 +162,9 @@ def feature_table(
         elif m.error is not None:
             row.update(status="error", reason=f"{m.error.type}: {m.error.message}")
         elif m.graph_id is None:
-            row.update(status="not_in_graph", reason=REASONS[m.reason or "not_in_graph"])
+            row.update(status="not_in_graph", reason=_first_note(m, "not_in_graph"))
         elif not m.candidates or not genes:
-            row.update(status="no_conversion", reason=REASONS[m.reason or "no_path_to_target"])
+            row.update(status="unresolved", reason=_first_note(m, "no_path_to_target"))
         elif len(genes) > 1:
             row.update(status="ambiguous", reason=f"maps to {len(genes)} genes: {';'.join(genes)}")
         else:
@@ -181,8 +181,8 @@ def feature_table(
             copied = ids.NUMBERED_SUFFIX.match(name) if (m.match or "").startswith("copy:") else None
             if copied is not None:
                 notes.append(f"a copy of the feature {copied.group(1)!r} made unique by a single-cell tool")
-            if m.from_release_fallback:
-                notes.append(f"not in the graph at release {m.from_release_given}; read at release {m.from_release}")
+            if m.read_at_fallback:
+                notes.append(f"not in the graph at release {m.read_at_given}; read at release {m.read_at}")
             row["reason"] = "; ".join(notes) or None
             if names:
                 row["status"] = "converted"
@@ -193,6 +193,11 @@ def feature_table(
                 )
         rows.append(row)
     return pd.DataFrame(rows, index=pd.Index(feature_names, dtype=object), columns=list(rows[0]) if rows else None)
+
+
+def _first_note(result: ConversionResult, code: str) -> str:
+    """Return the text of a result's first note; without one, the meaning of *code* (:py:data:`NOTE_CODES`)."""
+    return result.notes[0].text if result.notes else NOTE_CODES[code].meaning
 
 
 def _text_or_none(value: Any) -> str | None:
@@ -213,7 +218,7 @@ def output_plan(table: pd.DataFrame, merge: str, keep_unconverted: bool) -> pd.D
       input names as ``"unconverted_merge_partner"``; otherwise all stay under their input names as
       ``"unconverted_merge_partner"`` and the gene has no output feature.
     * Every other input feature stays under its input name (``"unconverted_ambiguous"``,
-      ``"unconverted_no_conversion"``, ``"unconverted_not_in_graph"``, ``"unconverted_missing_value"``,
+      ``"unconverted_unresolved"``, ``"unconverted_not_in_graph"``, ``"unconverted_missing_value"``,
       ``"unconverted_error"``) when
       *keep_unconverted*, and is left out otherwise; merge partners are always kept.
     * An input name kept unconverted that equals the name of a converted output feature is renamed

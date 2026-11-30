@@ -32,10 +32,10 @@ answers = []
 for query, arguments in (
     ("A.1", {}),
     ("A.1", {"explain": True}),
-    ("A.1", {"final_database": "HGNC Symbol", "explain": True}),
+    ("A.1", {"to_database": "HGNC Symbol", "explain": True}),
     ("A", {"to_release": 9}),
     ("R.1", {"explain": True}),
-    ("R.1", {"final_database": "EntrezGene"}),
+    ("R.1", {"to_database": "EntrezGene"}),
 ):
     answers.append(dataclasses.asdict(track.convert(query, **arguments)))
 answers.append(track.identify_source([f"{name}.1" for name in names] + ["A.1"], "release"))

@@ -23,7 +23,7 @@ The last command prints:
 
 .. code-block:: text
 
-    query	status	targets	reason
+    query	status	targets	notes
     TP53	converted	ENSMFAG00000038506.2
     BRCA1	converted	ENSMFAG00000043956.2
     MT-CO1	converted	ENSMFAG00000060073.1
@@ -67,11 +67,11 @@ are not downloaded again; if the repository holds the file of this graph, it is 
 
 .. code-block:: text
 
-    idtrack verify [-r REPOSITORY] graph
+    idtrack verify [--tables TABLES] graph
 
 Checks a graph file: that this version reads its format, that its record is valid for this version's organism table,
-and that its content gives the digest the file records (seconds). With ``--repository`` (the folder it was built in;
-a table it lacks is downloaded), the self-tests of :py:class:`idtrack.checks.GraphChecks` also compare the graph with
+and that its content gives the digest the file records (seconds). With ``--tables`` (the folder of the tables it was
+built from, the repository of ``idtrack build``; a table it lacks is downloaded), the self-tests of :py:class:`idtrack.checks.GraphChecks` also compare the graph with
 its tables (cynomolgus under a minute, human about 8 minutes). It prints one line per check and ``verified`` or ``NOT
 verified``; the exit status is 0 when everything holds and 1 otherwise.
 
@@ -100,8 +100,8 @@ first and the last (:doc:`releases`):
 .. code-block:: text
 
     idtrack convert [-f FILE] [--from-release FROM_RELEASE] [--to-release TO_RELEASE]
-                    [--final-database FINAL_DATABASE] [--from-database FROM_DATABASE]
-                    [--all] [--no-bridges] [--json] graph [identifiers ...]
+                    [--to-database TO_DATABASE] [--from-database FROM_DATABASE]
+                    [--all] [--no-inference] [--json] graph [identifiers ...]
 
 Converts identifiers with a graph file (:py:meth:`idtrack.API.convert_many`; no network), to the graph's snapshot
 release unless ``--to-release`` says otherwise.
@@ -117,31 +117,31 @@ release unless ``--to-release`` says otherwise.
       - The release the identifiers are read at (``from_release``; default: :ref:`reading-starting-release`).
     * - ``--to-release``
       - The target release (default: the graph's snapshot release).
-    * - ``--final-database``
+    * - ``--to-database``
       - The database of the targets, e.g. ``"HGNC Symbol"`` (default: Ensembl gene ids; :ref:`database-names`).
     * - ``--from-database``
       - The external database the identifiers are ids of.
     * - ``--all``
       - Print every candidate's target, not only the best answer's (``view("all")``).
-    * - ``--no-bridges``
-      - Follow Ensembl's history only (``allow_bridges=False``).
+    * - ``--no-inference``
+      - Follow Ensembl's record only, without IDTrack's inferred links, the bridges (``inference=False``).
     * - ``--json``
       - Print the full results as a JSON list (``ConversionResult.to_dict()`` of each).
 
 **Output.** A header line, then one tab-separated line per identifier: the identifier, its status, its targets
 (separated by commas: several targets of the best answer are a tie, of several genes or of several ids of one gene:
 :ref:`concept-ties`)
-and its reason (:ref:`concept-statuses`). An identifier that cannot be converted is a line with its status, never an
+and the codes of its notes, separated by semicolons (:ref:`concept-statuses`). An identifier that cannot be converted is a line with its status, never an
 error of the command. To another database (the genes of cynomolgus's newest assembly carry few VGNC or HGNC
-symbols, so ``--final-database "VGNC Symbol"`` answers these ``no_target``; UniProt's gene names they do carry):
+symbols, so ``--to-database "VGNC Symbol"`` answers these ``no_target``; UniProt's gene names they do carry):
 
 .. code-block:: console
 
-    $ idtrack convert idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz --final-database "UniProtKB Gene Name" TP53 BRCA1 MT-CO1
+    $ idtrack convert idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz --to-database "UniProtKB Gene Name" TP53 BRCA1 MT-CO1
 
 .. code-block:: text
 
-    query	status	targets	reason
+    query	status	targets	notes
     TP53	converted	TP53
     BRCA1	converted	BRCA1
     MT-CO1	converted	COX1

@@ -120,7 +120,7 @@ Bridges and their checks
 Where Ensembl's history leads to no gene at the target release (a gene retired without a successor), the search may
 pass from that gene to another through an identifier the two genes carried one after the other: a **bridge**
 (``Candidate.bridges`` counts them; :py:attr:`idtrack.settings.SearchSettings.bridge_limit`, 2 by default, bounds them
-per path; ``allow_bridges=False`` turns them off). No record of Ensembl states a bridge: it is IDTrack's inference that
+per path; ``inference=False`` turns them off). No record of Ensembl states a bridge: it is IDTrack's inference that
 one gene became the other, so it is taken only where the identifier is evidence of that:
 
 .. list-table::
@@ -192,7 +192,7 @@ How candidates are ranked
 -------------------------
 
 The search returns every **candidate** it reached (:py:class:`idtrack.results.Candidate`): a gene at the target
-release and its **target** (the gene id itself, or its id in the database asked for, ``final_database``). The
+release and its **target** (the gene id itself, or its id in the database asked for, ``to_database``). The
 candidates are ranked by the criteria of :py:data:`idtrack.results.CRITERIA`, in this order; the first criterion in
 which two candidates differ decides between them, and ``result.decided_by`` names the one that put the best answer
 before the runner-up.
@@ -209,7 +209,7 @@ before the runner-up.
       - The id's own version.
     * - ``final_confidence``
       - How the target is attached to the gene: 0 to the gene at the target release, 1 to a transcript or
-        translation the gene had at another release; ``None`` when no gene has an id in ``final_database`` and the
+        translation the gene had at another release; ``None`` when no gene has an id in ``to_database`` and the
         gene stands in for it (``no_target``, below).
       - 0, then 1.
     * - ``bridges``
@@ -242,10 +242,10 @@ The first five after ``own_version`` compare the **lineage** (which entry gene t
 genes into one gene, the display name and support of that gene are the best of all its entry genes. Nothing is chosen
 by position or by hash order.
 
-With ``final_database`` the answer is first a gene: the genes are ranked as Ensembl genes, and a target is an id that
+With ``to_database`` the answer is first a gene: the genes are ranked as Ensembl genes, and a target is an id that
 the database attaches at the target release to a gene of that best answer. Where no gene of the best answer has one,
 the result is the genes themselves (``status == "no_target"``), never an id of a lower-ranked gene: pig ``PSME1`` is
-ENSSSCG00000002006 (its display name), which has no VGNC symbol, so ``convert("PSME1", final_database="VGNC Symbol")``
+ENSSSCG00000002006 (its display name), which has no VGNC symbol, so ``convert("PSME1", to_database="VGNC Symbol")``
 answers that gene, not ``DCAF11``, the symbol of another gene that UniProt names PSME1.
 
 
@@ -265,7 +265,7 @@ IDTrack returns a tie rather than a guess.
 
 So a split is a tie only where its descendants are also equal in score and annotation: the successors of one entry
 gene share its lineage, and Ensembl's mapping scores usually tell them apart (then ``decided_by`` is ``"score"`` or
-``"annotation"``, and ``view("all")`` lists the other descendants). Several ids of one gene in ``final_database`` (two
+``"annotation"``, and ``view("all")`` lists the other descendants). Several ids of one gene in ``to_database`` (two
 RefSeq accessions) are also a tie: one gene, several targets. A tie is judged among the genes that can be named in the
 final database (genes without an id there leave the result, ``result.no_target_genes``), so a symbol that two
 databases give to two genes is a tie converted to Ensembl gene ids and one answer converted to a symbol database in
@@ -281,15 +281,15 @@ columns are those of :doc:`harmonization`):
     * - Case
       - Identifier
       - ``convert`` and ``convert_many``
-      - Harmonizer (``final_database="MGI Symbol"``)
+      - Harmonizer (``to_database="MGI Symbol"``)
     * - One gene
       - ``Trp53``
       - ``converted``: ENSMUSG00000059552.14
       - ``converted``
     * - One gene, several ids in the final database
-      - ``Trp53``, ``final_database="RefSeq_mRNA"``
+      - ``Trp53``, ``to_database="RefSeq_mRNA"``
       - ``tie``: NM_001127233, NM_011640 (one gene)
-      - ``converted`` (``final_database="RefSeq_mRNA"``): the first id as the gene's name, the other in
+      - ``converted`` (``to_database="RefSeq_mRNA"``): the first id as the gene's name, the other in
         ``<final database>_alternatives``
     * - A split with a best descendant
       - ``ENSMUSG00000001417``
@@ -313,20 +313,23 @@ follow by rank, the targets of one gene together.
 
 .. _concept-statuses:
 
-Statuses and reasons
---------------------
+Statuses and notes
+------------------
 
-Every result has one ``status``; a result without a target, or with a caveat, has one or more ``reasons``
-(``result.reasons``, in this order: why there is no target, that the identifier was read at another release, that a
-version was not judged; ``result.reason`` is the first). :py:meth:`idtrack.API.reason_text` gives a reason's sentence
-(:py:data:`idtrack.results.REASONS`).
+Every result has one ``status``: what came back (:py:data:`idtrack.results.STATUSES`). What a reader should weigh is in
+its ``notes`` (``result.notes``, :py:class:`idtrack.results.Note` objects: a ``code`` of
+:py:data:`idtrack.results.NOTE_CODES`, a ``tone``, ``warning`` or ``fact``, and a sentence). A result without a target,
+or with a caveat, has the notes of its status first, in this order: why there is no target, that the identifier was
+read at another release, that a version was not judged (``result.note_codes()`` gives their codes;
+``result.notes[0].text`` the sentence of the first). The words of every output, with their meanings, are in the
+:doc:`glossary`.
 
 .. list-table::
     :header-rows: 1
     :widths: 17 23 35 25
 
     * - ``status``
-      - ``reason``
+      - note
       - Means
       - What to do
     * - ``converted``
@@ -335,11 +338,11 @@ version was not judged; ``result.reason`` is the first). :py:meth:`idtrack.API.r
       -
     * - ``tie``
       - none (or a caveat below)
-      - Several genes equal in all evidence, or several ids of one gene in ``final_database`` (:ref:`concept-ties`).
+      - Several genes equal in all evidence, or several ids of one gene in the database asked (:ref:`concept-ties`).
       - Give ``from_release`` or ``from_database`` where you know them; else keep the tie.
     * - ``no_target``
       - ``no_id_in_final_database``
-      - The genes reached have no id in ``final_database``; the targets are the genes themselves.
+      - The genes reached have no id in the database asked (``to_database``); the targets are the genes themselves.
       - Use the gene ids, or another database.
     * - ``not_found``
       - ``not_in_graph``
@@ -352,21 +355,22 @@ version was not judged; ``result.reason`` is the first). :py:meth:`idtrack.API.r
       - An Ensembl id or accession with a version the graph does not hold; ``result.known_versions`` lists those
         it does.
       - Correct the version, or convert the id without it.
-    * - ``no_conversion``
+    * - ``unresolved``
       - ``not_an_id_of_database``
       - With ``from_database``: the string is an Ensembl id, not an id of the database named.
       - Drop ``from_database`` for Ensembl ids.
-    * - ``no_conversion``
+    * - ``unresolved``
       - ``never_active``
       - An Ensembl id whose versions are never active on an assembly that serves a release of the graph.
       - Check the id and its assembly (:ref:`concept-releases-assemblies`).
-    * - ``no_conversion``
+    * - ``unresolved``
       - ``no_gene_at_start``
       - At the release read, the identifier is attached to no gene.
       - Give the release your table was made with.
-    * - ``no_conversion``
+    * - ``unresolved``
       - ``no_path_to_target``
-      - Ensembl's history (and the bridges allowed) leads to no gene at the target release: a retired id.
+      - Neither Ensembl's history nor an inferred link allowed (a bridge) leads to a gene at the target release: a
+        retired id.
       - ``result.path.bridges`` with ``explain=True`` shows what was considered.
     * - ``error``
       - ``error``
@@ -376,8 +380,8 @@ version was not judged; ``result.reason`` is the first). :py:meth:`idtrack.API.r
     * - (any with targets)
       - ``read_at_another_release``
       - The graph does not hold the identifier at the ``from_release`` given; it was read where it does
-        (``from_release`` says where; ``from_release_fallback`` is true), so the answer can be another gene than the
-        one it meant at the release given.
+        (``read_at`` says where; ``read_at_fallback`` is true), so the answer can be another gene than the one it
+        meant at the release given.
       - Check the release you gave.
     * - (any)
       - ``version_not_judged``
@@ -385,53 +389,59 @@ version was not judged; ``result.reason`` is the first). :py:meth:`idtrack.API.r
         not of the sequence: :ref:`reading-accession-versions`).
       - Nothing; the accession was read without it.
 
-"Not found", "no conversion" and "no target" are three different answers: the string means nothing in the graph; it
+"Not found", "unresolved" and "no target" are three different answers: the string means nothing in the graph; it
 means something that has no gene at the target release; it has a gene, but not an id in the database asked for.
 
-The same outcome is counted in four places, with these words:
+A batch (:py:meth:`idtrack.API.convert_many`) is a :py:class:`idtrack.results.ConversionTable`: a sequence of
+results with the provenance of the call (the version of IDTrack, the graph's content digest, the options), whose
+``summary()`` counts the results by status, route, change and note:
+
+.. code-block:: python
+
+    from idtrack import API
+
+    api = API.load("idtrack_cache/graph_homo_sapiens_assembly38_min48_max115.npz")
+    table = api.convert_many(["TP53", "ENSG00000141510", "NOT_A_GENE"], to_database="HGNC Symbol")
+    print(table.summary()["status"])
+    print(table.provenance.graph_digest, table.provenance.options)
+
+.. code-block:: text
+
+    {'converted': 2, 'tie': 0, 'no_target': 0, 'unresolved': 0, 'not_found': 1, 'unknown_version': 0, 'error': 0}
+    f922779314f8a27dd1d1a7a4f24e7b6a316fa7fb8f7b071f3d66857095682cfb {'from_release': None, 'to_release': 115, 'to_database': 'HGNC Symbol', 'from_database': None, 'inference': True}
+
+The same outcome is counted by the harmonizer with these words:
 
 .. list-table::
     :header-rows: 1
-    :widths: 22 24 30 24
+    :widths: 28 36 36
 
     * - ``result.status``
-      - :py:meth:`idtrack.API.classify` bin
       - Harmonizer ``conversion_report()["status"]``
       - Harmonizer ``var["idtrack_status"]``
     * - ``converted`` (one target)
-      - ``matching_1_to_1``
-      - ``converted``, or ``converted_no_final_id`` (no name in the final database)
+      - ``converted``, or ``converted_no_final_id`` (no name in the database of the output names)
       - ``converted``, ``converted_no_final_id``, ``merged``, ``merged_no_final_id``, ``unconverted_merge_partner``
     * - ``tie`` (several genes, or several ids of one gene)
-      - ``matching_1_to_n``
       - ``ambiguous`` (several genes), ``converted`` (one gene)
       - ``unconverted_ambiguous``; ``converted`` and the others of the row above (one gene)
     * - ``no_target``
-      - ``alternative_target_1_to_1`` or ``alternative_target_1_to_n``
       - ``converted_no_final_id`` (one gene) or ``ambiguous`` (several genes)
       - ``converted_no_final_id``, ``merged_no_final_id``, ``unconverted_ambiguous``
     * - ``not_found``, ``unknown_version``
-      - ``matching_1_to_0``
       - ``not_in_graph``
       - ``unconverted_not_in_graph``
-    * - ``no_conversion``
-      - ``matching_1_to_0``
-      - ``no_conversion``
-      - ``unconverted_no_conversion``
+    * - ``unresolved``
+      - ``unresolved``
+      - ``unconverted_unresolved``
     * - ``error``
-      - ``matching_1_to_0``
       - ``missing_value`` or ``error``
       - ``unconverted_missing_value``, ``unconverted_error``
     * - any, with ``read_at_another_release``
-      - ``read_at_another_release``
       - its status; ``reason`` names the release read
       - its status; ``idtrack_reason`` names the release read
 
-The "1→0, 1→1, 1→n" of the tutorials are these bins. :py:meth:`idtrack.API.classification_summary` writes their
-counts; in it, "Changed only" counts results whose target is not the identifier itself (a symbol converted to its
-gene id is "changed"; a gene id without version converted to its own versioned id is not), "Alternative targets"
-counts ``no_target`` results (genes standing in for a missing id of the final database), and "Rest" the 1→1 results
-that are neither. :doc:`harmonization` explains the harmonizer's columns.
+:doc:`harmonization` explains the harmonizer's columns.
 
 
 .. _concept-explained-path:

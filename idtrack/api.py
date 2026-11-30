@@ -18,6 +18,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 import math
+import time
 from collections import Counter
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
@@ -41,21 +42,22 @@ from idtrack.graph.graph import TheGraph
 from idtrack.graph.names import Readings
 from idtrack.graph.types import served_mask
 from idtrack.reading import Reading, read_identifier
-from idtrack.releases import release_date
+from idtrack.releases import ReleaseRange, release_date
 from idtrack.results import (
-    REASONS,
     AssemblyDescription,
     BridgeCheck,
     Candidate,
     ConversionResult,
+    ConversionTable,
     ErrorInfo,
     ExplainedPath,
     GraphDescription,
     NameMatch,
+    Note,
     OtherReading,
+    Provenance,
     ReleaseDate,
     SourceInference,
-    check_strategy,
 )
 from idtrack.settings import GraphSettings, SearchSettings, check_graph_settings, check_search
 
@@ -67,20 +69,6 @@ _HANDLER_MARK = "_idtrack_console_handler"
 
 # The explained path of a result without a path (asked for with `explain`): no node, no step.
 _NO_PATH = ExplainedPath(nodes=(), steps=())
-
-
-#: The bins of :py:meth:`API.classify`.
-BINS = (
-    "changed_only_1_to_n",
-    "changed_only_1_to_1",
-    "alternative_target_1_to_1",
-    "alternative_target_1_to_n",
-    "matching_1_to_0",
-    "matching_1_to_1",
-    "matching_1_to_n",
-    "read_at_another_release",
-    "input_identifiers",
-)
 
 
 def _plain(obj: Any) -> Any:
@@ -100,6 +88,11 @@ def _origin_key(origin: Any) -> tuple:
     """Total order on origins (scalars or tuples of mixed scalars)."""
     values = origin if isinstance(origin, tuple) else (origin,)
     return tuple((type(v).__name__, v) for v in values)
+
+
+def _range(release: int | None) -> ReleaseRange | None:
+    """Return a release as a range of one release (``None`` for none)."""
+    return None if release is None else ReleaseRange(release, release)
 
 
 def _public(node: str | None) -> str | None:
@@ -569,7 +562,7 @@ class API:
         return list(self.engine._reader.external_databases)
 
     def final_databases(self, to_release: int | None = None) -> list[str]:
-        """Return the values accepted as ``final_database`` for a target release, sorted.
+        """Return the values accepted as ``to_database`` for a target release, sorted.
 
         These are the external databases of the genome assembly that serves *to_release* (a release of an earlier
         assembly has that assembly's databases) and the two Ensembl gene namespaces (``ensembl_gene`` with version
@@ -691,19 +684,19 @@ class API:
         gene = _arguments.string(gene, "gene")
         return self.graph.names_of(gene, None if release is None else self.engine._check_release(release, "release"))
 
-    def gene_to_database(self, gene: str, final_database: str, release: int | None = None) -> tuple[list[str], int]:
+    def gene_to_database(self, gene: str, to_database: str, release: int | None = None) -> tuple[list[str], int]:
         """Return the ids of a database that a gene carries at a release (the final hop of a conversion alone).
 
         Args:
             gene: An Ensembl gene id with version that exists at the release.
-            final_database: A database of :py:meth:`final_databases` of the release.
+            to_database: A database of :py:meth:`final_databases` of the release.
             release: The release; ``None``: the graph's snapshot release.
 
         Returns:
             tuple[list[str], int]: The ids, sorted, and the confidence (0: attached at the release; 1: attached to a
             transcript or translation the gene had at another release).
         """
-        return self.engine.gene_to_database(gene, final_database, release)
+        return self.engine.gene_to_database(gene, to_database, release)
 
     # ------------------------------------------------------------------------------------------------------------
     # Arguments: the engine's checks (one rule and one message each), and the reading of a user's identifier
@@ -725,12 +718,12 @@ class API:
         return self.search.replace(**changes)
 
     def _conversion_arguments(
-        self, from_release: Any, to_release: Any, final_database: Any, from_database: Any
+        self, from_release: Any, to_release: Any, to_database: Any, from_database: Any
     ) -> tuple[int | None, int, str, str | None]:
         """Check the arguments shared by single and batch conversions with the engine's checks.
 
         Returns:
-            tuple: ``(from_release, to_release, final_database, from_database)``.
+            tuple: ``(from_release, to_release, to_database, from_database)``.
         """
         engine = self.engine
         to_rel = engine._check_target_release(to_release)
@@ -738,7 +731,7 @@ class API:
         return (
             from_rel,
             to_rel,
-            engine._check_final_database(final_database, to_rel),
+            engine._check_to_database(to_database, to_rel),
             engine._check_from_database(from_database),
         )
 
@@ -750,11 +743,11 @@ class API:
         identifier: str,
         from_release: int | None = None,
         to_release: int | None = None,
-        final_database: str | None = None,
+        to_database: str | None = None,
         *,
         from_database: str | None = None,
         explain: bool = False,
-        allow_bridges: bool = True,
+        inference: bool = True,
         budget_states: int | None = None,
         budget_seconds: float | None = None,
     ) -> ConversionResult:
@@ -769,8 +762,9 @@ class API:
         the version of a sequence accession, each step on names and then on synonyms before the next begins. How it
         matched is reported (:py:attr:`idtrack.results.ConversionResult.match`). The engine
         (:py:meth:`idtrack.engine.Track.convert`) then finds its Ensembl gene(s) at *to_release* and their ids in
-        *final_database*, ranks them and marks the best answer: ``result.view("best")`` and ``result.view("all")`` are
-        the two views of the one search.
+        *to_database*, ranks them and marks the best answer: ``result.view("best")`` and ``result.view("all")`` are
+        the two views of the one search. What came back is the result's ``status``; what a reader should weigh is in
+        its ``notes`` (:py:class:`idtrack.results.Note`).
 
         Args:
             identifier: Ensembl id (with or without version), symbol or other external id. Surrounding white space is
@@ -778,19 +772,19 @@ class API:
             from_release: Ensembl release at which *identifier* is read. If ``None``, it is read at *to_release* when
                 it is active there, otherwise at the latest release in which it is active. If a release is given at
                 which the graph does not hold the identifier, the identifier is read by the same rule as without
-                *from_release*, and the result says so (``from_release_fallback``, and ``reasons`` holds
-                ``"read_at_another_release"``, the ``reason`` of a result with targets: an answer to what the identifier
-                meant where it was read).
+                *from_release*, and the result says so (``read_at_fallback``, and the note
+                ``read_at_another_release``: an answer to what the identifier meant where it was read).
             to_release: Target Ensembl release; ``None`` means the graph's snapshot release.
-            final_database: Database of the targets (:py:meth:`final_databases` of *to_release*, matched case-insensitively);
-                ``None`` means ``"ensembl_gene"``.
+            to_database: Database of the targets (:py:meth:`final_databases` of *to_release*, matched
+                case-insensitively); ``None`` means ``"ensembl_gene"``.
             from_database: The external database *identifier* is meant as (one of :py:meth:`external_databases`);
                 ``None`` reads it in any database.
             explain: Add :py:attr:`idtrack.results.ConversionResult.path`, the paths of the candidates as data (no
                 step when there is no candidate), with every bridge the search considered and the rule that took or
                 refused it.
-            allow_bridges: Allow bridges through ids two genes share when the history leads to no gene (only where
-                the bridge is evidence that one gene became the other: :py:meth:`idtrack.engine.track.Track.convert`).
+            inference: Allow IDTrack's inferred links where Ensembl's record leads to no gene: bridges through ids two
+                genes carried (only where the bridge is evidence that one gene became the other:
+                :py:meth:`idtrack.engine.track.Track.convert`). ``False`` follows Ensembl's record alone.
             budget_states: The search budget of this call in states (default: :py:attr:`search`).
             budget_seconds: The search budget of this call in seconds (default: :py:attr:`search`).
 
@@ -802,13 +796,13 @@ class API:
             idtrack.errors.SearchBudgetExceededError: If the search needs more than its budget.
         """
         from_rel, to_rel, database, source = self._conversion_arguments(
-            from_release, to_release, final_database, from_database
+            from_release, to_release, to_database, from_database
         )
         query = self._identifier(identifier, source)
         search = self._search(budget_states, budget_seconds)
         return self._convert(
             identifier, query, from_rel, to_rel, database, source, _arguments.boolean(explain, "explain"),
-            _arguments.boolean(allow_bridges, "allow_bridges"), search,
+            _arguments.boolean(inference, "inference"), search,
         )  # fmt: skip
 
     def _convert(
@@ -817,10 +811,10 @@ class API:
         reading: Reading,
         from_release: int | None,
         to_release: int,
-        final_database: str,
+        to_database: str,
         from_database: str | None,
         explain: bool,
-        allow_bridges: bool,
+        inference: bool,
         search: SearchSettings,
     ) -> ConversionResult:
         """Convert a checked query (see :py:meth:`convert`), read as :py:func:`idtrack.reading.read_identifier` reads it."""
@@ -828,9 +822,9 @@ class API:
         query = reading.text
         arguments: dict[str, Any] = {
             "to_release": to_release,
-            "final_database": final_database,
+            "to_database": to_database,
             "from_database": from_database,
-            "allow_bridges": allow_bridges,
+            "inference": inference,
             "return_ensembl_alternative": True,
             "explain": explain,
             "search": search,
@@ -890,14 +884,14 @@ class API:
                 )
         # The conversion when it found candidates, else None.
         hit = conversion if conversion is not None and conversion.candidates else None
-        # Every reason that applies, the one of the status first: why there is no target, then that the identifier was
-        # read at another release than the one given, then that a version written was not judged.
+        # Every note of the status that applies, the one of the status first: why there is no target, then that the
+        # identifier was read at another release than the one given, then that a version written was not judged.
         reasons: list[str] = []
         if graph_id is None:
             status = "unknown_version" if known_versions else "not_found"
             reasons.append("unknown_version" if known_versions else "not_in_graph")
         elif hit is None:
-            status = "no_conversion"
+            status = "unresolved"
             reasons.append(conversion.reason if conversion is not None and conversion.reason else "no_path_to_target")
         elif hit.no_target:
             # The candidates are genes standing in for the missing id of the requested database.
@@ -915,24 +909,22 @@ class API:
             match=None if match is None else reading.prefix + ("lrg:" if lrg else "") + match,
             known_versions=known_versions,
             # the release the identifier was read at, also where it leads to no gene (the engine's reading)
-            from_release=(conversion.from_release if conversion is not None else (None if fallback else from_release)),
-            from_release_inferred=(
-                conversion.from_release_inferred if conversion is not None else (fallback or from_release is None)
-            ),
-            from_release_given=from_release,
-            from_release_fallback=fallback,
+            read_at=_range(conversion.from_release if conversion is not None else (None if fallback else from_release)),
+            read_at_given=_range(from_release),
+            read_at_fallback=fallback,
             from_databases=hit.from_databases if hit is not None else (),
             to_release=to_release,
             final_database=hit.final_database if hit is not None else None,
             candidates=hit.candidates if hit is not None else (),
+            status=status,
+            route=None,
+            change=None,
+            notes=tuple(Note.of(code) for code in reasons),
             tie=hit.tie if hit is not None else False,
             decided_by=hit.decided_by if hit is not None else None,
             alternative_locus_genes=hit.alternative_locus_genes if hit is not None else (),
             no_target=hit.no_target if hit is not None else False,
             no_target_genes=hit.no_target_genes if hit is not None else (),
-            status=status,
-            reason=reasons[0] if reasons else None,
-            reasons=tuple(reasons),
             other_readings=tuple(others),
             error=None,
             path=(conversion.path if conversion is not None else _NO_PATH) if explain else None,
@@ -1068,15 +1060,15 @@ class API:
         identifiers: Iterable[str],
         from_release: int | None = None,
         to_release: int | None = None,
-        final_database: str | None = None,
+        to_database: str | None = None,
         *,
         from_database: str | None = None,
         explain: bool = False,
-        allow_bridges: bool = True,
+        inference: bool = True,
         budget_states: int | None = None,
         budget_seconds: float | None = None,
         progress: bool = False,
-    ) -> list[ConversionResult]:
+    ) -> ConversionTable:
         """Convert a batch of identifiers with the same arguments; one identifier's error never stops the batch.
 
         The arguments are checked once, before any conversion: a batch that is not a sequence of strings raises with
@@ -1097,28 +1089,27 @@ class API:
                 missing values; not a str).
             from_release: See :py:meth:`convert`.
             to_release: See :py:meth:`convert`.
-            final_database: See :py:meth:`convert`.
+            to_database: See :py:meth:`convert`.
             from_database: See :py:meth:`convert`.
             explain: See :py:meth:`convert`.
-            allow_bridges: See :py:meth:`convert`.
+            inference: See :py:meth:`convert`.
             budget_states: See :py:meth:`convert` (per identifier).
             budget_seconds: See :py:meth:`convert` (per identifier).
             progress: Show a progress bar on the console.
 
         Returns:
-            list[ConversionResult]: One result per input identifier, in input order.
+            ConversionTable: One result per input identifier, in input order, with the provenance of the call (the
+            package's version, the graph and its digest, the options).
 
         Raises:
             idtrack.errors.InputError: For a batch or an argument that is not valid.
         """
         items = _arguments.strings(identifiers, "identifiers", missing=True)
         from_rel, to_rel, database, source = self._conversion_arguments(
-            from_release, to_release, final_database, from_database
+            from_release, to_release, to_database, from_database
         )
         search = self._search(budget_states, budget_seconds)
-        explain, allow_bridges = _arguments.boolean(explain, "explain"), _arguments.boolean(
-            allow_bridges, "allow_bridges"
-        )
+        explain, inference = _arguments.boolean(explain, "explain"), _arguments.boolean(inference, "inference")
         distinct = list(dict.fromkeys(items))
         # An item that is another item with a make-unique suffix (and no exact name of its own) is that
         # item's copy; it is answered after the item it copies.
@@ -1148,7 +1139,7 @@ class API:
                     database,
                     source,
                     explain,
-                    allow_bridges,
+                    inference,
                     search,
                 )
             except Exception as error:  # noqa: BLE001 - one identifier's error is that item's answer
@@ -1157,7 +1148,32 @@ class API:
             copied = by_identifier[copies[identifier]]
             match = None if copied.match is None else f"copy:{copied.match}"
             by_identifier[identifier] = dataclasses.replace(copied, query_id=identifier, match=match)
-        return [by_identifier[identifier] for identifier in items]
+        options = {
+            "from_release": from_rel,
+            "to_release": to_rel,
+            "to_database": database,
+            "from_database": source,
+            "inference": inference,
+        }
+        return ConversionTable(tuple(by_identifier[identifier] for identifier in items), self._provenance(options))
+
+    def _provenance(self, options: dict[str, Any]) -> Provenance:
+        """Return the provenance of an output of this API's graph made with *options* (JSON data), now."""
+        from idtrack import __version__
+
+        graph = self.graph
+        record = graph.record
+        return Provenance(
+            package_version=__version__,
+            graph_digest=None if record is None else record.content_digest,
+            organism=str(graph.organism),
+            first_release=int(min(graph.releases)),
+            snapshot_release=int(graph.snapshot_release),
+            graph_format=None if record is None else GRAPH_FORMAT_VERSION,
+            options=dict(options),
+            command=None,
+            written=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        )
 
     def _read_where(
         self, text: str, from_release: int | None, from_database: str | None, to_release: int
@@ -1177,7 +1193,7 @@ class API:
 
         Returns:
             tuple[Readings, bool]: The readings at the release decided, and ``True`` when the release given was set
-            aside (``from_release_fallback``).
+            aside (``read_at_fallback``).
         """
         if from_release is not None and not self.engine.reads_at(text, from_release, to_release, from_database):
             return self.graph.readings(text, None, from_database, to_release), True
@@ -1245,158 +1261,25 @@ class API:
             graph_id=getattr(error, "identifier", None),
             match=None,
             known_versions=(),
-            from_release=from_release,
-            from_release_inferred=from_release is None,
-            from_release_given=from_release,
-            from_release_fallback=False,
+            read_at=_range(from_release),
+            read_at_given=_range(from_release),
+            read_at_fallback=False,
             from_databases=(),
             to_release=to_release,
             final_database=None,
             candidates=(),
+            status="error",
+            route=None,
+            change=None,
+            notes=(Note.of("error"),),
             tie=False,
             decided_by=None,
             alternative_locus_genes=(),
             no_target=False,
             no_target_genes=(),
-            status="error",
-            reason="error",
-            reasons=("error",),
             error=ErrorInfo(type=type(error).__name__, message=str(error), input_error=isinstance(error, InputError)),
             path=_NO_PATH if explain else None,
         )
-
-    @staticmethod
-    def reason_text(result: ConversionResult) -> str | None:
-        """Return the reason of a result in words (:py:data:`idtrack.results.REASONS`).
-
-        Args:
-            result: A result.
-
-        Returns:
-            str | None: The text; ``None`` for a result with a target in the requested database, read at the release
-            asked about.
-        """
-        return None if result.reason is None else REASONS[result.reason]
-
-    @staticmethod
-    def classify(results: list[ConversionResult], strategy: str = "best") -> dict[str, list[ConversionResult]]:
-        """Group conversion results into bins for reporting, by the targets of one view (``best`` or ``all``).
-
-        Every result is in ``"input_identifiers"`` and in exactly one of the bins ``"matching_1_to_0"`` (not found,
-        no conversion, or an error), ``"read_at_another_release"`` (a result with candidates that the graph could not
-        read at the release given, read where it holds the identifier: an answer to another question,
-        :py:attr:`idtrack.results.ConversionResult.from_release_fallback`), ``"matching_1_to_1"``, ``"matching_1_to_n"``,
-        ``"alternative_target_1_to_1"`` and ``"alternative_target_1_to_n"`` (the last two: ``no_target``, the targets
-        are Ensembl genes standing in for a missing id of the requested database). A result of ``"matching_1_to_1"`` is
-        also in ``"changed_only_1_to_1"`` when its target is not the identifier it resolved to, and one of
-        ``"matching_1_to_n"`` is also in ``"changed_only_1_to_n"`` when none of its targets is. "The identifier it
-        resolved to" is ``graph_id``, compared without the graph's synonym prefix and, for Ensembl ids, without the
-        version (:py:func:`idtrack.ids.stable_id_of`), so that a query without version or in another case that maps
-        to itself is not "changed".
-
-        Args:
-            results: Results of :py:meth:`convert_many` or :py:meth:`convert`.
-            strategy: ``"best"`` or ``"all"``: which view's targets count.
-
-        Returns:
-            dict[str, list[ConversionResult]]: The bins (:py:data:`BINS`).
-
-        Raises:
-            idtrack.errors.InvalidArgumentError: For another strategy.
-            idtrack.errors.ArgumentTypeError: If *results* is not a list of results.
-            idtrack.errors.IntegrityError: If a result has no target although it is neither not found, nor without
-                conversion, nor an error.
-        """
-        from idtrack.errors import IntegrityError
-
-        strategy = check_strategy(strategy)
-        if isinstance(results, (str, bytes, ConversionResult)) or not isinstance(results, Iterable):
-            raise ArgumentTypeError(
-                f"`results` must be a list of ConversionResult, got {type(results).__name__}.",
-                argument="results",
-                value=results,
-            )
-        results = list(results)
-        wrong = [i for i, r in enumerate(results) if not isinstance(r, ConversionResult)]
-        if wrong:
-            raise ArgumentTypeError(
-                f"`results` must hold ConversionResult objects only; positions {wrong[:20]} hold other values.",
-                argument="results",
-                value=wrong[:20],
-            )
-        bins: dict[str, list[ConversionResult]] = {name: [] for name in BINS}
-        for result in results:
-            bins["input_identifiers"].append(result)
-            if result.graph_id is None or not result.candidates or result.error is not None:
-                bins["matching_1_to_0"].append(result)
-                continue
-            if result.from_release_fallback:
-                bins["read_at_another_release"].append(result)
-                continue
-            targets = result.targets(strategy)
-            if not targets:
-                raise IntegrityError(
-                    f"Unexpected conversion result: query_id={result.query_id!r} returned no target. "
-                    "This indicates an internal error in the conversion logic. Please report this issue."
-                )
-            one = len(targets) == 1
-            if result.no_target:
-                bins["alternative_target_1_to_1" if one else "alternative_target_1_to_n"].append(result)
-                continue
-            resolved = ids.stable_id_of(result.graph_id or result.query_id)
-            unchanged = {ids.stable_id_of(t) for t in targets}
-            if one:
-                bins["matching_1_to_1"].append(result)
-                if resolved not in unchanged:
-                    bins["changed_only_1_to_1"].append(result)
-            else:
-                bins["matching_1_to_n"].append(result)
-                if resolved not in unchanged:
-                    bins["changed_only_1_to_n"].append(result)
-        return bins
-
-    @staticmethod
-    def classification_summary(classified: dict[str, list[ConversionResult]]) -> str:
-        """Return counts and percentages per bin of :py:meth:`classify`, and the counts of each status.
-
-        Args:
-            classified: Output of :py:meth:`classify`.
-
-        Returns:
-            str: The summary.
-        """
-        items = classified.get("input_identifiers", [])
-        total = len(items)
-        one_to_zero = len(classified.get("matching_1_to_0", []))
-        elsewhere = len(classified.get("read_at_another_release", []))
-        one_to_one_target = len(classified.get("matching_1_to_1", []))
-        one_to_n_target = len(classified.get("matching_1_to_n", []))
-        changed_1_to_1 = len(classified.get("changed_only_1_to_1", []))
-        changed_1_to_n = len(classified.get("changed_only_1_to_n", []))
-        alt_1_to_1 = len(classified.get("alternative_target_1_to_1", []))
-        alt_1_to_n = len(classified.get("alternative_target_1_to_n", []))
-        one_to_one_total = one_to_one_target + alt_1_to_1
-        one_to_n_total = one_to_n_target + alt_1_to_n
-        rest_1_to_1 = one_to_one_target - changed_1_to_1
-
-        def pct(part: int, whole: int) -> float:
-            return (part / whole * 100) if whole else 0
-
-        statuses = Counter(item.status for item in items)
-        return (
-            f"\nIDTrack conversion summary:\n"
-            f"  Total processed: {total}\n"
-            f"  1→0: {one_to_zero} ({pct(one_to_zero, total):.1f}%)\n"
-            f"  Read at another release: {elsewhere} ({pct(elsewhere, total):.1f}%)\n"
-            f"  1→1: {one_to_one_total} ({pct(one_to_one_total, total):.1f}%)\n"
-            f"    Changed only: {changed_1_to_1} ({pct(changed_1_to_1, one_to_one_total):.1f}%)\n"
-            f"    Alternative targets: {alt_1_to_1} ({pct(alt_1_to_1, one_to_one_total):.1f}%)\n"
-            f"    Rest: {rest_1_to_1} ({pct(rest_1_to_1, one_to_one_total):.1f}%)\n"
-            f"  1→n: {one_to_n_total} ({pct(one_to_n_total, total):.1f}%)\n"
-            f"    Changed only: {changed_1_to_n} ({pct(changed_1_to_n, one_to_n_total):.1f}%)\n"
-            f"    Alternative targets: {alt_1_to_n} ({pct(alt_1_to_n, one_to_n_total):.1f}%)\n"
-            f"  Statuses:\n" + "".join(f"    {status}: {statuses[status]}\n" for status in sorted(statuses))
-        ).rstrip("\n")
 
     # ------------------------------------------------------------------------------------------------------------
     # Where a list comes from
@@ -1604,4 +1487,4 @@ def _significantly_fewer(fewer: int, more: int) -> bool:
     return p < SOURCE_SIGNIFICANCE
 
 
-__all__ = ["API", "BINS", "SOURCE_SIGNIFICANCE"]
+__all__ = ["API", "SOURCE_SIGNIFICANCE"]

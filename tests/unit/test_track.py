@@ -481,7 +481,7 @@ class TestBridges:
         assert cand(result, "B.1").bridges == 1
         assert cand(result, "B.1").bridge_gap == 1
         assert path(result, "B.1") == (("A.1", "123", 0, 4), ("123", "B.1", 0, 5))
-        assert nothing(track.convert("A.1", to_release=9, allow_bridges=False))
+        assert nothing(track.convert("A.1", to_release=9, inference=False))
 
     def test_external_id_bridges_from_the_gene_it_stands_for_as_that_gene_does(self):
         """Decision 17: one rule for ids and genes. A symbol of a gene without successor bridges as the gene does."""
@@ -496,9 +496,9 @@ class TestBridges:
                 assert genes(result) == ["B.1"], (query, start)
                 assert cand(result, "B.1").bridges == 1 and cand(result, "B.1").entry_gene == "A.1"
                 assert path(result, "B.1")[-2:] == (("A.1", "123", 0, 4), ("123", "B.1", 0, 5))
-            assert nothing(track.convert(query, to_release=9, allow_bridges=False))
+            assert nothing(track.convert(query, to_release=9, inference=False))
         # the bridge starts at the gene the id stands for, never at the id itself: OLDSYM is not on C
-        assert genes(track.convert("OLDSYM", to_release=9, final_database="HGNC Symbol")) == ["B.1"]
+        assert genes(track.convert("OLDSYM", to_release=9, to_database="HGNC Symbol")) == ["B.1"]
 
     def test_history_precedes_any_bridge(self):
         """History precedes any bridge."""
@@ -560,7 +560,7 @@ class TestBridges:
         for index in range(THRESHOLD + 2):
             builder.gene(f"F{index:02d}", [(1, 1, 9)]).xref("U6", f"F{index:02d}.1", "RFAM", range(1, 10))
         track = builder.track()
-        assert targets(track.convert("F00.1", final_database="RFAM")) == ["U6"]
+        assert targets(track.convert("F00.1", to_database="RFAM")) == ["U6"]
         assert len(genes(track.convert("U6"))) == THRESHOLD + 2
         assert track._node_scores(_Search(track._reader, "F00.1", track.search), "F00.1", 9) == [0, 0, 0]
 
@@ -790,19 +790,19 @@ class TestFinalConversion:
 
     def test_symbol_at_a_release_of_the_earlier_assembly(self, two_assemblies):
         """Symbol at a release of the earlier assembly."""
-        result = two_assemblies.convert("G.1", from_release=3, to_release=3, final_database="HGNC Symbol")
+        result = two_assemblies.convert("G.1", from_release=3, to_release=3, to_database="HGNC Symbol")
         assert targets(result) == ["OLDNAME", "S"]
         assert result.final_database == "HGNC Symbol"
         assert result.no_target is False
 
     def test_parallel_assembly_is_not_used_at_a_release_of_the_primary_one(self, two_assemblies):
         """Parallel assembly is not used at a release of the primary one."""
-        result = two_assemblies.convert("G.1", to_release=7, final_database="HGNC Symbol")
+        result = two_assemblies.convert("G.1", to_release=7, to_database="HGNC Symbol")
         assert targets(result) == ["S"]
 
     def test_base_id_as_final_database(self, two_assemblies):
         """Base id as final database."""
-        assert targets(two_assemblies.convert("G.1", to_release=3, final_database="base_ensembl_gene")) == ["G"]
+        assert targets(two_assemblies.convert("G.1", to_release=3, to_database="base_ensembl_gene")) == ["G"]
 
     @pytest.fixture
     def split_one_named(self) -> Track:
@@ -816,20 +816,18 @@ class TestFinalConversion:
 
     def test_one_result_has_one_final_database(self, split_one_named):
         """One result has one final database."""
-        result = split_one_named.convert("A.1", to_release=9, final_database="HGNC Symbol")
+        result = split_one_named.convert("A.1", to_release=9, to_database="HGNC Symbol")
         assert genes(result) == ["B.1"]
         assert targets(result) == ["SYM"]
         assert list(result.no_target_genes) == ["C.1"]  # reached, but it has no symbol
         assert cand(result, "B.1").final_confidence == 0
         assert list(split_one_named.convert("A.1", to_release=9).no_target_genes) == []
-        same = split_one_named.convert(
-            "A.1", to_release=9, final_database="HGNC Symbol", return_ensembl_alternative=False
-        )
+        same = split_one_named.convert("A.1", to_release=9, to_database="HGNC Symbol", return_ensembl_alternative=False)
         assert targets(same) == ["SYM"]
 
     def test_no_gene_has_a_target(self, split_one_named):
         """No gene has a target."""
-        result = split_one_named.convert("D.1", to_release=9, final_database="HGNC Symbol")
+        result = split_one_named.convert("D.1", to_release=9, to_database="HGNC Symbol")
         assert targets(result) == ["E.1"]
         assert result.final_database == "ensembl_gene"
         assert result.no_target is True
@@ -838,9 +836,7 @@ class TestFinalConversion:
         json.dumps(
             cand(result, "E.1").to_dict(), allow_nan=False
         )  # strict JSON: no infinity stands for "no confidence"
-        none = split_one_named.convert(
-            "D.1", to_release=9, final_database="HGNC Symbol", return_ensembl_alternative=False
-        )
+        none = split_one_named.convert("D.1", to_release=9, to_database="HGNC Symbol", return_ensembl_alternative=False)
         assert nothing(none) and none.reason == "no_id_in_final_database"
 
     def test_ids_on_transcripts_and_translations_are_found(self):
@@ -851,9 +847,9 @@ class TestFinalConversion:
         builder.xref("NM_1", "AT.1", "RefSeq_mRNA", range(1, 10)).xref("P1", "AP.1", "Uniprot/SWISSPROT", range(1, 10))
         builder.xref("P2", "AP.1", "Uniprot/SWISSPROT", range(1, 10))
         track = builder.track()
-        assert targets(track.convert("A.1", final_database="RefSeq_mRNA")) == ["NM_1"]
-        assert targets(track.convert("A.1", final_database="Uniprot/SWISSPROT")) == ["P1", "P2"]
-        best = track.convert("A.1", final_database="Uniprot/SWISSPROT")
+        assert targets(track.convert("A.1", to_database="RefSeq_mRNA")) == ["NM_1"]
+        assert targets(track.convert("A.1", to_database="Uniprot/SWISSPROT")) == ["P1", "P2"]
+        best = track.convert("A.1", to_database="Uniprot/SWISSPROT")
         assert targets(best, best=True) == ["P1", "P2"]
 
     def test_name_of_a_gene_without_a_conversion(self):
@@ -868,10 +864,10 @@ class TestFinalConversion:
         assert track.gene_to_database("A.2", "base_ensembl_gene", 9) == (["A"], 0)
         assert track.gene_to_database("A.2", "ensembl_gene") == (["A.2"], 0)
         for query in ("A.1", "A", "OLD", "S1"):
-            assert targets(track.convert(query, to_release=9, final_database="HGNC Symbol")) == ["S1", "S2"]
+            assert targets(track.convert(query, to_release=9, to_database="HGNC Symbol")) == ["S1", "S2"]
         with pytest.raises(UnknownIdentifierError, match="not a gene id with version that is active"):
             track.gene_to_database("A.1", "HGNC Symbol", 9)
-        with pytest.raises(UnknownDatabaseError, match="final_database"):
+        with pytest.raises(UnknownDatabaseError, match="to_database"):
             track.gene_to_database("A.2", "NOT_A_DB")
 
     def test_id_of_a_foreign_gene_is_not_returned(self):
@@ -881,7 +877,7 @@ class TestFinalConversion:
         builder.xref("SHARED", "A.1", "HGNC Symbol", range(1, 10)).xref("SHARED", "B.1", "HGNC Symbol", range(1, 10))
         builder.transcript("BT.1", "B.1", range(1, 10)).translation("BP.1", "BT.1", range(1, 10))
         builder.xref("P9", "BP.1", "Uniprot/SWISSPROT", range(1, 10))
-        result = builder.track().convert("A.1", final_database="Uniprot/SWISSPROT")
+        result = builder.track().convert("A.1", to_database="Uniprot/SWISSPROT")
         assert targets(result) == ["A.1"]
         assert result.no_target is True
 
@@ -937,8 +933,8 @@ class TestBest:
         builder.gene("A", [(1, 1, 9)])
         builder.xref("S", "A.1", "HGNC Symbol", range(1, 10)).xref("T", "A.1", "HGNC Symbol", range(1, 10))
         track = builder.track()
-        assert targets(track.convert("S", final_database="HGNC Symbol")) == ["S", "T"]
-        assert targets(track.convert("T", final_database="HGNC Symbol"), best=True) == ["T"]
+        assert targets(track.convert("S", to_database="HGNC Symbol")) == ["S", "T"]
+        assert targets(track.convert("T", to_database="HGNC Symbol"), best=True) == ["T"]
 
     def test_result_order_does_not_depend_on_insertion_order(self):
         """Result order does not depend on insertion order."""
@@ -969,8 +965,8 @@ class TestArguments:
 
     def test_numpy_integers_are_accepted(self, track):
         """Numpy integers are accepted."""
-        plain = track.convert("S", from_release=2, to_release=9, final_database="HGNC Symbol")
-        numpy = track.convert("S", from_release=np.int64(2), to_release=np.int32(9), final_database="HGNC Symbol")
+        plain = track.convert("S", from_release=2, to_release=9, to_database="HGNC Symbol")
+        numpy = track.convert("S", from_release=np.int64(2), to_release=np.int32(9), to_database="HGNC Symbol")
         assert plain == numpy
         assert type(numpy.from_release) is int
 
@@ -1005,8 +1001,8 @@ class TestArguments:
     @pytest.mark.parametrize("identifier", ["S", "A.1", "not_in_the_graph"])
     def test_unknown_final_database(self, track, identifier):
         """Unknown final database."""
-        with pytest.raises(UnknownDatabaseError, match="final_database"):
-            track.convert(identifier, final_database="NOT_A_DB")
+        with pytest.raises(UnknownDatabaseError, match="to_database"):
+            track.convert(identifier, to_database="NOT_A_DB")
 
     def test_unknown_identifier(self, track):
         """Unknown identifier."""
@@ -1122,13 +1118,13 @@ class TestPlainResult:
 
     def test_result_is_json_serialisable(self, moved_symbol):
         """Result is json serialisable."""
-        result = moved_symbol.convert("S", to_release=4, final_database="HGNC Symbol", explain=True)
+        result = moved_symbol.convert("S", to_release=4, to_database="HGNC Symbol", explain=True)
         for candidate in result.candidates:
             assert type(candidate).from_dict(json.loads(json.dumps(candidate.to_dict(), allow_nan=False))) == candidate
         assert (
             type(result.path).from_dict(json.loads(json.dumps(result.path.to_dict(), allow_nan=False))) == result.path
         )
-        alternative = moved_symbol.convert("S", to_release=4, final_database="base_ensembl_gene", explain=True)
+        alternative = moved_symbol.convert("S", to_release=4, to_database="base_ensembl_gene", explain=True)
         assert targets(alternative) == ["B"]
 
 

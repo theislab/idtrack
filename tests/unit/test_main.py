@@ -145,18 +145,20 @@ def test_convert_answers_as_the_api_does(pig_graph, tmp_path, capsys) -> None:
     assert idtrack_main.main(["convert", pig_graph, gene, "-f", str(listing), "--all"]) == 0
     lines = capsys.readouterr().out.splitlines()
     expected = api.convert_many([gene, "NOT_A_GENE"])
-    assert lines[0] == "query\tstatus\ttargets\treason"
-    assert lines[1:] == [f"{r.query_id}\t{r.status}\t{','.join(r.targets('all'))}\t{r.reason or ''}" for r in expected]
+    assert lines[0] == "query\tstatus\ttargets\tnotes"
+    assert lines[1:] == [
+        f"{r.query_id}\t{r.status}\t{','.join(r.targets('all'))}\t{';'.join(r.note_codes())}" for r in expected
+    ]
     assert lines[2] == "NOT_A_GENE\tnot_found\t\tnot_in_graph"
-    assert idtrack_main.main(["convert", pig_graph, gene, "--json", "--final-database", "base_ensembl_gene"]) == 0
+    assert idtrack_main.main(["convert", pig_graph, gene, "--json", "--to-database", "base_ensembl_gene"]) == 0
     (result,) = json.loads(capsys.readouterr().out)
-    assert result == api.convert_many([gene], final_database="base_ensembl_gene")[0].to_dict()
+    assert result == api.convert_many([gene], to_database="base_ensembl_gene")[0].to_dict()
 
 
 @needs_pig_tables
 def test_convert_refuses_bad_arguments_and_no_identifiers(pig_graph, capsys) -> None:
     """An unknown database is idtrack's error (status 1); so is a call without identifiers."""
-    assert idtrack_main.main(["convert", pig_graph, "TP53", "--final-database", "no such database"]) == 1
+    assert idtrack_main.main(["convert", pig_graph, "TP53", "--to-database", "no such database"]) == 1
     assert "is not a database of this graph" in capsys.readouterr().err
     assert idtrack_main.main(["convert", pig_graph]) == 1
     assert "no identifiers" in capsys.readouterr().err
@@ -179,16 +181,16 @@ def test_verify_recomputes_the_content_digest(pig_graph, monkeypatch, capsys) ->
 
 @needs_pig_tables
 def test_verify_with_the_tables_runs_the_self_tests(real_world, pig_graph, monkeypatch, capsys) -> None:
-    """With ``--repository`` every self-test runs against the graph's tables, and they all hold on the pig graph."""
+    """With ``--tables`` every self-test runs against the graph's tables, and they all hold on the pig graph."""
     world = real_world(PIG)
     world.tables.install(monkeypatch, world.repository)
     monkeypatch.setattr(DatabaseManager, "_core_db_index_cache", {})
-    assert idtrack_main.main(["verify", pig_graph, "--repository", world.repository]) == 0
+    assert idtrack_main.main(["verify", pig_graph, "--tables", world.repository]) == 0
     out = capsys.readouterr().out
     for name in idtrack_main.SELF_CHECKS:
         assert f"{name}: holds" in out
     assert out.endswith("verified\n")
-    assert idtrack_main.main(["verify", pig_graph, "--repository", world.repository + "_missing"]) == 1
+    assert idtrack_main.main(["verify", pig_graph, "--tables", world.repository + "_missing"]) == 1
     assert "is not a folder" in capsys.readouterr().err
 
 

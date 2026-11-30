@@ -6,7 +6,7 @@ How an Identifier Is Read
 
 Before anything is looked up, the typed string is read as a person who pasted it meant it: where it is read (the
 starting release), what is cleaned from it, how it is matched against the identifiers of the graph, and what is
-never read. The result says each of these (``from_release``, ``from_release_inferred``, ``match``, ``graph_id``,
+never read. The result says each of these (``read_at``, ``read_at_given``, ``match``, ``graph_id``,
 ``other_readings``), so an answer can always be traced back to the string. What happens after the string is read is
 on :doc:`concepts`.
 
@@ -18,8 +18,9 @@ The starting release
 --------------------
 
 With ``from_release``, the identifier is read at that release. Without it, it is read at the target release if it exists
-there, and otherwise at the latest release at which it exists; the result says which release was used (``from_release``)
-and whether it was chosen for you (``from_release_inferred``). The rule is the same for Ensembl ids, symbols and the ids
+there, and otherwise at the latest release at which it exists; the result says which release was used (``read_at``, a
+:py:class:`idtrack.releases.ReleaseRange` of one release) and what you gave (``read_at_given``, ``None`` without
+``from_release``). The rule is the same for Ensembl ids, symbols and the ids
 of other databases. A symbol given without ``from_release`` is therefore read as what it names at the target release (or
 at its latest release), not as what it named years ago.
 
@@ -32,14 +33,14 @@ it there.
 
 If the graph does not hold the identifier at a given ``from_release`` (a wrong release, an id of a database the graph
 does not include at that release, a name of an early release whose source the graph lacks),
-:py:meth:`idtrack.API.convert` reads it by the rule without ``from_release`` and says so: ``from_release_fallback`` is
-true, ``from_release_given`` is the release you gave, and ``result.reasons`` holds ``"read_at_another_release"`` (the
-``reason`` of a result with targets, whose status stays ``"converted"`` or ``"tie"``; after the reason a result without
-targets has).
+:py:meth:`idtrack.API.convert` reads it by the rule without ``from_release`` and says so: ``read_at_fallback`` is
+true, ``read_at_given`` is the release you gave, and the result has the note ``read_at_another_release``, a warning (the
+first note of a result with targets, whose status stays ``"converted"`` or ``"tie"``; after the note of its status in a
+result without targets).
 
-``from_release`` is the release the string was read at, also in a result without targets. Such an answer is what the
-identifier meant where it was read, which can be another gene than the one it meant at the release you gave:
-:py:meth:`idtrack.API.classify` puts it in a bin of its own (``read_at_another_release``), and the harmonizer says so in
+``read_at`` is the release the string was read at, also in a result without targets. Such an answer is what the
+identifier meant where it was read, which can be another gene than the one it meant at the release you gave: the note
+says so in every output, a batch's ``summary()`` counts it among the notes, and the harmonizer says so in
 ``idtrack_reason``. (The engine, :py:meth:`idtrack.engine.Track.convert`, raises
 :py:class:`idtrack.errors.InactiveAtReleaseError` instead, naming the releases at which the identifier exists.)
 
@@ -193,7 +194,7 @@ transcripts or translations; a synonym's database by its own name).
 With ``from_database="HGNC Symbol"`` the string is read as an id of that database (its names; where none of its names
 matches at any release, the synonyms it records): it stands only for the genes that HGNC attaches it to, and between
 those the evidence of every database still counts (a symbol that the named database gives to two genes, of which other
-databases confirm one, is that one). The synonyms a database records are no target: ``final_database`` is a database's
+databases confirm one, is that one). The synonyms a database records are no target: ``to_database`` is a database's
 ids.
 
 
@@ -255,7 +256,7 @@ EMBL protein ids, Havana's ids; a symbol or an NCBI gene id has none), and the g
 list of names. An accession's versions are not ids of their own, as an Ensembl id's versions are, but what its links
 attached at each release, so its rule is said of those links.
 
-An accession written with a version (``match="version"``) is the accession as the links that attached that version carry it, read where they did: without ``from_release`` at the target release if they attached it there, else at the latest release at which they did (pig ``XM_003129161.3``, attached at 67 to 77 to ENSSSCG00000009034 and ENSSSCG00000026015, is read at 77 and answers ENSSSCG00000026015, the one of the two that lives on; ``XM_003129161.4``, attached at 78 to 89 to ENSSSCG00000009034 only, which Ensembl retired at 90, has no conversion to 115); with a ``from_release`` at which no link attached it, by that same rule (``from_release_fallback``). A version above every version the links attached is read as the latest (``match="version_newer_than_graph"``) only where the accession is attached at the graph's last release: only then can it be newer than Ensembl's import (pig ``XM_005662123.4``, an accession attached with version 1 at 78 to 82 and never after, is ``unknown_version``).
+An accession written with a version (``match="version"``) is the accession as the links that attached that version carry it, read where they did: without ``from_release`` at the target release if they attached it there, else at the latest release at which they did (pig ``XM_003129161.3``, attached at 67 to 77 to ENSSSCG00000009034 and ENSSSCG00000026015, is read at 77 and answers ENSSSCG00000026015, the one of the two that lives on; ``XM_003129161.4``, attached at 78 to 89 to ENSSSCG00000009034 only, which Ensembl retired at 90, has no conversion to 115); with a ``from_release`` at which no link attached it, by that same rule (``read_at_fallback``). A version above every version the links attached is read as the latest (``match="version_newer_than_graph"``) only where the accession is attached at the graph's last release: only then can it be newer than Ensembl's import (pig ``XM_005662123.4``, an accession attached with version 1 at 78 to 82 and never after, is ``unknown_version``).
 
 Any version that no link attached (below the latest, in a gap, or above all versions of an accession Ensembl no longer
 attaches) is not answered (``status="unknown_version"``, ``known_versions`` the versions there are). An accession
@@ -269,7 +270,7 @@ The graph tells the two kinds apart from its own versions (:py:meth:`idtrack.gra
 the pairs of consecutive releases at which one link (an accession, one version of an Ensembl id, a database) holds, the
 share in which the version differs; above one half (:py:data:`idtrack.settings.VERSION_EDIT_COUNTER_SHARE`) the
 database's number counts the record's edits. For such a database a typed version is not judged: the accession is read
-without it, and the result says so (``match="version_not_judged"``, ``"version_not_judged"`` among ``result.reasons``),
+without it, and the result says so (``match="version_not_judged"``, the note ``version_not_judged`` among ``result.notes``),
 never ``unknown_version``. The shares on the graphs of Ensembl 115 (per cent of the pairs; ``-``: the database has no
 versioned link in that graph):
 
@@ -333,7 +334,7 @@ Arguments
 ---------
 
 Every argument is checked before the search starts: the identifier must be a string that is read as this page
-says, the releases integers of the graph (:py:meth:`idtrack.API.releases`), ``final_database`` one of
+says, the releases integers of the graph (:py:meth:`idtrack.API.releases`), ``to_database`` one of
 :py:meth:`idtrack.API.final_databases` for the target release (case is ignored), ``from_database`` one of
 :py:meth:`idtrack.API.external_databases`. An invalid argument raises an :py:class:`idtrack.errors.InputError` that
 names it (``error.argument``) and the valid values (``error.allowed``): :py:class:`idtrack.errors.ArgumentTypeError`

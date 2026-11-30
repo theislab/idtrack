@@ -11,6 +11,8 @@ graph, the same answer for every organism.
 - :py:func:`releases_in`: the releases published in a calendar year.
 - :py:func:`provenance`: where the table comes from: the day it was retrieved, the two sources with their addresses
   and sha256, and where they disagree.
+- :py:class:`ReleaseRange`: an inclusive range of releases (``74-75``), what a release is read at wherever a list
+  cannot tell its releases apart.
 
 A date is a month and a year: Ensembl states no day. It is taken from two statements of Ensembl
 (:py:data:`RELEASE_DATE_SOURCES`); where both state a release and differ, the table of Ensembl's archive pages is taken,
@@ -28,11 +30,14 @@ import functools
 import importlib.resources
 import json
 import operator
+import re
+from collections.abc import Iterator
+from dataclasses import dataclass
 from typing import Any
 
 from idtrack import _arguments
-from idtrack.errors import ArgumentTypeError, IntegrityError
-from idtrack.results import ReleaseDate
+from idtrack.errors import ArgumentTypeError, IntegrityError, InvalidArgumentError
+from idtrack.results import ReleaseDate, _Result
 
 #: The statements of Ensembl a release date is taken from (:py:attr:`idtrack.results.ReleaseDate.sources`): code to
 #: meaning.
@@ -156,4 +161,98 @@ def provenance() -> dict[str, Any]:
     return copy.deepcopy(_table()[1])
 
 
-__all__ = ["RELEASE_DATE_SOURCES", "provenance", "release_date", "release_dates", "releases_in"]
+# A range written as text: one release (``115``) or the first and last joined by a hyphen (``74-75``).
+_RANGE_TEXT = re.compile(r"^\s*(\d+)\s*(?:-\s*(\d+)\s*)?$")
+
+
+@dataclass(frozen=True)
+class ReleaseRange(_Result):
+    """An inclusive range of Ensembl releases: one release (``first == last``) or several that a list cannot tell apart.
+
+    It is iterable (the releases, ascending), has a length and answers ``in``; ``str()`` writes it as ``115`` or
+    ``74-75``, the form :py:meth:`parse` reads. It is a result of :py:mod:`idtrack.results` (``to_dict`` gives
+    ``{"first": 74, "last": 75}``).
+
+    Attributes:
+        first (int): The first release.
+        last (int): The last release (``first`` or later).
+
+    Raises:
+        idtrack.errors.ArgumentTypeError: If a release is not an integer (``bool``, ``float`` and ``str`` are
+            refused).
+        idtrack.errors.InvalidArgumentError: If ``last`` is before ``first``.
+    """
+
+    first: int
+    last: int
+
+    def __post_init__(self) -> None:
+        """Check the two releases (integers of any integer type are kept as ``int``)."""
+        first = _arguments.release(self.first, "first")
+        last = _arguments.release(self.last, "last")
+        if last < first:
+            raise InvalidArgumentError(
+                f"A range of releases ends before it begins: {first} to {last}.", argument="last", value=last
+            )
+        object.__setattr__(self, "first", first)
+        object.__setattr__(self, "last", last)
+
+    @classmethod
+    def parse(cls, value: Any) -> ReleaseRange:
+        """Return a range from a release, a range, or its text (``115``, ``"115"``, ``"74-75"``).
+
+        Args:
+            value: An integer release, a :py:class:`ReleaseRange` (returned as it is), or a string of one release or
+                of two joined by a hyphen.
+
+        Returns:
+            ReleaseRange: The range.
+
+        Raises:
+            idtrack.errors.ArgumentTypeError: For another type.
+            idtrack.errors.InvalidArgumentError: For a string of another form, or a range that ends before it begins.
+        """
+        if isinstance(value, ReleaseRange):
+            return value
+        if isinstance(value, str):
+            found = _RANGE_TEXT.match(value)
+            if found is None:
+                raise InvalidArgumentError(
+                    f"{value!r} is no release and no range of releases (write 115 or 74-75).",
+                    argument="release",
+                    value=value,
+                )
+            first = int(found.group(1))
+            return cls(first, int(found.group(2)) if found.group(2) is not None else first)
+        release = _arguments.release(value, "release")
+        return cls(release, release)
+
+    def __iter__(self) -> Iterator[int]:
+        """Iterate over the releases of the range, ascending."""
+        return iter(range(self.first, self.last + 1))
+
+    def __len__(self) -> int:
+        """Return the number of releases of the range."""
+        return self.last - self.first + 1
+
+    def __contains__(self, release: object) -> bool:
+        """Tell whether a release is in the range."""
+        return isinstance(release, int) and not isinstance(release, bool) and self.first <= release <= self.last
+
+    def __str__(self) -> str:
+        """Write the range as ``115`` or ``74-75``."""
+        return str(self.first) if self.first == self.last else f"{self.first}-{self.last}"
+
+    @property
+    def release(self) -> int | None:
+        """The one release of a range of one release; ``None`` for a range of several."""
+        return self.first if self.first == self.last else None
+
+    @property
+    def years(self) -> tuple[int | None, int | None]:
+        """The years Ensembl published the first and the last release (``None`` where the table states no date)."""
+        first, last = release_date(self.first), release_date(self.last)
+        return (None if first is None else first.year, None if last is None else last.year)
+
+
+__all__ = ["RELEASE_DATE_SOURCES", "ReleaseRange", "provenance", "release_date", "release_dates", "releases_in"]

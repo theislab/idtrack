@@ -32,6 +32,7 @@ from tests._real_tables import (
     with_y_copies_apart,
     without_version,
 )
+from tests._results import first_note, release_read
 from tests.unit._paths import raw_steps
 
 AVAILABLE = [organism for organism in ORGANISMS if tables_path(organism).is_file() and truth_path(organism).is_file()]
@@ -155,7 +156,7 @@ def test_source_of_a_list_of_identifiers_is_inferred_from_where_they_exist(real_
 
 
 def test_batch_gives_the_answers_of_single_conversions_in_the_order_asked(real_world, organism):
-    """A batch is the single conversions of its identifiers, repeated identifiers included, and sorts into bins."""
+    """A batch is the single conversions of its identifiers, repeated identifiers included, counted by its words."""
     world = real_world(organism)
     api = world.api
     groups: dict[tuple, list[dict]] = collections.defaultdict(list)
@@ -163,40 +164,31 @@ def test_batch_gives_the_answers_of_single_conversions_in_the_order_asked(real_w
         key = (query["from_release"], query["to_release"], query["final_database"], query["strategy"])
         groups[key].append(query)
     asked = 0
-    for (from_release, to_release, final_database, strategy), queries in sorted(groups.items(), key=str):
+    for (from_release, to_release, final_database, _strategy), queries in sorted(groups.items(), key=str):
         if len(queries) < 3:
             continue
         ids = [query["id"] for query in queries]
         ids = ids + ids[:2] + ["  " + ids[0] + " "]
-        arguments = dict(from_release=from_release, to_release=to_release, final_database=final_database)
+        arguments = dict(from_release=from_release, to_release=to_release, to_database=final_database)
         batch = api.convert_many(ids, **arguments)
         single = [api.convert(identifier, **arguments) for identifier in ids]
-        assert batch == single
+        assert list(batch) == single
         assert [result.query_id for result in batch] == ids
         for query, result in zip(queries, batch):
             assert verdict(with_y_copies_apart(world, query), result) is None, query["source"]
         with pytest.raises(AttributeError):
             batch[-3].query_id = "changed by the caller"  # results are frozen: a repeated identifier is safe
 
-        bins = api.classify(batch, strategy)
-        assert bins["input_identifiers"] == batch
-        nothing = [r for r in batch if r.status in ("not_found", "unknown_version", "no_conversion")]
-        elsewhere = [r for r in batch if r not in nothing and r.from_release_fallback]
-        stand_in = [r for r in batch if r.no_target and r not in elsewhere]
-        answered = [r for r in batch if r not in nothing and r not in elsewhere and not r.no_target]
-        assert bins["matching_1_to_0"] == nothing
-        assert bins["read_at_another_release"] == elsewhere
-        assert all(r.reason == "read_at_another_release" for r in elsewhere if not r.no_target)
-        assert bins["alternative_target_1_to_1"] + bins["alternative_target_1_to_n"] == [
-            r for n in (1, 2) for r in stand_in if (len(r.targets(strategy)) == 1) is (n == 1)
-        ]
-        assert bins["matching_1_to_1"] == [r for r in answered if len(r.targets(strategy)) == 1]
-        assert bins["matching_1_to_n"] == [r for r in answered if len(r.targets(strategy)) > 1]
-        for result in bins["matching_1_to_1"]:
-            same = without_version(result.targets(strategy)[0]).lower() == without_version(result.graph_id).lower()
-            assert (result in bins["changed_only_1_to_1"]) is not same
-        summary = api.classification_summary(bins)
-        assert f"Total processed: {len(batch)}" in summary and f"1→0: {len(nothing)} " in summary
+        nothing = [r for r in batch if r.status in ("not_found", "unknown_version", "unresolved")]
+        elsewhere = [r for r in batch if r not in nothing and r.read_at_fallback]
+        assert all(first_note(r) == "read_at_another_release" for r in elsewhere if not r.no_target)
+        summary = batch.summary()
+        assert summary["results"] == len(batch) == sum(summary["status"].values())
+        assert sum(summary["status"][status] for status in ("not_found", "unknown_version", "unresolved")) == len(
+            nothing
+        )
+        assert summary["status"]["no_target"] == len([r for r in batch if r.no_target])
+        assert summary["notes"].get("read_at_another_release", 0) == len([r for r in batch if r.read_at_fallback])
         asked += len(batch)
     assert asked >= 100
 
@@ -231,7 +223,7 @@ def test_explanation_leads_from_the_gene_read_to_the_target_through_real_edges(r
             assert (candidate.bridges, candidate.bridge_gap) == (0, 0), query["source"]
             assert 0.0 < candidate.score <= 1.0
             assert without_version(candidate.entry_gene) == without_version(query["id"])
-            assert graph.is_active(candidate.entry_gene, result.from_release)
+            assert graph.is_active(candidate.entry_gene, release_read(result))
             assert edges and edges[-1][1] == candidate.gene
             assert edges[0][0] in (candidate.entry_gene, result.graph_id)
             steps = [result.path.steps[i] for i in candidate.path]
@@ -264,8 +256,8 @@ def test_wrong_arguments_are_refused_before_any_search_and_say_what_is_valid(rea
         api.convert(gene, to_release=SNAPSHOT + 1)
     with pytest.raises(errors.UnknownReleaseError, match=rf"`from_release`={first - 1} "):
         api.convert(gene, from_release=first - 1)
-    with pytest.raises(errors.UnknownDatabaseError, match="`final_database`='No Such Database' is not a database"):
-        api.convert(gene, final_database="No Such Database")
+    with pytest.raises(errors.UnknownDatabaseError, match="`to_database`='No Such Database' is not a database"):
+        api.convert(gene, to_database="No Such Database")
     with pytest.raises(errors.UnknownDatabaseError, match="`from_database`='No Such Database' is not an external"):
         api.convert(gene, from_database="No Such Database")
     with pytest.raises(errors.MissingValueError, match="`identifier` is empty"):
@@ -283,8 +275,8 @@ def test_wrong_arguments_are_refused_before_any_search_and_say_what_is_valid(rea
     only_earlier = sorted(set(by_assembly[earliest]) - set(by_assembly[last]))
     only_last = sorted(set(by_assembly[last]) - set(by_assembly[earliest]))
     for database, release in [(d, SNAPSHOT) for d in only_earlier[:1]] + [(d, first) for d in only_last[:1]]:
-        with pytest.raises(errors.UnknownDatabaseError, match="`final_database`"):
-            api.convert(gene, to_release=release, final_database=database)
+        with pytest.raises(errors.UnknownDatabaseError, match="`to_database`"):
+            api.convert(gene, to_release=release, to_database=database)
     assert only_last
 
 
@@ -404,7 +396,7 @@ def test_default_target_is_the_snapshot_release_and_best_is_part_of_all(real_wor
     asked = 0
     for query in read_truth(organism):
         arguments = dict(
-            from_release=query["from_release"], to_release=query["to_release"], final_database=query["final_database"]
+            from_release=query["from_release"], to_release=query["to_release"], to_database=query["final_database"]
         )
         result = api.convert(query["id"], **arguments)
         best = {(c.gene, c.target) for c in result.view("best")}
@@ -429,7 +421,7 @@ def test_every_answer_comes_best_first(real_world, organism):
     with_more = 0
     for query in read_truth(organism):
         arguments = dict(
-            from_release=query["from_release"], to_release=query["to_release"], final_database=query["final_database"]
+            from_release=query["from_release"], to_release=query["to_release"], to_database=query["final_database"]
         )
         result = api.convert(query["id"], **arguments)
         best = [(c.gene, c.target) for c in result.view("best")]

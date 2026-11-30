@@ -11,11 +11,17 @@ The names of the package, each ``idtrack.<name>``:
 
 - the entry point: :py:class:`~idtrack.API`;
 - the results: :py:class:`~idtrack.ConversionResult` (with :py:class:`~idtrack.Candidate`,
-  :py:class:`~idtrack.OtherReading`, :py:class:`~idtrack.ErrorInfo`, :py:class:`~idtrack.ExplainedPath`,
-  :py:class:`~idtrack.PathNode` and :py:class:`~idtrack.PathStep`), :py:class:`~idtrack.NameMatch`,
-  :py:class:`~idtrack.SourceInference`, :py:class:`~idtrack.GraphDescription`,
-  :py:class:`~idtrack.AssemblyDescription` and :py:class:`~idtrack.ReleaseDate` (the month Ensembl published a
-  release, :py:mod:`idtrack.releases`);
+  :py:class:`~idtrack.Note`, :py:class:`~idtrack.OtherReading`, :py:class:`~idtrack.ErrorInfo`,
+  :py:class:`~idtrack.ExplainedPath`, :py:class:`~idtrack.PathNode`, :py:class:`~idtrack.PathStep` and
+  :py:class:`~idtrack.GenePlace`), :py:class:`~idtrack.ConversionTable` with its :py:class:`~idtrack.Provenance`,
+  :py:class:`~idtrack.NameMatch`, :py:class:`~idtrack.SourceInference`, :py:class:`~idtrack.GraphDescription`,
+  :py:class:`~idtrack.AssemblyDescription`, :py:class:`~idtrack.ReleaseDate` (the month Ensembl published a
+  release, :py:mod:`idtrack.releases`), :py:class:`~idtrack.GeneList`, :py:class:`~idtrack.ListDate`,
+  :py:class:`~idtrack.JoinReport`, :py:class:`~idtrack.Crosswalk`, :py:class:`~idtrack.VocabularyMap`,
+  :py:class:`~idtrack.VocabularyCard`, :py:class:`~idtrack.GeneLife` and :py:class:`~idtrack.GeneVersion`; the words
+  of every output are the tables of :py:mod:`idtrack.results` (:py:data:`idtrack.results.STATUSES`,
+  :py:data:`idtrack.results.ROUTES`, :py:data:`idtrack.results.CHANGES`, :py:data:`idtrack.results.NOTE_CODES`, ...);
+- :py:class:`~idtrack.ReleaseRange`: a range of releases (:py:mod:`idtrack.releases`), what an identifier is read at;
 - the settings: :py:class:`~idtrack.SearchSettings` (how a search runs) and :py:class:`~idtrack.GraphSettings`
   (the graph's caches, and when an external id is too common to identify a gene);
 - the graph, its self-tests and building: :py:class:`~idtrack.TheGraph`, :py:class:`~idtrack.GraphChecks` and
@@ -51,15 +57,28 @@ _EXPORTS: dict[str, str] = {
     "AssemblyDescription": "idtrack.results",
     "Candidate": "idtrack.results",
     "ConversionResult": "idtrack.results",
+    "ConversionTable": "idtrack.results",
+    "Crosswalk": "idtrack.results",
     "ErrorInfo": "idtrack.results",
     "ExplainedPath": "idtrack.results",
+    "GeneLife": "idtrack.results",
+    "GeneList": "idtrack.results",
+    "GenePlace": "idtrack.results",
+    "GeneVersion": "idtrack.results",
     "GraphDescription": "idtrack.results",
+    "JoinReport": "idtrack.results",
+    "ListDate": "idtrack.results",
     "NameMatch": "idtrack.results",
+    "Note": "idtrack.results",
     "PathNode": "idtrack.results",
     "PathStep": "idtrack.results",
     "OtherReading": "idtrack.results",
+    "Provenance": "idtrack.results",
     "ReleaseDate": "idtrack.results",
     "SourceInference": "idtrack.results",
+    "VocabularyCard": "idtrack.results",
+    "VocabularyMap": "idtrack.results",
+    "ReleaseRange": "idtrack.releases",
     # settings
     "GraphSettings": "idtrack.settings",
     "SearchSettings": "idtrack.settings",

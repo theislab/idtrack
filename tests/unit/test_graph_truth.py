@@ -37,6 +37,7 @@ from idtrack.errors import (
 )
 from idtrack.graph import Connection, HistoryEdge, ReleaseSet, TheGraph, files
 from idtrack.results import Candidate
+from tests._results import release_given, release_inferred, release_read
 from tests.unit._paths import raw_steps
 
 
@@ -760,9 +761,9 @@ def test_spelling_of_a_release_is_how_the_database_wrote_the_id_at_that_release(
     track = Track(built)
     assert track.gene_to_database("ENSSSCG1.1", name, 113) == (["ZNF1"], 0)
     assert track.gene_to_database("ENSSSCG1.1", name, 115) == (["Znf1"], 0)
-    old = track.convert("ENSSSCG1.1", to_release=113, final_database=name)
+    old = track.convert("ENSSSCG1.1", to_release=113, to_database=name)
     assert list(targets_of(old, "ENSSSCG1.1", best=False)) == ["ZNF1"]
-    assert list(targets_of(track.convert("znf1", final_database=name), "ENSSSCG1.1", best=False)) == ["Znf1"]
+    assert list(targets_of(track.convert("znf1", to_database=name), "ENSSSCG1.1", best=False)) == ["Znf1"]
 
 
 def test_a_spelling_belongs_to_its_link(monkeypatch, tmp_path):
@@ -930,7 +931,7 @@ def test_name_as_a_database_wrote_it_at_the_release_is_an_exact_match(monkeypatc
     now = api.convert("PRR2", from_release=115)
     assert (now.graph_id, now.match, list(now.targets("best"))) == ("PRR2", "synonym:exact", ["ENSSSCG2.1"])
     back = api.convert("PRR2", to_release=113)
-    assert (back.graph_id, back.match, list(back.targets("best")), back.from_release) == (
+    assert (back.graph_id, back.match, list(back.targets("best")), release_read(back)) == (
         "prr2",
         "exact",
         ["ENSSSCG1.1"],
@@ -1013,12 +1014,12 @@ def test_string_exists_at_a_release_only_on_the_assembly_that_serves_it(monkeypa
             "synonym:exact",
             ["ENSG2.1"],
         )
-        assert (today.from_release, today.from_release_fallback) == (77, False)
+        assert (release_read(today), today.read_at_fallback) == (77, False)
     then = api.convert("OLDN", from_release=75, to_release=75)
     assert (then.graph_id, then.match, list(then.targets("best"))) == ("OLDN", "exact", ["ENSG1.1"])
     only = api.convert("PARA", from_release=77)
     assert (only.graph_id, only.match, list(only.targets("best"))) == ("PARA", "exact", ["ENSG1.1"])
-    assert (only.from_release, only.from_release_fallback, (only.status in ("not_found", "unknown_version"))) == (
+    assert (release_read(only), only.read_at_fallback, (only.status in ("not_found", "unknown_version"))) == (
         77,
         False,
         False,
@@ -1335,7 +1336,7 @@ def test_engine_and_api_read_a_string_by_the_one_rule_of_the_graph(monkeypatch, 
         "synonym:case",
         ["ENSMUSG1.1"],
     )
-    assert spelt.from_release_fallback is False
+    assert spelt.read_at_fallback is False
     # decision 56: the graph's name of a synonym is no identifier
     with pytest.raises(InvalidArgumentError, match="internal prefix"):
         api.convert(f"{synonym}ENSMUSG5", from_release=103)
@@ -2352,8 +2353,8 @@ def test_final_conversion_returns_the_spelling_of_the_asked_database(monkeypatch
     def targets(result):
         return [c.target for c in result.candidates]
 
-    assert targets(track.convert("ENSSSCG1.1", final_database="VGNC Symbol")) == ["STAT2"]
-    assert targets(track.convert("ENSSSCG1.1", final_database="UniProtKB Gene Name")) == ["stat2"]
+    assert targets(track.convert("ENSSSCG1.1", to_database="VGNC Symbol")) == ["STAT2"]
+    assert targets(track.convert("ENSSSCG1.1", to_database="UniProtKB Gene Name")) == ["stat2"]
     assert track.gene_to_database("ENSSSCG1.1", "UniProtKB Gene Name") == (["stat2"], 0)
     assert track.gene_to_database("ENSSSCG1.1", "VGNC Symbol", 114) == (["STAT2"], 0)
     # either spelling is the same query, and it is preferred as the target whichever way it was written
@@ -2388,7 +2389,7 @@ def test_engine_reads_ids_without_version_of_every_form_from_a_built_graph(monke
     assert {
         cand_of(track.convert(query), "ENSG1.2").entry_support for query in ("ENSG1", "ENST1", "ENSP1", "ENSG1.2")
     } == {1}
-    assert track.convert("ENST2", final_database="HGNC Symbol").no_target is True
+    assert track.convert("ENST2", to_database="HGNC Symbol").no_target is True
     assert nothing(track.convert("ENST3"))
 
 
@@ -2527,7 +2528,7 @@ def test_genes_of_the_reference_sequence_that_carry_an_id_equally_are_a_tie(monk
     assert list(earlier.alternative_locus_genes) == ["ENSG3.1"]
 
     # the copy leaves before the final conversion: its own symbols are not an answer for the gene
-    named = track.convert("TWO", final_database="HGNC Symbol")
+    named = track.convert("TWO", to_database="HGNC Symbol")
     assert genes_of(named, best=False) == ["ENSG1.1"] and list(targets_of(named, "ENSG1.1", best=False)) == ["SYM"]
     assert list(named.no_target_genes) == ["ENSG3.1"]
     assert list(named.alternative_locus_genes) == ["ENSG2.1"]
@@ -2596,9 +2597,9 @@ def test_symbol_that_two_databases_give_to_two_genes_is_one_gene_when_the_databa
     GraphMaker(world.manager(tmp_path / "repo", 39, first=organisms.first_release("mus_musculus"))).get_graph()
     api = API.build("mus_musculus", 104, str(tmp_path / "repo"))
 
-    unnamed = api.convert("Rik1", final_database="MGI Symbol")
+    unnamed = api.convert("Rik1", to_database="MGI Symbol")
     assert list(unnamed.targets("best")) == ["Rik1", "Gm2"] and unnamed.tie is True
-    named = api.convert("Rik1", final_database="MGI Symbol", from_database="MGI Symbol")
+    named = api.convert("Rik1", to_database="MGI Symbol", from_database="MGI Symbol")
     assert (
         list(named.targets("best")) == ["Rik1"] and named.tie is False and list(named.from_databases) == ["MGI Symbol"]
     )
@@ -2639,25 +2640,25 @@ def test_symbol_that_two_databases_give_to_two_genes_is_one_gene_when_the_databa
         )
         return harmonizer.feature_table("study")["status"].to_dict()
 
-    assert statuses("unnamed", final_database="MGI Symbol") == {
+    assert statuses("unnamed", to_database="MGI Symbol") == {
         "Rik1": "ambiguous",
         "Gm2": "converted",
         "Arh1": "converted",
         "Both1": "ambiguous",
     }
     # with the database named only the true tie is left
-    assert statuses("named", final_database="MGI Symbol", from_database_by_dataset={"study": "MGI Symbol"}) == {
+    assert statuses("named", to_database="MGI Symbol", from_database_by_dataset={"study": "MGI Symbol"}) == {
         "Rik1": "converted",
         "Gm2": "converted",
         "Arh1": "converted",
         "Both1": "ambiguous",
     }
     # named as NCBI's names, `Rik1` is the other gene, and `Gm2` and `Both1` are no names of NCBI
-    assert statuses("ncbi", final_database="MGI Symbol", from_database_by_dataset={"study": "EntrezGene"}) == {
+    assert statuses("ncbi", to_database="MGI Symbol", from_database_by_dataset={"study": "EntrezGene"}) == {
         "Rik1": "converted",
-        "Gm2": "no_conversion",
+        "Gm2": "unresolved",
         "Arh1": "converted",
-        "Both1": "no_conversion",
+        "Both1": "unresolved",
     }
 
 
@@ -2742,21 +2743,21 @@ def test_api_loads_a_graph_file_without_manager_or_network_and_converts(monkeypa
     assert api.releases() == [113, 114, 115] and sorted(a.assembly for a in api.describe().assemblies) == [111]
     assert "VGNC Symbol" in api.final_databases() and "ensembl_gene" in api.final_databases(113)
 
-    result = api.convert("stat2", final_database="UniProtKB Gene Name", explain=True)
+    result = api.convert("stat2", to_database="UniProtKB Gene Name", explain=True)
     assert type(result).from_dict(json.loads(json.dumps(result.to_dict(), allow_nan=False))) == result
-    assert loaded.convert("stat2", final_database="UniProtKB Gene Name", explain=True) == result
+    assert loaded.convert("stat2", to_database="UniProtKB Gene Name", explain=True) == result
     assert (result.graph_id, result.match) == ("STAT2", "exact")  # as UniProt writes the name at 115
     assert api.convert("Stat2").match == "case"
     assert list(result.targets("best")) == ["stat2"] and [[c.gene, c.target] for c in result.view("best")] == [
         ["ENSSSCG1.1", "stat2"]
     ]
-    assert result.from_release == 115 and result.from_release_inferred is True
+    assert release_read(result) == 115 and release_inferred(result) is True
     assert list(result.from_databases) == ["UniProtKB Gene Name", "VGNC Symbol"]
     assert result.tie is False and result.no_target is False and list(result.no_target_genes) == []
     assert api.convert("sla_1").match == "separator"
     assert list(api.convert("ENSSSCT1").targets("best")) == ["ENSSSCG1.1"]  # a transcript id without version
     assert api.convert("ENSSSCT1").graph_id == "ENSSSCT1.1"
-    unnamed = api.convert("ENSSSCG3", final_database="UniProtKB Gene Name")
+    unnamed = api.convert("ENSSSCG3", to_database="UniProtKB Gene Name")
     assert unnamed.no_target is True and unnamed.final_database == "ensembl_gene"
     assert list(unnamed.targets("best")) == ["ENSSSCG3.1"]
     # WNT4 exists at 113 and 115, STAT2 at 113 to 115: two releases hold both; 114, which holds one, is not told
@@ -2771,13 +2772,13 @@ def test_api_loads_a_graph_file_without_manager_or_network_and_converts(monkeypa
         api.engine.convert("SLA", from_release=113)
     lenient = api.convert("SLA", from_release=113)
     assert list(lenient.targets("best")) == ["ENSSSCG3.1"] and lenient.error is None
-    assert (lenient.from_release_given, lenient.from_release) == (113, 115)
-    assert lenient.from_release_fallback is True and lenient.from_release_inferred is True
+    assert (release_given(lenient), release_read(lenient)) == (113, 115)
+    assert lenient.read_at_fallback is True and release_inferred(lenient) is True
     assert list(lenient.targets("best")) == list(api.convert("SLA").targets("best"))
     held = api.convert("WNT4", from_release=113)
-    assert (held.from_release_given, held.from_release, held.from_release_fallback) == (113, 113, False)
+    assert (release_given(held), release_read(held), held.read_at_fallback) == (113, 113, False)
     batch = api.convert_many(["SLA", "WNT4", "nope"], from_release=113)
-    assert [item.from_release_fallback for item in batch] == [True, False, False]
+    assert [item.read_at_fallback for item in batch] == [True, False, False]
     assert [item.error for item in batch] == [None, None, None]
     assert list(batch[1].targets()) == ["ENSSSCG2.1"] and batch[2].status == "not_found"
 

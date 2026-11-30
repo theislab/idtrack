@@ -618,8 +618,8 @@ class GraphChecks:
         from_assembly: int,
         from_database: str,
         to_release: int,
-        final_database: str,
-        allow_bridges: bool,
+        to_database: str,
+        inference: bool,
         strategy: str,
         convert_using_release: bool,
         from_fraction: float = 1.0,
@@ -631,7 +631,7 @@ class GraphChecks:
 
         The routine samples identifiers from *from_database*/*from_release*
         (optionally down-sampling via *from_fraction*) and converts each one to
-        *final_database*/*to_release* using :py:meth:`idtrack.engine.Track.convert`.  It
+        *to_database*/*to_release* using :py:meth:`idtrack.engine.Track.convert`.  It
         is intentionally **non-fatal**: every failure mode is caught, logged
         and tallied so that large regression suites can run unattended.  All
         results are returned in a single nested *metrics* dictionary whose
@@ -687,8 +687,9 @@ class GraphChecks:
             from_assembly (int): Genome assembly code of the source IDs.
             from_database (str): Node-type / database of the source IDs.
             to_release (int): Ensembl release number of the *target* IDs.
-            final_database (str): Node-type / database to convert **into**.
-            allow_bridges (bool): Permit temporary detours through external IDs when native Ensembl history edges break.
+            to_database (str): Node-type / database to convert **into**.
+            inference (bool): Permit inferred links (bridges through ids two genes carried) where Ensembl's history leads to
+                no gene.
             strategy (str): Count the best answer of each conversion (``best``) or every candidate (``all``)
                 (:py:data:`idtrack.results.STRATEGIES`).
             convert_using_release (bool): Pass *from_release* straight into
@@ -705,7 +706,7 @@ class GraphChecks:
                 form of the graph, named by their node type (``ensembl_gene``, ``base_ensembl_gene``) or by their
                 label on the assembly (``assembly_<key>_ensembl_<form>``; the name of a form, ``gene``, is not a
                 database). A target is a database that :py:meth:`idtrack.engine.Track.convert` takes as
-                ``final_database`` at *to_release* (:py:meth:`idtrack.engine.Track.final_databases`). Also if
+                ``to_database`` at *to_release* (:py:meth:`idtrack.engine.Track.final_databases`). Also if
                 *to_release* is not a release of the graph, or *from_fraction* is outside the interval (0, 1].
             ArgumentTypeError: If a database is not a string.
             InvalidArgumentError: If *strategy* is not ``best`` or ``all``.
@@ -734,15 +735,15 @@ class GraphChecks:
             f"a database of the loaded graph on genome assembly {from_assembly!r} (the graph has the assemblies "
             f"{sorted(self.graph.available_assemblies)})",
         )
-        # A target is checked as every conversion checks it (the engine's one rule for `final_database`).
-        final_database = self.track._check_final_database(final_database, to_release)
+        # A target is checked as every conversion checks it (the engine's one rule for `to_database`).
+        to_database = self.track._check_to_database(to_database, to_release)
 
         ids_from = sorted(self.graph.get_id_list(from_database, from_assembly, from_release))
         # The ids a conversion may end in: those of the target database on the assembly that serves the target
         # release (an earlier assembly where the release is one of its own).
-        ids_to = set(self.graph.get_id_list(final_database, to_assembly, to_release))
+        ids_to = set(self.graph.get_id_list(to_database, to_assembly, to_release))
         gene_type = ids.ENSEMBL_TYPE[ids.BACKBONE_FORM]
-        ids_to_s = {self.graph.base_id(i) for i in ids_to} if final_database == gene_type else set()
+        ids_to_s = {self.graph.base_id(i) for i in ids_to} if to_database == gene_type else set()
 
         # Input sampling
         if from_fraction == 1.0:
@@ -761,8 +762,8 @@ class GraphChecks:
             "from_assembly": from_assembly,
             "from_database": from_database,
             "to_release": to_release,
-            "final_database": final_database,
-            "allow_bridges": allow_bridges,
+            "to_database": to_database,
+            "inference": inference,
             "from_fraction": from_fraction,
             "strategy": strategy,
         }
@@ -806,8 +807,8 @@ class GraphChecks:
                         identifier=the_id,
                         from_release=from_release if convert_using_release else None,
                         to_release=to_release,
-                        final_database=final_database,
-                        allow_bridges=allow_bridges,
+                        to_database=to_database,
+                        inference=inference,
                         return_ensembl_alternative=return_ensembl_alternative,
                     )
                     view = [c for c in conversion.candidates if c.best or strategy == "all"]
@@ -825,7 +826,7 @@ class GraphChecks:
 
                 # Metrics aggregation
                 if converted_item is None:
-                    if final_database == from_database == gene_type and self.graph.base_id(the_id) in ids_to_s:
+                    if to_database == from_database == gene_type and self.graph.base_id(the_id) in ids_to_s:
                         metrics["lost_item_but_the_same_id_exists"].append(the_id)
                     metrics["lost_item"].append(the_id)
                 else:
@@ -905,7 +906,7 @@ class GraphChecks:
 
         Returns:
             dict[str, Any]: ``from_assembly``, ``from_release``, ``to_release``, ``from_database`` and
-            ``final_database``, to be passed to :py:meth:`history_travel_testing`.
+            ``to_database``, to be passed to :py:meth:`history_travel_testing`.
 
         Raises:
             InvalidArgumentError: If no source and target could be drawn in :py:attr:`random_draw_attempts` attempts (the
@@ -945,7 +946,7 @@ class GraphChecks:
                 "from_release": source[2],
                 "to_release": target[2],
                 "from_database": source[0],
-                "final_database": target[0],
+                "to_database": target[0],
             }
         raise InvalidArgumentError(
             f"No source and target of a conversion run could be drawn in {self.random_draw_attempts} attempts "
@@ -964,7 +965,7 @@ class GraphChecks:
         strict_forward: bool = False,
         convert_using_release: bool = False,
         strategy: str = "best",
-        allow_bridges: bool = True,
+        inference: bool = True,
     ) -> dict[str, Any]:
         """Convenience wrapper around :py:meth:`history_travel_testing`.
 
@@ -981,7 +982,7 @@ class GraphChecks:
             strategy: Forwarded to :py:meth:`history_travel_testing`.
             progress (bool): Show coarse progress information.
             progress_details (bool): Include extended per-ID counters in the progress bar.
-            allow_bridges (bool): Allow bridges through external ids (see :py:meth:`idtrack.engine.Track.convert`).
+            inference (bool): Allow inferred links (see :py:meth:`idtrack.engine.Track.convert`).
             include_ensembl_source (bool): Include Ensembl databases as valid sources.
             include_external_source (bool): Include external databases as valid sources.
             include_ensembl_destination (bool): Include Ensembl databases as valid destinations.
@@ -1012,7 +1013,7 @@ class GraphChecks:
 
         res = self.history_travel_testing(
             **parameters,
-            allow_bridges=allow_bridges,
+            inference=inference,
             strategy=strategy,
             convert_using_release=convert_using_release,
             from_fraction=from_fraction,
@@ -1032,7 +1033,7 @@ class GraphChecks:
     def is_final_external_conversion_robust(
         self,
         convert_using_release: bool = False,
-        final_database: str | None = None,
+        to_database: str | None = None,
         to_release: int | None = None,
         progress: bool = True,
         from_fraction: float = 1.0,
@@ -1052,10 +1053,10 @@ class GraphChecks:
         Args:
             convert_using_release (bool): Give the release to the conversion as ``from_release`` (otherwise the
                 engine chooses where the gene id is read).
-            final_database (str | None): The external database. ``None``: drawn at random among the external
+            to_database (str | None): The external database. ``None``: drawn at random among the external
                 databases that attach ids to genes (at *to_release*, when that is given).
             to_release (int | None): The Ensembl release. ``None``: drawn at random among the releases at which the
-                database has ids (of any such database, when *final_database* is ``None`` too).
+                database has ids (of any such database, when *to_database* is ``None`` too).
             progress (bool): Show a progress bar and log what is tested.
             from_fraction (float): The fraction of the genes that is converted (0 < x <= 1).
             strategy (str): ``best``: compare the engine's best answer only; ``all``: every candidate.
@@ -1072,30 +1073,30 @@ class GraphChecks:
             says why in ``error``.
 
         Raises:
-            UnknownDatabaseError: If *final_database* is not an external database of the graph that attaches its ids to
+            UnknownDatabaseError: If *to_database* is not an external database of the graph that attaches its ids to
                 genes; nothing is converted then, and the message lists what is valid.
-            ArgumentTypeError: If *final_database* is neither a string nor ``None``.
+            ArgumentTypeError: If *to_database* is neither a string nor ``None``.
             InvalidArgumentError: If *strategy* is not ``best`` or ``all``.
         """
         strategy = check_strategy(strategy)
-        if final_database is not None:
+        if to_database is not None:
             self._refuse_unknown_database(
-                "final_database",
-                final_database,
+                "to_database",
+                to_database,
                 self._gene_id_databases(),
                 "an external database of the loaded graph that attaches its ids to genes",
             )
         return self._run(
             "is_final_external_conversion_robust",
             lambda: self._final_conversions(
-                convert_using_release, final_database, to_release, progress, from_fraction, strategy
+                convert_using_release, to_database, to_release, progress, from_fraction, strategy
             ),
         )
 
     def _final_conversions(
         self,
         convert_using_release: bool,
-        final_database: str | None,
+        to_database: str | None,
         to_release: int | None,
         progress: bool,
         from_fraction: float,
@@ -1110,15 +1111,15 @@ class GraphChecks:
             if forms.get(name) == ids.BACKBONE_FORM
             and not name.startswith(ids.SYNONYM_PREFIX)
             and serving.get(held) == assembly
-            and (final_database is None or name == final_database)
+            and (to_database is None or name == to_database)
             and (to_release is None or held == to_release)
         )
         if not candidates:
             raise UnknownDatabaseError(
-                f"No external database that attaches ids to genes was found for final_database={final_database!r} "
+                f"No external database that attaches ids to genes was found for to_database={to_database!r} "
                 f"and to_release={to_release!r}: the check needs such a database at a release at which it has ids.",
-                argument="final_database",
-                value=final_database,
+                argument="to_database",
+                value=to_database,
             )
         database, assembly, release = random.choice(candidates)  # noqa: S311
         if progress:
@@ -1141,8 +1142,8 @@ class GraphChecks:
             from_assembly=assembly,
             from_database=organisms.ASSEMBLY_LABELS[assembly][ids.BACKBONE_FORM],
             to_release=release,
-            final_database=database,
-            allow_bridges=True,
+            to_database=database,
+            inference=True,
             strategy=strategy,
             convert_using_release=convert_using_release,
             progress=progress,
@@ -1270,7 +1271,7 @@ class GraphChecks:
 
         Args:
             p (dict[str, Any]): Parameters dictionary containing ``from_database``,
-                ``from_assembly``, ``from_release``, ``final_database``, and ``to_release``.
+                ``from_assembly``, ``from_release``, ``to_database``, and ``to_release``.
 
         Returns:
             list[str]: Lines of formatted text for the report header.
@@ -1279,7 +1280,7 @@ class GraphChecks:
             "╔═ History-Travel-Testing Report ═╗",
             f"Source  : {p.get('from_database')} "
             f"(Assembly {p.get('from_assembly')}, Release {p.get('from_release')})",
-            f"Target  : {p.get('final_database')} " f"(Release {p.get('to_release')})",
+            f"Target  : {p.get('to_database')} " f"(Release {p.get('to_release')})",
         ]
 
         return header
@@ -1313,7 +1314,7 @@ class GraphChecks:
             p = res.get("parameters", {})
             header = self._format_history_travel_testing_report_header(p)
             header_extension = [
-                f"External: {p.get('allow_bridges')}   " f"Strategy: {p.get('strategy')}",
+                f"Inference: {p.get('inference')}   " f"Strategy: {p.get('strategy')}",
                 f"Sample  : {p.get('from_fraction'):g} of source IDs",
             ]
             header.extend(header_extension)

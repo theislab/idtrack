@@ -1,0 +1,37 @@
+"""Read the fields of a conversion result in a test: the release it was read at, and the codes of its notes."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from idtrack.releases import ReleaseRange
+
+
+def one_release(release: int) -> ReleaseRange:
+    """Return a release as the range of one release that a result's ``read_at`` holds."""
+    return ReleaseRange(release, release)
+
+
+def release_read(result: Any) -> int | None:
+    """Return the one release a result was read at (``None`` where it was read at none)."""
+    return None if result.read_at is None else result.read_at.release
+
+
+def release_given(result: Any) -> int | None:
+    """Return the one release given as ``from_release`` (``None`` where none was given)."""
+    return None if result.read_at_given is None else result.read_at_given.release
+
+
+def release_inferred(result: Any) -> bool:
+    """Return whether the release a result was read at was chosen by the rule without a release."""
+    return result.read_at_given is None or result.read_at_fallback
+
+
+def first_note(result: Any) -> str | None:
+    """Return the code of a result's first note (``None`` without a note)."""
+    return result.notes[0].code if result.notes else None
+
+
+def note_codes(result: Any) -> tuple[str, ...]:
+    """Return the codes of a result's notes, in order."""
+    return result.note_codes()

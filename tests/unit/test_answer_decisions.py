@@ -15,6 +15,7 @@ from idtrack.errors import InvalidArgumentError, UnknownDatabaseError, UnknownId
 from idtrack.graph.store import _Places
 from idtrack.graph.types import ReleaseSet
 from idtrack.results import ConversionResult, SourceInference
+from tests._results import first_note, release_given, release_inferred
 from tests.unit.test_explained_path import _Writer
 
 NAN = math.nan
@@ -175,7 +176,7 @@ def test_a_database_covers_its_synonyms_and_synonyms_are_no_target(api):
     assert "HGNC Symbol" in description.synonym_databases
     assert not any("synonym_id" in d for d in description.external_databases)
     with pytest.raises(UnknownDatabaseError, match="no target"):
-        api.convert("SYMS", final_database="synonym_id::HGNC Symbol")
+        api.convert("SYMS", to_database="synonym_id::HGNC Symbol")
     with pytest.raises(UnknownDatabaseError, match="own name"):
         api.convert("OLDSYM", from_database="synonym_id::HGNC Symbol")
     with pytest.raises(InvalidArgumentError):
@@ -235,16 +236,16 @@ def test_an_lrg_id_answers_the_gene_its_record_describes(api):
         assert "LRG_9.1" in result.alternative_locus_genes
 
 
-def test_an_lrg_id_keeps_the_inference_of_its_starting_release(api):
-    """Without ``from_release`` the LRG id's starting release is inferred, and the result says so; given, it is not.
+def test_an_lrg_id_records_the_release_given(api):
+    """Without ``from_release`` an LRG id records that no release was given; given, the result records that release.
 
-    Fails if the described gene's conversion, which is made from an explicit release, lends its flag to the result
-    (``from_release_inferred`` False although no release was given).
+    Fails if the described gene's conversion, which is made from an explicit release, lends its release to the result
+    (a release given although none was).
     """
-    inferred = api.convert("LRG_9")
-    assert inferred.from_release_inferred and inferred.from_release_given is None
-    given = api.convert("LRG_9", from_release=9)
-    assert not given.from_release_inferred and given.from_release_given == 9
+    free = api.convert("LRG_9")
+    assert free.read_at_given is None and release_inferred(free)
+    asked = api.convert("LRG_9", from_release=9)
+    assert not release_inferred(asked) and release_given(asked) == 9
 
 
 def test_every_id_of_an_lrg_record_answers_as_the_record(api):
@@ -278,13 +279,13 @@ def test_a_target_in_a_database_is_an_id_of_the_gene_answered(api):
     """
     genes = api.convert("TWOGENES")
     assert best(genes) == ["PG1.1"] and genes.decided_by == "entry_support"
-    named = api.convert("TWOGENES", final_database="HGNC Symbol")
-    assert (named.status, named.no_target, named.reason) == ("no_target", True, "no_id_in_final_database")
+    named = api.convert("TWOGENES", to_database="HGNC Symbol")
+    assert (named.status, named.no_target, first_note(named)) == ("no_target", True, "no_id_in_final_database")
     assert [c.target for c in named.best] == ["PG1.1"] and "OTHERSYM" not in named.targets("all")
-    strict = api.engine.convert("TWOGENES", final_database="HGNC Symbol", return_ensembl_alternative=False)
+    strict = api.engine.convert("TWOGENES", to_database="HGNC Symbol", return_ensembl_alternative=False)
     assert strict.candidates == () and strict.reason == "no_id_in_final_database"
     # the gene of a lower rank keeps its own id where it is asked for itself
-    assert api.convert("PG2.1", final_database="HGNC Symbol").targets() == ("OTHERSYM",)
+    assert api.convert("PG2.1", to_database="HGNC Symbol").targets() == ("OTHERSYM",)
 
 
 # --------------------------------------------------------------------------------------------- decisions 79, 97

@@ -11,6 +11,7 @@ import pytest
 from idtrack import errors
 from idtrack.errors import InactiveAtReleaseError, SearchBudgetExceededError, UnknownVersionError
 from idtrack.results import ConversionResult
+from tests._results import first_note, release_given, release_inferred, release_read
 from tests.unit._fake_engine import fake_api
 
 ANSWERS = {
@@ -39,19 +40,19 @@ def api(tmp_path):
 
 def test_candidates_with_mixed_fallbacks_are_the_genuine_targets(api):
     """api_harmonize-1: one candidate without an id in the database does not raise; it is listed apart."""
-    r = api.convert("MIXED", final_database="HGNC Symbol")
+    r = api.convert("MIXED", to_database="HGNC Symbol")
     assert r.targets("all") == ("SYM1",)
     assert pairs(r, "all") == [("ENSG00000000001.2", "SYM1")]
     assert r.final_database == "HGNC Symbol" and r.no_target is False and r.status == "converted"
     assert r.no_target_genes == ("ENSG00000000002.1",)
-    only_fallback = api.convert("ENSG00000000002.1", final_database="HGNC Symbol")
+    only_fallback = api.convert("ENSG00000000002.1", to_database="HGNC Symbol")
     assert only_fallback.no_target is True and only_fallback.final_database == "ensembl_gene"
     assert only_fallback.targets("all") == ("ENSG00000000002.1",) and only_fallback.status == "no_target"
 
 
 def test_tied_best_targets_are_flagged_and_keep_the_order_of_the_engine(tmp_path):
     """api_harmonize-2, -3: several tied targets are an explicit tuple in the engine's order, never a set's."""
-    a = fake_api(tmp_path, ANSWERS).convert("ENSG00000000009.1", final_database="HGNC Symbol")
+    a = fake_api(tmp_path, ANSWERS).convert("ENSG00000000009.1", to_database="HGNC Symbol")
     assert a.tie is True and a.status == "tie" and a.targets() == ("NINE", "TEN")
     assert pairs(a) == [("ENSG00000000009.2", "NINE"), ("ENSG10.1", "TEN")]
     assert [t for _, t in pairs(a)] == list(a.targets())
@@ -59,7 +60,7 @@ def test_tied_best_targets_are_flagged_and_keep_the_order_of_the_engine(tmp_path
     ranking = {
         "ENSG00000000009.1": {"ENSG10.1": {"HGNC Symbol": ["TEN"]}, "ENSG00000000009.2": {"HGNC Symbol": ["NINE"]}}
     }
-    ranked = fake_api(tmp_path, ranking).convert("ENSG00000000009.1", final_database="HGNC Symbol")
+    ranked = fake_api(tmp_path, ranking).convert("ENSG00000000009.1", to_database="HGNC Symbol")
     assert pairs(ranked, "all") == [("ENSG10.1", "TEN"), ("ENSG00000000009.2", "NINE")] and ranked.targets("all") == (
         "TEN",
         "NINE",
@@ -72,17 +73,17 @@ def test_tied_best_targets_are_flagged_and_keep_the_order_of_the_engine(tmp_path
 
 def test_result_says_how_the_identifier_was_read(api):
     """The match, the node, the starting release and the databases of the query are part of the result."""
-    exact = api.convert("QSER1", final_database="HGNC Symbol")
+    exact = api.convert("QSER1", to_database="HGNC Symbol")
     assert (exact.graph_id, exact.match) == ("QSER1", "exact")
-    assert exact.from_release == 101 and exact.from_release_inferred is True and exact.from_databases == ()
+    assert release_read(exact) == 101 and release_inferred(exact) is True and exact.from_databases == ()
     by_case = api.convert("qser1", from_release=100, from_database="HGNC Symbol")
     assert (by_case.graph_id, by_case.match) == ("QSER1", "case")
-    assert by_case.from_release == 100 and by_case.from_release_inferred is False
+    assert release_read(by_case) == 100 and release_inferred(by_case) is False
     assert by_case.from_databases == ("HGNC Symbol",)
     unknown = api.convert("zzz")
-    assert (unknown.graph_id, unknown.match, unknown.from_release) == (None, None, None)
-    assert unknown.status == "not_found" and unknown.reason == "not_in_graph" and unknown.from_release_inferred is True
-    assert api.reason_text(unknown) and api.reason_text(exact) is None
+    assert (unknown.graph_id, unknown.match, release_read(unknown)) == (None, None, None)
+    assert unknown.status == "not_found" and first_note(unknown) == "not_in_graph" and release_inferred(unknown) is True
+    assert unknown.notes[0].text and exact.notes == ()
     # an id without version that has no node of its own is read as its version
     assert api.convert("ENSG00000000001").status != "not_found"
 
@@ -96,7 +97,7 @@ def test_result_says_how_the_identifier_was_read(api):
         pytest.param({"to_release": 101.5}, errors.ArgumentTypeError, marks=pytest.mark.wrong_argument_type),
         ({"to_release": True}, errors.ArgumentTypeError),
         ({"from_release": 999}, errors.UnknownReleaseError),
-        ({"final_database": "nope"}, errors.UnknownDatabaseError),
+        ({"to_database": "nope"}, errors.UnknownDatabaseError),
         pytest.param({"explain": "no"}, errors.ArgumentTypeError, marks=pytest.mark.wrong_argument_type),
         ({"budget_states": 0}, errors.InvalidArgumentError),
     ],
@@ -137,7 +138,7 @@ def test_identifier_input_is_checked_and_stripped(api):
     assert api.convert(" QSER1 ").query_id == " QSER1 "
     with pytest.raises(errors.MissingValueError, match="empty"):
         api.convert("  ")
-    assert api.convert("QSER1", final_database="hgnc symbol").targets() == ("QSER1",)
+    assert api.convert("QSER1", to_database="hgnc symbol").targets() == ("QSER1",)
 
 
 def test_releases_are_those_of_the_graph(tmp_path):
@@ -172,9 +173,9 @@ def test_batch_validates_first_converts_each_id_once_and_keeps_per_item_errors(t
         ("ENSG00000000003", None),
     ]
     assert out[1].error is None and out[1].targets() == ("ENSG00000000003.4",)
-    assert out[1].from_release_fallback is True and out[1].from_release_given == 100
-    assert out[1].from_release == 101 and out[1].from_release_inferred is True
-    assert out[0].from_release_fallback is False and out[0].from_release == 100
+    assert out[1].read_at_fallback is True and release_given(out[1]) == 100
+    assert release_read(out[1]) == 101 and release_inferred(out[1]) is True
+    assert out[0].read_at_fallback is False and release_read(out[0]) == 100
     single = api.convert("ENSG00000000003", from_release=100)
     assert single == out[1]
 
@@ -194,7 +195,7 @@ def test_every_error_of_one_identifier_is_kept_per_item(tmp_path):
     over = SearchBudgetExceededError("QSER1", 10, 0.5, 10, 30.0)
     out = fake_api(tmp_path, ANSWERS, errors={"QSER1": over}).convert_many(["QSER1", "ENSG00000000003"])
     assert out[0].error.type == "SearchBudgetExceededError" and "budget: 10 states" in out[0].error.message
-    assert out[0].error.input_error is False and out[0].status == "error" and out[0].reason == "error"
+    assert out[0].error.input_error is False and out[0].status == "error" and first_note(out[0]) == "error"
     assert out[0].graph_id == "QSER1" and out[1].error is None and out[1].targets() == ("ENSG00000000003.4",)
     for other, is_input in ((errors.UnknownIdentifierError("not a database"), True), (RuntimeError("broken"), False)):
         item = fake_api(tmp_path, ANSWERS, errors={"QSER1": other}).convert_many(["QSER1"])[0]
@@ -206,7 +207,7 @@ def test_every_error_of_one_identifier_is_kept_per_item(tmp_path):
 def test_unknown_version_is_answered_with_nothing_and_the_versions_that_exist(api):
     """An id with a version the graph does not hold is not converted; the result names the versions that exist."""
     result = api.convert("ENSG00000000001.7")
-    assert result.candidates == () and result.status == "unknown_version" and result.reason == "unknown_version"
+    assert result.candidates == () and result.status == "unknown_version" and first_note(result) == "unknown_version"
     assert result.known_versions == ("ENSG00000000001.2",) and result.graph_id is None and result.error is None
     assert api.engine.calls == []
     assert api.convert("ENSG00000000001.2").known_versions == ()
@@ -218,11 +219,11 @@ def test_results_are_strict_json_and_read_back_equal(api):
     """api_harmonize-8: every result survives a strict JSON round trip unchanged, with and without explain."""
     for identifier in ("MIXED", "ENSG00000000009.1", "QSER1", "NOGENE", "zzz"):
         for explain in (False, True):
-            r = api.convert(identifier, final_database="HGNC Symbol", explain=explain)
+            r = api.convert(identifier, to_database="HGNC Symbol", explain=explain)
             data = json.loads(json.dumps(r.to_dict(), allow_nan=False))
             assert ConversionResult.from_dict(data) == r
             assert type(data["no_target"]) is bool
-    r = api.convert("MIXED", final_database="HGNC Symbol", explain=True)
+    r = api.convert("MIXED", to_database="HGNC Symbol", explain=True)
     first = r.candidates[0]
     assert (first.gene, first.target, first.entry_gene, first.bridges, first.score) == (
         "ENSG00000000001.2",
@@ -280,25 +281,31 @@ def test_list_methods_return_copies(api):
     api.releases().clear()
     api.database_forms().clear()
     assert api.graph.available_external_databases_assembly[38] == {"HGNC Symbol"}
-    assert api.convert("QSER1", final_database="HGNC Symbol").targets() == ("QSER1",)
+    assert api.convert("QSER1", to_database="HGNC Symbol").targets() == ("QSER1",)
     assert api.releases() == [100, 101]
     assert api.final_databases() == ["HGNC Symbol", "base_ensembl_gene", "ensembl_gene"]
 
 
-def test_classify_counts_a_query_that_maps_to_itself_as_unchanged(api):
-    """api_harmonize-12: 'changed' compares with the resolved id, without version or case."""
-    results = api.convert_many(["ENSG00000000003", "qser1", "MIXED"])
-    bins = api.classify(results)
-    assert (
-        len(bins["matching_1_to_1"]) == 2
-    )  # ENSG00000000003 -> ENSG00000000003.4, qser1 -> ENSG00000000003.4 (QSER1's gene)
-    assert [r.query_id for r in bins["changed_only_1_to_1"]] == ["qser1"]  # a symbol becomes a gene id
-    by_symbol = api.classify(api.convert_many(["qser1", "ENSG00000000003"], final_database="HGNC Symbol"))
-    assert [r.query_id for r in by_symbol["changed_only_1_to_1"]] == ["ENSG00000000003"]
-    assert len(bins["matching_1_to_n"]) == 1 and bins["changed_only_1_to_n"][0].query_id == "MIXED"
-    assert "Total processed: 3" in api.classification_summary(bins)
-    with pytest.raises(errors.InvalidArgumentError):
-        api.classify(results, "first")
+def test_a_batch_is_a_table_of_results_with_its_provenance(api):
+    """``convert_many`` returns a sequence of results, counted by the vocabulary of every output."""
+    results = api.convert_many(["ENSG00000000003", "qser1", "MIXED", "zzz"], to_database="HGNC Symbol")
+    assert len(results) == 4 and [r.query_id for r in results] == ["ENSG00000000003", "qser1", "MIXED", "zzz"]
+    assert results[0] is results.results[0] and list(results[1:3]) == list(results.results[1:3])
+    assert results[1:3].provenance == results.provenance and results[-1] in results
+    summary = results.summary()
+    assert summary["results"] == 4 and summary["status"]["not_found"] == 1 and sum(summary["status"].values()) == 4
+    assert summary["route"]["none"] == 4 and summary["change"]["none"] == 4 and summary["notes"] == {"not_in_graph": 1}
+    provenance = results.provenance
+    assert provenance.options == {
+        "from_release": None,
+        "to_release": 101,
+        "to_database": "HGNC Symbol",
+        "from_database": None,
+        "inference": True,
+    }
+    assert provenance.snapshot_release == 101 and provenance.command is None and provenance.written.endswith("Z")
+    assert results == api.convert_many(["ENSG00000000003", "qser1", "MIXED", "zzz"], to_database="HGNC Symbol")
+    assert type(results).from_dict(json.loads(json.dumps(results.to_dict(), allow_nan=False))) == results
 
 
 def test_import_idtrack_and_api_does_not_load_anndata():
@@ -331,11 +338,11 @@ def test_a_renamed_database_is_an_error_that_names_its_new_name(api):
     """
     api.engine.graph.renamed_databases = {"NCBI gene": "NCBI gene (formerly Entrezgene)"}
     with pytest.raises(errors.UnknownDatabaseError, match=re.escape("It is named 'NCBI gene (formerly Entrezgene)'")):
-        api.convert("QSER1", final_database="NCBI gene")
+        api.convert("QSER1", to_database="NCBI gene")
     with pytest.raises(errors.UnknownDatabaseError, match=re.escape("It is named 'NCBI gene (formerly Entrezgene)'")):
         api.convert("QSER1", from_database="NCBI gene")
     with pytest.raises(errors.UnknownDatabaseError) as error:
-        api.convert("QSER1", final_database="nope")
+        api.convert("QSER1", to_database="nope")
     assert "It is named" not in str(error.value)
 
 

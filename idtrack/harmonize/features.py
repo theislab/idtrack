@@ -38,10 +38,10 @@ from idtrack.harmonize.core import (
     feature_table,
     output_plan,
 )
-from idtrack.results import ConversionResult
+from idtrack.results import ConversionResult, ConversionTable
 from idtrack.settings import RULES_VERSION
 
-_CACHE_FORMAT = 4
+_CACHE_FORMAT = 5
 
 
 def read_feature_names(path: str) -> list[str]:
@@ -142,12 +142,12 @@ class HarmonizeFeatures:
     * ``"idtrack_status"``: ``"converted"``, ``"converted_no_final_id"``, ``"merged"``, ``"merged_no_final_id"``
       (with ``merge="sum"``, the sum of several input features), ``"unconverted_merge_partner"`` (with
       ``merge="flag"``, an input feature that shares its gene with others), ``"unconverted_ambiguous"`` (several
-      genes), ``"unconverted_no_conversion"`` (in the graph, but no gene at the target release),
+      genes), ``"unconverted_unresolved"`` (in the graph, but no gene at the target release),
       ``"unconverted_not_in_graph"``, ``"unconverted_missing_value"`` (a spelling of a missing value, ``nan`` or
       ``NA``, which is never a gene) or ``"unconverted_error"`` (the conversion of this feature raised an
       error that concerns it alone, a search over its budget);
-    * ``"idtrack_reason"``: why (missing for a plain conversion; the text of the conversion's reason,
-      :py:data:`idtrack.results.REASONS`, for a feature without a conversion; for a feature that the graph does not
+    * ``"idtrack_reason"``: why (missing for a plain conversion; the text of the conversion's first note,
+      :py:class:`idtrack.results.Note`, for a feature without a conversion; for a feature that the graph does not
       hold at its dataset's source release and that was therefore read at another release, that release; for a
       feature that is another feature of the dataset with a suffix a single-cell tool appends to repeated names, the
       feature it copies);
@@ -179,7 +179,7 @@ class HarmonizeFeatures:
         project_local_repository (str): Writable folder for the result cache (created if missing).
         idtrack_local_repository (str): IDTrack's local repository holding the graph.
         to_release (int): Ensembl release all features are converted to; a release of the graph.
-        final_database (Optional[str]): Database of the feature names in the output (e.g. ``"HGNC Symbol"``).
+        to_database (Optional[str]): Database of the feature names in the output (e.g. ``"HGNC Symbol"``).
             Defaults to the organism's first symbol database (:py:attr:`idtrack.organisms.SYMBOL_DATABASES`: HGNC Symbol for
             human, MGI Symbol for mouse, VGNC Symbol for pig and the macaques).
         organism (Optional[str]): Organism, as an Ensembl species name (e.g. ``"homo_sapiens"``) or any query
@@ -200,7 +200,7 @@ class HarmonizeFeatures:
             gives to another gene is not a tie, and a feature that is no id of that database (an Ensembl id among
             symbols) is not converted. Without one, nothing is assumed about where a name comes from: a name that
             two databases give to two genes stands for both (status ``"unconverted_ambiguous"``) when both genes
-            have a name in *final_database*; a tie is judged among the genes that can be named there, so when only
+            have a name in *to_database*; a tie is judged among the genes that can be named there, so when only
             one of the two has a name in it, the feature is converted to that gene. Nothing is inferred
             from the names on the caller's behalf.
         api (Optional[idtrack.API]): An :py:class:`idtrack.API` with the graph already loaded, to use instead of
@@ -231,7 +231,7 @@ class HarmonizeFeatures:
         project_local_repository: str,
         idtrack_local_repository: str,
         to_release: int,
-        final_database: str | None = None,
+        to_database: str | None = None,
         organism: str | None = None,
         snapshot_release: int | None = None,
         from_release_by_dataset: dict[str, int] | None = None,
@@ -252,7 +252,7 @@ class HarmonizeFeatures:
             project_local_repository (str): See :py:class:`HarmonizeFeatures`.
             idtrack_local_repository (str): See :py:class:`HarmonizeFeatures`.
             to_release (int): See :py:class:`HarmonizeFeatures`.
-            final_database (Optional[str]): See :py:class:`HarmonizeFeatures`.
+            to_database (Optional[str]): See :py:class:`HarmonizeFeatures`.
             organism (Optional[str]): See :py:class:`HarmonizeFeatures`.
             snapshot_release (Optional[int]): See :py:class:`HarmonizeFeatures`.
             from_release_by_dataset (Optional[dict[str, int]]): See :py:class:`HarmonizeFeatures`.
@@ -267,7 +267,7 @@ class HarmonizeFeatures:
                 missing file or a dataset whose feature names are empty, not strings or repeated; if
                 *from_release_by_dataset* or *from_database_by_dataset* names an unknown dataset; if a source database
                 is not a string, or *to_release* is after the graph snapshot; if *organism* is ``None`` and the graphs
-                in *idtrack_local_repository* do not name exactly one organism; if *final_database* is ``None`` and the
+                in *idtrack_local_repository* do not name exactly one organism; if *to_database* is ``None`` and the
                 organism declares no symbol database. Also the errors of :py:meth:`idtrack.API.convert_many` (e.g. a
                 release or database not of the graph).
         """
@@ -350,9 +350,7 @@ class HarmonizeFeatures:
                 argument="to_release",
                 value=self.to_release,
             )
-        self.final_database = (
-            final_database if final_database is not None else self.default_final_database(self.organism)
-        )
+        self.to_database = to_database if to_database is not None else self.default_to_database(self.organism)
 
         os.makedirs(self.project_local_repository, exist_ok=True)
         if not os.access(self.project_local_repository, os.W_OK):
@@ -368,8 +366,9 @@ class HarmonizeFeatures:
             for name in self.data_h5ad_dict:
                 self.matchings[name], self.gene_names[name] = self._dataset_conversions(name)
                 if self.verbosity > 1:
-                    summary = API.classification_summary(API.classify(self.matchings[name]))
-                    self.log.info(f"Dataset {name!r}:{summary}")
+                    counts = ConversionTable(tuple(self.matchings[name])).summary()["status"]
+                    summary = ", ".join(f"{status} {count}" for status, count in counts.items() if count)
+                    self.log.info(f"Dataset {name!r}: {summary}")
         finally:
             if api is None:
                 self._api = None  # release a graph loaded here
@@ -379,8 +378,10 @@ class HarmonizeFeatures:
         }
 
     @staticmethod
-    def default_final_database(organism: str) -> str:
-        """Return the organism's default final database: its first entry in :py:attr:`idtrack.organisms.SYMBOL_DATABASES`.
+    def default_to_database(organism: str) -> str:
+        """Return the organism's default database of the output names: its first symbol database.
+
+        That is its first entry in :py:attr:`idtrack.organisms.SYMBOL_DATABASES`.
 
         Args:
             organism: Ensembl species name of a registered organism.
@@ -395,7 +396,7 @@ class HarmonizeFeatures:
         if not databases:
             raise InvalidArgumentError(
                 f"No symbol database is declared for organism {organism!r} (`organisms.SYMBOL_DATABASES`); "
-                "pass `final_database` explicitly."
+                "pass `to_database` explicitly."
             )
         return str(databases[0])
 
@@ -516,7 +517,7 @@ class HarmonizeFeatures:
             "format": _CACHE_FORMAT,
             "rules_version": RULES_VERSION,
             "organism": self.organism,
-            "final_database": self.final_database,
+            "to_database": self.to_database,
             "target_ensembl_release": self.to_release,
             "source_release": self.from_release_by_dataset.get(dataset_name),
             "source_database": self.from_database_by_dataset.get(dataset_name),
@@ -572,7 +573,7 @@ class HarmonizeFeatures:
             api,
             self.feature_names[dataset_name],
             to_release=self.to_release,
-            final_database=self.final_database,
+            to_database=self.to_database,
             from_release=self.from_release_by_dataset.get(dataset_name),
             from_database=self.from_database_by_dataset.get(dataset_name),
             progress=self.verbosity > 0,
@@ -683,10 +684,10 @@ class HarmonizeFeatures:
 
     def _harmonized_var(self, input_var: pd.DataFrame, plan: pd.DataFrame) -> pd.DataFrame:
         """Return the ``var`` of a harmonised dataset (see :py:meth:`feature_harmonizer`)."""
-        alternatives = f"{self.final_database}_alternatives"
+        alternatives = f"{self.to_database}_alternatives"
         generated = pd.DataFrame(
             {
-                self.final_database: plan["final_id"].astype(object),
+                self.to_database: plan["final_id"].astype(object),
                 alternatives: plan["final_id_alternatives"].astype(object),
                 self._QUERY_COLUMN: plan["query_ids"].astype(object),
                 self._ENSEMBL_GENE_COLUMN: plan["ensembl_gene"].astype(object),
@@ -970,9 +971,9 @@ class HarmonizeFeatures:
                 raise IntegrityError(f"The datasets disagree on {column!r} for a feature; this is an internal error.")
             return merged
 
-        names = {h: a[self.final_database] for h, a in aligned.items()}
-        alternatives = f"{self.final_database}_alternatives"
-        _add(self.converted_id_column, _same_everywhere(self.final_database))
+        names = {h: a[self.to_database] for h, a in aligned.items()}
+        alternatives = f"{self.to_database}_alternatives"
+        _add(self.converted_id_column, _same_everywhere(self.to_database))
         # The gene of a merge partner (kept under its input name) can differ between datasets of different source
         # releases: then the column is kept per dataset, like an input column.
         genes = {h: a[self._ENSEMBL_GENE_COLUMN] for h, a in aligned.items()}
@@ -993,7 +994,7 @@ class HarmonizeFeatures:
             _add("intersection", present.all(axis=1).astype(int))
 
         generated = {
-            self.final_database,
+            self.to_database,
             alternatives,
             self._QUERY_COLUMN,
             self._ENSEMBL_GENE_COLUMN,

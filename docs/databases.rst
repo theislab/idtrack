@@ -6,7 +6,7 @@ External Databases
 
 Which external databases a graph holds, why the names that :py:meth:`idtrack.API.external_databases` and
 :py:meth:`idtrack.API.final_databases` list are not the names of the externals configuration, which name to pass as
-``final_database`` or ``from_database``, and how to change the selection.
+``to_database`` or ``from_database``, and how to change the selection.
 
 
 .. _selected-databases:
@@ -120,7 +120,7 @@ Three things make the names of a graph differ from the names of its configuratio
 :py:meth:`idtrack.API.external_databases` lists every external database of the graph, at any release and on any
 assembly: the values ``from_database`` accepts. :py:meth:`idtrack.API.final_databases` lists, for one target release,
 the databases of the assembly that serves it, and the two Ensembl gene namespaces (``ensembl_gene``, the id with its
-version, and ``base_ensembl_gene``, without): the values ``final_database`` accepts there (letter case ignored).
+version, and ``base_ensembl_gene``, without): the values ``to_database`` accepts there (letter case ignored).
 :py:meth:`idtrack.API.databases_by_assembly` and :py:meth:`idtrack.API.database_forms` say on which assembly and form
 each lies. For human at 115:
 
@@ -141,7 +141,7 @@ Which name to pass:
     :widths: 36 64
 
     * - To get
-      - ``final_database``
+      - ``to_database``
     * - The Ensembl gene id with version (default) / without
       - ``ensembl_gene`` / ``base_ensembl_gene``
     * - The symbol of the organism's name authority

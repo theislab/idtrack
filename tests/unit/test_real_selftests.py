@@ -74,7 +74,7 @@ def test_final_conversions_of_the_last_release_equal_the_tables(self_tests, real
             symbols[f"{gene}.{world.genes_at(SNAPSHOT)[gene]}"].add(value)
 
     result = tests.is_final_external_conversion_robust(
-        final_database=database, to_release=SNAPSHOT, progress=False, convert_using_release=True
+        to_database=database, to_release=SNAPSHOT, progress=False, convert_using_release=True
     )
     details = result.details
     assert result.holds is True, {key: value for key, value in details.items() if key != "run"}
@@ -100,7 +100,7 @@ def test_final_conversions_are_checked_at_a_release_of_an_earlier_assembly(self_
         if tests.graph.external_database_connection_form.get(database) != "gene" or database.startswith("synonym"):
             continue
         result = tests.is_final_external_conversion_robust(
-            final_database=database, to_release=release, progress=False, convert_using_release=True
+            to_database=database, to_release=release, progress=False, convert_using_release=True
         )
         if database in view:
             assert result.holds is True, {key: value for key, value in result.details.items() if key != "run"}
@@ -124,7 +124,7 @@ def test_database_that_the_graph_does_not_hold_is_refused_with_what_is_valid(sel
     def run(from_database, final_database):
         return tests.history_travel_testing(
             from_release=release, from_assembly=assembly, from_database=from_database, to_release=SNAPSHOT,
-            final_database=final_database, allow_bridges=False, strategy="best", convert_using_release=True,
+            to_database=final_database, inference=False, strategy="best", convert_using_release=True,
             from_fraction=0.01, progress=False,
         )  # fmt: skip
 
@@ -135,7 +135,7 @@ def test_database_that_the_graph_does_not_hold_is_refused_with_what_is_valid(sel
         with pytest.raises(UnknownDatabaseError) as refused:
             run(own_genes, target)
         assert str(refused.value) == (
-            f"`final_database`={target!r} is not a database of this graph at Ensembl release {SNAPSHOT} (genome "
+            f"`to_database`={target!r} is not a database of this graph at Ensembl release {SNAPSHOT} (genome "
             f"assembly {world.backbone[SNAPSHOT]}); valid: {targets}."
         )
     # the self-tests read the graph's own database names (with the synonyms' bookkeeping names), not the API's lists
@@ -163,9 +163,9 @@ def test_database_that_the_graph_does_not_hold_is_refused_with_what_is_valid(sel
     not_of_genes = next(d for d in world.api.external_databases() if forms[d] != "gene")
     for database in ("No Such Database", ids.ENSEMBL_TYPE["gene"], not_of_genes):
         with pytest.raises(UnknownDatabaseError) as refused:
-            tests.is_final_external_conversion_robust(final_database=database, to_release=SNAPSHOT, progress=False)
+            tests.is_final_external_conversion_robust(to_database=database, to_release=SNAPSHOT, progress=False)
         assert str(refused.value) == (
-            f"`final_database`={database!r} is not an external database of the loaded graph that attaches its ids to "
+            f"`to_database`={database!r} is not an external database of the loaded graph that attaches its ids to "
             f"genes; valid: {checkable}."
         )
 

@@ -33,6 +33,7 @@ from tests._real_tables import (
     with_y_copies_apart,
     without_version,
 )
+from tests._results import release_given, release_inferred, release_read
 
 TRUTH = [
     (organism, query) for organism in ORGANISMS if truth_path(organism).is_file() for query in read_truth(organism)
@@ -63,7 +64,7 @@ def ask(world, query, **more):
         query["id"],
         from_release=query["from_release"],
         to_release=query["to_release"],
-        final_database=query["final_database"],
+        to_database=query["final_database"],
         from_database=query.get("from_database"),
         **more,
     )
@@ -79,7 +80,7 @@ def test_conversion_returns_the_ids_that_ensembl_gives(real_world, organism, que
     assert ConversionResult.from_dict(json.loads(json.dumps(result.to_dict(), allow_nan=False))) == result
     assert result.error is None
     assert (result.query_id, result.to_release) == (query["id"], query["to_release"])
-    assert result.from_release_given == query["from_release"]
+    assert release_given(result) == query["from_release"]
     targets = list(result.targets(query["strategy"]))
     assert (len(result.targets(query["strategy"])) > 1) is (len(targets) > 1)
     assert [pair[1] for pair in [[c.gene, c.target] for c in result.view(query["strategy"])]] == targets or len(
@@ -95,20 +96,18 @@ def test_conversion_returns_the_ids_that_ensembl_gives(real_world, organism, que
     if query["expect"]:
         # an answer in the database asked for: none of the three "nothing" flags
         assert not (
-            (result.status in ("not_found", "unknown_version"))
-            or (result.status == "no_conversion")
-            or result.no_target
+            (result.status in ("not_found", "unknown_version")) or (result.status == "unresolved") or result.no_target
         )
         assert result.final_database == (query["final_database"] or "ensembl_gene")
         assert result.graph_id is not None and result.match is not None
-        assert result.from_release_inferred is (query["from_release"] is None or result.from_release_fallback)
-        if not result.from_release_fallback and query["from_release"] is not None:
-            assert result.from_release == query["from_release"]
+        assert release_inferred(result) is (query["from_release"] is None or result.read_at_fallback)
+        if not result.read_at_fallback and query["from_release"] is not None:
+            assert release_read(result) == query["from_release"]
         if query["strategy"] == "best" and len([[c.gene, c.target] for c in result.view(query["strategy"])]) > 1:
             # several targets as the best answer are a tie; read and answered at one release, nothing but the ids
             # tells them apart, and they come in ascending order of gene and target
             assert result.tie is True
-            if result.from_release == query["to_release"]:
+            if release_read(result) == query["to_release"]:
                 assert [[c.gene, c.target] for c in result.view(query["strategy"])] == sorted(
                     [[c.gene, c.target] for c in result.view(query["strategy"])]
                 )
@@ -118,13 +117,13 @@ def test_conversion_returns_the_ids_that_ensembl_gives(real_world, organism, que
             and result.graph_id is None
             and result.match is None
         )
-        assert ((result.status == "no_conversion"), result.no_target, targets) == (False, False, [])
+        assert ((result.status == "unresolved"), result.no_target, targets) == (False, False, [])
         assert result.final_database is None
     else:
         # the identifier is known, and Ensembl gives it no counterpart (in the database asked for)
         assert (result.status in ("not_found", "unknown_version")) is False and result.graph_id is not None
-        assert (result.status == "no_conversion") is not result.no_target
-        if result.status == "no_conversion":
+        assert (result.status == "unresolved") is not result.no_target
+        if result.status == "unresolved":
             assert (targets, [[c.gene, c.target] for c in result.view(query["strategy"])], result.final_database) == (
                 [],
                 [],
@@ -146,15 +145,15 @@ def test_gene_id_is_read_at_the_release_the_rule_says(real_world, organism, quer
     releases = world.releases_of_gene(query["id"])
     assert releases, "the cut tables must hold the queried gene"
 
-    if not answer_of(result, None, query["strategy"]) and (result.status == "no_conversion"):
-        assert result.from_release is None or result.from_release in releases
+    if not answer_of(result, None, query["strategy"]) and (result.status == "unresolved"):
+        assert release_read(result) is None or release_read(result) in releases
         return
     if query["from_release"] is None:
         expected = query["to_release"] if query["to_release"] in releases else releases[-1]
-        assert (result.from_release, result.from_release_inferred) == (expected, True)
+        assert (release_read(result), release_inferred(result)) == (expected, True)
     else:
         assert query["from_release"] in releases
-        assert (result.from_release, result.from_release_inferred, result.from_release_fallback) == (
+        assert (release_read(result), release_inferred(result), result.read_at_fallback) == (
             query["from_release"],
             False,
             False,
@@ -183,17 +182,17 @@ def test_external_id_is_matched_and_read_as_ensembls_tables_say(real_world, orga
     asked = SNAPSHOT if query["from_release"] is None else query["from_release"]
     match, here, databases = world.ensembl.meaning(query["id"], asked)
 
-    assert result.from_release_fallback is (query["from_release"] is not None and not here)
-    if result.from_release_fallback:
-        assert result.from_release != query["from_release"] and result.from_release_inferred is True
+    assert result.read_at_fallback is (query["from_release"] is not None and not here)
+    if result.read_at_fallback:
+        assert release_read(result) != query["from_release"] and release_inferred(result) is True
         match, here, _ = world.ensembl.meaning(query["id"], SNAPSHOT)
-        databases = world.ensembl.meaning(query["id"], result.from_release)[2]
+        databases = world.ensembl.meaning(query["id"], release_read(result))[2]
     elif query["from_release"] is None and not here:
         # not an identifier of the last release: read at the latest release that has it
-        databases = world.ensembl.meaning(query["id"], result.from_release)[2]
+        databases = world.ensembl.meaning(query["id"], release_read(result))[2]
     if match is not None:
         assert result.match == match
-    if result.status == "no_conversion":
+    if result.status == "unresolved":
         assert list(result.from_databases) == []  # read, but it leads to no gene at the target: nothing to report
     elif databases is not None:
         # decision 56: a synonym's database by its own name
@@ -213,9 +212,9 @@ def test_external_id_is_matched_and_read_as_ensembls_tables_say(real_world, orga
     if query["from_release"] is None:
         # read at the target release if it exists there, else at the last release that has it
         expected = query["to_release"] if query["to_release"] in spellings else max(spellings)
-        assert (result.from_release, result.from_release_inferred) == (expected, True)
-    elif not result.from_release_fallback:
-        assert query["from_release"] in spellings and result.from_release == query["from_release"]
+        assert (release_read(result), release_inferred(result)) == (expected, True)
+    elif not result.read_at_fallback:
+        assert query["from_release"] in spellings and release_read(result) == query["from_release"]
 
 
 @pytest.mark.parametrize("organism", [o for o in ORGANISMS if o == "homo_sapiens" and truth_path(o).is_file()])
@@ -236,8 +235,8 @@ def test_string_that_only_the_frozen_assembly_lists_as_a_name_is_read_on_the_ser
             continue
         match, here, _databases = world.ensembl.meaning(query["id"], asked)
         result = ask(world, query)
-        if here and (result.match, result.from_release, result.from_release_fallback) != (match, asked, False):
-            wrong.append((query["source"], result.match, result.from_release, result.from_release_fallback))
+        if here and (result.match, release_read(result), result.read_at_fallback) != (match, asked, False):
+            wrong.append((query["source"], result.match, release_read(result), result.read_at_fallback))
     assert not wrong, wrong
 
 

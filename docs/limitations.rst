@@ -58,7 +58,7 @@ apart across the change only by the names of their chromosomes, and how often su
 same chromosome is not known (pig 2,927 bridges at Sscrofa10.2 to 11.1 and 870 at Sscrofa9 to 11.1, rhesus 1,013 and
 1,241, cynomolgus 917, over the gene ids gone at each change). Where a mapping is published, the names of chromosomes
 alone would have put 1.0 to 14.8 % of such bridges elsewhere (above); that is the only measured guide to the size.
-``allow_bridges=False`` turns bridges off; ``result.path.bridges`` lists each with its rule.
+``inference=False`` turns bridges off; ``result.path.bridges`` lists each with its rule.
 
 Such a bridge can follow any identifier the old gene carried, also another gene's name: pig ``convert("AKR1C3",
 from_release=72, to_release=115)`` reads AKR1C3 as ENSSSCG00000023446 (Sscrofa10.2, last at release 89, no successor)
@@ -241,11 +241,11 @@ the others answer nothing (but 18 human ids: LRG records, which answer the gene 
 brought back). Human ``convert("ENSG00000198477", from_release=48, to_release=76)`` (SUHW2 at 48, ZNF280B later, last at
 release 75) answers ENSG00000275004.1, ZNF280B on GRCh38, through NCBI's id 140883, RefSeq's NM_080764 and the symbol
 ZNF280B at the same place on chromosome 22. ``Candidate.bridges`` counts the bridges of an answer and
-``result.path.bridges`` lists them; ``allow_bridges=False`` answers by Ensembl's history alone.
+``result.path.bridges`` lists them; ``inference=False`` answers by Ensembl's history alone.
 
 A name read at an old release whose genes' history ends is answered the same way: human ``convert("AC090377.15",
 from_release=53, to_release=115)`` (a clone-based name of release 53) answers ENSG00000267497, which a bridge through
-the HGNC symbol NFE2L3P1 reaches at the old gene's place on chromosome 18, and nothing with ``allow_bridges=False``. The
+the HGNC symbol NFE2L3P1 reaches at the old gene's place on chromosome 18, and nothing with ``inference=False``. The
 benchmarks count the answers that only a bridge reaches and that do not lie at the old gene's place, where their truth
 follows Ensembl's history alone: pig 58,235, mouse 372,446, human 1,042,878, rhesus 6 and cynomolgus 14 answers over the
 families of Ensembl ids, names, external identifiers, lists and datasets, and in the comparison with other tools 361
@@ -283,7 +283,7 @@ Of the Ensembl gene ids whose history splits, asked at their last release to rel
 ``view("all")``), this happens for at least one database for human 197 of 776 (532 id and database pairs), mouse 439 of
 2,593 (735), pig 364 of 3,304 (646; HGNC Symbol 197 of them), rhesus 195 of 1,549 (364) and cynomolgus 84 of 873 (158);
 never with another gene's identifier. Convert to Ensembl genes first, then each gene of ``view("all")`` to the database
-(``convert(gene, final_database=...)``): on 100 sampled pairs per organism this gives the descendants' identifiers every
+(``convert(gene, to_database=...)``): on 100 sampled pairs per organism this gives the descendants' identifiers every
 time.
 
 .. _limitation-split-place:
@@ -402,8 +402,8 @@ genes without a symbol of their own their Havana gene id as their symbol, and En
 file it as the gene's ``MGI Symbol`` label (``OTTMUSG00000000990`` of ENSMUSG00000018925 at release 52; MGI keeps it
 as a withdrawn symbol of the gene, now Heatr9). The graph files every string of Havana's identifier scheme under
 ``Havana gene`` (:ref:`database-filing`), so ``convert("ENSMUSG00000018925", from_release=52, to_release=52,
-final_database="MGI Symbol")`` answers the gene itself with ``status="no_target"``, while ``final_database="Havana
-gene"`` answers ``OTTMUSG00000000990`` and, at release 115, ``final_database="MGI Symbol"`` answers ``Heatr9``. The
+to_database="MGI Symbol")`` answers the gene itself with ``status="no_target"``, while ``to_database="Havana
+gene"`` answers ``OTTMUSG00000000990`` and, at release 115, ``to_database="MGI Symbol"`` answers ``Heatr9``. The
 benchmarks ask 1,534 such conversions (374 genes, releases 48 to 54) and count 2,365 of their 3,068 answers wrong.
 Convert to ``Havana gene`` at these releases, or to ``MGI Symbol`` at a later release.
 

@@ -165,10 +165,10 @@ class FakeTrack(Track):
         self.search = SearchSettings()
         self.graph = FakeGraph(sorted(nodes), list(releases), set(databases), organism=organism)  # type: ignore[assignment]
 
-    def gene_to_database(self, gene: str, final_database: str, release: int | None = None) -> tuple[list[str], int]:
+    def gene_to_database(self, gene: str, to_database: str, release: int | None = None) -> tuple[list[str], int]:
         """Return the ids of a gene in a database: what the table says under the gene itself."""
-        self.name_lookups.append((gene, final_database, release))
-        return sorted(self.answers.get(gene, {}).get(gene, {}).get(final_database, [])), 0
+        self.name_lookups.append((gene, to_database, release))
+        return sorted(self.answers.get(gene, {}).get(gene, {}).get(to_database, [])), 0
 
     def reads_at(self, identifier: str, release: int, to_release: int, from_database: str | None = None) -> bool:
         """As the engine: ``False`` where the table raises :py:class:`idtrack.errors.InactiveAtReleaseError`."""
@@ -182,9 +182,9 @@ class FakeTrack(Track):
         *,
         from_release: int | None,
         to_release: int,
-        final_database: str,
+        to_database: str,
         from_database: str | None,
-        allow_bridges: bool,
+        inference: bool,
         return_ensembl_alternative: bool,
         explain: bool,
         search: SearchSettings,
@@ -202,7 +202,7 @@ class FakeTrack(Track):
                 "identifier": given,
                 "from_release": from_release,
                 "to_release": to_release,
-                "final_database": final_database,
+                "to_database": to_database,
                 "from_database": from_database,
                 "search": search,
             }
@@ -229,11 +229,9 @@ class FakeTrack(Track):
         )
         if not genes:
             return nothing
-        as_gene = final_database is None or final_database == "ensembl_gene"
+        as_gene = to_database is None or to_database == "ensembl_gene"
         with_target: dict[str, list[str]] = (
-            {}
-            if final_database is None or as_gene
-            else {g: by_db.get(final_database, []) for g, by_db in genes.items()}
+            {} if to_database is None or as_gene else {g: by_db.get(to_database, []) for g, by_db in genes.items()}
         )
         no_target = not as_gene and not any(with_target.values())
         steps: list[PathStep] = []
@@ -279,7 +277,7 @@ class FakeTrack(Track):
             from_release_inferred=from_release is None,
             from_databases=() if from_database is None else (from_database,),
             to_release=to_release,
-            final_database="ensembl_gene" if as_gene or no_target else final_database,
+            final_database="ensembl_gene" if as_gene or no_target else to_database,
             candidates=tuple(candidates),
             tie=len(candidates) > 1,
             decided_by=None,

@@ -115,7 +115,7 @@ def _harmonizer(tmp_path, datasets, api=None, **kwargs) -> HarmonizeFeatures:
         project_local_repository=str(tmp_path / "project"),
         idtrack_local_repository=str(tmp_path / "idtrack_repo"),
         to_release=kwargs.pop("to_release", 101),
-        final_database=kwargs.pop("final_database", HGNC),
+        to_database=kwargs.pop("to_database", HGNC),
         api=api if api is not None else _api(tmp_path),
         verbosity=0,
         **kwargs,
@@ -242,7 +242,7 @@ def test_every_feature_is_converted_or_flagged_with_a_reason(tmp_path):
     unconverted = adata.var[adata.var["idtrack_status"].astype(str).str.startswith("unconverted")]
     assert unconverted["idtrack_reason"].notna().all() and (unconverted["idtrack_reason"] != "").all()
     assert adata.var.loc["ERR", "idtrack_reason"] == f"SearchBudgetExceededError: {over_budget}"
-    assert adata.var.loc["NOCONV", "idtrack_status"] == "unconverted_no_conversion"
+    assert adata.var.loc["NOCONV", "idtrack_status"] == "unconverted_unresolved"
     dropped, _, kept = h.feature_harmonizer("d", keep_unconverted=False)
     assert set(dropped.var["idtrack_status"]) <= {"converted", "converted_no_final_id", "unconverted_merge_partner"}
 
@@ -397,7 +397,7 @@ def test_a_given_api_is_used_and_no_graph_is_kept(tmp_path, monkeypatch):
         str(tmp_path / "project"),
         str(tmp_path / "idtrack_repo"),
         101,
-        final_database=HGNC,
+        to_database=HGNC,
         organism="homo_sapiens",
         snapshot_release=101,
         verbosity=0,
@@ -450,7 +450,7 @@ def test_pure_functions_classify_and_plan(tmp_path):
     """feature_table and output_plan are functions of one dataset's matchings only."""
     api = _api(tmp_path)
     names = ["ENSG_OLD_A", "ENSG_OLD_B", "AMB"]
-    matchings = api.convert_many(names, final_database=HGNC)
+    matchings = api.convert_many(names, to_database=HGNC)
     table = feature_table(names, matchings, {"ENSG_NEW.1": ["NEW"]})
     assert table["status"].tolist() == ["converted", "converted", "ambiguous"]
     plan = output_plan(table, "sum", keep_unconverted=False)
@@ -485,7 +485,7 @@ def harmonizer(tmp_path) -> HarmonizeFeatures:
         project_local_repository=str(tmp_path / "project_repo"),
         idtrack_local_repository=str(tmp_path / "idtrack_repo"),
         to_release=101,
-        final_database=HGNC,
+        to_database=HGNC,
         api=api,
         verbosity=0,
     )
@@ -556,11 +556,11 @@ def test_harmonizer_works_for_every_symbol_database(tmp_path, organism, symbol_d
 
 
 @pytest.mark.parametrize("organism", sorted(organisms.SYMBOL_DATABASES))
-def test_default_final_database_is_the_first_symbol_database(organism):
-    """Without `final_database`, the organism's first symbol database is used (no human default)."""
-    assert HarmonizeFeatures.default_final_database(organism) == organisms.SYMBOL_DATABASES[organism][0]
-    assert HarmonizeFeatures.default_final_database("macaca_mulatta") == "VGNC Symbol"
-    assert HarmonizeFeatures.default_final_database("mus_musculus") == "MGI Symbol"
+def test_default_to_database_is_the_first_symbol_database(organism):
+    """Without `to_database`, the organism's first symbol database is used (no human default)."""
+    assert HarmonizeFeatures.default_to_database(organism) == organisms.SYMBOL_DATABASES[organism][0]
+    assert HarmonizeFeatures.default_to_database("macaca_mulatta") == "VGNC Symbol"
+    assert HarmonizeFeatures.default_to_database("mus_musculus") == "MGI Symbol"
 
 
 def _bare_harmonizer(idtrack_repo, project_repo=None) -> HarmonizeFeatures:
@@ -605,17 +605,17 @@ def test_organism_and_snapshot_resolved_from_graph_files(tmp_path):
         _bare_harmonizer(empty)._resolve_organism(None)
 
 
-def test_organism_without_symbol_database_needs_final_database():
+def test_organism_without_symbol_database_needs_to_database():
     """Organism without symbol database needs final database."""
-    with pytest.raises(InvalidArgumentError, match="pass `final_database`"):
-        HarmonizeFeatures.default_final_database("danio_rerio")
+    with pytest.raises(InvalidArgumentError, match="pass `to_database`"):
+        HarmonizeFeatures.default_to_database("danio_rerio")
 
 
 def test_result_cache_header_holds_organism_database_and_releases(tmp_path):
-    """The cache is only reused for the same organism, final database, releases and graph."""
+    """The cache is only reused for the same organism, database of the output names, releases and graph."""
     h = _harmonizer(tmp_path, {"d1": ["GENEA"]})
     header = json.loads(pathlib.Path(h.result_cache_path("d1")).read_text())["header"]
-    assert header["organism"] == "homo_sapiens" and header["final_database"] == HGNC
+    assert header["organism"] == "homo_sapiens" and header["to_database"] == HGNC
     assert header["target_ensembl_release"] == 101 and header["graph_snapshot"] == 101
     assert header["source_release"] is None
     api = _api(tmp_path)
@@ -677,7 +677,7 @@ def rich_harmonizer(tmp_path) -> HarmonizeFeatures:
         project_local_repository=str(tmp_path / "project_repo"),
         idtrack_local_repository=str(tmp_path / "idtrack_repo"),
         to_release=101,
-        final_database=HGNC,
+        to_database=HGNC,
         api=fake_api(tmp_path / "idtrack_repo", answers),
         verbosity=0,
     )

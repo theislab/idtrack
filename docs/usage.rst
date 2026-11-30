@@ -73,33 +73,33 @@ guess; :ref:`concept-ties` says when). A result without a target says why:
 
     for query in ["NOT_A_GENE", "ENSG00000141510.3", "SNORD116"]:
         result = api.convert(query)
-        print(query, result.status, result.reason, result.targets())
+        print(query, result.status, result.note_codes(), result.targets())
 
 .. code-block:: text
 
-    NOT_A_GENE not_found not_in_graph ()
-    ENSG00000141510.3 unknown_version unknown_version ()
-    SNORD116 tie None ('ENSG00000202498.1', 'ENSG00000212553.1', 'ENSG00000252985.1')
+    NOT_A_GENE not_found ('not_in_graph',) ()
+    ENSG00000141510.3 unknown_version ('unknown_version',) ()
+    SNORD116 tie () ('ENSG00000202498.1', 'ENSG00000212553.1', 'ENSG00000252985.1')
 
 ``not_found`` (the string is no identifier of the graph), ``unknown_version`` (a version that does not exist;
-``result.known_versions`` lists those that do), ``no_conversion`` (in the graph, but no gene descends from it at the
+``result.known_versions`` lists those that do), ``unresolved`` (in the graph, but no gene descends from it at the
 target release: a retired id), ``no_target`` (the gene has no id in the database asked for) and ``tie``: every
-status and reason, with what to do, is in :ref:`concept-statuses`.
+status and note, with what to do, is in :ref:`concept-statuses`; ``result.notes`` hold the sentences.
 
 
 3. Another release, another database
 ------------------------------------
 
 An identifier from a table made with an older release converts to the snapshot release, through Ensembl's history of
-retired, merged and split ids; ``to_release`` converts to any release of the graph, ``final_database`` to another
+retired, merged and split ids; ``to_release`` converts to any release of the graph, ``to_database`` to another
 database:
 
 .. code-block:: python
 
     print(api.convert("ENSG00000141510", from_release=100).targets())
     print(api.convert("ENSG00000141510", from_release=100, to_release=75).targets())
-    print(api.convert("ENSG00000141510", final_database="HGNC Symbol").targets())
-    print(api.convert("TP53", final_database="base_ensembl_gene").targets())
+    print(api.convert("ENSG00000141510", to_database="HGNC Symbol").targets())
+    print(api.convert("TP53", to_database="base_ensembl_gene").targets())
 
 .. code-block:: text
 
@@ -123,7 +123,7 @@ release (or, where it names nothing there, at its latest release), not as what i
     results = api.convert_many(genes)          # progress=True shows a progress bar
     for gene, result in zip(genes, results):
         print(f"{gene:<10} {result.status:<10} {', '.join(result.targets())}")
-    print(API.classification_summary(API.classify(results)))
+    print(results.summary()["status"])
 
 .. code-block:: text
 
@@ -133,29 +133,15 @@ release (or, where it names nothing there, at its latest release), not as what i
     KRAS       converted  ENSG00000133703.15
     MYC        converted  ENSG00000136997.22
     NOT_A_GENE not_found
-
-    IDTrack conversion summary:
-      Total processed: 6
-      1→0: 1 (16.7%)
-      Read at another release: 0 (0.0%)
-      1→1: 5 (83.3%)
-        Changed only: 5 (100.0%)
-        Alternative targets: 0 (0.0%)
-        Rest: 0 (0.0%)
-      1→n: 0 (0.0%)
-        Changed only: 0 (0.0%)
-        Alternative targets: 0 (0.0%)
-      Statuses:
-        converted: 5
-        not_found: 1
+    {'converted': 5, 'tie': 0, 'no_target': 0, 'unresolved': 0, 'not_found': 1, 'unknown_version': 0, 'error': 0}
 
 The arguments are checked once, before any conversion, and each distinct identifier is converted once. An error of
 one item (an empty string, a missing value such as ``nan``, a search past its budget) does not stop the batch: that
 item has ``status == "error"`` and the error in ``result.error``. An item that repeats another item of the batch with
-a suffix of a single-cell tool (``SRF.1`` beside ``SRF``) is that item's copy (:ref:`reading-rules`). In the summary,
-"1→0" counts results without a target, "1→1" and "1→n" those with one or several targets, and "Changed only" those
-whose target is not the identifier itself (every symbol converted to its gene id is "changed");
-:ref:`concept-statuses` explains each bin.
+a suffix of a single-cell tool (``SRF.1`` beside ``SRF``) is that item's copy (:ref:`reading-rules`). The batch is a
+:py:class:`idtrack.results.ConversionTable`: a sequence of results with the provenance of the call
+(``results.provenance``: the version of IDTrack, the graph's content digest and the options); ``summary()`` counts its
+results by status, route, change and note (:ref:`concept-statuses`).
 
 
 5. Another organism
@@ -187,7 +173,7 @@ bridge considered (:ref:`concept-explained-path`):
 .. code-block:: python
 
     result = api.convert("TP53", explain=True)
-    print("Read as:", result.graph_id, "| match:", result.match, "| at release", result.from_release)
+    print("Read as:", result.graph_id, "| match:", result.match, "| at release", result.read_at)
     print("Copies set apart:", list(result.alternative_locus_genes))
     best = result.view("best")[0]
     for index in best.path + best.final_path:

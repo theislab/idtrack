@@ -18,7 +18,8 @@ import pytest
 
 from idtrack import API
 from idtrack.errors import ArgumentTypeError
-from idtrack.results import REASONS, ConversionResult
+from idtrack.results import NOTE_CODES, ConversionResult, ConversionTable
+from tests._results import first_note, release_given, release_inferred, release_read
 from tests.unit.test_explained_path import _Writer
 
 ALL = range(1, 10)
@@ -68,9 +69,9 @@ def test_without_from_release_the_string_is_read_at_the_target_release(api):
     """
     for kwargs in ({"from_release": 4}, {"to_release": 4}, {"from_release": 4, "to_release": 4}):
         result = api.convert("SWAP", **kwargs)
-        assert best(result) == ["A.1"] and result.match == "exact" and result.from_release == 4, kwargs
+        assert best(result) == ["A.1"] and result.match == "exact" and release_read(result) == 4, kwargs
     result = api.convert("SWAP", to_release=9)
-    assert best(result) == ["B.1"] and result.match == "synonym:exact" and result.from_release == 9
+    assert best(result) == ["B.1"] and result.match == "synonym:exact" and release_read(result) == 9
 
 
 def test_resolve_name_and_readings_ask_at_the_target_release(api):
@@ -92,7 +93,7 @@ def test_readings_that_never_exist_at_one_release_are_not_joined(api):
     they never exist at one release (C and D).
     """
     result = api.convert("CL_1")
-    assert best(result) == ["D.1"] and result.graph_id == "CL.1" and result.from_release == 6 and not result.tie
+    assert best(result) == ["D.1"] and result.graph_id == "CL.1" and release_read(result) == 6 and not result.tie
     assert [(o.graph_id, o.reason, o.genes, o.releases) for o in result.other_readings] == [
         ("CL-1", "other_release", ("C.1",), (2, 3))
     ]
@@ -138,22 +139,22 @@ def test_a_version_after_a_dot_is_still_read(api):
 # --------------------------------------------------------------------------- read at another release (F10)
 
 
-def test_an_answer_read_at_another_release_says_so_and_is_binned_apart(api):
+def test_an_answer_read_at_another_release_says_so_in_a_note(api):
     """``OLDNAME`` is a name at 1 to 3; asked at 7, it is read at its latest release (3) and answered from there.
 
-    The status stays ``converted``, the reason is ``read_at_another_release``, and :py:meth:`API.classify` puts the
-    result in a bin of its own. Fails if the fallback is answered as an ordinary conversion (reason ``None``, binned
-    with the matches), which a caller that checks the status cannot tell from an answer to its question.
+    The status stays ``converted``, the first note is ``read_at_another_release`` (a warning), and the release given
+    and the release read are both in the result. Fails if the fallback is answered as an ordinary conversion (no note),
+    which a caller that checks the status cannot tell from an answer to its question.
     """
     result = api.convert("OLDNAME", from_release=7, to_release=9)
-    assert result.status == "converted" and result.from_release_fallback and result.from_release == 3
-    assert result.reason == "read_at_another_release" and API.reason_text(result) == REASONS[result.reason]
+    assert result.status == "converted" and result.read_at_fallback and release_read(result) == 3
+    assert release_given(result) == 7
+    assert first_note(result) == "read_at_another_release" and result.notes[0].tone == "warning"
+    assert result.notes[0].text == NOTE_CODES["read_at_another_release"].meaning
     plain = api.convert("NEWNAME", from_release=7, to_release=9)
-    assert plain.reason is None and not plain.from_release_fallback
-    bins = API.classify([result, plain])
-    assert bins["read_at_another_release"] == [result] and bins["matching_1_to_1"] == [plain]
-    assert sum(result in members for name, members in bins.items() if not name.startswith("changed")) == 2
-    assert "Read at another release: 1" in API.classification_summary(bins)
+    assert first_note(plain) is None and not plain.read_at_fallback
+    summary = ConversionTable((result, plain)).summary()
+    assert summary["notes"] == {"read_at_another_release": 1} and summary["status"]["converted"] == 2
 
 
 # ------------------------------------------------------------------------------- batch against single (H2)
@@ -231,7 +232,7 @@ def test_a_reading_that_exists_at_other_releases_only_is_reported_with_them():
     w.xref("S", "A.1", "HGNC Symbol", [1, 2, 3]).xref("synonym_id::S", "B.1", "synonym_id::HGNC Symbol", range(4, 10))
     api = API(w.graph)
     now = api.convert("S")
-    assert best(now) == ["B.1"] and now.match == "synonym:exact" and now.from_release == 9
+    assert best(now) == ["B.1"] and now.match == "synonym:exact" and release_read(now) == 9
     assert [(o.graph_id, o.match, o.reason, o.genes, o.releases) for o in now.other_readings] == [
         ("S", "exact", "other_release", ("A.1",), (1, 2, 3))
     ]
@@ -252,12 +253,12 @@ def test_a_string_that_leads_to_no_gene_reports_the_release_it_was_read_at():
     w.gene("R", [(1, 1, 3)]).xref("GONE", "R.1", "HGNC Symbol", [2, 3])
     api = API(w.graph)
     for given in (None, 7):
-        result = api.convert("GONE", from_release=given, to_release=9, allow_bridges=False)
-        assert (result.status, result.reason, result.candidates) == ("no_conversion", "no_path_to_target", ())
-        assert (result.from_release, result.from_release_inferred) == (3, True)
-        assert result.from_release_given == given and result.from_release_fallback is (given is not None)
-    asked = api.convert("GONE", from_release=2, to_release=9, allow_bridges=False)
-    assert (asked.status, asked.from_release, asked.from_release_inferred) == ("no_conversion", 2, False)
+        result = api.convert("GONE", from_release=given, to_release=9, inference=False)
+        assert (result.status, first_note(result), result.candidates) == ("unresolved", "no_path_to_target", ())
+        assert (release_read(result), release_inferred(result)) == (3, True)
+        assert release_given(result) == given and result.read_at_fallback is (given is not None)
+    asked = api.convert("GONE", from_release=2, to_release=9, inference=False)
+    assert (asked.status, release_read(asked), release_inferred(asked)) == ("unresolved", 2, False)
 
 
 def test_a_tie_is_given_in_ascending_order_of_gene_id():

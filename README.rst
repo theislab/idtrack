@@ -62,7 +62,7 @@ It supports human, mouse, pig, rhesus macaque and cynomolgus macaque, on Python 
     os.makedirs("./idtrack_cache", exist_ok=True)              # the local repository: tables and graph files
     api = API.build("homo_sapiens", 115, "./idtrack_cache")    # built once (hours for human), then loaded in seconds
     print(api.convert("TP53").targets())                                                    # ('ENSG00000141510.20',)
-    print(api.convert("ENSG00000141510", from_release=100, final_database="HGNC Symbol").targets())   # ('TP53',)
+    print(api.convert("ENSG00000141510", from_release=100, to_database="HGNC Symbol").targets())   # ('TP53',)
 
 The same from the command line:
 
@@ -83,8 +83,8 @@ What it does
   database wrote them at each release.
 * **Reproducible**: a graph is fixed by its organism, snapshot release and selection of databases; the same graph
   gives the same answer in every run, and records what built it.
-* **Transparent**: every result has a status and, where it has no target, a reason; ties are returned as ties; with
-  ``explain=True`` the path behind the answer is data.
+* **Transparent**: every result has a status and notes that say, in words, why it has no target and what to weigh;
+  ties are returned as ties; with ``explain=True`` the path behind the answer is data.
 * **Fast once built**: a graph loads from disk in 0.5 to 4 seconds into 0.25 to 1.4 GB of memory, without network, and a
   conversion takes about 0.2 to 0.3 ms at the median.
 * **Harmonization** of ``.h5ad`` datasets onto one release (``pip install "idtrack[harmonize]"``).

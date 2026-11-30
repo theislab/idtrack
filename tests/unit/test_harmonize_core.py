@@ -17,7 +17,7 @@ def test_an_unconverted_feature_named_like_a_converted_gene_is_renamed(tmp_path)
     answers = {"OLD": {"ENSG_NEW.1": {HGNC: ["NEW"]}}, "ENSG_NEW.1": {}}
     api = fake_api(tmp_path, answers)
     names = ["OLD", "ENSG_NEW.1"]
-    table = feature_table(names, api.convert_many(names, final_database=HGNC), {"ENSG_NEW.1": ["NEW"]})
+    table = feature_table(names, api.convert_many(names, to_database=HGNC), {"ENSG_NEW.1": ["NEW"]})
     assert table["status"].tolist()[0] == "converted" and table["status"].tolist()[1] != "converted"
     plan = output_plan(table, "flag", keep_unconverted=True)
     assert sorted(plan.index) == ["ENSG_NEW.1", "unconverted:ENSG_NEW.1"]
@@ -34,7 +34,7 @@ def test_a_missing_value_is_left_unconverted_with_its_reason(tmp_path):
     answers = {"TP53": {"ENSG1.1": {HGNC: ["TP53"]}}, "nan": {"ENSG2.1": {HGNC: ["SCN11A"]}}}
     api = fake_api(tmp_path, answers)
     names = ["TP53", "nan"]
-    table = feature_table(names, api.convert_many(names, final_database=HGNC), {"ENSG1.1": ["TP53"]})
+    table = feature_table(names, api.convert_many(names, to_database=HGNC), {"ENSG1.1": ["TP53"]})
     assert table["status"].tolist() == ["converted", "missing_value"]
     assert "missing value" in table.loc["nan", "reason"]
     plan = output_plan(table, "sum", keep_unconverted=True)
@@ -49,7 +49,7 @@ def test_a_feature_made_unique_is_a_copy_of_its_feature(tmp_path):
     answers = {"TP53": {"ENSG1.1": {HGNC: ["TP53"]}}, "TP53-1": {"ENSG9.1": {HGNC: ["OTHER"]}}}
     api = fake_api(tmp_path, answers)
     names = ["TP53", "TP53.1"]
-    results = api.convert_many(names, final_database=HGNC)
+    results = api.convert_many(names, to_database=HGNC)
     assert results[1].match == "copy:exact" and results[1].targets() == ("TP53",)
     table = feature_table(names, results, {"ENSG1.1": ["TP53"]})
     assert table["ensembl_gene"].tolist() == ["ENSG1.1", "ENSG1.1"]

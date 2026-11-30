@@ -35,6 +35,7 @@ from idtrack.build.database_manager import DatabaseManager
 from idtrack.build.externals import load_externals_yaml
 from idtrack.graph import files
 from tests._real_tables import SNAPSHOT, tables_path
+from tests._results import release_inferred, release_read
 
 EXPECTED_PATH = Path(__file__).resolve().parents[1] / "data" / "real" / "consumer_contract.json"
 EXPECTED = json.loads(EXPECTED_PATH.read_text()) if EXPECTED_PATH.is_file() else {"organisms": {}}
@@ -124,11 +125,11 @@ def answer(api: API, queries: list[dict], to_release: int) -> list[dict]:
                 {
                     "graph_id": r.graph_id,
                     "match": r.match,
-                    "from_release": r.from_release,
+                    "from_release": release_read(r),
                     "target_id": list(r.targets("best")),
                     "tie": r.tie,
                     "no_corresponding": no_corresponding(r),
-                    "no_conversion": r.status == "no_conversion",
+                    "no_conversion": r.status == "unresolved",  # the consumer's key of that time
                     "no_target": r.no_target,
                 }
             )
@@ -137,9 +138,37 @@ def answer(api: API, queries: list[dict], to_release: int) -> list[dict]:
     return out
 
 
+def classify(results: list, strategy: str) -> dict[str, list]:
+    """The bins rosetta's `idtrack_graph.bins` read from IDTrack (the package no longer bins results), by their rule.
+
+    A result is in ``matching_1_to_0`` (not found, unresolved, or an error), ``read_at_another_release``,
+    ``alternative_target_1_to_1`` or ``_1_to_n`` (``no_target``), or ``matching_1_to_1`` or ``_1_to_n``; and in
+    ``changed_only_1_to_1`` or ``_1_to_n`` where none of its targets is the identifier it was read as (without version
+    or case).
+    """
+    classified: dict[str, list] = {name: [] for name in (*CLASSES, *CHANGED.values(), "read_at_another_release")}
+    for result in results:
+        if result.graph_id is None or not result.candidates or result.error is not None:
+            classified["matching_1_to_0"].append(result)
+            continue
+        if result.read_at_fallback:
+            classified["read_at_another_release"].append(result)
+            continue
+        targets = result.targets(strategy)
+        one = len(targets) == 1
+        if result.no_target:
+            classified["alternative_target_1_to_1" if one else "alternative_target_1_to_n"].append(result)
+            continue
+        name = "matching_1_to_1" if one else "matching_1_to_n"
+        classified[name].append(result)
+        if ids.stable_id_of(result.graph_id) not in {ids.stable_id_of(t) for t in targets}:
+            classified[CHANGED[name]].append(result)
+    return classified
+
+
 def bins(results: list, strategy: str) -> tuple[list[str], list[bool]]:
     """Rosetta's `idtrack_graph.bins`: the class of each result and whether it is in a `changed_only` bin."""
-    classified = API.classify(results, strategy)
+    classified = classify(results, strategy)
     of = {}
     for name in CLASSES:
         for item in classified[name]:
@@ -152,7 +181,7 @@ def convert(api: API, ids_: list[str], to_release: int, from_release=None, from_
     """Rosetta's `idtrack_graph.convert`: one search per id, its best answer and every target it reaches."""
     distinct = list(dict.fromkeys(ids_))
     results = api.convert_many(
-        distinct, from_release=from_release, to_release=to_release, final_database=ids.GENE, from_database=from_database
+        distinct, from_release=from_release, to_release=to_release, to_database=ids.GENE, from_database=from_database
     )
     best_class, best_changed = bins(results, "best")
     all_class, _ = bins(results, "all")
@@ -161,9 +190,9 @@ def convert(api: API, ids_: list[str], to_release: int, from_release=None, from_
         rows.append(
             {
                 "query_id": r.query_id,
-                "from_release": r.from_release,
-                "from_release_inferred": r.from_release_inferred,
-                "from_release_fallback": r.from_release_fallback,
+                "from_release": release_read(r),
+                "from_release_inferred": release_inferred(r),
+                "from_release_fallback": r.read_at_fallback,
                 "graph_id": r.graph_id,
                 "match": r.match,
                 "from_databases": list(r.from_databases),
@@ -175,7 +204,7 @@ def convert(api: API, ids_: list[str], to_release: int, from_release=None, from_
                 "targets_all": list(r.targets("all")),
                 "class_all": cls_all,
                 "no_corresponding": no_corresponding(r),
-                "no_conversion": r.status == "no_conversion",
+                "no_conversion": r.status == "unresolved",  # the consumer's key of that time
                 "no_target": r.no_target,
                 "no_target_genes": list(r.no_target_genes),
                 "alternative_locus_genes": list(r.alternative_locus_genes),
@@ -237,15 +266,13 @@ class GraphView:
         """Convert genes to a release and return, per gene, every path with its bridges, the error and the release."""
         if not genes:
             return {}
-        results = self.api.convert_many(
-            genes, from_release=from_release, to_release=to_release, final_database=ids.GENE
-        )
+        results = self.api.convert_many(genes, from_release=from_release, to_release=to_release, to_database=ids.GENE)
         out = {}
         for g, r in zip(genes, results, strict=True):
             out[g] = {
                 "paths": [[unversioned(c.target), int(c.bridges)] for c in r.view("all")],
                 "error": "" if r.error is None else r.error.type,
-                "from_release": r.from_release,
+                "from_release": release_read(r),
             }
         return out
 

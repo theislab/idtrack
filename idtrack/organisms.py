@@ -373,7 +373,7 @@ def register_organism(
             :py:data:`ORGANISM_TABLE`.
         symbol_databases: Ordered gene-symbol databases of the organism (names as in its externals YAML). Required
             for a new organism (an empty list if it has none, in which case
-            :py:class:`idtrack.harmonize.HarmonizeFeatures` needs an explicit ``final_database``). When an organism
+            :py:class:`idtrack.harmonize.HarmonizeFeatures` needs an explicit ``to_database``). When an organism
             already in the table is replaced and this is omitted (``None``), its current symbol databases are kept.
         aliases: Short names of the organism (lower case, e.g. ``["zebrafish"]``), which then resolve to it wherever
             an organism is asked for. ``None`` keeps the aliases of an organism that is replaced and gives a new

@@ -330,7 +330,7 @@ A docstring in the style of the package (modelled on :py:meth:`idtrack.API.final
 .. code-block:: python
 
     def final_databases(self, to_release: int | None = None) -> list[str]:
-        """Return the values accepted as ``final_database`` for a target release, sorted.
+        """Return the values accepted as ``to_database`` for a target release, sorted.
 
         These are the external databases of the genome assembly that serves *to_release* and the two Ensembl gene
         namespaces (versioned ``ensembl_gene`` and ``base_ensembl_gene``).

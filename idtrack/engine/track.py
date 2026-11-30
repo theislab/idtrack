@@ -677,7 +677,7 @@ class Conversion:
         no_target (bool): No gene of the best answer (ranked as Ensembl genes) has an id in the final database; the
             genes are the targets.
         no_target_genes (tuple[str, ...]): Genes without an id in the final database while others have one.
-        reason (str | None): Why there is no candidate (a key of :py:data:`idtrack.results.REASONS`).
+        reason (str | None): Why there is no candidate (a key of :py:data:`idtrack.results.NOTE_CODES`).
         path (ExplainedPath | None): The explanation, when asked for.
     """
 
@@ -727,7 +727,7 @@ class Track:
        took or refused it (:py:class:`idtrack.results.BridgeCheck`).
     5. **Copies beside the reference sequence.** Genes on alternative loci and assembly patches, and LRG records,
        leave the answer when a gene of the reference sequence was reached too; they are reported apart.
-    6. **Final conversion.** Each gene found is reported as itself or converted to the ids of ``final_database``
+    6. **Final conversion.** Each gene found is reported as itself or converted to the ids of ``to_database``
        that are attached to it at the target release.
     7. **Ranking.** Every (gene, target) pair is ranked, best first, and the best answer is marked; it is several
        pairs when the identifier stands for several genes equally (a tie). :py:mod:`idtrack.engine.ranking` holds the
@@ -803,7 +803,7 @@ class Track:
         """Return the target release of a call: the graph's last release for ``None``, else a checked release."""
         return self._reader.snapshot_release if value is None else self._check_release(value, "to_release")
 
-    def _check_final_database(self, value: Any, to_release: int) -> str:
+    def _check_to_database(self, value: Any, to_release: int) -> str:
         """Return the database a conversion to a release ends in, as the graph spells it.
 
         Args:
@@ -824,16 +824,16 @@ class Track:
         allowed = self._reader.final_databases(to_release)
         if value in allowed:
             return value
-        _arguments.string(value, "final_database")
+        _arguments.string(value, "to_database")
         folded = [database for database in allowed if database.casefold() == value.strip().casefold()]
         if len(folded) == 1:
             return folded[0]
         synonyms = " The synonyms a database records are no target database." if ids.is_synonym_database(value) else ""
         raise UnknownDatabaseError(
-            f"`final_database`={value!r} is not a database of this graph at Ensembl release {to_release} (genome "
+            f"`to_database`={value!r} is not a database of this graph at Ensembl release {to_release} (genome "
             f"assembly {self._reader.serving_assembly[to_release]});{_renamed_note(self.graph, value)}{synonyms} "
             f"valid: {list(allowed)}.",
-            argument="final_database",
+            argument="to_database",
             value=value,
             allowed=allowed,
         )
@@ -842,7 +842,7 @@ class Track:
         """Return the external database an identifier is read as, as the graph spells it (``None``: any).
 
         Args:
-            value (Any): The database given; matched as in :py:meth:`_check_final_database`.
+            value (Any): The database given; matched as in :py:meth:`_check_to_database`.
 
         Returns:
             str | None: The database, or ``None``.
@@ -888,7 +888,7 @@ class Track:
             to_release (int | None): The target release. ``None``: the last release of the graph.
 
         Returns:
-            list[str]: The accepted values of ``final_database`` of :py:meth:`convert`, sorted.
+            list[str]: The accepted values of ``to_database`` of :py:meth:`convert`, sorted.
 
         Raises:
             ArgumentTypeError: If the release is not an integer.
@@ -1468,7 +1468,7 @@ class Track:
         return None if best is None else (int(best[1]), int(best[2]))
 
     def _search_paths(
-        self, search: _Search, entries: list, start: int, to_release: int, allow_bridges: bool
+        self, search: _Search, entries: list, start: int, to_release: int, inference: bool
     ) -> dict[str, dict]:
         """Find the genes at the target release that the entry genes lead to, each with its best path.
 
@@ -1477,7 +1477,8 @@ class Track:
             entries (list): ``(gene, steps)`` pairs of :py:meth:`_entries`.
             start (int): The starting release.
             to_release (int): The target release.
-            allow_bridges (bool): Whether bridges through external ids may be used when the history leads nowhere.
+            inference (bool): Whether inferred links (bridges through ids two genes carried) may be used where the history
+                leads nowhere.
 
         Returns:
             dict[str, dict]: Per destination gene: ``entry_gene`` (the entry gene its path starts from),
@@ -1487,7 +1488,7 @@ class Track:
         """
         reader = self._reader
         reverse = start > to_release
-        bridge_limit = int(search.settings.bridge_limit) if allow_bridges else 0
+        bridge_limit = int(search.settings.bridge_limit) if inference else 0
 
         # cost = (bridges, bridge gap, external steps, steps without a score, -score, history steps);
         # state = (gene, release, bridges, beamed)
@@ -1774,7 +1775,7 @@ class Track:
             return targets, 0
         return collect(strict=False), 1
 
-    def gene_to_database(self, gene: str, final_database: str, release: int | None = None) -> tuple[list[str], int]:
+    def gene_to_database(self, gene: str, to_database: str, release: int | None = None) -> tuple[list[str], int]:
         """Return the ids of a database that a gene carries at a release, without any search.
 
         This is the final conversion of :py:meth:`convert` for one gene. The answer depends on the gene, the
@@ -1784,7 +1785,7 @@ class Track:
 
         Args:
             gene (str): A gene id with version that exists at the release.
-            final_database (str): A database of :py:meth:`final_databases` of the release (``ensembl_gene``: the
+            to_database (str): A database of :py:meth:`final_databases` of the release (``ensembl_gene``: the
                 gene itself).
             release (int | None): The Ensembl release. ``None``: the last release of the graph.
 
@@ -1803,7 +1804,7 @@ class Track:
         _arguments.string(gene, "gene")
         reader = self._reader
         target = reader.snapshot_release if release is None else self._check_release(release, "release")
-        final = self._check_final_database(final_database, target)
+        final = self._check_to_database(to_database, target)
         database = None if final == ids.GENE else final
         search = _Search(reader, gene, self.search)
         if (
@@ -1937,10 +1938,10 @@ class Track:
         identifier: str,
         from_release: SupportsIndex | None = None,
         to_release: SupportsIndex | None = None,
-        final_database: str | None = None,
+        to_database: str | None = None,
         *,
         from_database: str | None = None,
-        allow_bridges: bool = True,
+        inference: bool = True,
         return_ensembl_alternative: bool = True,
         explain: bool = False,
         search: SearchSettings | None = None,
@@ -1954,7 +1955,7 @@ class Track:
         for ids of external databases.
 
         Search: from the genes the identifier stands for, Ensembl's stable-id history is followed to the target
-        release. Only when that leads to no gene, and ``allow_bridges`` allows it, the search passes through an
+        release. Only when that leads to no gene, and ``inference`` allows it, the search passes through an
         external id or transcript that two genes carried at the same time or one after the other, with as few such
         bridges as possible (:py:attr:`idtrack.results.Candidate.bridges`: 0 is history only). A bridge is taken only
         where it is evidence that one gene became the other (never through a synonym; on one assembly only between
@@ -1963,7 +1964,7 @@ class Track:
         both:
         :py:data:`idtrack.results.BRIDGE_RULES`).
 
-        Final conversion: with ``final_database`` the answer is first a gene: the genes found are ranked as Ensembl
+        Final conversion: with ``to_database`` the answer is first a gene: the genes found are ranked as Ensembl
         genes (below), and a target in the final database is an id of that database attached at the target release to
         a gene of that best answer. One result has one final database: the genes of the best answer that have such an
         id are returned with it (where only some of a tie have one, those); if none of them has one, the genes
@@ -2004,7 +2005,7 @@ class Track:
             from_release (SupportsIndex | None): The Ensembl release the identifier comes from, an ``int`` or another
                 integer type (``numpy.int64``). ``None``: see above.
             to_release (SupportsIndex | None): The target Ensembl release. ``None``: the last release of the graph.
-            final_database (str | None): The database to convert the genes into. ``None`` or ``ensembl_gene``:
+            to_database (str | None): The database to convert the genes into. ``None`` or ``ensembl_gene``:
                 the genes themselves; ``base_ensembl_gene``: gene ids without version; else an external database of
                 the genome assembly of the target release.
             from_database (str | None): The external database the identifier is meant as (its ids, and where none of
@@ -2012,8 +2013,9 @@ class Track:
                 and an identifier that is not an id of that database (an Ensembl id, an id of other databases only)
                 has no conversion. Between the genes entered, the one that more databases attach the identifier to is
                 still the better supported. ``None``: all databases.
-            allow_bridges (bool): Allow bridges through external ids when the history leads to no gene.
-            return_ensembl_alternative (bool): When no gene found has an id in ``final_database``, return the genes
+            inference (bool): Allow inferred links (bridges through ids two genes carried) where the history leads to no
+                gene.
+            return_ensembl_alternative (bool): When no gene found has an id in ``to_database``, return the genes
                 themselves instead of nothing.
             explain (bool): Record the paths (:py:attr:`Conversion.path`, and the step indices of each candidate).
             search (SearchSettings | None): The budget and bridge rules of this call; ``None``: :py:attr:`search`.
@@ -2025,7 +2027,7 @@ class Track:
             ArgumentTypeError: If ``identifier`` or a database is not a string, a release not an integer, a flag not
                 a boolean, or ``search`` not a SearchSettings.
             UnknownReleaseError: If a release is not one of the graph.
-            UnknownDatabaseError: If ``final_database`` is not available at the target release or ``from_database``
+            UnknownDatabaseError: If ``to_database`` is not available at the target release or ``from_database``
                 is not an external database of the graph.
             InactiveAtReleaseError: If ``from_release`` is given and the identifier is not active at that release.
             UnknownVersionError: If the identifier is an Ensembl id with a version that the graph does not hold and
@@ -2040,9 +2042,9 @@ class Track:
             identifier,
             from_release=None if from_release is None else self._check_release(from_release, "from_release"),
             to_release=target,
-            final_database=self._check_final_database(final_database, target),
+            to_database=self._check_to_database(to_database, target),
             from_database=self._check_from_database(from_database),
-            allow_bridges=_arguments.boolean(allow_bridges, "allow_bridges"),
+            inference=_arguments.boolean(inference, "inference"),
             return_ensembl_alternative=_arguments.boolean(return_ensembl_alternative, "return_ensembl_alternative"),
             explain=_arguments.boolean(explain, "explain"),
             search=self._check_search(search),
@@ -2114,9 +2116,9 @@ class Track:
         *,
         from_release: int | None,
         to_release: int,
-        final_database: str,
+        to_database: str,
         from_database: str | None,
-        allow_bridges: bool,
+        inference: bool,
         return_ensembl_alternative: bool,
         explain: bool,
         search: SearchSettings,
@@ -2128,7 +2130,7 @@ class Track:
         """
         reader = self._reader
         target, given = to_release, from_release
-        database = None if final_database == ids.GENE else final_database
+        database = None if to_database == ids.GENE else to_database
         resolved, spelt, versions, held = self._read(identifier, given, from_database, target)
         node: str = identifier if resolved is None else resolved
         if resolved is None:
@@ -2181,7 +2183,7 @@ class Track:
             suffix = ids.NUMBERED_SUFFIX.match(identifier)
             typed = suffix.group(1) if suffix is not None else identifier
         display = {gene: self.graph.display_rank(node, gene, start, typed) if external else 2 for gene, _ in entries}
-        found = self._search_paths(memory, entries, start, target, allow_bridges)
+        found = self._search_paths(memory, entries, start, target, inference)
         if not found:
             explained = self._explained_nothing(memory, start, target, explain)
             return self._nothing(node, start, given is None, target, "no_path_to_target", explain, explained)

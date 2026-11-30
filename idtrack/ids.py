@@ -29,9 +29,9 @@ SYNONYM_PREFIX = "synonym_id::"
 #: ``SRF_1``).
 SEPARATORS = "-_."
 
-#: The form of an Ensembl stable id without its version, by Ensembl's scheme of identifiers: ``ENS``, the species'
-#: letters and the letter of the feature, then eleven digits (``ENSG00000141510``, ``ENSMUST00000000001``), or an LRG
-#: record's id (``LRG_<number>``). A pattern to embed (no anchors, no flags).
+#: The form of an Ensembl stable id without its version, by Ensembl's scheme of identifiers (``ENS``, the species'
+#: letters and the letter of the feature, then eleven digits, as in ``ENSG00000141510`` or ``ENSMUST00000000001``), or
+#: an LRG record's id (``LRG_<number>``). A pattern to embed (no anchors, no flags).
 STABLE_ID_FORM = r"(?:ENS[A-Z]*\d{11}|LRG_\d+)"
 #: An Ensembl stable id or an LRG id without version, in any letter case (:py:data:`STABLE_ID_FORM`).
 STABLE_ID = re.compile(rf"(?i)^{STABLE_ID_FORM}$")

@@ -348,7 +348,7 @@ def test_identity_and_a_scored_self_loop(api):
 
 def test_final_steps_at_the_target_release_and_through_another_release(api):
     """The gene's id in the final database: attached at the target release, or through a transcript of before."""
-    named = explained(api, "A.1", final_database="HGNC Symbol")
+    named = explained(api, "A.1", to_database="HGNC Symbol")
     assert named.path.steps == (
         history("A.1", "B.1", 4, 5, 0.9, 1, 1, "split_and_merge"),
         xref_step("final", "B.1", "SYM", 9, ("HGNC Symbol",)),
@@ -356,7 +356,7 @@ def test_final_steps_at_the_target_release_and_through_another_release(api):
     assert [(c.gene, c.target, c.path, c.final_path, c.final_confidence) for c in named.candidates] == [
         ("B.1", "SYM", (0,), (1,), 0)
     ]
-    through = explained(api, "G.1", final_database="RefSeq_mRNA")
+    through = explained(api, "G.1", to_database="RefSeq_mRNA")
     assert through.path.steps == (
         PathStep(target="G.1", **IDENTITY),
         xref_step("final", "G.1", "T.1", None, ("ensembl_transcript",), reason="final_other_release"),
@@ -386,7 +386,7 @@ def test_every_reason_code_is_given_and_has_a_text(api):
         ("OLDSYM", {}),
         ("Y.1", {"from_release": 3, "to_release": 2}),
         ("G.1", {"from_release": 2, "to_release": 8}),
-        ("G.1", {"final_database": "RefSeq_mRNA"}),
+        ("G.1", {"to_database": "RefSeq_mRNA"}),
     ]
     seen = {
         step.reason for identifier, arguments in calls for step in explained(api, identifier, **arguments).path.steps

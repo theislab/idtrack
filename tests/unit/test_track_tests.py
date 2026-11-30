@@ -248,17 +248,17 @@ def test_check_that_cannot_be_completed_is_a_result_that_does_not_hold(synthetic
             assert result.details["error"] == "OSError: the tables cannot be read"
             assert "no_tables" in result.details["traceback"]
         conversions = synthetic_track_tests.is_final_external_conversion_robust(
-            final_database="HGNC", to_release=101, progress=False
+            to_database="HGNC", to_release=101, progress=False
         )
         assert conversions.holds is False and conversions.details["error"].startswith("OSError")
     # a release or a fraction that cannot be used is reported the same way
     serve_external_table(monkeypatch, TP53_ROWS)
     for arguments, error in (
         (
-            {"final_database": "HGNC", "to_release": 99},
+            {"to_database": "HGNC", "to_release": 99},
             "UnknownDatabaseError: No external database that attaches ids to genes",
         ),
-        ({"final_database": "HGNC", "to_release": 101, "from_fraction": 2.0}, "InvalidArgumentError"),
+        ({"to_database": "HGNC", "to_release": 101, "from_fraction": 2.0}, "InvalidArgumentError"),
     ):
         result = synthetic_track_tests.is_final_external_conversion_robust(progress=False, **arguments)
         assert result.holds is False and result.details["error"].startswith(error), arguments
@@ -273,10 +273,10 @@ def test_history_travel_testing_reports_the_conversions_of_the_synthetic_history
     and gene 2 became gene 3 (Ensembl's event, score 0.9).
     """
 
-    def run(from_release, from_database, to_release, final_database):
+    def run(from_release, from_database, to_release, to_database):
         return synthetic_track_tests.history_travel_testing(
             from_release=from_release, from_assembly=38, from_database=from_database, to_release=to_release,
-            final_database=final_database, allow_bridges=False, strategy="best", convert_using_release=True,
+            to_database=to_database, inference=False, strategy="best", convert_using_release=True,
             from_fraction=1.0, progress=False,
         )  # fmt: skip
 
@@ -310,10 +310,10 @@ def test_database_that_the_graph_does_not_hold_is_refused_before_anything_is_con
     monkeypatch.setattr(tests.track, "convert", lambda **arguments: asked.append(arguments))
     monkeypatch.setattr(tests.graph, "get_id_list", lambda *arguments: asked.append(arguments) or [], raising=False)
 
-    def run(from_database, final_database, from_assembly=38):
+    def run(from_database, to_database, from_assembly=38):
         return tests.history_travel_testing(
             from_release=100, from_assembly=from_assembly, from_database=from_database, to_release=101,
-            final_database=final_database, allow_bridges=False, strategy="best", convert_using_release=True,
+            to_database=to_database, inference=False, strategy="best", convert_using_release=True,
             progress=False,
         )  # fmt: skip
 
@@ -334,7 +334,7 @@ def test_database_that_the_graph_does_not_hold_is_refused_before_anything_is_con
         with pytest.raises(UnknownDatabaseError) as refused:
             run("ensembl_gene", target)
         assert str(refused.value) == (
-            f"`final_database`={target!r} is not a database of this graph at Ensembl release 101 (genome assembly "
+            f"`to_database`={target!r} is not a database of this graph at Ensembl release 101 (genome assembly "
             f"38); {targets}."
         )
     with pytest.raises(
@@ -342,13 +342,13 @@ def test_database_that_the_graph_does_not_hold_is_refused_before_anything_is_con
     ):
         run("HGNC", "ensembl_gene", from_assembly=12)  # an assembly the graph does not have holds nothing
     with pytest.raises(
-        UnknownDatabaseError, match="`final_database`='No Such Database' is not an external database .*valid: "
+        UnknownDatabaseError, match="`to_database`='No Such Database' is not an external database .*valid: "
     ):
-        tests.is_final_external_conversion_robust(final_database="No Such Database", to_release=101, progress=False)
+        tests.is_final_external_conversion_robust(to_database="No Such Database", to_release=101, progress=False)
     with pytest.raises(
-        UnknownDatabaseError, match=r"`final_database`='ensembl_gene' is not an external database .*valid: \['HGNC'\]"
+        UnknownDatabaseError, match=r"`to_database`='ensembl_gene' is not an external database .*valid: \['HGNC'\]"
     ):
-        tests.is_final_external_conversion_robust(final_database="ensembl_gene", progress=False)
+        tests.is_final_external_conversion_robust(to_database="ensembl_gene", progress=False)
     assert asked == []  # refused before an identifier was listed or converted
 
 
@@ -356,27 +356,27 @@ def test_database_that_the_graph_does_not_hold_is_refused_before_anything_is_con
 def test_database_that_is_not_a_string_is_refused_by_the_self_tests(synthetic_track_tests):
     """A database of another type raises the error that names the argument, as the API's does."""
     arguments = dict(
-        from_release=100, from_assembly=38, to_release=101, allow_bridges=False, strategy="best",
+        from_release=100, from_assembly=38, to_release=101, inference=False, strategy="best",
         convert_using_release=True, progress=False,
     )  # fmt: skip
     with pytest.raises(ArgumentTypeError, match="`from_database` must be a string, got NoneType None"):
-        synthetic_track_tests.history_travel_testing(from_database=None, final_database="ensembl_gene", **arguments)
-    with pytest.raises(ArgumentTypeError, match="`final_database` must be a string, got int 5"):
-        synthetic_track_tests.history_travel_testing(from_database="ensembl_gene", final_database=5, **arguments)
-    with pytest.raises(ArgumentTypeError, match="`final_database` must be a string, got int 5"):
-        synthetic_track_tests.is_final_external_conversion_robust(final_database=5, progress=False)
+        synthetic_track_tests.history_travel_testing(from_database=None, to_database="ensembl_gene", **arguments)
+    with pytest.raises(ArgumentTypeError, match="`to_database` must be a string, got int 5"):
+        synthetic_track_tests.history_travel_testing(from_database="ensembl_gene", to_database=5, **arguments)
+    with pytest.raises(ArgumentTypeError, match="`to_database` must be a string, got int 5"):
+        synthetic_track_tests.is_final_external_conversion_robust(to_database=5, progress=False)
 
 
 def test_history_travel_testing_takes_the_node_types_of_ensembl_ids(synthetic_track_tests, monkeypatch):
     """Ensembl ids are named by their node type, as source and as target."""
 
-    def run(from_database, final_database, **more):
+    def run(from_database, to_database, **more):
         arguments = dict(
-            from_release=100, from_assembly=38, to_release=101, allow_bridges=False, strategy="best",
+            from_release=100, from_assembly=38, to_release=101, inference=False, strategy="best",
             convert_using_release=True, progress=False,
         )  # fmt: skip
         return synthetic_track_tests.history_travel_testing(
-            from_database=from_database, final_database=final_database, **{**arguments, **more}
+            from_database=from_database, to_database=to_database, **{**arguments, **more}
         )
 
     for source in ("ensembl_gene", "assembly_38_ensembl_gene"):
@@ -409,7 +409,7 @@ def test_random_arguments_are_releases_and_databases_of_the_graph(synthetic_trac
         if (
             drawn["to_release"] not in graph.releases
             or drawn["to_release"] < drawn["from_release"]
-            or drawn["final_database"] != "HGNC"
+            or drawn["to_database"] != "HGNC"
             or drawn["from_database"] != "ensembl_gene"
         ):
             wrong.append((seed, drawn))
@@ -422,7 +422,7 @@ def test_random_arguments_are_releases_and_databases_of_the_graph(synthetic_trac
     )
     assert metrics["parameters"]["to_release"] >= metrics["parameters"]["from_release"] and metrics["conversion"]
     drawn = synthetic_track_tests.history_travel_testing_random(1.0, progress=False)  # the report is always returned
-    assert set(drawn["parameters"]) >= {"from_release", "to_release", "from_database", "final_database"}
+    assert set(drawn["parameters"]) >= {"from_release", "to_release", "from_database", "to_database"}
 
 
 def test_draw_without_a_candidate_is_one_value_and_the_attempts_are_bounded(synthetic_track_tests, monkeypatch):
@@ -598,13 +598,13 @@ def test_an_entry_the_graph_leaves_out_by_the_one_gene_rule_is_no_difference(syn
     graph = synthetic_track_tests.graph
     assert synthetic_track_tests.is_id_functions_consistent_external(progress=False).holds is False
     lost = synthetic_track_tests.is_final_external_conversion_robust(
-        final_database="HGNC", to_release=101, progress=False, convert_using_release=True
+        to_database="HGNC", to_release=101, progress=False, convert_using_release=True
     )
     assert lost.details["n_lost_with_id"] == 1
     monkeypatch.setitem(graph.__dict__, "_record", dataclasses.replace(graph.record, entries_of_several_genes=("mi1",)))
     assert synthetic_track_tests.is_id_functions_consistent_external(progress=False).holds is True
     converted = synthetic_track_tests.is_final_external_conversion_robust(
-        final_database="HGNC", to_release=101, progress=False, convert_using_release=True
+        to_database="HGNC", to_release=101, progress=False, convert_using_release=True
     )
     assert converted.holds is True, converted.details
     serve_external_table(monkeypatch, TP53_ROWS + [(101, "ENSG00000000003.1", "MI2", "HGNC")])
@@ -618,7 +618,7 @@ def test_final_conversion_check_passes_when_the_conversions_equal_the_tables(syn
     """The check of gene-to-database conversions converts the genes of the release and compares with the tables."""
     serve_external_table(monkeypatch, TP53_ROWS)
     result = synthetic_track_tests.is_final_external_conversion_robust(
-        final_database="HGNC", to_release=101, progress=False, convert_using_release=True
+        to_database="HGNC", to_release=101, progress=False, convert_using_release=True
     )
     assert result.holds is True and bool(result) is True
     details = result.details
@@ -630,14 +630,14 @@ def test_final_conversion_check_passes_when_the_conversions_equal_the_tables(syn
 
     serve_external_table(monkeypatch, [(101, "ENSG00000000001.2", "KRAS", "HGNC")])  # the tables say otherwise
     result = synthetic_track_tests.is_final_external_conversion_robust(
-        final_database="HGNC", to_release=101, progress=False, convert_using_release=True
+        to_database="HGNC", to_release=101, progress=False, convert_using_release=True
     )
     assert result.holds is False and not result
     assert result.details["different"] == [{"id": "ENSG00000000001.2", "converted": ["TP53"], "expected": ["KRAS"]}]
 
     serve_external_table(monkeypatch, [])  # the tables give the gene no id, and it is converted to one
     result = synthetic_track_tests.is_final_external_conversion_robust(
-        final_database="HGNC", to_release=101, progress=False, convert_using_release=True
+        to_database="HGNC", to_release=101, progress=False, convert_using_release=True
     )
     assert result.holds is False
     assert result.details["unexpected"] == [{"id": "ENSG00000000001.2", "converted": ["TP53"]}]
@@ -648,7 +648,7 @@ def test_final_conversion_check_fails_when_a_gene_with_an_id_is_lost(synthetic_t
     serve_external_table(monkeypatch, TP53_ROWS)
     monkeypatch.setattr(synthetic_track_tests.track, "convert", _nothing_found)
     result = synthetic_track_tests.is_final_external_conversion_robust(
-        final_database="HGNC", to_release=101, progress=False, convert_using_release=True
+        to_database="HGNC", to_release=101, progress=False, convert_using_release=True
     )
     assert result.details["run"]["conversion"] == {}
     assert result.details["lost_with_id"] == ["ENSG00000000001.2"]  # the converter lost the gene of TP53
@@ -660,7 +660,7 @@ def test_final_conversion_check_fails_when_a_gene_with_an_id_is_lost(synthetic_t
 
     monkeypatch.setattr(synthetic_track_tests.track, "convert", crashes)
     result = synthetic_track_tests.is_final_external_conversion_robust(
-        final_database="HGNC", to_release=101, progress=False, convert_using_release=True
+        to_database="HGNC", to_release=101, progress=False, convert_using_release=True
     )
     assert result.holds is False and result.details["failed"] == ["ENSG00000000001.2", "ENSG00000000003.1"]
 
@@ -675,7 +675,7 @@ def test_final_conversion_check_draws_a_database_of_gene_ids_at_a_release_it_has
         assert result.holds is True, result.details
         drawn.add((result.details["database"], result.details["release"]))
     assert drawn == {("HGNC", 100), ("HGNC", 101)}
-    only = synthetic_track_tests.is_final_external_conversion_robust(final_database="HGNC", progress=False)
+    only = synthetic_track_tests.is_final_external_conversion_robust(to_database="HGNC", progress=False)
     assert only.holds is True and only.details["database"] == "HGNC"
     at_100 = synthetic_track_tests.is_final_external_conversion_robust(to_release=100, progress=False)
     assert at_100.holds is True and at_100.details["release"] == 100

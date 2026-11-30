@@ -16,6 +16,7 @@ from idtrack.build.builder import GraphMaker
 from idtrack.engine.track import Track
 from idtrack.errors import UnknownVersionError
 from idtrack.graph import TheGraph
+from tests._results import first_note, note_codes, release_read
 from tests.unit.test_graph_truth import World, lifetimes
 
 RELEASES = range(110, 116)
@@ -168,7 +169,7 @@ def test_a_number_of_two_numbering_schemes_is_never_one_reading_silently(graph, 
     world().install(monkeypatch)
     api = API.build("sus_scrofa", 115, str(tmp_path))
     result = api.convert("2633.1")
-    assert best(result) == ["ENSSSCG5.1"] and result.from_release == 111
+    assert best(result) == ["ENSSSCG5.1"] and release_read(result) == 111
     assert [(o.graph_id, o.reason, o.genes) for o in result.other_readings] == [
         ("2633", "unversioned_database", ("ENSSSCG6.1",))
     ]
@@ -214,17 +215,17 @@ def test_the_api_reports_the_version_reading(monkeypatch, tmp_path):
     world().install(monkeypatch)
     api = API.build("sus_scrofa", 115, str(tmp_path))
     old = api.convert("XM_9.3")
-    assert (old.match, old.graph_id, best(old), old.from_release) == ("version", "XM_9", ["ENSSSCG3.1"], 112)
+    assert (old.match, old.graph_id, best(old), release_read(old)) == ("version", "XM_9", ["ENSSSCG3.1"], 112)
     newer = api.convert("P9.8")
     assert (newer.match, best(newer)) == ("version_newer_than_graph", ["ENSSSCG4.1"])
     never = api.convert("XM_9.2")
-    assert (never.status, never.reason, never.known_versions) == (
+    assert (never.status, first_note(never), never.known_versions) == (
         "unknown_version",
         "unknown_version",
         ("XM_9.3", "XM_9.4"),
     )
     moved = api.convert("XM_9.3", from_release=114)  # version 3 was not attached at 114: read by the rule without it
-    assert moved.from_release_fallback and moved.from_release == 112 and best(moved) == ["ENSSSCG3.1"]
+    assert moved.read_at_fallback and release_read(moved) == 112 and best(moved) == ["ENSSSCG3.1"]
     batch = api.convert_many(["XM_9", "XM_9.3", "XM_9.2"])
     assert [best(r) for r in batch[:2]] == [["ENSSSCG1.1"], ["ENSSSCG3.1"]]
     assert batch[1].match == "version" and batch[2].status == "unknown_version"
@@ -456,7 +457,7 @@ def test_the_api_says_the_version_was_not_judged(monkeypatch, tmp_path):
     counters_world().install(monkeypatch)
     api = API.build("sus_scrofa", 115, str(tmp_path))
     result = api.convert("EDIT1.1")
-    assert (result.status, result.reason, result.match, result.graph_id) == (
+    assert (result.status, first_note(result), result.match, result.graph_id) == (
         "converted",
         "version_not_judged",
         "version_not_judged",
@@ -465,7 +466,7 @@ def test_the_api_says_the_version_was_not_judged(monkeypatch, tmp_path):
     assert best(result) == ["ENSSSCG2.1"] and result.known_versions == ()
     batch = api.convert_many(["EDIT1", "EDIT1.1"])
     assert batch[1].match == "version_not_judged"  # a version of the accession, not decision 82's copy
-    assert result.reasons == ("version_not_judged",)
+    assert note_codes(result) == ("version_not_judged",)
 
 
 def test_a_result_carries_every_reason_that_applies(monkeypatch, tmp_path):
@@ -479,13 +480,13 @@ def test_a_result_carries_every_reason_that_applies(monkeypatch, tmp_path):
     counters_world().install(monkeypatch)
     api = API.build("sus_scrofa", 115, str(tmp_path))
     result = api.convert("EDIT2.9", from_release=110)
-    assert result.from_release_fallback and result.from_release == 115 and best(result) == ["ENSSSCG1.1"]
-    assert result.reasons == ("read_at_another_release", "version_not_judged")
-    assert result.reason == "read_at_another_release"
+    assert result.read_at_fallback and release_read(result) == 115 and best(result) == ["ENSSSCG1.1"]
+    assert note_codes(result) == ("read_at_another_release", "version_not_judged")
+    assert first_note(result) == "read_at_another_release"
     plain = api.convert("EDIT2", from_release=110)
-    assert plain.reasons == ("read_at_another_release",) and api.convert("EDIT2").reasons == ()
+    assert note_codes(plain) == ("read_at_another_release",) and api.convert("EDIT2").notes == ()
     missing = api.convert("SEQ1.1")
-    assert missing.reasons == ("unknown_version",) == (missing.reason,)
+    assert note_codes(missing) == ("unknown_version",) == (first_note(missing),)
     assert type(result).from_dict(result.to_dict()) == result
 
 

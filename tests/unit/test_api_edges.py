@@ -24,8 +24,9 @@ from idtrack.errors import (
     InvalidArgumentError,
     UnknownIdentifierError,
 )
-from idtrack.results import REASONS, ConversionResult
+from idtrack.results import NOTE_CODES, ConversionResult
 from idtrack.settings import SearchSettings
+from tests._results import first_note
 from tests.unit.test_explained_path import hand_made_graph
 
 
@@ -45,22 +46,6 @@ def raises(error_class, argument, call, *args, **kwargs):
 
 
 # ------------------------------------------------------------------------------------------------- wrong arguments
-
-
-@pytest.mark.wrong_argument_type
-@pytest.mark.parametrize("results", ["abc", b"abc", 5, None])
-def test_classify_refuses_what_is_not_a_list_of_results(results):
-    """``classify`` of a string, bytes, a number or nothing is a type error naming ``results``."""
-    raises(ArgumentTypeError, "results", API.classify, results)
-
-
-@pytest.mark.wrong_argument_type
-def test_classify_refuses_a_list_that_holds_other_values(api):
-    """A list with a value that is not a result names the positions."""
-    error = raises(ArgumentTypeError, "results", API.classify, [api.convert("A.1"), 1, "x"])
-    assert error.value == [1, 2]
-    with pytest.raises(ArgumentTypeError):
-        API.classify(api.convert("A.1"))  # one result, not a list
 
 
 @pytest.mark.wrong_argument_type
@@ -147,25 +132,25 @@ def test_database_manager_refuses_a_string_release_before_any_network_or_folder(
 
 def test_no_conversion_carries_the_engines_reason(api):
     """``E.1`` retires at 4; without bridges nothing leads to release 9: the API reports the engine's reason."""
-    result = api.convert("E.1", allow_bridges=False)
-    engine = api.engine.convert("E.1", allow_bridges=False)
-    assert (result.status, result.candidates) == ("no_conversion", ())
-    assert result.reason == engine.reason == "no_path_to_target"
-    assert API.reason_text(result) == REASONS["no_path_to_target"]
-    # With bridges the same identifier converts, and a result with a target has no reason.
+    result = api.convert("E.1", inference=False)
+    engine = api.engine.convert("E.1", inference=False)
+    assert (result.status, result.candidates) == ("unresolved", ())
+    assert first_note(result) == engine.reason == "no_path_to_target"
+    assert result.notes[0].text == NOTE_CODES["no_path_to_target"].meaning and result.notes[0].tone == "fact"
+    # With bridges the same identifier converts, and a result with a target read as asked has no note of its status.
     bridged = api.convert("E.1")
-    assert (bridged.status, bridged.reason, API.reason_text(bridged)) == ("converted", None, None)
+    assert (bridged.status, first_note(bridged)) == ("converted", None)
 
 
 def test_no_target_says_that_the_genes_have_no_id_in_the_database(api):
     """``C.1`` has no HGNC Symbol: the gene stands in for the missing id, and the result says why."""
-    result = api.convert("C.1", final_database="HGNC Symbol")
+    result = api.convert("C.1", to_database="HGNC Symbol")
     assert (result.status, result.no_target, result.final_database) == ("no_target", True, "ensembl_gene")
     assert [(c.gene, c.target) for c in result.candidates] == [("C.1", "C.1")]
-    assert result.reason == "no_id_in_final_database"
-    assert API.reason_text(result) == REASONS["no_id_in_final_database"]
-    named = api.convert("A.1", final_database="HGNC Symbol")
-    assert (named.status, named.reason) == ("converted", None)
+    assert first_note(result) == "no_id_in_final_database"
+    assert result.notes[0].text == NOTE_CODES["no_id_in_final_database"].meaning
+    named = api.convert("A.1", to_database="HGNC Symbol")
+    assert (named.status, first_note(named)) == ("converted", None)
 
 
 @pytest.mark.parametrize(
@@ -174,7 +159,7 @@ def test_no_target_says_that_the_genes_have_no_id_in_the_database(api):
 def test_not_found_says_why(api, unknown, reason):
     """An identifier the graph does not hold, and an Ensembl id with a version it does not hold."""
     result = api.convert(unknown)
-    assert result.reason == reason and API.reason_text(result) == REASONS[reason]
+    assert first_note(result) == reason and result.notes[0].text == NOTE_CODES[reason].meaning
 
 
 # ------------------------------------------------------------------------------------------------- strict JSON
@@ -208,7 +193,7 @@ def test_to_dict_refuses_a_set(api):
 def test_to_dict_of_a_valid_result_is_strict_json_and_reads_back(api):
     """The counterpart of the refusals: a real result writes with ``allow_nan=False`` and reads back equal."""
     for identifier in ("A.1", "E.1", "OLDSYM", "X.1"):
-        result = api.convert(identifier, explain=True, final_database="HGNC Symbol")
+        result = api.convert(identifier, explain=True, to_database="HGNC Symbol")
         assert ConversionResult.from_dict(json.loads(json.dumps(result.to_dict(), allow_nan=False))) == result
 
 
