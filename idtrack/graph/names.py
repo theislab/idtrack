@@ -694,6 +694,11 @@ class NameResolution:
         the release asked about, says what the string meant at another time (the release asked about
         decides; ask at the other release for the other meaning).
 
+        A string that a step reads as a name is also looked up as a synonym by the same step at the same release: where
+        a database records it there as a synonym of genes the name does not stand for, that synonym is set aside
+        (``"synonym_of_another_gene"``: ``MCM2``, the HGNC symbol of MCM2, is also a synonym of MCM7). The name stays
+        the reading taken.
+
         Args:
             identifier (str): The string.
             from_release (SupportsIndex | None): As :py:meth:`resolve_name`.
@@ -828,11 +833,16 @@ class NameResolution:
                 here, known = self._exists_at(name, at, db, version)
                 if here:
                     if step != "separator":
+                        if rules and not prefix:
+                            aside.extend(self._synonym_of_others(store, identifier, step, at, database, (name,)))
                         return _settled(((name, how),), aside, other=self._other_releases(elsewhere[0]))
                     tie.append((name, how))  # every name the step reaches
                     continue
                 elsewhere[0 if known else 1].append((name, how, db, version))
             if tie:
+                if rules and not prefix:
+                    names_taken = tuple(name for name, _ in tie)
+                    aside.extend(self._synonym_of_others(store, identifier, step, at, database, names_taken))
                 return _settled(tuple(tie), aside, other=self._other_releases(elsewhere[0]))
         if settle and elsewhere[0]:
             # No reading exists at the release: the string is read at the latest release at which one of its readings
@@ -856,6 +866,53 @@ class NameResolution:
             if asked > int(self.version(latest)) and self.is_active(latest, self.snapshot_release):
                 return _settled(((latest, "version_newer_than_graph"),), aside)
         return _settled((), aside)
+
+    def _synonym_of_others(
+        self, store: _Store, identifier: str, step: str, release: int, database: str | None, names: tuple[str, ...]
+    ) -> list[tuple[str, str, str]]:
+        """Return the synonyms spelt as a string read as a name that stand, at the release, for other genes than it.
+
+        A name taken by a step is also looked up as a synonym by the same step (``exact``, ``case`` or
+        ``separator``) at the same release, of the database named where one is: every synonym node that exists there
+        and stands for a gene the names taken do not stand for is another reading of the string
+        (``"synonym_of_another_gene"``). A name before a synonym stays the rule of the steps; this reading is reported,
+        never taken.
+
+        Args:
+            store (_Store): The frozen store of the graph.
+            identifier (str): The string.
+            step (str): The step that took the names.
+            release (int): The release read.
+            database (str | None): The database named as the string's source.
+            names (tuple[str, ...]): The names taken.
+
+        Returns:
+            list[tuple[str, str, str]]: ``(node, how, "synonym_of_another_gene")`` per such synonym.
+        """
+        if step not in ("exact", "case", "separator"):
+            return []
+        query = f"{ids.SYNONYM_PREFIX}{identifier}"
+        if step == "exact":
+            exact = store.index.get(query)
+            numbers: Iterable[int] = () if exact is None else (exact,)
+        else:
+            numbers = self._matches(store, query, step)
+        db = None if database is None else f"{ids.SYNONYM_PREFIX}{database}"
+        external, kinds, nodes = store.external_code, store.ntype_list, store.names
+        named: set[str] | None = None
+        found: list[tuple[str, str, str]] = []
+        for number in numbers:
+            node = nodes[number]
+            if kinds[number] != external or not node.startswith(ids.SYNONYM_PREFIX):
+                continue
+            if not self._exists_at(node, release, db)[0]:
+                continue
+            if named is None:
+                named = set().union(*(self._genes_at(name, release) for name in names))
+            genes = self._genes_at(node, release)
+            if genes and not genes <= named:
+                found.append((node, f"synonym:{step}", "synonym_of_another_gene"))
+        return found
 
     def _symbol_without_case(self, store: _Store, identifier: str, release: int, database: str | None) -> str | None:
         """Read a string against the organism's convention of letter case as one of its symbols.
@@ -1237,6 +1294,52 @@ class NameResolution:
                             found[key] = found.get(key, 0) | spelt
         matches = [self._name_match(text, gene, database, mask) for (text, gene, database), mask in found.items()]
         return sorted(matches, key=lambda m: (m.database, m.synonym, m.gene, m.name))
+
+    def genes_carrying(
+        self, name: str, release: int, databases: Iterable[str] | None = None, reference_only: bool = True
+    ) -> set[str]:
+        """Return the genes to which a database gives a name at one release: :py:meth:`genes_named` cut to a release.
+
+        As :py:meth:`genes_named` with ``fold_case=True`` at one release: a name in any letter case, not as a
+        synonym, counted on the assembly that serves the release and (with *reference_only*) only for a gene of the
+        reference sequence there; the databases named only (``None``: any).
+
+        Args:
+            name (str): The name.
+            release (int): The release.
+            databases (Iterable[str] | None): The databases that count.
+            reference_only (bool): Leave out the genes that lie outside the reference sequence at the release.
+
+        Returns:
+            set[str]: The genes, with version.
+        """
+        store = self._frozen()
+        wanted = None if databases is None else frozenset(databases)
+        line = self._c_line
+        if line is None:
+            line = self._c_line = self.serving_line
+        numbers = set(store.lower_candidates(name.lower()))
+        exact = store.index.get(name)
+        if exact is not None:
+            numbers.add(exact)
+        found: set[str] = set()
+        for number in numbers:
+            node = store.names[number]
+            if self.node_type(node) != ids.EXTERNAL or node.startswith(ids.SYNONYM_PREFIX):
+                continue
+            for gene, connection in self.xref_edges(node):
+                if gene in found or self.node_type(gene) != ids.GENE:
+                    continue
+                if wanted is not None and not wanted & connection.databases:
+                    continue
+                held = 0
+                for database in connection.databases if wanted is None else wanted & connection.databases:
+                    held |= served_mask(connection.items, line, database)
+                if held >> release & 1 and not (
+                    reference_only and self.non_reference_releases(gene).mask >> release & 1
+                ):
+                    found.add(gene)
+        return found
 
     def names_of(self, gene: str, release: int | None = None) -> list[NameMatch]:
         """Return the names of external databases attached to a gene itself, with the releases at which they are.

@@ -321,8 +321,10 @@ its ``notes`` (``result.notes``, :py:class:`idtrack.results.Note` objects: a ``c
 :py:data:`idtrack.results.NOTE_CODES`, a ``tone``, ``warning`` or ``fact``, and a sentence). A result without a target,
 or with a caveat, has the notes of its status first, in this order: why there is no target, that the identifier was
 read at another release, that a version was not judged (``result.note_codes()`` gives their codes;
-``result.notes[0].text`` the sentence of the first). The words of every output, with their meanings, are in the
-:doc:`glossary`.
+``result.notes[0].text`` the sentence of the first), then its warnings, then its facts. Each sentence names the row's
+own identifiers, genes and releases; ``result.change`` says in one word what became of the identifier between the
+release it was read at and the target. :doc:`notes` gives every code with an example; the words of every output, with
+their meanings, are in the :doc:`glossary`.
 
 .. list-table::
     :header-rows: 1

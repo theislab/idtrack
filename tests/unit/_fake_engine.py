@@ -132,6 +132,34 @@ class FakeGraph:
         """Return the ``(database, assembly, release)`` triples of a node: database ``db`` at every release."""
         return frozenset(("db", 38, r) for r in self.releases)
 
+    # What the notes of a result read (:py:mod:`idtrack.notes`): the fake holds no name, no label database, no history
+    # and no copy outside the reference sequence.
+
+    @property
+    def label_databases(self) -> frozenset[str]:
+        """The fake states no label database."""
+        return frozenset()
+
+    def genes_named(self, name: str, fold_case: bool = False) -> list:
+        """No database of the fake gives a name to a gene."""
+        return []
+
+    def genes_carrying(self, name: str, release: int, databases=None, reference_only: bool = True) -> set:
+        """No database of the fake gives a name to a gene."""
+        return set()
+
+    def names_of(self, gene: str, release: int | None = None) -> list:
+        """No gene of the fake has a name."""
+        return []
+
+    def is_non_reference(self, node: str, release: int) -> bool:
+        """Every gene of the fake lies on the reference sequence."""
+        return False
+
+    def history_edges(self, node: str, reverse: bool = False) -> tuple:
+        """The fake holds no event of Ensembl's history."""
+        return ()
+
 
 class FakeTrack(Track):
     """Answers ``convert`` from ``answers``: ``{node: {gene: {database: [targets]}}}``.

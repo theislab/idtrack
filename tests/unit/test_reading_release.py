@@ -18,7 +18,7 @@ import pytest
 
 from idtrack import API
 from idtrack.errors import ArgumentTypeError
-from idtrack.results import NOTE_CODES, ConversionResult, ConversionTable
+from idtrack.results import ConversionResult, ConversionTable
 from tests._results import first_note, release_given, release_inferred, release_read, shared_identifier_links
 from tests.unit.test_explained_path import _Writer
 
@@ -152,7 +152,7 @@ def test_an_answer_read_at_another_release_says_so_in_a_note(api):
     assert result.status == "converted" and result.read_at_fallback and release_read(result) == 3
     assert release_given(result) == 7
     assert first_note(result) == "read_at_another_release" and result.notes[0].tone == "warning"
-    assert result.notes[0].text == NOTE_CODES["read_at_another_release"].meaning
+    assert "OLDNAME" in result.notes[0].text and "release 7" in result.notes[0].text and "at 3" in result.notes[0].text
     plain = api.convert("NEWNAME", from_release=7, to_release=9)
     assert first_note(plain) is None and not plain.read_at_fallback
     summary = ConversionTable((result, plain)).summary()

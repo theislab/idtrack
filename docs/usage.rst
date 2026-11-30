@@ -79,12 +79,14 @@ guess; :ref:`concept-ties` says when). A result without a target says why:
 
     NOT_A_GENE not_found ('not_in_graph',) ()
     ENSG00000141510.3 unknown_version ('unknown_version',) ()
-    SNORD116 tie () ('ENSG00000202498.1', 'ENSG00000212553.1', 'ENSG00000252985.1')
+    SNORD116 tie ('tie', 'tie', 'tie') ('ENSG00000202498.1', 'ENSG00000212553.1', 'ENSG00000252985.1')
 
 ``not_found`` (the string is no identifier of the graph), ``unknown_version`` (a version that does not exist;
 ``result.known_versions`` lists those that do), ``unresolved`` (in the graph, but no gene descends from it at the
 target release: a retired id), ``no_target`` (the gene has no id in the database asked for) and ``tie``: every
-status and note, with what to do, is in :ref:`concept-statuses`; ``result.notes`` hold the sentences.
+status and note, with what to do, is in :ref:`concept-statuses`; ``result.notes`` hold the sentences (a tie has one
+note per gene, saying what put it there), and ``result.change`` says in one word what became of the identifier
+(:doc:`notes`).
 
 
 3. Another release, another database

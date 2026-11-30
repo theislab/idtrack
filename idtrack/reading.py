@@ -13,6 +13,10 @@ few members of that property that remain after NFKC (each such constant below sa
 changed, so that a conversion reports it (:py:attr:`idtrack.results.ConversionResult.match`, whose prefixes
 ``unicode``, ``punctuation`` and ``par_y`` :py:data:`idtrack.results.MATCH_PREFIXES` describes).
 
+Two rules give other forms of a string for a look-up beside it, never in place of it: the symbols a spreadsheet turns
+into the date a string writes (:py:func:`spreadsheet_names`: ``1-Mar`` for ``MARCH1``), and a string with its Greek
+letters written as their Latin initials (:py:func:`latin_forms`: ``IL-1β`` as ``IL1B``).
+
 Every rule here is a rule of the string alone, the same in every graph. This module imports no module of the package
 except :py:mod:`idtrack.errors` and :py:mod:`idtrack.ids`.
 """
@@ -269,6 +273,139 @@ def read_identifier(value: Any, argument: str = "identifier", from_database: str
     return Reading(text, tuple(kinds))
 
 
+#: The names of the months as a spreadsheet in English writes them. A spreadsheet reads a symbol of letters and digits
+#: whose letters begin a month's name (``MARCH1``, ``SEPT2``, ``DEC1``) as a day of that month and writes it as a date
+#: (``1-Mar``, ``2-Sep``, ``1-Dec``): the damage found in published gene lists is that of English month names, and no
+#: table of the graph or of Ensembl holds them, so they are written here.
+MONTHS: tuple[str, ...] = (
+    "JANUARY",
+    "FEBRUARY",
+    "MARCH",
+    "APRIL",
+    "MAY",
+    "JUNE",
+    "JULY",
+    "AUGUST",
+    "SEPTEMBER",
+    "OCTOBER",
+    "NOVEMBER",
+    "DECEMBER",
+)
+#: The most days of each month (February in a leap year).
+_DAYS = (31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+#: The fewest letters of a month's name that a spreadsheet reads as the month (``MAR``, ``SEP``).
+_MONTH_LETTERS = 3
+# A spreadsheet's date with a month's name: day and month (``1-Mar``, ``01-Mar-2019``) or month and day (``Mar-01``),
+# separated by a hyphen, a slash or a space, with or without a year.
+_DAY_MONTH = re.compile(r"^(\d{1,2})[-/ ]([A-Za-z]{3,9})(?:[-/ ](?:\d{2}|\d{4}))?$")
+_MONTH_DAY = re.compile(r"^([A-Za-z]{3,9})[-/ ](\d{1,2})(?:[-/ ,]+(?:\d{2}|\d{4}))?$")
+
+
+def _month(word: str) -> int | None:
+    """Return the month (1 to 12) whose name begins with a word of at least three letters, or ``None``."""
+    upper = word.upper()
+    if len(upper) < _MONTH_LETTERS:
+        return None
+    found = [i + 1 for i, name in enumerate(MONTHS) if name.startswith(upper)]
+    return found[0] if len(found) == 1 else None
+
+
+def spreadsheet_date(text: str) -> tuple[int, int] | None:
+    """Return the month and day of a string written as a spreadsheet writes a date with a month's name, or ``None``.
+
+    ``1-Mar``, ``01-Mar-2019``, ``Mar-1``, ``2 Sep``, ``Sep/02``: a day of one or two digits and a month's name (its
+    first three letters or more, :py:data:`MONTHS`), joined by a hyphen, a slash or a space, a year after them or not.
+    A number alone (the serial a spreadsheet stores for a date) is not read: it names no month.
+
+    Args:
+        text: The string (as read).
+
+    Returns:
+        tuple[int, int] | None: ``(month, day)``.
+    """
+    found = _DAY_MONTH.match(text)
+    if found is not None:
+        day, month = int(found.group(1)), _month(found.group(2))
+    else:
+        found = _MONTH_DAY.match(text)
+        if found is None:
+            return None
+        month, day = _month(found.group(1)), int(found.group(2))
+    if month is None or not 1 <= day <= _DAYS[month - 1]:
+        return None
+    return month, day
+
+
+def spreadsheet_names(text: str) -> tuple[str, ...]:
+    """Return the symbols a spreadsheet turns into the date a string writes, for a look-up in a graph.
+
+    A spreadsheet reads a string of letters and digits as a date where its letters begin a month's name (at least three
+    of them) and its digits are a day of that month: every such spelling of the string's month and day is returned
+    (``1-Mar``: ``MAR1``, ``MARC1``, ``MARCH1``, each also with ``01`` and with a hyphen before the day), in capitals;
+    which of them are names is the graph's to say. Empty for a string that writes no such date
+    (:py:func:`spreadsheet_date`).
+
+    Args:
+        text: The string (as read).
+
+    Returns:
+        tuple[str, ...]: The spellings, the full month's name first.
+    """
+    date = spreadsheet_date(text)
+    if date is None:
+        return ()
+    month, day = date
+    name = MONTHS[month - 1]
+    days = dict.fromkeys((str(day), f"{day:02d}"))
+    found: list[str] = []
+    for length in range(len(name), _MONTH_LETTERS - 1, -1):
+        for joiner in ("", "-"):
+            for digits in days:
+                found.append(f"{name[:length]}{joiner}{digits}")
+    return tuple(dict.fromkeys(found))
+
+
+def latin_initial(character: str) -> str | None:
+    """Return a Greek letter's Latin initial, the first letter of the last word of its name in Unicode, or ``None``.
+
+    ``β`` (GREEK SMALL LETTER BETA) is ``B``, ``ς`` (GREEK SMALL LETTER FINAL SIGMA) ``S``, ``ά`` (with tonos) ``A``:
+    the letter's accents are taken off first (its canonical decomposition). Any other character is ``None``.
+
+    Args:
+        character: One character.
+
+    Returns:
+        str | None: The initial, a capital.
+    """
+    base = unicodedata.normalize("NFD", character)[:1]
+    name = unicodedata.name(base, "")
+    if not name.startswith("GREEK ") or " LETTER " not in name:
+        return None
+    return name.split()[-1][0]
+
+
+def latin_forms(text: str) -> tuple[str, ...]:
+    """Return a string with its Greek letters written as their Latin initials, for a look-up in a graph.
+
+    Two forms: every Greek letter replaced by its initial (:py:func:`latin_initial`: ``TNFα`` is ``TNFA``, ``IL-1β``
+    ``IL-1B``), and that form without the separators ``-``, ``_``, ``.`` and spaces, which prose writes before a Greek
+    letter and the committees' symbols do not (``IL-1β`` is ``IL1B``, ``TGF-β1`` ``TGFB1``). Empty for a string without
+    a Greek letter.
+
+    Args:
+        text: The string (as read).
+
+    Returns:
+        tuple[str, ...]: The forms, each once.
+    """
+    initials = [latin_initial(c) for c in text]
+    if not any(initials):
+        return ()
+    latin = "".join(initial or c for c, initial in zip(text, initials))
+    joined = re.sub(rf"[{re.escape(ids.SEPARATORS)} ]", "", latin)
+    return tuple(form for form in dict.fromkeys((latin, joined)) if form)
+
+
 def version_digits_refused(identifier: str, digits: str) -> None:
     """Refuse a version with more digits than any Ensembl version (:py:data:`MAX_VERSION_DIGITS`).
 
@@ -293,12 +430,17 @@ __all__ = [
     "MAX_IDENTIFIER_LENGTH",
     "MAX_VERSION_DIGITS",
     "MISSING_VALUES",
+    "MONTHS",
     "PANDAS_MISSING_VALUES",
     "Reading",
     "internal_name",
     "is_missing_value",
+    "latin_forms",
+    "latin_initial",
     "normalise_unicode",
     "read_identifier",
+    "spreadsheet_date",
+    "spreadsheet_names",
     "strip_punctuation",
     "version_digits_refused",
 ]

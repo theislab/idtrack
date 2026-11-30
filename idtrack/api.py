@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from idtrack import _arguments, ids, organisms
+from idtrack import _arguments, ids, notes, organisms, reading
 from idtrack.engine import ranking
 from idtrack.engine.track import _ORIGIN_OF, Conversion, Track
 from idtrack.errors import (
@@ -44,6 +44,7 @@ from idtrack.graph.types import served_mask
 from idtrack.reading import Reading, read_identifier
 from idtrack.releases import ReleaseRange, release_date
 from idtrack.results import (
+    STATUS_NOTE_CODES,
     AssemblyDescription,
     Candidate,
     ConversionResult,
@@ -105,6 +106,25 @@ def _best_genes(conversion: Conversion | None) -> tuple[str, ...]:
     if conversion is None:
         return ()
     return tuple(sorted({candidate.gene for candidate in conversion.candidates if candidate.best}))
+
+
+def _asked(to_database: str) -> str | None:
+    """Return the database a conversion asked for, ``None`` for Ensembl genes (no database of ids)."""
+    return None if to_database in (ids.GENE, ids.BASE_GENE) else to_database
+
+
+def _without_path(result: ConversionResult, explain: bool) -> ConversionResult:
+    """Return a result as a caller asked for it: with its path (*explain*), or without it and its indices into it."""
+    if explain:
+        return result
+    return dataclasses.replace(
+        result,
+        path=None,
+        candidates=tuple(
+            c if not c.path and not c.final_path else dataclasses.replace(c, path=(), final_path=())
+            for c in result.candidates
+        ),
+    )
 
 
 def _lineage(candidate: Candidate, compared: tuple[int, int]) -> tuple:
@@ -774,8 +794,12 @@ class API:
         matched is reported (:py:attr:`idtrack.results.ConversionResult.match`). The engine
         (:py:meth:`idtrack.engine.Track.convert`) then finds its Ensembl gene(s) at *to_release* and their ids in
         *to_database*, ranks them and marks the best answer: ``result.view("best")`` and ``result.view("all")`` are
-        the two views of the one search. What came back is the result's ``status``; what a reader should weigh is in
-        its ``notes`` (:py:class:`idtrack.results.Note`).
+        the two views of the one search. What came back is the result's ``status``; what became of the identifier is
+        its ``change``, and what a reader should weigh is in its ``notes`` (:py:class:`idtrack.results.Note`), sentences
+        made from the result and its path (:py:mod:`idtrack.notes`): the path of every candidate is built for them
+        whether or not *explain* is asked. Readings of the string beside the one taken are its ``other_readings``,
+        among them a name that is also another gene's synonym, the symbols a spreadsheet turned into the date a string
+        writes, and a string with its Greek letters as their Latin initials; none of them changes the answer.
 
         Args:
             identifier: Ensembl id (with or without version), symbol or other external id. Surrounding white space is
@@ -792,7 +816,7 @@ class API:
                 ``None`` reads it in any database.
             explain: Add :py:attr:`idtrack.results.ConversionResult.path`, the paths of the candidates as data (no
                 step when there is no candidate), with every bridge the search considered and the rule that took or
-                refused it.
+                refused it (the paths are built either way; without *explain* they are left out of the result).
             inference: Allow IDTrack's inferred links where Ensembl's record leads to no gene: bridges through ids two
                 genes carried (only where the bridge is evidence that one gene became the other:
                 :py:meth:`idtrack.engine.track.Track.convert`). ``False`` follows Ensembl's record alone.
@@ -829,6 +853,34 @@ class API:
         search: SearchSettings,
     ) -> ConversionResult:
         """Convert a checked query (see :py:meth:`convert`), read as :py:func:`idtrack.reading.read_identifier` reads it."""
+        return _without_path(self._answer(identifier, reading, from_release, to_release, to_database, from_database,
+                                          inference, search), explain)  # fmt: skip
+
+    @property
+    def _facts(self) -> notes.Facts:
+        """The graph's look-ups that the notes read (:py:class:`idtrack.notes.Facts`), made once per API."""
+        facts = self.__dict__.get("_note_facts")
+        if facts is None:
+            facts = self.__dict__["_note_facts"] = notes.Facts(self.graph, self.engine)
+        return facts
+
+    def _answer(
+        self,
+        identifier: str,
+        reading: Reading,
+        from_release: int | None,
+        to_release: int,
+        to_database: str,
+        from_database: str | None,
+        inference: bool,
+        search: SearchSettings,
+    ) -> ConversionResult:
+        """Convert a checked query with the path of every candidate, and give it its change and its notes.
+
+        The path is built for every conversion, whether or not it was asked for: the notes read it
+        (:py:mod:`idtrack.notes`); :py:meth:`_convert` leaves it out where ``explain`` was not asked. The other
+        readings of the string are converted without a path (only their genes are reported).
+        """
         graph = self.graph
         query = reading.text
         arguments: dict[str, Any] = {
@@ -837,9 +889,10 @@ class API:
             "from_database": from_database,
             "inference": inference,
             "return_ensembl_alternative": True,
-            "explain": explain,
+            "explain": True,
             "search": search,
         }
+        plain = {**arguments, "explain": False}  # for a reading reported beside the answer
 
         found, fallback = self._read_where(query, from_release, from_database, to_release)
         read_at = None if fallback else from_release
@@ -866,16 +919,19 @@ class API:
                 partners.append(partner)
             others.append(OtherReading(ids.public_name(node), reading.prefix + how, "same_step", _best_genes(partner)))
         for node, how, why in found.set_aside:
-            other = self._reading(node, read_at, arguments)
+            other = self._reading(node, read_at, plain)
             others.append(OtherReading(ids.public_name(node), reading.prefix + how, why, _best_genes(other)))
         for node, how, releases in found.other_releases:
             # what the string meant at other releases only: read where it had that meaning
-            other = self._reading(node, releases[-1], arguments)
+            other = self._reading(node, releases[-1], plain)
             others.append(
                 OtherReading(
                     ids.public_name(node), reading.prefix + how, "other_release", _best_genes(other), tuple(releases)
                 )
             )
+        others += self._damaged_readings(
+            query, from_release, from_database, to_release, plain, {o.graph_id for o in others}
+        )
         if partners:
             conversion = _tie_of_readings([c for c in (conversion, *partners) if c is not None and c.candidates])
         lrg = False
@@ -897,24 +953,26 @@ class API:
         hit = conversion if conversion is not None and conversion.candidates else None
         # Every note of the status that applies, the one of the status first: why there is no target, then that the
         # identifier was read at another release than the one given, then that a version written was not judged.
-        reasons: list[str] = []
+        status_codes: list[str] = []
         if graph_id is None:
             status = "unknown_version" if known_versions else "not_found"
-            reasons.append("unknown_version" if known_versions else "not_in_graph")
+            status_codes.append("unknown_version" if known_versions else "not_in_graph")
         elif hit is None:
             status = "unresolved"
-            reasons.append(conversion.reason if conversion is not None and conversion.reason else "no_path_to_target")
+            status_codes.append(
+                conversion.reason if conversion is not None and conversion.reason else "no_path_to_target"
+            )
         elif hit.no_target:
             # The candidates are genes standing in for the missing id of the requested database.
             status = "no_target"
-            reasons.append("no_id_in_final_database")
+            status_codes.append("no_id_in_final_database")
         else:
             status = "tie" if hit.tie else "converted"
         if graph_id is not None and fallback:
-            reasons.append("read_at_another_release")
+            status_codes.append("read_at_another_release")
         if graph_id is not None and match is not None and match.endswith("version_not_judged"):
-            reasons.append("version_not_judged")  # said in the result, never silently
-        return ConversionResult(
+            status_codes.append("version_not_judged")  # said in the result, never silently
+        result = ConversionResult(
             query_id=identifier,
             graph_id=_public(hit.graph_id if hit is not None else graph_id),
             match=None if match is None else reading.prefix + ("lrg:" if lrg else "") + match,
@@ -930,7 +988,7 @@ class API:
             status=status,
             route=None,
             change=None,
-            notes=tuple(Note.of(code) for code in reasons),
+            notes=tuple(Note.of(code) for code in status_codes),
             tie=hit.tie if hit is not None else False,
             # The ranking's own criterion is no word of a result; the kinds of statement are stated by the engine.
             decided_by=None,
@@ -946,8 +1004,77 @@ class API:
             no_target_genes=hit.no_target_genes if hit is not None else (),
             other_readings=tuple(others),
             error=None,
-            path=(conversion.path if conversion is not None else _NO_PATH) if explain else None,
+            path=(conversion.path if conversion is not None and conversion.path is not None else _NO_PATH),
         )
+        return self._worded(result, query, to_database, from_database, inference, status_codes)
+
+    def _worded(
+        self,
+        result: ConversionResult,
+        text: str,
+        to_database: str,
+        from_database: str | None,
+        inference: bool,
+        status_codes: list[str],
+    ) -> ConversionResult:
+        """Return a result (with its path) with its change and its notes (:py:mod:`idtrack.notes`)."""
+        return notes.worded(
+            result,
+            self._facts,
+            status_codes=status_codes,
+            text=text,
+            asked=_asked(to_database),
+            inference=inference,
+            source=from_database,
+        )
+
+    def _damaged_readings(
+        self,
+        text: str,
+        from_release: int | None,
+        from_database: str | None,
+        to_release: int,
+        arguments: dict[str, Any],
+        known: set[str],
+    ) -> list[OtherReading]:
+        """Return the readings of a string that a spreadsheet or a Greek letter made: offered beside the answer, never as it.
+
+        A string written as a spreadsheet writes a date (``1-Mar``) is read as each symbol a spreadsheet turns into that
+        date (:py:func:`idtrack.reading.spreadsheet_names`: ``MARCH1``), and a string with a Greek letter with the
+        letter as its Latin initial (:py:func:`idtrack.reading.latin_forms`: ``IL-1β`` as ``IL-1B`` and ``IL1B``). Each
+        form is read by the rule of a conversion (:py:meth:`_read_where`: at *from_release* where the graph holds it
+        there, else as without a release) and converted with the call's arguments; a form the graph does not hold is
+        no reading. The answer of the string itself is never changed.
+
+        Args:
+            text: The string as read.
+            from_release: The release given.
+            from_database: The database named as its source.
+            to_release: The target release.
+            arguments: The engine's arguments, without a path.
+            known: The nodes already reported as readings of the string.
+
+        Returns:
+            list[OtherReading]: One per node reached, with reason ``spreadsheet_date`` or ``greek_letter``.
+        """
+        found: list[OtherReading] = []
+        seen = set(known)
+        for why, forms in (
+            ("spreadsheet_date", reading.spreadsheet_names(text)),
+            ("greek_letter", reading.latin_forms(text)),
+        ):
+            for form in forms:
+                readings, fallback = self._read_where(form, from_release, from_database, to_release)
+                if not readings.taken:
+                    continue
+                node, how = readings.taken[0]
+                public = ids.public_name(node)
+                if public in seen:
+                    continue
+                seen.add(public)
+                other = self._reading(node, None if fallback else from_release, arguments)
+                found.append(OtherReading(public, how, why, _best_genes(other)))
+        return found
 
     def _lrg_record(self, conversion: Conversion | None) -> str | None:
         """Return the LRG record an Ensembl id of a conversion is an id of, at the release it was read at.
@@ -1140,6 +1267,7 @@ class API:
 
             loop = tqdm(distinct, mininterval=0.25, ncols=100)
         by_identifier: dict[str, ConversionResult] = {}
+        texts: dict[str, str] = {}  # the text each item was read as
         for identifier in loop:
             if not isinstance(identifier, str):  # a missing value as a table holds it
                 error = MissingValueError(
@@ -1150,23 +1278,39 @@ class API:
                 by_identifier[identifier] = self._error_result(str(identifier), from_rel, to_rel, error, explain)
                 continue
             try:
-                by_identifier[identifier] = self._convert(
-                    identifier,
-                    self._identifier(identifier, source),
-                    from_rel,
-                    to_rel,
-                    database,
-                    source,
-                    explain,
-                    inference,
-                    search,
+                read = self._identifier(identifier, source)
+                texts[identifier] = read.text
+                by_identifier[identifier] = self._answer(
+                    identifier, read, from_rel, to_rel, database, source, inference, search
                 )
             except Exception as error:  # noqa: BLE001 - one identifier's error is that item's answer
                 by_identifier[identifier] = self._error_result(identifier, from_rel, to_rel, error, explain)
         for identifier in sorted(copies, key=len):  # a copy of a copy follows the copy it copies
             copied = by_identifier[copies[identifier]]
             match = None if copied.match is None else f"copy:{copied.match}"
-            by_identifier[identifier] = dataclasses.replace(copied, query_id=identifier, match=match)
+            if copied.status == "error":
+                by_identifier[identifier] = dataclasses.replace(copied, query_id=identifier, match=match)
+                continue
+            # the copy is read as the item it copies: its words are that item's, and it says it is a copy
+            copy = dataclasses.replace(copied, query_id=identifier, match=match)
+            codes = [code for code in copied.note_codes() if code in STATUS_NOTE_CODES]
+            text = texts.get(copies[identifier], copies[identifier])
+            by_identifier[identifier] = dataclasses.replace(
+                copy,
+                notes=notes.notes_of(
+                    copy,
+                    self._facts,
+                    status_codes=codes,
+                    text=text,
+                    asked=_asked(database),
+                    inference=inference,
+                    source=source,
+                ),
+            )
+        by_identifier = {
+            identifier: result if result.status == "error" else _without_path(result, explain)
+            for identifier, result in by_identifier.items()
+        }
         options = {
             "from_release": from_rel,
             "to_release": to_rel,
@@ -1270,12 +1414,11 @@ class API:
                 copies[identifier] = suffix.group(1)
         return copies
 
-    @staticmethod
     def _error_result(
-        identifier: str, from_release: int | None, to_release: int, error: BaseException, explain: bool
+        self, identifier: str, from_release: int | None, to_release: int, error: BaseException, explain: bool
     ) -> ConversionResult:
         """Return the batch result of an identifier whose conversion raised (with *explain*, an empty path)."""
-        return ConversionResult(
+        result = ConversionResult(
             query_id=identifier,
             graph_id=getattr(error, "identifier", None),
             match=None,
@@ -1306,6 +1449,7 @@ class API:
             error=ErrorInfo(type=type(error).__name__, message=str(error), input_error=isinstance(error, InputError)),
             path=_NO_PATH if explain else None,
         )
+        return dataclasses.replace(result, notes=notes.notes_of(result, self._facts, status_codes=("error",)))
 
     # ------------------------------------------------------------------------------------------------------------
     # Where a list comes from

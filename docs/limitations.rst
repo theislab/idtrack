@@ -120,17 +120,18 @@ macaques: no id is branched while it lives. ``result.view("all")`` lists the id'
 An id that Ensembl moves to another place
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**An id that Ensembl's history carries to another place answers that id, and the result does not say that the gene
-moved.** Where Ensembl keeps a stable id across a version event that puts the gene on another chromosome or strand,
-IDTrack follows the id as Ensembl does; only the explained path marks the step (``PathStep.places`` is
+**An id that Ensembl's history carries to another place answers that id.** Where Ensembl keeps a stable id across a
+version event that puts the gene on another chromosome or strand, IDTrack follows the id as Ensembl does; the note
+``places_apart`` (a warning) says that the history moved it, the explained path marks the step (``PathStep.places`` is
 ``"places_apart"``), and ``Candidate.score``, the product of Ensembl's scores along the path, shows how weak the event
 is.
 
 Ensembl moved human 609, mouse 210 and pig 34 stable gene ids to another chromosome within one assembly, and human 386,
 mouse 113 and pig 226 to the other strand. Human ``convert("ENSG00000115934", from_release=61, to_release=115)`` answers
 ENSG00000115934.11, a processed transcript on chromosome 12 from release 62, although at 61 the id was a protein-coding
-gene on chromosome 19 (Ensembl's score of the event 0.046, ``Candidate.score`` 0.033). Where a move matters, convert
-with ``explain=True`` and read the ``places`` of the history steps.
+gene on chromosome 19 (Ensembl's score of the event 0.046, ``Candidate.score`` 0.033), with the note "At 61→62
+Ensembl's history moves ENSG00000115934 to another place; the path follows Ensembl's record." Where a move matters,
+convert with ``explain=True`` and read the ``places`` of the history steps.
 
 An id with two lives
 ~~~~~~~~~~~~~~~~~~~~
@@ -496,6 +497,19 @@ converting every feature again (0.7 to 1.4 times as long, by organism): on three
 release 115, by id at an older release, by symbol), the first construction took pig 38 s and human 199 s, the
 construction over the cache pig 52 s and human 130 s (the time goes into reading each stored result back into its
 typed form). Keep the harmonizer object, or the merged AnnData written to a file, rather than constructing it again.
+
+Every conversion builds the path of every candidate, for its notes
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The notes of a result read the path of its best answer (:doc:`notes`), so a conversion builds the explained path of
+every candidate whether or not ``explain`` was asked, and leaves it out of the result where it was not (the answer is
+the same). On the first 8,000 lines of a public 10x feature file of 2016 (human, one
+:py:meth:`idtrack.API.convert_many` to HGNC symbols, warm, the median of three in one process), a batch takes 2.0 to
+2.6 times as long as it would without the paths and the notes: its gene ids read at release 75, 11.7 s against 5.0 s;
+its symbols read at 75, 13.2 s against 5.0 s; its symbols read without a release, 7.2 s against 3.6 s. Two fifths to
+two thirds of the added time is the engine's building of the paths (with ``explain=True`` alone: 9.4, 10.5 and 5.1 s),
+the rest the look-ups of names that the notes make. The notes cannot be switched off: a row without its notes would
+hide what a reader must weigh.
 
 Threads share a graph but do not convert in parallel
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

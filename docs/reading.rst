@@ -88,12 +88,14 @@ What is never read
 ------------------
 
 Forms that are not read stay not found (never another gene): database prefixes (``HGNC:11998``, ``UniProtKB:P04637``,
-``GeneID:7157``), Greek letters (``IL-1β``), UniProt isoforms (``P04637-2``), NCBI gene ids written as numbers of a
+``GeneID:7157``), UniProt isoforms (``P04637-2``), NCBI gene ids written as numbers of a
 spreadsheet (``7157.0``, ``7.157e+03``) or with leading zeros (``07157``), letters of other scripts that look like
 Latin ones (a Cyrillic ``ТР53``), brackets, emoji and spaces inside an identifier (``(TP53)``, ``TP 53``), the text of
 a terminal's escape sequence that is left once its control character is removed (``[1mTP53[0m``), and version forms
 other than ``.<version>`` (``ENSG00000141510-5``, ``ENSG00000141510_5``, ``ENSG00000141510.v5``: a ``-`` or ``_`` and
-digits after an Ensembl id is as often a tool's suffix for a repeated name as a version, so it is no version).
+digits after an Ensembl id is as often a tool's suffix for a repeated name as a version, so it is no version). A Greek
+letter (``IL-1β``) and a date a spreadsheet made of a symbol (``1-Mar``) are not read as the answer either; their
+readings are offered beside it (:ref:`reading-offered`).
 
 
 .. _reading-matching:
@@ -176,6 +178,41 @@ would answer):
   of releases 50 and 51 (ENSG00000116783). Where no database has it so at that release (``2633.1`` without a release),
   the version reading is taken where it exists, and the other reading, ``2633`` as an id of the database that writes
   no version (NCBI's gene id of GBP1), is reported beside it (``reason="unversioned_database"``).
+
+
+.. _reading-offered:
+
+Readings offered beside the answer
+----------------------------------
+
+Three rules add a reading of the string to ``result.other_readings``, each with a note that says it in words
+(:doc:`notes`). None of them changes the answer: the status, the candidates and the best answer are those of the
+string as read above.
+
+* **A name that is also another gene's synonym.** A string that a step reads as a name is also looked up as a synonym
+  by the same step at the same release; where a database records it there as a synonym of genes the name does not
+  stand for, that synonym is reported (``reason="synonym_of_another_gene"``, note ``other_reading``). ``MCM2`` is HGNC's
+  symbol of MCM2 and also HGNC's recorded synonym of MCM7; ``TAZ`` is UniProt's gene name of TAFAZZIN and HGNC's
+  recorded synonym of WWTR1. The name is the answer.
+* **A date a spreadsheet made of a symbol.** A spreadsheet reads a symbol of letters and digits whose letters begin a
+  month's English name (three letters or more) and whose digits are a day of that month as a date, and writes it so:
+  ``MARCH1`` becomes ``1-Mar``, ``SEPT2`` ``2-Sep``. A string written as such a date (a day of one or two digits and
+  a month's name, joined by a hyphen, a slash or a space, a year after them or not: ``1-Mar``, ``01-Mar-2019``,
+  ``Mar-1``) is read as each symbol of that form that the graph holds, by the rules above at the release read
+  (:py:func:`idtrack.reading.spreadsheet_names`; ``reason="spreadsheet_date"``, note ``spreadsheet_date``); its own
+  status stays ``not_found``. The number a spreadsheet stores for a date (``43525``) names no month and is not read
+  so (:ref:`limitation-numbers`).
+* **A Greek letter.** A string with a Greek letter is read with each Greek letter written as its Latin initial, the
+  first letter of the last word of its name in Unicode with its accents taken off (``β``, GREEK SMALL LETTER BETA, is
+  ``B``), and that form again without the separators ``-``, ``_``, ``.`` and spaces that prose writes before the letter
+  and symbols do not (:py:func:`idtrack.reading.latin_forms`: ``IL-1β`` is read as ``IL-1B`` and as ``IL1B``, ``TNFα``
+  as ``TNFA``); each form the graph holds is a reading (``reason="greek_letter"``, note ``greek_letter``).
+
+.. code-block:: python
+
+    >>> r = api.convert("1-Mar")
+    >>> r.status, [(o.graph_id, o.reason, o.genes) for o in r.other_readings][:1]
+    ('not_found', [('MARCH1', 'spreadsheet_date', ('ENSG00000145416.14',))])
 
 
 .. _reading-match:

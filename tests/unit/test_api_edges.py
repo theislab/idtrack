@@ -24,7 +24,7 @@ from idtrack.errors import (
     InvalidArgumentError,
     UnknownIdentifierError,
 )
-from idtrack.results import NOTE_CODES, ConversionResult
+from idtrack.results import NOTE_CODES, STATUS_NOTE_CODES, ConversionResult
 from idtrack.settings import SearchSettings
 from tests._results import first_note
 from tests.unit.test_explained_path import hand_made_graph
@@ -136,10 +136,13 @@ def test_no_conversion_carries_the_engines_reason(api):
     engine = api.engine.convert("E.1", inference=False)
     assert (result.status, result.candidates) == ("unresolved", ())
     assert first_note(result) == engine.reason == "no_path_to_target"
-    assert result.notes[0].text == NOTE_CODES["no_path_to_target"].meaning and result.notes[0].tone == "fact"
+    # the sentence names the gene read, the releases and that inferred links were not allowed
+    note = result.notes[0]
+    assert note.tone == "fact" and "E.1" in note.text and "9" in note.text and "not allowed" in note.text
     # With bridges the same identifier converts, and a result with a target read as asked has no note of its status.
     bridged = api.convert("E.1")
-    assert (bridged.status, first_note(bridged)) == ("converted", None)
+    assert bridged.status == "converted" and not set(bridged.note_codes()) & set(STATUS_NOTE_CODES)
+    assert "shared_identifier" in bridged.note_codes()  # the inferred link is said
 
 
 def test_no_target_says_that_the_genes_have_no_id_in_the_database(api):
@@ -148,9 +151,9 @@ def test_no_target_says_that_the_genes_have_no_id_in_the_database(api):
     assert (result.status, result.no_target, result.final_database) == ("no_target", True, "ensembl_gene")
     assert [(c.gene, c.target) for c in result.candidates] == [("C.1", "C.1")]
     assert first_note(result) == "no_id_in_final_database"
-    assert result.notes[0].text == NOTE_CODES["no_id_in_final_database"].meaning
+    assert "C.1" in result.notes[0].text and "HGNC Symbol" in result.notes[0].text
     named = api.convert("A.1", to_database="HGNC Symbol")
-    assert (named.status, first_note(named)) == ("converted", None)
+    assert named.status == "converted" and not set(named.note_codes()) & set(STATUS_NOTE_CODES)
 
 
 @pytest.mark.parametrize(
@@ -159,7 +162,8 @@ def test_no_target_says_that_the_genes_have_no_id_in_the_database(api):
 def test_not_found_says_why(api, unknown, reason):
     """An identifier the graph does not hold, and an Ensembl id with a version it does not hold."""
     result = api.convert(unknown)
-    assert first_note(result) == reason and result.notes[0].text == NOTE_CODES[reason].meaning
+    assert first_note(result) == reason and result.notes[0].text.startswith(unknown)
+    assert result.notes[0].text != NOTE_CODES[reason].meaning  # a sentence about the row, not the code's meaning
 
 
 # ------------------------------------------------------------------------------------------------- strict JSON

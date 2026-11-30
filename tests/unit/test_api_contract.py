@@ -294,7 +294,10 @@ def test_a_batch_is_a_table_of_results_with_its_provenance(api):
     assert results[1:3].provenance == results.provenance and results[-1] in results
     summary = results.summary()
     assert summary["results"] == 4 and summary["status"]["not_found"] == 1 and sum(summary["status"].values()) == 4
-    assert summary["route"]["none"] == 4 and summary["change"]["none"] == 4 and summary["notes"] == {"not_in_graph": 1}
+    assert summary["route"]["none"] == 4
+    # the three answers are their own genes (unchanged); the string not found has no change
+    assert summary["change"]["unchanged"] == 3 and summary["change"]["none"] == 1
+    assert summary["notes"] == {"not_in_graph": 1, "match_case": 1}
     provenance = results.provenance
     assert provenance.options == {
         "from_release": None,

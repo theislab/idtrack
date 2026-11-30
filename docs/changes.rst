@@ -58,7 +58,8 @@ Version numbers follow ``pyproject.toml``; the package, its web app (`idtrack-we
       - ``result.decided_by`` is the kind of statement that produced the answer
         (:py:data:`idtrack.results.DECIDED_BY`); ``CRITERIA`` is removed
 
-**Answers that change:** none; the same identifiers give the same genes.
+**Answers that change:** none; the same identifiers give the same genes. The texts of the notes are sentences about
+the row (in 0.1.3 the field ``reason`` held a code only), and a result can hold more notes and other readings.
 
 **What is new:**
 
@@ -69,6 +70,14 @@ Version numbers follow ``pyproject.toml``; the package, its web app (`idtrack-we
   fields ``route`` and ``change`` beside its ``status``, and each candidate ``route``, ``links`` and its places.
 * **A batch's provenance**: ``convert_many`` gives the version of IDTrack, the graph's content digest and the options
   of the call (:py:class:`idtrack.results.Provenance`).
+* **Every answer says what happened, in words** (:doc:`notes`): ``result.change`` names in one word what became of the
+  identifier (``unchanged``, ``renamed``, ``reassigned``, ``replaced``, ``split``, ``merged``, ``retired``), and each
+  note's text is a sentence with the row's own identifiers, genes and releases (one per gene of a tie), the warnings
+  before the facts. A conversion builds the path of every candidate for its notes, whether or not ``explain`` is asked
+  (:ref:`known-costs`).
+* **Readings offered beside the answer** (:ref:`reading-offered`): a name that is also another gene's synonym at the
+  release read (``MCM2``, ``TAZ``), a date a spreadsheet made of a symbol (``1-Mar``) and a Greek letter (``IL-1β``)
+  are reported in ``result.other_readings`` with a note; the answer stays that of the string as read.
 
 
 0.1.3 (2026-11-30)
