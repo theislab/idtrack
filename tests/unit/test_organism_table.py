@@ -151,8 +151,7 @@ class TestShippedTable:
             (
                 "oryctolagus_cuniculus",
                 {
-                    2: ("OryCun2.0", "2", (73, None)),
-                    3: ("oryCun2", "3", (60, 72)),
+                    2: ("OryCun2.0", "2", (60, None)),
                     257: ("oryCun2", "2", (57, 59)),
                     1: ("RABBIT", "1", (48, 56)),
                 },
@@ -183,23 +182,33 @@ class TestShippedTable:
             ("callithrix_jacchus", 104, 275486),
             ("callithrix_jacchus", 105, 1),
             ("oryctolagus_cuniculus", 59, 257),
-            ("oryctolagus_cuniculus", 60, 3),
-            ("oryctolagus_cuniculus", 72, 3),
+            ("oryctolagus_cuniculus", 60, 2),
+            ("oryctolagus_cuniculus", 72, 2),
             ("oryctolagus_cuniculus", 73, 2),
         ],
     )
     def test_a_shared_code_is_told_apart_by_release(self, organism, release, assembly):
         """Marmoset `_1` and rabbit `_2` name two entries each; the release says which one a core database is."""
-        name = f"{organism}_core_{release}_{organisms.db_suffix(organism, assembly)}"
-        holders = [
-            key
-            for key in organisms.ORGANISM_TABLE[organism]
-            if organisms.core_db_name_pattern(organism, key).match(name)
-            and organisms.release_range(organism, key)[0] <= release
-            and release <= (organisms.release_range(organism, key)[1] or release)
-        ]
+        name = f"{organism}_core_{release}_{organisms.db_suffix(organism, assembly, release)}"
+        holders = [key for key in organisms.ORGANISM_TABLE[organism] if organisms.core_db_release(organism, key, name)]
         assert holders == [assembly]
         assert organisms.primary_assembly(organism, release) == assembly
+
+    def test_one_assembly_under_two_codes_and_names(self):
+        """Rabbit's OryCun2.0 is `_3` named oryCun2 at releases 60 to 72 and `_2` named OryCun2.0 from 73."""
+        rabbit = "oryctolagus_cuniculus"
+        assert organisms.filings(rabbit, 2) == ((60, 72, "3", "oryCun2"), (73, None, "2", "OryCun2.0"))
+        assert organisms.db_suffixes(rabbit, 2) == ("2", "3")
+        assert [organisms.db_suffix(rabbit, 2, r) for r in (60, 72, 73, 115)] == ["3", "3", "2", "2"]
+        assert [organisms.assembly_name(rabbit, 2, r) for r in (72, 73)] == ["oryCun2", "OryCun2.0"]
+        assert (organisms.db_suffix(rabbit, 2), organisms.assembly_name(rabbit, 2)) == ("2", "OryCun2.0")
+        # a code holds only at its own releases: `_3` is no rabbit database after 72, `_2` none of key 2 before 73
+        assert organisms.core_db_release(rabbit, 2, f"{rabbit}_core_65_3") == 65
+        assert organisms.core_db_release(rabbit, 2, f"{rabbit}_core_80_3") is None
+        assert organisms.core_db_release(rabbit, 2, f"{rabbit}_core_59_2b") is None
+        assert organisms.core_db_release(rabbit, 257, f"{rabbit}_core_59_2b") == 59
+        # an assembly without filings has one stretch
+        assert organisms.filings("homo_sapiens", 38) == ((76, None, "38", "GRCh38"),)
 
     def test_every_assembly_has_a_name(self):
         """Every assembly has a name."""
@@ -264,6 +273,32 @@ class TestValidator:
             ({"takifugu_rubripes": {12: _entry(Name="")}}, "non-empty string"),
             ({"takifugu_rubripes": {12: _entry(Typo=1)}}, "unknown fields"),
             ({"takifugu_rubripes": {12: {"Ports": [3306], "Priority": 1}}}, "missing required fields"),
+            ({"takifugu_rubripes": {12: _entry(Filings=[])}}, "non-empty list"),
+            ({"takifugu_rubripes": {12: _entry(Filings=[{"ReleaseRange": [91, 95]}])}}, "names the 'DbSuffix'"),
+            ({"takifugu_rubripes": {12: _entry(Filings=[{"ReleaseRange": [85, 95], "DbSuffix": "5"}])}}, "inside"),
+            (
+                {
+                    "takifugu_rubripes": {
+                        12: _entry(
+                            Filings=[
+                                {"ReleaseRange": [95, 99], "DbSuffix": "5"},
+                                {"ReleaseRange": [91, 94], "Name": "x"},
+                            ]
+                        )
+                    }
+                },
+                "in order and apart",
+            ),
+            ({"takifugu_rubripes": {12: _entry(Filings=[{"ReleaseRange": [91, 95], "DbSuffix": "5a"}])}}, "digits"),
+            (
+                {
+                    "takifugu_rubripes": {
+                        12: _entry(Filings=[{"ReleaseRange": [90, 95], "DbSuffix": "5"}]),
+                        5: _entry(Priority=2, ReleaseRange=[94, 98]),
+                    }
+                },
+                "share the core-database suffix '5' at overlapping releases",
+            ),
         ],
     )
     def test_rejects(self, table, message):

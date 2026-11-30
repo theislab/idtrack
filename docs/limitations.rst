@@ -82,8 +82,9 @@ same chromosome is not known (pig 2,927 bridges at Sscrofa10.2 to 11.1 and 870 a
 alone would have put 1.0 to 14.8 % of such bridges elsewhere (above); that is the only measured guide to the size.
 Of the other organisms, Ensembl publishes mappings for rat Rnor_5.0 to Rnor_6.0 and zebrafish Zv9 to GRCz10 to GRCz11
 only; every other change of assembly of rat, zebrafish, marmoset, chimpanzee, gorilla, rabbit and mouse lemur is told
-apart by the names of chromosomes alone, also rabbit's changes of code at 59 to 60 and 72 to 73, which keep one genome
-(:doc:`organisms`), and how often a bridge there lands on another gene is not measured.
+apart by the names of chromosomes alone, also rabbit's move from Ensembl's scaffolds onto chromosomes at 59 to 60 (one
+genome in two systems of coordinates: :doc:`organisms`), and how often a bridge there lands on another gene is not
+measured.
 ``inference=False`` turns bridges off; ``result.path.shared_identifiers`` lists each with its rule.
 
 Such a bridge can follow any identifier the old gene carried, also another gene's name: pig ``convert("AKR1C3",
@@ -418,6 +419,21 @@ At mouse release 49 Ensembl's GTF names 21,182 genes by their MGI accession, so 
 either (``convert("MGI:2687328", from_release=49, to_release=49)``): in the benchmarks, 79,786 mouse answers to
 names of release 49 (and 16 cynomolgus answers to names that are accessions of another database). Ask by the
 gene's MGI symbol or its Ensembl id.
+
+.. _limitation-no-cross-references:
+
+A release without cross references
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**At a release at which Ensembl publishes no cross references, a graph holds no external identifier.** Ensembl's tables
+of marmoset release 105, the first release of mCalJac1.pat.X, hold no cross reference of any database (their dumps of
+``xref`` and ``object_xref`` are empty); the build says so, and no externals configuration can add any. Ensembl ids of
+105 convert as at any release. A symbol or another external identifier asked at 105 is read at another release:
+``convert("BRCA1", from_release=105)`` reads BRCA1 at 115 and answers ENSCJAG00000012938.5, with the note
+``read_at_another_release``. A conversion to 105 into an external database finds no identifier there:
+``convert("BRCA1", to_release=105, to_database="HGNC Symbol")`` answers ``no_target`` with the gene
+ENSCJAG00000012938.5 (note ``no_id_in_final_database``), where releases 104 and 106 answer BRCA1. Convert to 104 or
+106 for external identifiers of that time.
 
 .. _limitation-mgi-havana:
 

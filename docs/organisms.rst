@@ -65,7 +65,7 @@ IDTrack supports the following organisms. Each is declared once, in the organism
       - HGNC Symbol
     * - Rabbit
       - ``"oryctolagus_cuniculus"``, ``"rabbit"`` or ``9986``
-      - 2: OryCun2.0, 73+; 3: oryCun2, 60-72; 257: oryCun2, 57-59; 1: RABBIT, 48-56
+      - 2: OryCun2.0, 60+ (``oryCun2``, code 3, at 60-72); 257: oryCun2, 57-59; 1: RABBIT, 48-56
       - HGNC Symbol
     * - Grey mouse lemur
       - ``"microcebus_murinus"``, ``"mouse lemur"`` or ``30608``
@@ -78,20 +78,24 @@ The releases are Ensembl's numbered releases; Ensembl published release 48 in De
 The **key** of an assembly is what IDTrack uses everywhere (the ``assembly`` argument of
 :py:class:`idtrack.build.DatabaseManager`, labels such as ``assembly_801_ensembl_gene``, the table folders
 ``idtrack_tables/<organism>_assembly-<key>/``, the graph file names and the assembly keys of the externals YAML). It is
-Ensembl's code from the core database name ``<organism>_core_<release>_<code>`` wherever that is unambiguous. Where
-Ensembl gives one code to two entries, the later keeps the code as its key and the earlier has a key of its own, and
-IDTrack tells them apart by release: rhesus ``macaca_mulatta_core_<release>_10`` is MMUL_1 (key ``1``) up to release 85
-and Mmul_10 (key ``10``) from 98; marmoset ``callithrix_jacchus_core_<release>_1`` is ASM275486v1 (key ``275486``) at
-92 to 104 and mCalJac1.pat.X (key ``1``) from 105. Rabbit has one genome from release 57, OryCun2.0 (GenBank
-GCA_000003625.1), which Ensembl named ``oryCun2`` up to release 72 and filed under three codes:
-``oryctolagus_cuniculus_core_<release>_2`` at 57 to 59, ``_3`` at 60 to 72 and ``_2`` again from 73. An entry of the
-table has one code and one name, so this genome has three entries, ``257`` (57 to 59), ``3`` (60 to 72) and ``2`` (from
-73), and IDTrack treats each change of code as a change of assembly: no mapping between them is published, so a bridge
-across 59 to 60 or 72 to 73 compares the places of two genes by the names of their chromosomes alone
-(:ref:`limitation-assembly-mapping`). Releases before 48 are not available in IDTrack. Except for human (GRCh37 and GRCh38
-overlap), every organism has one assembly per release, and IDTrack links the assemblies through Ensembl's own history. A graph
-converts on the assembly that Ensembl maintained at each release (human: GRCh38 from 76); GRCh37 ids after release
-75 are in the human graph as ids to convert from.
+Ensembl's code of the assembly's newest core databases, ``<organism>_core_<release>_<code>``, wherever that is
+unambiguous. Where Ensembl gives one code to two assemblies, the later keeps the code as its key and IDTrack tells them
+apart by release; the earlier is keyed by the number in its name where no other assembly of the organism has it, and
+otherwise by its code followed by its first release: rhesus ``macaca_mulatta_core_<release>_10`` is MMUL_1 (key ``1``)
+up to release 85 and Mmul_10 (key ``10``) from 98; marmoset ``callithrix_jacchus_core_<release>_1`` is ASM275486v1 (key
+``275486``) at 92 to 104 and mCalJac1.pat.X (key ``1``) from 105; rabbit ``oryctolagus_cuniculus_core_<release>_2`` is
+oryCun2 on scaffolds (key ``257``) at 57 to 59 and OryCun2.0 on chromosomes (key ``2``) from 73. One assembly is one
+genome in one system of coordinates (the genes that keep their ids keep their sequence regions and bases), whatever code
+and name Ensembl filed it under: rabbit's OryCun2.0, GenBank GCA_000003625.1, is ``_3`` named oryCun2 at releases 60 to
+72 and ``_2`` named OryCun2.0 from 73, one entry (key ``2``) whose ``Filings`` say so, and from 72 to 73 its genes keep
+their places. From 59 to 60 every rabbit gene moved from one of Ensembl's scaffolds onto a chromosome, so the scaffold
+releases are an assembly of their own; no mapping between them is published, and a bridge across 59 to 60 compares the
+places of two genes by the names of their sequence regions alone (:ref:`limitation-assembly-mapping`). No other organism
+has one genome under two codes: at every other change of assembly of the twelve, fewer than 4 % of the genes that keep
+their ids keep their place (mouse GRCm38 to GRCm39: 3.0 %). Releases before 48 are not available in IDTrack. Except for
+human (GRCh37 and GRCh38 overlap), every organism has one assembly per release, and IDTrack links the assemblies through
+Ensembl's own history. A graph converts on the assembly that Ensembl maintained at each release (human: GRCh38 from 76);
+GRCh37 ids after release 75 are in the human graph as ids to convert from.
 
 Organism names are matched case-insensitively. Ensembl species names (also written with spaces, e.g.
 ``"Macaca mulatta"``), taxon IDs, the assembly names of the table (``"GRCm38"``) and the short names in the table
@@ -106,7 +110,7 @@ lemur genes carry VGNC symbols on their newest assemblies and HGNC symbols, gori
 Rat genes carry RGD's symbols and zebrafish genes ZFIN's; the HGNC symbols that Ensembl also links to mouse, rat and
 zebrafish genes, and the MGI symbols it links to rat genes, are not selected (:doc:`databases`). Ensembl's tables of
 marmoset release 105, the first release of mCalJac1.pat.X, hold no cross references at all, so a marmoset graph holds
-no symbol or other external identifier at that release.
+no symbol or other external identifier at that release (:ref:`limitation-no-cross-references`).
 
 IDTrack reads Ensembl ids with their versions: an organism whose Ensembl ids carry no versions is not supported (a
 graph build refuses it with an error that says so). The ids of every organism above carry versions at every release
@@ -141,7 +145,12 @@ from it. Every organism but human, mouse and pig was added this way. The recipe,
 
    The key equals Ensembl's code where that is unambiguous. Where Ensembl reuses a code for two assemblies of
    the organism (rhesus ``_10`` is MMUL_1 up to 85 and Mmul_10 from 98), the earlier assembly gets its own key
-   and names the shared code in ``DbSuffix``; their ``ReleaseRange`` values must not overlap. ``Ports`` are the
+   (the number in its name, or its code followed by its first release) and names the shared code in
+   ``DbSuffix``; two entries never have one code at the same release. Where Ensembl filed one assembly under
+   another code or name at some of its releases, ``Filings`` lists them, e.g. rabbit's
+   ``"Filings": [{"ReleaseRange": [60, 72], "DbSuffix": "3", "Name": "oryCun2"}]``; the entry's own ``DbSuffix``
+   and ``Name`` hold at its other releases. Two runs of core databases are one assembly where the genes that keep
+   their ids keep their sequence regions and bases (:py:func:`idtrack.organisms.filings`). ``Ports`` are the
    public MySQL ports in preference order (3306 and 5306 serve release 48 onwards; 3337 is the GRCh37 archive
    and may be listed for human GRCh37 only, see :py:attr:`idtrack.settings.EnsemblSettings.mysql_port_assembly`); ``Priority`` 1 is the preferred, newest
    assembly. Add the organism's symbol databases to ``SYMBOL_DATABASES`` (e.g. ``("VGNC Symbol", "HGNC

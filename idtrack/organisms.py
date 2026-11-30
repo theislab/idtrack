@@ -21,7 +21,8 @@ from idtrack import ids, settings
 from idtrack.errors import InvalidArgumentError, UnknownAssemblyError, UnknownOrganismError, UnknownReleaseError
 
 #: The table of the organisms of IDTrack, ``{organism: {assembly key: entry}}``, each entry with the assembly's
-#: ``Name``, MySQL ``Ports``, ``Priority`` and ``ReleaseRange`` (and ``DbSuffix`` where Ensembl reuses a code).
+#: ``Name``, MySQL ``Ports``, ``Priority`` and ``ReleaseRange`` (and ``DbSuffix`` where Ensembl reuses a code,
+#: ``Filings`` where Ensembl filed the assembly under other codes or names at some of its releases).
 ORGANISM_TABLE: dict[str, dict[int, dict[str, Any]]] = {
     # The one table of organisms. Change it with `register_organism`, which validates it and recomputes everything
     # derived from it (`supported_organisms()`, the `assembly_<key>_ensembl_<form>` node types).
@@ -38,8 +39,17 @@ ORGANISM_TABLE: dict[str, dict[int, dict[str, Any]]] = {
     # - Where Ensembl reuses one code for two assemblies of an organism, the earlier assembly gets a key of its
     #   own and its `DbSuffix` names the shared code; `ReleaseRange` then tells the two apart. Rhesus macaque is
     #   the example: `macaca_mulatta_core_<release>_10` is MMUL_1 up to release 85 and Mmul_10 from release
-    #   98, so Mmul_10 keeps key 10 and MMUL_1 has key 1 with `DbSuffix: "10"`. Entries that share a suffix
-    #   must have non-overlapping release ranges.
+    #   98, so Mmul_10 keeps key 10 and MMUL_1 has key 1 with `DbSuffix: "10"`. The key of such an earlier
+    #   assembly is the number in its name where no other assembly of the organism has it as key (MMUL_1: 1;
+    #   ASM275486v1: 275486), and otherwise its code followed by its first release (rabbit's oryCun2 of releases
+    #   57 to 59, under the code 2: 257). Entries that share a code must not have it at the same release.
+    # - One assembly is one genome in one system of coordinates: the genes that keep their ids keep their
+    #   sequence regions and bases (but where Ensembl changed a gene's model). Where Ensembl filed one assembly
+    #   under another code or name at some of its releases, `Filings` lists those releases, each
+    #   `{"ReleaseRange": [first, last], "DbSuffix": ..., "Name": ...}` (a field left out is the entry's own);
+    #   the entry's own `DbSuffix` and `Name` are those of the releases no filing lists. Rabbit's OryCun2.0 is
+    #   the example: `oryctolagus_cuniculus_core_<release>_3` named oryCun2 at releases 60 to 72, `..._2` named
+    #   OryCun2.0 from 73.
     # - "ReleaseRange" is the [first, last] Ensembl release of the assembly; None as last means "current latest
     #   and beyond". Both discovery paths (MySQL and HTTPS dumps) only accept releases inside it. Releases before
     #   48 are out of reach regardless (`idtrack.settings.ENSEMBL.mysql_port_min_release`).
@@ -157,14 +167,20 @@ ORGANISM_TABLE: dict[str, dict[int, dict[str, Any]]] = {
         1: {"Name": "gorGor1", "Ports": [3306, 5306], "Priority": 4, "ReleaseRange": [52, 56]},
     },
     "oryctolagus_cuniculus": {
-        # Rabbit. One assembly per release: RABBIT up to 56, then OryCun2.0 (GenBank GCA_000003625.1, named oryCun2
-        # up to release 72) under three codes: `_2` at 57-59, `_3` at 60-72, `_2` from 73. The table keys a code
-        # and a name, so the oryCun2 releases have keys of their own: 3 (`_3`) and 257 (`_2` at 57-59, the shared
-        # code named in `DbSuffix`).
-        2: {"Name": "OryCun2.0", "Ports": [3306, 5306], "Priority": 1, "ReleaseRange": [73, None]},
-        3: {"Name": "oryCun2", "Ports": [3306, 5306], "Priority": 2, "ReleaseRange": [60, 72]},
-        257: {"Name": "oryCun2", "DbSuffix": "2", "Ports": [3306, 5306], "Priority": 3, "ReleaseRange": [57, 59]},
-        1: {"Name": "RABBIT", "Ports": [3306, 5306], "Priority": 4, "ReleaseRange": [48, 56]},
+        # Rabbit. One assembly per release: RABBIT up to 56; Broad's OryCun2.0 (GenBank GCA_000003625.1) from 57,
+        # in Ensembl's scaffolds at 57-59 (`_2`, named oryCun2) and on chromosomes from 60, as `_3` (named oryCun2)
+        # at 60-72 and as `_2` (named OryCun2.0) from 73. The genes keep their places from 72 to 73 (one
+        # assembly, filed under two codes) but not from 59 to 60, where every gene moves from a scaffold onto a
+        # chromosome: the scaffold releases are an assembly of their own, which shares the code `_2` (key 257).
+        2: {
+            "Name": "OryCun2.0",
+            "Ports": [3306, 5306],
+            "Priority": 1,
+            "ReleaseRange": [60, None],
+            "Filings": [{"ReleaseRange": [60, 72], "DbSuffix": "3", "Name": "oryCun2"}],
+        },
+        257: {"Name": "oryCun2", "DbSuffix": "2", "Ports": [3306, 5306], "Priority": 2, "ReleaseRange": [57, 59]},
+        1: {"Name": "RABBIT", "Ports": [3306, 5306], "Priority": 3, "ReleaseRange": [48, 56]},
     },
     "microcebus_murinus": {
         # Grey mouse lemur. Clean handoffs: micMur1 up to 85, Mmur_2.0 86-90, Mmur_3.0 from 91.
@@ -240,7 +256,8 @@ ALIASES: dict[str, tuple[str, ...]] = {
 #: list, and in the self-checks (derived from the table; updated in place by :py:func:`register_organism`).
 ASSEMBLY_LABELS: dict[int, dict[str, str]] = {}
 
-_ENTRY_FIELDS = ("Name", "DbSuffix", "Ports", "Priority", "ReleaseRange")
+_ENTRY_FIELDS = ("Name", "DbSuffix", "Ports", "Priority", "ReleaseRange", "Filings")
+_FILING_FIELDS = ("ReleaseRange", "DbSuffix", "Name")
 _REQUIRED_FIELDS = ("Ports", "Priority", "ReleaseRange")
 _state: dict[str, Any] = {"version": 0, "supported": ()}
 
@@ -361,7 +378,9 @@ def _validate(
             suffix = entry.get("DbSuffix", str(key))
             if not isinstance(suffix, str) or not re.fullmatch(r"[0-9]+", suffix):
                 raise _invalid(f"{where}: 'DbSuffix' must be a string of digits (e.g. '10').")
-            windows_by_suffix.setdefault(suffix, []).append((first, float("inf") if last is None else float(last), key))
+            _validate_filings(where, entry, first, last)
+            for a, b, code, _name in _filed(entry, key):
+                windows_by_suffix.setdefault(code, []).append((a, float("inf") if b is None else float(b), key))
 
         if len(set(priorities)) != len(priorities) or min(priorities) != 1:
             raise _invalid(
@@ -374,7 +393,7 @@ def _validate(
                 if first_b <= last_a:
                     raise _invalid(
                         f"Organism {organism!r}: assemblies {key_a} and {key_b} share the core-database suffix "
-                        f"{suffix!r} and their release ranges overlap; give them disjoint 'ReleaseRange's."
+                        f"{suffix!r} at overlapping releases; give them disjoint 'ReleaseRange's (or 'Filings')."
                     )
 
     if not isinstance(symbol_databases, Mapping):
@@ -407,6 +426,56 @@ def _validate(
                 )
             if owner_of.setdefault(alias, organism) != organism or list(names).count(alias) > 1:
                 raise _invalid(f"Alias {alias!r} is declared twice ({owner_of[alias]!r}, {organism!r}).")
+
+
+def _validate_filings(where: str, entry: Mapping[str, Any], first: int, last: int | None) -> None:
+    """Check an entry's ``Filings``: ranges inside its ``ReleaseRange``, in order, apart, each with a code or name."""
+    filings = entry.get("Filings")
+    if filings is None:
+        return
+    if isinstance(filings, (str, bytes, Mapping)) or not isinstance(filings, Sequence) or not filings:
+        raise _invalid(f"{where}: 'Filings' must be a non-empty list of {{'ReleaseRange', 'DbSuffix', 'Name'}}.")
+    end = float("inf") if last is None else float(last)
+    previous = float(first) - 1
+    for filing in filings:
+        if not isinstance(filing, Mapping) or "ReleaseRange" not in filing or not set(filing) <= set(_FILING_FIELDS):
+            raise _invalid(f"{where}: each filing has a 'ReleaseRange' and a 'DbSuffix' or a 'Name', nothing else.")
+        if len(filing) < 2:
+            raise _invalid(f"{where}: a filing names the 'DbSuffix' or the 'Name' of its releases.")
+        window = filing["ReleaseRange"]
+        if (
+            not isinstance(window, (list, tuple))
+            or len(window) != 2
+            or any(isinstance(r, bool) or not isinstance(r, int) for r in window)
+            or window[0] > window[1]
+        ):
+            raise _invalid(f"{where}: the 'ReleaseRange' of a filing is [first, last] (two releases, in order).")
+        if window[0] <= previous or window[1] > end or window[0] < first:
+            raise _invalid(f"{where}: filings lie inside the entry's 'ReleaseRange', in order and apart.")
+        previous = window[1]
+        code = filing.get("DbSuffix")
+        if code is not None and (not isinstance(code, str) or not re.fullmatch(r"[0-9]+", code)):
+            raise _invalid(f"{where}: the 'DbSuffix' of a filing must be a string of digits (e.g. '3').")
+        name = filing.get("Name")
+        if name is not None and (not isinstance(name, str) or not name.strip()):
+            raise _invalid(f"{where}: the 'Name' of a filing must be a non-empty string.")
+
+
+def _filed(entry: Mapping[str, Any], key: int) -> list[tuple[int, int | None, str, str | None]]:
+    """Return ``(first, last, code, name)`` for every stretch of an entry's releases, in order, covering its range."""
+    first, last = entry["ReleaseRange"]
+    code, name = str(entry.get("DbSuffix", str(key))), entry.get("Name")
+    out: list[tuple[int, int | None, str, str | None]] = []
+    at = int(first)
+    for filing in entry.get("Filings") or ():
+        a, b = (int(r) for r in filing["ReleaseRange"])
+        if a > at:
+            out.append((at, a - 1, code, name))
+        out.append((a, b, str(filing.get("DbSuffix", code)), filing.get("Name", name)))
+        at = b + 1
+    if last is None or at <= int(last):
+        out.append((at, None if last is None else int(last), code, name))
+    return out
 
 
 def _rebuild() -> None:
@@ -590,17 +659,57 @@ def _entry(organism: str, assembly: Any) -> Mapping[str, Any]:
     return entries[key]
 
 
-def db_suffix(organism: str, assembly: Any) -> str:
-    """Return the assembly code used in core database names (``DbSuffix``, defaulting to the key).
+def filings(organism: str, assembly: Any) -> tuple[tuple[int, int | None, str, str | None], ...]:
+    """Return the codes and names under which Ensembl filed an assembly, by stretch of releases.
 
     Args:
         organism: Ensembl production name.
         assembly: Assembly key.
 
     Returns:
+        tuple: ``(first release, last release or None, code, name)`` in release order, covering the assembly's
+        ``ReleaseRange``: one stretch for an assembly without ``Filings``.
+    """
+    return tuple(_filed(_entry(organism, assembly), assembly_key(assembly)))
+
+
+def _filing_at(organism: str, assembly: Any, release: Any) -> tuple[int, int | None, str, str | None]:
+    """Return the stretch of :py:func:`filings` that holds *release* (the last one where none does)."""
+    stretches = filings(organism, assembly)
+    for stretch in stretches:
+        if int(release) >= stretch[0] and (stretch[1] is None or int(release) <= stretch[1]):
+            return stretch
+    return stretches[-1]
+
+
+def db_suffix(organism: str, assembly: Any, release: Any = None) -> str:
+    """Return the code of the assembly in core database names (``DbSuffix``, defaulting to the key).
+
+    Args:
+        organism: Ensembl production name.
+        assembly: Assembly key.
+        release: The release whose code is asked for (its filing, :py:func:`filings`); ``None``: the entry's own code,
+            that of the releases no filing lists.
+
+    Returns:
         str: The code.
     """
-    return str(_entry(organism, assembly).get("DbSuffix", str(assembly_key(assembly))))
+    if release is None:
+        return str(_entry(organism, assembly).get("DbSuffix", str(assembly_key(assembly))))
+    return _filing_at(organism, assembly, release)[2]
+
+
+def db_suffixes(organism: str, assembly: Any) -> tuple[str, ...]:
+    """Return every code of the assembly in core database names (:py:func:`filings`), the entry's own first.
+
+    Args:
+        organism: Ensembl production name.
+        assembly: Assembly key.
+
+    Returns:
+        tuple[str, ...]: The codes, each once.
+    """
+    return tuple(dict.fromkeys([db_suffix(organism, assembly), *(s[2] for s in filings(organism, assembly))]))
 
 
 def release_range(organism: str, assembly: Any) -> tuple[int, int | None]:
@@ -670,17 +779,21 @@ def primary_assembly(organism: str, snapshot_release: int) -> int:
     )
 
 
-def assembly_name(organism: str, assembly: Any) -> str | None:
+def assembly_name(organism: str, assembly: Any, release: Any = None) -> str | None:
     """Return Ensembl's name of an assembly (e.g. ``"Mmul_10"``), or ``None`` if the table does not give one.
 
     Args:
         organism: Ensembl production name.
         assembly: Assembly key.
+        release: The release whose name is asked for (its filing, :py:func:`filings`); ``None``: the entry's own
+            name, that of the releases no filing lists.
 
     Returns:
         str | None: The name.
     """
-    return _entry(organism, assembly).get("Name")
+    if release is None:
+        return _entry(organism, assembly).get("Name")
+    return _filing_at(organism, assembly, release)[3]
 
 
 def pseudoautosomal_repeats(organism: str | None) -> dict[int, tuple[tuple[str, int, int, str, int], ...]]:
@@ -707,18 +820,43 @@ def pseudoautosomal_repeats(organism: str | None) -> dict[int, tuple[tuple[str, 
 def core_db_name_pattern(organism: str, assembly: Any) -> re.Pattern[str]:
     """Return the regular expression of the assembly's core database names.
 
-    The pattern is ``^<organism>_core_(?P<release>[0-9]+)_<DbSuffix>(?P<patch>[a-z]*)$``. It does not apply the
-    release range.
+    The pattern is ``^<organism>_core_(?P<release>[0-9]+)_(?P<code><DbSuffix>)(?P<patch>[a-z]*)$``, with every code of
+    the assembly (:py:func:`db_suffixes`) as an alternative. It does not apply the release range, nor which code
+    holds at which release: :py:func:`core_db_release` does both.
 
     Args:
         organism: Ensembl production name.
         assembly: Assembly key of the organism.
 
     Returns:
-        re.Pattern[str]: Compiled pattern with the groups ``release`` and ``patch``.
+        re.Pattern[str]: Compiled pattern with the groups ``release``, ``code`` and ``patch``.
     """
-    suffix = re.escape(db_suffix(organism, assembly))
-    return re.compile(rf"^{re.escape(organism)}_core_(?P<release>[0-9]+)_{suffix}(?P<patch>[a-z]*)$")
+    codes = "|".join(re.escape(code) for code in db_suffixes(organism, assembly))
+    return re.compile(rf"^{re.escape(organism)}_core_(?P<release>[0-9]+)_(?P<code>{codes})(?P<patch>[a-z]*)$")
+
+
+def core_db_release(organism: str, assembly: Any, name: str) -> int | None:
+    """Return the release of a core database of the assembly, or ``None`` if the name is none of the assembly's.
+
+    A name is the assembly's where it matches :py:func:`core_db_name_pattern`, its release lies in the assembly's
+    ``ReleaseRange`` and its code is the assembly's code at that release (:py:func:`db_suffix`).
+
+    Args:
+        organism: Ensembl production name.
+        assembly: Assembly key of the organism.
+        name: A database name.
+
+    Returns:
+        int | None: The release.
+    """
+    match = core_db_name_pattern(organism, assembly).match(str(name))
+    if not match:
+        return None
+    release = int(match.group("release"))
+    first, last = release_range(organism, assembly)
+    if release < first or (last is not None and release > last):
+        return None
+    return release if match.group("code") == db_suffix(organism, assembly, release) else None
 
 
 _rebuild()
@@ -736,7 +874,10 @@ __all__ = [
     "check_organism",
     "core_db_name_pattern",
     "pseudoautosomal_repeats",
+    "core_db_release",
     "db_suffix",
+    "db_suffixes",
+    "filings",
     "first_release",
     "primary_assembly",
     "register_organism",

@@ -184,10 +184,17 @@ def table_fingerprint(organism: str) -> str:
         str: The digest of the assemblies' keys, release ranges, order and database suffixes.
     """
     table = organisms.ORGANISM_TABLE[organism]
-    content = [
-        [int(a), list(table[a]["ReleaseRange"]), int(table[a]["Priority"]), str(table[a].get("DbSuffix", a))]
-        for a in sorted(table)
-    ]
+    content: list[list[Any]] = []
+    for a in sorted(table):
+        row: list[Any] = [
+            int(a),
+            list(table[a]["ReleaseRange"]),
+            int(table[a]["Priority"]),
+            str(table[a].get("DbSuffix", a)),
+        ]
+        if table[a].get("Filings"):  # the codes of an assembly that Ensembl filed under several
+            row.append([list(stretch[:3]) for stretch in organisms.filings(organism, a)])
+        content.append(row)
     return hashlib.sha256(json.dumps(content).encode("utf-8")).hexdigest()[:20]
 
 

@@ -15,7 +15,7 @@ These tests download small real tables from `https://ftp.ensembl.org/pub/...` to
      suffix `10`, told apart by release)
    - cynomolgus macaque Macaca_fascicularis_5.0/6.0 (assemblies 5/6)
    - rat, zebrafish, common marmoset, chimpanzee, gorilla, rabbit and grey mouse lemur (every assembly of each;
-     marmoset 275486 and 1 share the suffix `1`, rabbit 257 and 2 the suffix `2`)
+     marmoset 275486 and 1 share the suffix `1`, rabbit 257 and 2 the suffix `2`; rabbit 2 has the suffixes `3` and `2`)
 
 The tests are marked as slow/network and will be skipped if the FTP host is unreachable.
 """
@@ -96,9 +96,9 @@ EXPECTED_RANGES: dict[tuple[str, int], dict[str, int | str]] = {
     ("gorilla_gorilla", 31): {"min": 64, "max": 90},
     ("gorilla_gorilla", 3): {"min": 57, "max": 63},
     ("gorilla_gorilla", 1): {"min": 52, "max": 56},
-    # Rabbit: OryCun2.0 under the codes 2 (57-59, key 257), 3 (60-72) and 2 (from 73, key 2).
-    ("oryctolagus_cuniculus", 2): {"min": 73, "max": "latest"},
-    ("oryctolagus_cuniculus", 3): {"min": 60, "max": 72},
+    # Rabbit: OryCun2.0 on chromosomes under the codes 3 (60-72) and 2 (from 73), key 2; on scaffolds at 57-59
+    # under the code 2, key 257.
+    ("oryctolagus_cuniculus", 2): {"min": 60, "max": "latest"},
     ("oryctolagus_cuniculus", 257): {"min": 57, "max": 59},
     ("oryctolagus_cuniculus", 1): {"min": 48, "max": 56},
     # Grey mouse lemur: clean handoffs.

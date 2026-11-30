@@ -468,7 +468,7 @@ class DatabaseManager:
         """
         release = int(release)
         assembly = int(assembly)
-        expected = f"{organism}_core_{release}_{organisms.db_suffix(organism, assembly)}"
+        expected = f"{organism}_core_{release}_{organisms.db_suffix(organism, assembly, release)}"
         pattern = re.compile(rf"^{re.escape(expected)}[a-z]*$")
 
         for root in cls._ftp_mysql_root_candidates(organism=organism, assembly=assembly, release=release):
@@ -515,7 +515,8 @@ class DatabaseManager:
         max_release = min(int(range_max) if range_max is not None else int(latest_release), int(latest_release))
         log.info(
             f"Scanning the HTTPS dumps of {organism} assembly {assembly} "
-            f"(core suffix {organisms.db_suffix(organism, int(assembly))!r}) for releases {min_release}-{max_release}."
+            f"(core suffix {'/'.join(organisms.db_suffixes(organism, int(assembly)))!r}) for releases "
+            f"{min_release}-{max_release}."
         )
 
         releases: set[int] = set()
@@ -616,13 +617,16 @@ class DatabaseManager:
             dict[str, Any]: Organism, assembly, core-database suffix, release window and ports.
         """
         first, last = cls._release_window(organism, int(assembly))
-        return {
+        signature = {
             "organism": organism,
             "genome_assembly": int(assembly),
             "db_suffix": organisms.db_suffix(organism, int(assembly)),
             "release_window": [int(first), None if last is None else int(last)],
             "ports": [int(p) for p in ports],
         }
+        if len(organisms.filings(organism, int(assembly))) > 1:
+            signature["filings"] = [list(stretch) for stretch in organisms.filings(organism, int(assembly))]
+        return signature
 
     @classmethod
     def _read_https_index(cls, path: str, organism: str, assembly: int, ports: list[int]) -> dict[str, Any] | None:
@@ -758,12 +762,12 @@ class DatabaseManager:
         """
         # Some Ensembl releases encode patch builds as a trailing letter, e.g. `homo_sapiens_core_56_37a`.
         # Treat these as part of the same assembly for configuration and graph-level purposes.
-        pattern = organisms.core_db_name_pattern(organism, int(assembly))
         first_release, last_release = cls._release_window(organism, int(assembly))
-        suffix = organisms.db_suffix(organism, int(assembly))
         # Use an information_schema filter to avoid `SHOW DATABASES` timeouts on busy ports.
         escaped_organism = organism.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        like_pattern = f"{escaped_organism}\\_core\\_%\\_{suffix}%"
+        like_patterns = [
+            f"{escaped_organism}\\_core\\_%\\_{suffix}%" for suffix in organisms.db_suffixes(organism, int(assembly))
+        ]
 
         # Keep keys for all configured ports, even if some are unreachable.
         releases_by_port: dict[int, set[int]] = {int(p): set() for p in ports}
@@ -800,9 +804,9 @@ class DatabaseManager:
                     ) as connection:
                         with connection.cursor() as cur:
                             cur.execute(
-                                "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA "
-                                "WHERE SCHEMA_NAME LIKE %s ESCAPE '\\\\'",
-                                (like_pattern,),
+                                "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE "  # noqa: S608 - placeholders only
+                                + " OR ".join(["SCHEMA_NAME LIKE %s ESCAPE '\\\\'"] * len(like_patterns)),
+                                tuple(like_patterns),
                             )
                             results_query = cur.fetchall()
                     break
@@ -824,12 +828,9 @@ class DatabaseManager:
                 if isinstance(db_name, bytes):
                     db_name = db_name.decode("utf-8")
                 db_name = str(db_name)
-                m = pattern.match(db_name)
-                if not m:
-                    continue
-                rel = int(m.group("release"))
-                if rel < first_release or (last_release is not None and rel > last_release):
-                    # Another assembly that shares the core-database suffix (e.g. rhesus MMUL_1 vs Mmul_10).
+                # A name of another assembly that shares a code (rhesus MMUL_1 and Mmul_10) is told apart by its release.
+                rel = organisms.core_db_release(organism, int(assembly), db_name)
+                if rel is None or rel < first_release or (last_release is not None and rel > last_release):
                     continue
                 rels.add(rel)
                 existing = db_for_release_on_port.get(rel)

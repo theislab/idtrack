@@ -148,11 +148,12 @@ def _fail(title: str, problems: Any) -> None:
 
 
 def _assembly_of_core_db(organism: str, suffix: str, release: int) -> int | None:
-    """The assembly key whose ``DbSuffix`` and ``ReleaseRange`` match a core database, else ``None``."""
+    """The assembly key whose code at the release (``DbSuffix``, ``Filings``) and ``ReleaseRange`` match, else ``None``."""
     for key in organisms.ORGANISM_TABLE.get(organism, {}):
         first, last = organisms.release_range(organism, key)
-        if organisms.db_suffix(organism, key) == str(suffix) and first <= release and (last is None or release <= last):
-            return int(key)
+        if first <= release and (last is None or release <= last):
+            if organisms.db_suffix(organism, key, release) == str(suffix):
+                return int(key)
     return None
 
 
@@ -327,8 +328,8 @@ def test_live_core_databases_hold_the_assembly_the_table_names(live_mysql_core_c
     for organism in organisms.supported_organisms():
         for port, port_info in sorted(live_mysql_core_catalog[organism].items()):
             for assembly, by_release in sorted(port_info["by_assembly"].items()):
-                expected = organisms.assembly_name(organism, int(assembly))
                 for release, schema in sorted(by_release.items()):
+                    expected = organisms.assembly_name(organism, int(assembly), release)
                     declared = port_info["assembly_names"].get(schema, "?")
                     if declared != expected:
                         problems.append((organism, int(port), int(release), schema, declared, expected))
@@ -348,10 +349,10 @@ def test_live_archive_copies_are_older_assemblies_carried_forward(live_mysql_cor
     listing: dict[str, dict[int, list[tuple[str, str]]]] = {}
     problems: list[tuple[str, int, str, str]] = []
     for organism in organisms.supported_organisms():
-        first_release_by_name = {
-            organisms.assembly_name(organism, key): organisms.release_range(organism, key)[0]
-            for key in organisms.ORGANISM_TABLE[organism]
-        }
+        first_release_by_name: dict[str | None, int] = {}
+        for key in organisms.ORGANISM_TABLE[organism]:
+            for first, _last, _code, name in organisms.filings(organism, key):
+                first_release_by_name[name] = min(first, first_release_by_name.get(name, first))
         for port, port_info in sorted(live_mysql_core_catalog[organism].items()):
             for schema in sorted(port_info["archive_copies"]):
                 name = port_info["assembly_names"].get(schema, "?")

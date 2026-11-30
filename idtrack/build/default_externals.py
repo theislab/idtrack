@@ -421,7 +421,7 @@ DEFAULT_EXTERNALS: dict[str, Allowlist] = {
     ),
     # Rabbit: HGNC symbols (Ensembl gives rabbit genes no VGNC symbols).
     "oryctolagus_cuniculus": _allowlist(
-        [1, 257, 3, 2],
+        [1, 257, 2],
         gene=(
             "Clone_based_ensembl_gene",
             "Clone_based_vega_gene",
