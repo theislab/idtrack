@@ -27,7 +27,7 @@ from idtrack.errors import (
 from idtrack.graph import TheGraph
 from idtrack.graph.store import _Places
 from idtrack.graph.types import ReleaseSet
-from idtrack.results import BRIDGE_RULES, PLACE_RELATIONS, Candidate
+from idtrack.results import PLACE_RELATIONS, SHARED_IDENTIFIER_RULES, Candidate
 from idtrack.settings import GraphSettings, SearchSettings
 from tests.unit._paths import raw_steps
 
@@ -400,7 +400,7 @@ class TestUnversionedGeneId:
         result = track.convert("A", to_release=9)
         assert genes(result) == ["B.1"]
         assert result.from_release == 4
-        assert cand(result, "B.1").bridges == 0
+        assert result.shared_identifiers(cand(result, "B.1")) == 0
 
 
 class TestHistory:
@@ -478,8 +478,8 @@ class TestBridges:
         track = builder.track()
         result = track.convert("A.1", to_release=9, explain=True)
         assert genes(result) == ["B.1"]
-        assert cand(result, "B.1").bridges == 1
-        assert cand(result, "B.1").bridge_gap == 1
+        assert result.shared_identifiers(cand(result, "B.1")) == 1
+        assert result.gap(cand(result, "B.1")) == 1
         assert path(result, "B.1") == (("A.1", "123", 0, 4), ("123", "B.1", 0, 5))
         assert nothing(track.convert("A.1", to_release=9, inference=False))
 
@@ -494,7 +494,7 @@ class TestBridges:
             for start in (None, 3):
                 result = track.convert(query, from_release=start, to_release=9, explain=True)
                 assert genes(result) == ["B.1"], (query, start)
-                assert cand(result, "B.1").bridges == 1 and cand(result, "B.1").entry_gene == "A.1"
+                assert result.shared_identifiers(cand(result, "B.1")) == 1 and cand(result, "B.1").entry_gene == "A.1"
                 assert path(result, "B.1")[-2:] == (("A.1", "123", 0, 4), ("123", "B.1", 0, 5))
             assert nothing(track.convert(query, to_release=9, inference=False))
         # the bridge starts at the gene the id stands for, never at the id itself: OLDSYM is not on C
@@ -508,7 +508,7 @@ class TestBridges:
         builder.xref("123", "A.1", "EntrezGene", range(1, 5)).xref("123", "B.1", "EntrezGene", range(5, 10))
         result = builder.track().convert("A.1", to_release=9)
         assert genes(result) == ["C.1"]
-        assert cand(result, "C.1").bridges == 0
+        assert result.shared_identifiers(cand(result, "C.1")) == 0
 
     def test_bridge_backwards_in_time_is_not_followed(self):
         """Gene A (releases 5-8) and gene B share an id that was on B in release 1 and on A in release 8."""
@@ -568,7 +568,7 @@ class TestBridges:
 def checks(result: Conversion) -> dict[tuple[str, str], tuple]:
     """Return the bridges a conversion considered: ``{(gene left, gene entered): (places, taken, through)}``."""
     assert result.path is not None, "the conversion was not explained"
-    return {(c.source, c.target): (c.places, c.taken, c.through) for c in result.path.bridges}
+    return {(c.source, c.target): (c.places, c.taken, c.through) for c in result.path.shared_identifiers}
 
 
 class TestBridgeRules:
@@ -727,7 +727,7 @@ class TestBridgeRules:
 
     def test_the_rules_and_relations_have_texts(self):
         """Every rule and every relation of places has a text for the explained path (the web app's path view)."""
-        assert set(BRIDGE_RULES) == {
+        assert set(SHARED_IDENTIFIER_RULES) == {
             "same_place",
             "never_shared",
             "outside_reference",
@@ -745,7 +745,9 @@ class TestBridgeRules:
             "outside_reference",
             "no_place",
         }
-        assert all(isinstance(text, str) and text for text in (*BRIDGE_RULES.values(), *PLACE_RELATIONS.values()))
+        assert all(
+            isinstance(text, str) and text for text in (*SHARED_IDENTIFIER_RULES.values(), *PLACE_RELATIONS.values())
+        )
 
     def test_a_history_step_says_where_it_moves_the_gene(self):
         """Decision 89: Ensembl's history moves A from chromosome 1 to 2 at 3/4 (the walk follows it and says so).

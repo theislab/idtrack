@@ -229,7 +229,7 @@ def test_a_tie_of_readings_keeps_the_bridges_of_every_reading():
     w.xref("X2", "H2.1", "EntrezGene", range(1, 5)).xref("X2", "H4.1", "EntrezGene", range(5, 10))
     result = API(w.graph).convert("BY1_1", from_release=2, to_release=9, explain=True)
     assert result.tie and best(result) == ["H3.1", "H4.1"]
-    assert [(c.source, c.target, c.taken) for c in result.path.bridges] == [
+    assert [(c.source, c.target, c.taken) for c in result.path.shared_identifiers] == [
         ("H1.1", "H3.1", True),
         ("H2.1", "H4.1", True),
     ]
@@ -307,7 +307,17 @@ def test_every_match_kind_is_documented():
     assert {"exact", "case", "separator", "version", "version_newer_than_graph", "version_not_judged"} == set(
         MATCH_STEPS
     )
-    assert {"copy", "unicode", "punctuation", "par_y", "lrg", "synonym"} == set(MATCH_PREFIXES)
+    assert {
+        "copy",
+        "unicode",
+        "punctuation",
+        "par_y",
+        "lrg",
+        "secondary",
+        "isoform",
+        "embedded",
+        "synonym",
+    } == set(MATCH_PREFIXES)
     assert {
         "symbol_without_case",
         "make_unique_suffix",
@@ -317,4 +327,5 @@ def test_every_match_kind_is_documented():
         "synonym_of_another_gene",
         "spreadsheet_date",
         "greek_letter",
+        "other_writer",
     } == set(READING_REASONS)

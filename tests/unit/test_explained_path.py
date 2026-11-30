@@ -20,9 +20,9 @@ import pytest
 from idtrack import API, ids
 from idtrack.graph import TheGraph
 from idtrack.results import (
-    BRIDGE_RULES,
-    BRIDGE_RULES_TAKEN,
     PLACE_RELATIONS,
+    SHARED_IDENTIFIER_RULES,
+    SHARED_IDENTIFIER_RULES_TAKEN,
     STEP_REASONS,
     ConversionResult,
     ExplainedPath,
@@ -30,6 +30,7 @@ from idtrack.results import (
     PathNode,
     PathStep,
 )
+from tests._results import shared_identifier_links
 
 NAN = float("nan")
 INF = float("inf")
@@ -218,16 +219,20 @@ def explained(api: API, identifier: str, **arguments) -> ConversionResult:
     assert len(set(path.steps)) == len(path.steps)
     first_use = []
     for name in [name for step in path.steps for name in (step.source, step.target)] + [
-        name for check in path.bridges for name in (check.source, check.target, *(m for m, _ in check.through))
+        name
+        for check in path.shared_identifiers
+        for name in (check.source, check.target, *(m for m, _ in check.through))
     ]:
         if name is not None and name not in first_use:
             first_use.append(name)
     assert [n.id for n in path.nodes] == first_use
-    assert [(c.source, c.target) for c in path.bridges] == sorted({(c.source, c.target) for c in path.bridges})
-    for check in path.bridges:
+    assert [(c.source, c.target) for c in path.shared_identifiers] == sorted(
+        {(c.source, c.target) for c in path.shared_identifiers}
+    )
+    for check in path.shared_identifiers:
         assert check.places in PLACE_RELATIONS and check.through
-        assert all(rule in BRIDGE_RULES for _, rule in check.through)
-        assert check.taken == any(rule in BRIDGE_RULES_TAKEN for _, rule in check.through)
+        assert all(rule in SHARED_IDENTIFIER_RULES for _, rule in check.through)
+        assert check.taken == any(rule in SHARED_IDENTIFIER_RULES_TAKEN for _, rule in check.through)
     assert all(step.places in PLACE_RELATIONS for step in path.steps if step.places is not None)
     for candidate in result.candidates:
         assert all(0 <= i < len(path.steps) for i in candidate.path + candidate.final_path)
@@ -295,8 +300,8 @@ def test_a_bridge_has_two_sides_in_the_direction_of_the_walk(api):
     """Forward, the walk leaves E through ``123`` (near side, at E's last release) and enters F (far side)."""
     result = explained(api, "E.1")
     assert result.path.steps == (
-        xref_step("bridge_near", "E.1", "123", 4, ("EntrezGene",)),
-        xref_step("bridge_far", "123", "F.1", 6, ("EntrezGene",)),
+        xref_step("shared_identifier", "E.1", "123", 4, ("EntrezGene",), "shared_identifier_out"),
+        xref_step("shared_identifier", "123", "F.1", 6, ("EntrezGene",), "shared_identifier_in"),
     )
     assert result.path.nodes == (
         gene_node("E.1", 1, 4),
@@ -304,12 +309,12 @@ def test_a_bridge_has_two_sides_in_the_direction_of_the_walk(api):
         gene_node("F.1", 6, None),
     )
     candidate = result.candidates[0]
-    assert (candidate.gene, candidate.path, candidate.bridges, candidate.bridge_gap) == ("F.1", (0, 1), 1, 2)
+    assert (candidate.gene, candidate.path, shared_identifier_links(result, candidate)) == ("F.1", (0, 1), (1, 2))
     # Backward, F is left (at its first release, on assembly 38) and E entered (at its last, on assembly 37).
     back = explained(api, "F.1", to_release=2)
     assert back.path.steps == (
-        xref_step("bridge_near", "F.1", "123", 6, ("EntrezGene",)),
-        xref_step("bridge_far", "123", "E.1", 4, ("EntrezGene",)),
+        xref_step("shared_identifier", "F.1", "123", 6, ("EntrezGene",), "shared_identifier_out"),
+        xref_step("shared_identifier", "123", "E.1", 4, ("EntrezGene",), "shared_identifier_in"),
     )
     assert (back.path.steps[0].assembly, back.path.steps[1].assembly) == (38, 37)
 

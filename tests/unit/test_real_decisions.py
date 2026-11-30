@@ -29,10 +29,10 @@ import pytest
 
 from idtrack import ids, organisms, settings
 from idtrack.errors import InactiveAtReleaseError, UnknownVersionError
-from idtrack.results import BRIDGE_RULES_TAKEN
+from idtrack.results import SHARED_IDENTIFIER_RULES_TAKEN
 from idtrack.settings import GraphSettings, SearchSettings
 from tests._real_tables import ORGANISMS, SNAPSHOT, RealTables, fold, read_truth, tables_path, truth_path, verdict
-from tests._results import first_note, release_given, release_inferred, release_read
+from tests._results import first_note, release_given, release_inferred, release_read, shared_identifier_links
 
 SYNONYM = ids.SYNONYM_PREFIX
 AVAILABLE = [organism for organism in ORGANISMS if tables_path(organism).is_file()]
@@ -456,7 +456,7 @@ def test_split_or_merged_id_goes_to_every_counterpart_and_best_to_the_highest_sc
             and list(everyone.targets("all"))[0] in highest
             and set(list(best.targets("best"))) <= set(highest)
             and (len(highest) > 1 or (list(best.targets("best")) == highest and best.tie is False))
-            and all(c.bridges == 0 for c in everyone.view("all"))
+            and all(shared_identifier_links(everyone, c) == (0, 0) for c in everyone.view("all"))
         ):
             wrong.append(
                 (
@@ -700,7 +700,7 @@ def _considered(result, nodes: set) -> list[tuple[str, str, str]]:
     }
     return [
         (check.source, check.target, rule)
-        for check in result.path.bridges
+        for check in result.path.shared_identifiers
         if ids.split(check.source)[0] != ids.split(check.target)[0]
         for middle, rule in check.through
         if graph_name.get(middle, middle) in nodes
@@ -717,7 +717,7 @@ def _shown_by_one_of_two_rules(query, result, nodes: set) -> None:
         return
     considered = _considered(result, nodes)
     assert considered, "the lifted rule changed nothing that the answer shows"
-    assert all(rule not in BRIDGE_RULES_TAKEN for _, _, rule in considered), considered
+    assert all(rule not in SHARED_IDENTIFIER_RULES_TAKEN for _, _, rule in considered), considered
 
 
 @pytest.mark.parametrize("organism, query", lines(shows="threshold"))

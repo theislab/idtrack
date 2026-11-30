@@ -127,8 +127,8 @@ EOF
 ```text
 converted ('ENSMFAG00000054957.1',)
 entry ENSMFAG00000000060 -> ENSMFAG00000000060.1 at 91
-bridge_near ENSMFAG00000000060.1 -> 102131583 at 102
-bridge_far 102131583 -> ENSMFAG00000054957.1 at 103
+shared_identifier ENSMFAG00000000060.1 -> 102131583 at 102
+shared_identifier 102131583 -> ENSMFAG00000054957.1 at 103
 ```
 
 The documentation's Quickstart (`docs/usage.rst`), Command line (`docs/cli.rst`) and tutorials (`docs/_notebooks/`) go on from here; its page Limitations and known costs (`docs/limitations.rst`) says what this version does not do, with how often it matters.

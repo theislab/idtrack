@@ -6,7 +6,7 @@ confidence 1), and ``(None, gene, None)`` for a gene that is its own answer. :py
 :py:class:`idtrack.results.PathStep` and :py:class:`idtrack.results.PathNode` records with what the graph says about
 each (releases, scores, splits and merges, databases and assemblies, where each gene lies and whether a history step
 moves it), every step and node once per conversion, and the bridges the search considered with the rule that took or
-refused each (:py:class:`idtrack.results.BridgeCheck`).
+refused each (:py:class:`idtrack.results.SharedIdentifierCheck`).
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 from idtrack import ids
 from idtrack.errors import IntegrityError
 from idtrack.graph import genes
-from idtrack.results import BridgeCheck, ExplainedPath, GenePlace, PathNode, PathStep
+from idtrack.results import ExplainedPath, GenePlace, PathNode, PathStep, SharedIdentifierCheck
 
 if TYPE_CHECKING:
     from idtrack.graph.graph import TheGraph
@@ -53,7 +53,7 @@ class PathBuilder:
         self._real: dict[str, bool] = {}
         self._facts: dict[str, genes.GeneFacts] = {}
         self._places: dict[str, tuple] = {}
-        self._bridges: tuple[BridgeCheck, ...] = ()
+        self._bridges: tuple[SharedIdentifierCheck, ...] = ()
         self._refused: list[PathStep] = []
 
     # ------------------------------------------------------------------ nodes
@@ -211,6 +211,8 @@ class PathBuilder:
         elif connection is not None:
             databases = tuple(sorted({d for d, _, _ in connection.items}))
         reason = "final_other_release" if kind == "final" and release is None else kind
+        if kind in ("shared_identifier_out", "shared_identifier_in"):
+            kind = "shared_identifier"  # both sides of the link are one kind of step; the reason says which side
         return PathStep(
             kind=kind,
             source=source,
@@ -271,7 +273,8 @@ class PathBuilder:
                 if self.graph.is_backbone(raw[1]):
                     seen_gene = True
             else:
-                indices.append(self._add(raw, "bridge_far" if self._inward(raw[0], raw[1]) else "bridge_near"))
+                side = "shared_identifier_in" if self._inward(raw[0], raw[1]) else "shared_identifier_out"
+                indices.append(self._add(raw, side))
         return tuple(indices)
 
     def final_path(self, raw_path: tuple[Any, ...]) -> tuple[int, ...]:
@@ -285,7 +288,7 @@ class PathBuilder:
         """
         return tuple(self._add(raw, "final") for raw in raw_path)
 
-    def bridges(self, checks: tuple[BridgeCheck, ...]) -> None:
+    def bridges(self, checks: tuple[SharedIdentifierCheck, ...]) -> None:
         """Record the bridges the search considered, and their nodes (both genes and every id between them).
 
         Args:
@@ -357,4 +360,4 @@ class PathBuilder:
             dataclasses.replace(step, source=public[step.source or ""], target=public[step.target])
             for step in self._refused
         )
-        return ExplainedPath(nodes=nodes, steps=steps, bridges=bridges, refused=refused)
+        return ExplainedPath(nodes=nodes, steps=steps, shared_identifiers=bridges, refused=refused)

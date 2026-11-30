@@ -32,7 +32,7 @@ from tests._real_tables import (
     with_y_copies_apart,
     without_version,
 )
-from tests._results import first_note, release_read
+from tests._results import first_note, ranking_criterion, release_read, shared_identifier_links
 from tests.unit._paths import raw_steps
 
 AVAILABLE = [organism for organism in ORGANISMS if tables_path(organism).is_file() and truth_path(organism).is_file()]
@@ -220,7 +220,7 @@ def test_explanation_leads_from_the_gene_read_to_the_target_through_real_edges(r
         assert ConversionResult.from_dict(json.loads(json.dumps(result.to_dict(), allow_nan=False))) == result
         for candidate in result.view(query["strategy"]):
             edges = raw_steps(result.path, candidate.path + candidate.final_path)
-            assert (candidate.bridges, candidate.bridge_gap) == (0, 0), query["source"]
+            assert shared_identifier_links(result, candidate) == (0, 0), query["source"]
             assert 0.0 < candidate.score <= 1.0
             assert without_version(candidate.entry_gene) == without_version(query["id"])
             assert graph.is_active(candidate.entry_gene, release_read(result))
@@ -445,7 +445,7 @@ def test_every_answer_comes_best_first(real_world, organism):
         assert result.targets("all") == ("ENSSSCG00000062505.1", "ENSSSCG00000058225.1")
         scores = {c.gene: c.score for c in result.candidates}
         assert scores["ENSSSCG00000062505.1"] == scores["ENSSSCG00000058225.1"]
-        assert result.decided_by == "annotation"  # the annotation decided
+        assert ranking_criterion(api, "ENSSSCG00000042716", **split) == "annotation"  # the annotation decided
 
 
 SEEDED = r"""

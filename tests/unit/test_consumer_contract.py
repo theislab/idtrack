@@ -35,7 +35,7 @@ from idtrack.build.database_manager import DatabaseManager
 from idtrack.build.externals import load_externals_yaml
 from idtrack.graph import files
 from tests._real_tables import SNAPSHOT, tables_path
-from tests._results import release_inferred, release_read
+from tests._results import release_inferred, release_read, shared_identifier_links
 
 EXPECTED_PATH = Path(__file__).resolve().parents[1] / "data" / "real" / "consumer_contract.json"
 EXPECTED = json.loads(EXPECTED_PATH.read_text()) if EXPECTED_PATH.is_file() else {"organisms": {}}
@@ -266,11 +266,13 @@ class GraphView:
         """Convert genes to a release and return, per gene, every path with its bridges, the error and the release."""
         if not genes:
             return {}
-        results = self.api.convert_many(genes, from_release=from_release, to_release=to_release, to_database=ids.GENE)
+        results = self.api.convert_many(
+            genes, from_release=from_release, to_release=to_release, to_database=ids.GENE, explain=True
+        )
         out = {}
         for g, r in zip(genes, results, strict=True):
             out[g] = {
-                "paths": [[unversioned(c.target), int(c.bridges)] for c in r.view("all")],
+                "paths": [[unversioned(c.target), shared_identifier_links(r, c)[0]] for c in r.view("all")],
                 "error": "" if r.error is None else r.error.type,
                 "from_release": release_read(r),
             }
@@ -433,7 +435,7 @@ def refusal_confirmed(world, check) -> bool:
 
     Args:
         world: The test world (graph and tables).
-        check: A :py:class:`idtrack.results.BridgeCheck` the engine refused.
+        check: A :py:class:`idtrack.results.SharedIdentifierCheck` the engine refused.
 
     Returns:
         bool: ``True`` when the tables confirm the rule of every id between the two genes.
@@ -494,11 +496,11 @@ def changed_only_by_refused_bridges(world, got, expected, conversion_of) -> None
         assert lost or gained, (key, expected[key], got[key])
         identifier, from_release = conversion_of(key, expected[key])
         result = world.api.convert(identifier, from_release=from_release, to_release=SNAPSHOT, explain=True)
-        taken = {unversioned(c.target) for c in result.path.bridges if c.taken}
+        taken = {unversioned(c.target) for c in result.path.shared_identifiers if c.taken}
         refused = {
-            unversioned(c.target) for c in result.path.bridges if not c.taken and refusal_confirmed(world, c)
+            unversioned(c.target) for c in result.path.shared_identifiers if not c.taken and refusal_confirmed(world, c)
         } - taken
-        bridged = {unversioned(c.gene) for c in result.candidates if c.bridges}
+        bridged = {unversioned(c.gene) for c in result.candidates if shared_identifier_links(result, c)[0]}
         assert lost <= refused and gained <= bridged, (key, lost, refused, gained, bridged)
 
 

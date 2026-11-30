@@ -259,8 +259,6 @@ class FakeTrack(Track):
                         entry_support=1,
                         own_version=False,
                         final_confidence=None if no_target else 0,
-                        bridges=0,
-                        bridge_gap=0,
                         score=1.0,
                         unscored_steps=0,
                         same_as_query=t == node,
@@ -286,6 +284,7 @@ class FakeTrack(Track):
             no_target_genes=() if as_gene or no_target else tuple(sorted(g for g, t in with_target.items() if not t)),
             reason=None,
             path=ExplainedPath(nodes=(), steps=tuple(steps)) if explain else None,
+            ranked=tuple((0, 0) for _ in candidates),
         )
 
     def _identify_source(self, nodes: list[str], mode: str) -> list[tuple[Any, int]]:

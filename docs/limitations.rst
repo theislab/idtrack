@@ -58,7 +58,7 @@ apart across the change only by the names of their chromosomes, and how often su
 same chromosome is not known (pig 2,927 bridges at Sscrofa10.2 to 11.1 and 870 at Sscrofa9 to 11.1, rhesus 1,013 and
 1,241, cynomolgus 917, over the gene ids gone at each change). Where a mapping is published, the names of chromosomes
 alone would have put 1.0 to 14.8 % of such bridges elsewhere (above); that is the only measured guide to the size.
-``inference=False`` turns bridges off; ``result.path.bridges`` lists each with its rule.
+``inference=False`` turns bridges off; ``result.path.shared_identifiers`` lists each with its rule.
 
 Such a bridge can follow any identifier the old gene carried, also another gene's name: pig ``convert("AKR1C3",
 from_release=72, to_release=115)`` reads AKR1C3 as ENSSSCG00000023446 (Sscrofa10.2, last at release 89, no successor)
@@ -240,8 +240,8 @@ human 8,679 of 34,385, mouse 4,017 of 11,375, pig 5,245 of 22,656, rhesus 3,492 
 the others answer nothing (but 18 human ids: LRG records, which answer the gene they describe, and one id that Ensembl
 brought back). Human ``convert("ENSG00000198477", from_release=48, to_release=76)`` (SUHW2 at 48, ZNF280B later, last at
 release 75) answers ENSG00000275004.1, ZNF280B on GRCh38, through NCBI's id 140883, RefSeq's NM_080764 and the symbol
-ZNF280B at the same place on chromosome 22. ``Candidate.bridges`` counts the bridges of an answer and
-``result.path.bridges`` lists them; ``inference=False`` answers by Ensembl's history alone.
+ZNF280B at the same place on chromosome 22. The explained path shows the bridges of an answer (steps of the kind ``shared_identifier``) and
+``result.path.shared_identifiers`` lists them; ``inference=False`` answers by Ensembl's history alone.
 
 A name read at an old release whose genes' history ends is answered the same way: human ``convert("AC090377.15",
 from_release=53, to_release=115)`` (a clone-based name of release 53) answers ENSG00000267497, which a bridge through
@@ -269,7 +269,7 @@ held the accession in the gap in 618), mouse 310 of 1,911, pig 323 of 4,550, rhe
 1,182 (the others answer that gene, human 1,553, or nothing, human 942); nearly all are protein-coding outside human.
 
 Ask by the accession or the name at the target release (``convert("MI0000077")``), which answers the gene that holds it
-then; ``result.path.bridges`` shows the bridge taken.
+then; ``result.path.shared_identifiers`` shows the bridge taken.
 
 A split gene converted to an external database
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

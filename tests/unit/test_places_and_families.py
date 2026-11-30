@@ -60,7 +60,7 @@ def test_a_bridge_across_an_assembly_change_to_another_chromosome_is_refused():
     apart = retired_and_named_again("HGNC Symbol", "RPL28", "15", "6")
     assert genes_of(apart, "OLD.1") == []
     result = apart.convert("OLD.1", from_release=4, to_release=9, explain=True)
-    assert [b.places for b in result.path.bridges] == ["places_apart"]
+    assert [b.places for b in result.path.shared_identifiers] == ["places_apart"]
     same = retired_and_named_again("HGNC Symbol", "RPL28", "15", "15")
     assert genes_of(same, "OLD.1") == ["NEW.1"]
 

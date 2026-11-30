@@ -42,7 +42,8 @@ The public API at a glance
 :py:class:`~idtrack.results.Candidate` objects, its :py:class:`~idtrack.results.Note` objects,
 :py:class:`~idtrack.results.OtherReading`, :py:class:`~idtrack.results.ErrorInfo` and, with ``explain=True``,
 :py:class:`~idtrack.results.ExplainedPath` (:py:class:`~idtrack.results.PathNode`,
-:py:class:`~idtrack.results.PathStep`, :py:class:`~idtrack.results.BridgeCheck`); a batch's
+:py:class:`~idtrack.results.PathStep`, :py:class:`~idtrack.results.SharedIdentifierCheck`) and its rows of evidence
+(:py:class:`~idtrack.results.EvidenceRow`); a batch's
 :py:class:`~idtrack.results.ConversionTable` with its :py:class:`~idtrack.results.Provenance`;
 :py:class:`~idtrack.results.NameMatch`, :py:class:`~idtrack.results.SourceInference`,
 :py:class:`~idtrack.results.GraphDescription`, :py:class:`~idtrack.results.AssemblyDescription`,
@@ -54,10 +55,14 @@ joins, crosswalks, vocabularies and genes (:py:class:`~idtrack.results.GeneList`
 with its meaning, gathered in the :doc:`../glossary`): :py:data:`~idtrack.results.STATUSES`,
 :py:data:`~idtrack.results.ROUTES`, :py:data:`~idtrack.results.CHANGES`, :py:data:`~idtrack.results.NOTE_CODES`,
 :py:data:`~idtrack.results.NOTE_TONES`, :py:data:`~idtrack.results.REPORT_CLASSES`,
-:py:data:`~idtrack.results.STEP_KINDS`, :py:data:`~idtrack.results.LINK_KINDS`, :py:data:`~idtrack.results.CRITERIA`,
+:py:data:`~idtrack.results.STEP_KINDS`, :py:data:`~idtrack.results.STATEMENTS`, :py:data:`~idtrack.results.ORIGINS`,
+:py:data:`~idtrack.results.EVIDENCE_KINDS`, :py:data:`~idtrack.results.DECIDED_BY`,
+:py:data:`~idtrack.results.AGREEMENTS`, :py:data:`~idtrack.results.PLACE_CLASSES`,
+:py:data:`~idtrack.results.ASSEMBLY_RELATIONS`, :py:data:`~idtrack.results.WRITERS`,
+:py:data:`~idtrack.results.AUTHORITY_RELATIONS`,
 :py:data:`~idtrack.results.MATCH_STEPS`, :py:data:`~idtrack.results.MATCH_PREFIXES`,
 :py:data:`~idtrack.results.READING_REASONS`, :py:data:`~idtrack.results.STEP_REASONS`,
-:py:data:`~idtrack.results.BRIDGE_RULES` (explained in :doc:`../concepts`).
+:py:data:`~idtrack.results.SHARED_IDENTIFIER_RULES` (explained in :doc:`../concepts`).
 
 **Errors** (:doc:`errors`): every error is an :py:class:`idtrack.errors.IdtrackError`; a caller's mistake is an
 :py:class:`~idtrack.errors.InputError` that names the argument and the valid values.

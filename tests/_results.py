@@ -35,3 +35,39 @@ def first_note(result: Any) -> str | None:
 def note_codes(result: Any) -> tuple[str, ...]:
     """Return the codes of a result's notes, in order."""
     return result.note_codes()
+
+
+def shared_identifier_links(result, candidate) -> tuple[int, int]:
+    """Return the links through a shared identifier on a candidate's explained path, and their gap.
+
+    The first number counts the links (each has two steps of kind ``shared_identifier``: one leaves a gene through an
+    identifier, one enters another gene); the second sums, over the links, the releases between the two sides.
+
+    Args:
+        result: A conversion made with ``explain=True`` (a result of the API or a conversion of the engine).
+        candidate: One of its candidates.
+
+    Returns:
+        tuple[int, int]: ``(links, releases between their sides)``; ``(0, 0)`` for a path of Ensembl's history alone.
+    """
+    steps = [result.path.steps[index] for index in candidate.path]
+    out = [step for step in steps if step.kind == "shared_identifier" and step.reason == "shared_identifier_out"]
+    into = [step for step in steps if step.kind == "shared_identifier" and step.reason == "shared_identifier_in"]
+    assert len(out) == len(into) == sum(step.kind == "shared_identifier" for step in steps) // 2
+    return len(out), sum(abs(b.release - a.release) for a, b in zip(out, into, strict=True))
+
+
+def ranking_criterion(api, identifier: str, **arguments) -> str | None:
+    """Return the criterion by which the engine's ranking put the best answer before the runner-up.
+
+    It is a word of the engine's ranking (:py:mod:`idtrack.engine.ranking`), which a result does not carry.
+
+    Args:
+        api: The API over a graph.
+        identifier: The identifier, read by the engine as the API reads it.
+        arguments: The arguments of the conversion (``from_release``, ``to_release``, ``to_database``).
+
+    Returns:
+        str | None: The criterion; ``None`` without a runner-up.
+    """
+    return api.engine.convert(identifier, **arguments).decided_by

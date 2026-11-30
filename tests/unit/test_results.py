@@ -14,20 +14,33 @@ import pytest
 from idtrack import errors, results
 from idtrack.releases import ReleaseRange
 from idtrack.results import (
+    AGREEMENTS,
+    ASSEMBLY_RELATIONS,
+    AUTHORITY_RELATIONS,
     CHANGES,
-    CRITERIA,
-    LINK_KINDS,
+    DECIDED_BY,
+    EVIDENCE_KINDS,
     NOTE_CODES,
     NOTE_TONES,
+    ORIGINS,
+    PLACE_CLASSES,
     REPORT_CLASSES,
     ROUTES,
+    SHARED_IDENTIFIER_RULES,
+    SHARED_IDENTIFIER_RULES_TAKEN,
+    STANDARD_COLUMNS,
+    STATEMENTS,
     STATUS_NOTE_CODES,
     STATUSES,
     STEP_KINDS,
+    STEP_REASONS,
     TIE_POLICIES,
+    WRITERS,
     Candidate,
     ConversionResult,
     ConversionTable,
+    EvidenceRow,
+    ExplainedPath,
     GeneLife,
     GeneList,
     GenePlace,
@@ -37,8 +50,10 @@ from idtrack.results import (
     Note,
     PathStep,
     Provenance,
+    SharedIdentifierCheck,
     SourceInference,
     VocabularyMap,
+    class_of,
     route_of,
 )
 
@@ -57,8 +72,6 @@ def candidate(gene: str, target: str, best: bool = True) -> Candidate:
         entry_support=1,
         own_version=False,
         final_confidence=0,
-        bridges=0,
-        bridge_gap=0,
         score=1.0,
         unscored_steps=0,
         same_as_query=False,
@@ -88,6 +101,13 @@ def result(candidates: tuple[Candidate, ...] = (), status: str = "converted", **
         notes=(),
         tie=len({(c.gene, c.target) for c in candidates if c.best}) > 1,
         decided_by=None,
+        record_answer=None,
+        agreement=None,
+        origins_for=(),
+        origins_against=(),
+        reading_agreement=None,
+        assembly_relation=None,
+        fork=None,
         alternative_locus_genes=(),
         no_target=status == "no_target",
         no_target_genes=(),
@@ -134,26 +154,136 @@ class TestVocabulary:
 
     def test_every_table_gives_each_word_a_meaning(self):
         """Every word of every table has a sentence of its own."""
-        tables = [STATUSES, ROUTES, CHANGES, NOTE_TONES, STEP_KINDS, TIE_POLICIES, *REPORT_CLASSES.values()]
+        tables = [
+            STATUSES, ROUTES, CHANGES, NOTE_TONES, STEP_KINDS, STEP_REASONS, TIE_POLICIES, STATEMENTS, ORIGINS,
+            DECIDED_BY, AGREEMENTS, PLACE_CLASSES, ASSEMBLY_RELATIONS, WRITERS, AUTHORITY_RELATIONS,
+            SHARED_IDENTIFIER_RULES, STANDARD_COLUMNS, *REPORT_CLASSES.values(),
+        ]  # fmt: skip
         for table in tables:
             assert all(
                 isinstance(word, str) and isinstance(meaning, str) and meaning for word, meaning in table.items()
             )
         assert all(code.meaning and code.tone in NOTE_TONES for code in NOTE_CODES.values())
 
-    def test_routes_are_ordered_and_links_name_them(self):
-        """Every link kind gives a route; the routes go from the strongest to the weakest."""
-        assert list(ROUTES) == ["same_id", "gene_record", "transcript_record", "inferred"]
-        assert set(LINK_KINDS.values()) <= set(ROUTES) - {"same_id"}
-        assert route_of([]) == "same_id"
-        assert route_of(["history", "history"]) == "gene_record"
-        assert route_of(["history", "kept_transcript"]) == "transcript_record"
-        assert route_of(["bridge", "history", "transcript_history"]) == "inferred"
+    def test_routes_are_ordered_and_the_strongest_kind_of_evidence_names_them(self):
+        """Every kind of evidence gives a route; the strongest kind that names a gene decides, never the weakest."""
+        assert list(ROUTES) == ["same_id", "gene_record", "transcript_record", "authority_record", "inferred"]
+        assert {kind.route for kind in EVIDENCE_KINDS.values()} == set(ROUTES)
+        assert route_of([]) is None
+        assert route_of(["same_id"]) == "same_id"
+        assert route_of(["gene_record", "gene_record"]) == "gene_record"
+        assert route_of(["kept_transcript", "same_coordinates"]) == "transcript_record"
+        # a gene the record names stays a recorded answer, however many weaker kinds agree (in any order)
+        assert route_of(["shared_identifier", "record_key", "gene_record"]) == "gene_record"
+        assert (
+            route_of(["shared_identifier"]) == route_of(["record_key"]) == route_of(["same_coordinates"]) == "inferred"
+        )
+        assert route_of(["authority_pair"]) == "authority_record"
+        assert route_of(["record_key"], issuer=True) == "authority_record"
         with pytest.raises(errors.IntegrityError, match="unknown kind"):
-            route_of(["history", "teleport"])
+            route_of(["gene_record", "teleport"])
 
-    def test_the_join_classes_and_the_criteria(self):
-        """The report classes of a join and the ranking's criteria are those of the design."""
+    def test_the_kinds_of_evidence_belong_to_a_statement_an_origin_and_a_step(self):
+        """The kinds of evidence are ordered by their statements; each has an origin, a route and its step's kind."""
+        assert list(STATEMENTS) == ["record", "content", "place", "keys", "shared_identifier"]
+        assert list(ORIGINS) == ["mapping", "coordinates", "attachment"]
+        assert list(EVIDENCE_KINDS) == [
+            "same_id",
+            "gene_record",
+            "kept_transcript",
+            "transcript_record",
+            "kept_translation",
+            "translation_record",
+            "same_coordinates",
+            "nearest_place",
+            "part",
+            "record_key",
+            "authority_pair",
+            "shared_identifier",
+        ]
+        order = list(STATEMENTS)
+        positions = [order.index(kind.statement) for kind in EVIDENCE_KINDS.values()]
+        assert positions == sorted(positions)  # the strongest statement first
+        for name, kind in EVIDENCE_KINDS.items():
+            assert kind.origin in ORIGINS and kind.route in ROUTES and kind.meaning, name
+            assert kind.step is None or kind.step in STEP_KINDS, name
+        # the record and the content are one origin; the place another; the keys and a shared identifier the third
+        origin_of = {kind.statement: kind.origin for kind in EVIDENCE_KINDS.values()}
+        assert origin_of == {
+            "record": "mapping",
+            "content": "mapping",
+            "place": "coordinates",
+            "keys": "attachment",
+            "shared_identifier": "attachment",
+        }
+        assert {name for name, kind in EVIDENCE_KINDS.items() if kind.step is None} == {"nearest_place", "part"}
+
+    def test_what_decides_an_answer_is_a_statement_the_same_release_or_a_tie(self):
+        """``decided_by`` has one word per kind of statement, one for the release's own table and one for a tie."""
+        assert list(DECIDED_BY) == ["same_release", *STATEMENTS, "tie"]
+        assert list(AGREEMENTS) == ["corroborated", "single", "contested"]
+        assert list(PLACE_CLASSES) == ["identical", "half", "overlap"]
+        assert list(ASSEMBLY_RELATIONS) == ["same", "chain", "none"]
+        assert list(WRITERS) == ["annotation", "authority", "infer"]
+
+    def test_the_class_of_an_answer_is_a_label_of_its_four_parts(self):
+        """The class joins what decided, the agreement, the assemblies and the fork; nothing where a part is missing."""
+        assert class_of("content", "contested", "same", True) == "content/contested/same/fork"
+        assert class_of("record", "single", "chain", False) == "record/single/chain/no_fork"
+        for parts in (
+            (None, "single", "same", False),
+            ("record", None, "same", False),
+            ("record", "single", None, False),
+        ):
+            assert class_of(*parts) is None
+        assert class_of("record", "single", "same", None) is None
+        with pytest.raises(errors.IntegrityError, match="outside its vocabulary"):
+            class_of("bridge_gap", "single", "same", False)
+
+    def test_no_word_of_the_vocabulary_states_a_bridge_or_a_release_distance(self):
+        """The link through an identifier two genes carried is ``shared_identifier`` everywhere, without a gap."""
+        words = set(STEP_KINDS) | set(STEP_REASONS) | set(NOTE_CODES) | set(EVIDENCE_KINDS) | set(DECIDED_BY)
+        assert not [word for word in words if "bridge" in word or "gap" in word]
+        assert "shared_identifier" in STEP_KINDS and "record_key" in STEP_KINDS
+        assert {"shared_identifier_out", "shared_identifier_in"} <= set(STEP_REASONS)
+        assert {"shared_identifier", "shared_identifier_beside", "places_unknown"} <= set(NOTE_CODES)
+        fields = {field.name for field in dataclasses.fields(Candidate)}
+        assert not {"bridges", "bridge_gap"} & fields and {"links", "route", "sources", "content"} <= fields
+        assert {field.name for field in dataclasses.fields(ExplainedPath)} == {
+            "nodes",
+            "steps",
+            "shared_identifiers",
+            "refused",
+        }
+        assert SHARED_IDENTIFIER_RULES_TAKEN < set(SHARED_IDENTIFIER_RULES)
+        assert not hasattr(results, "CRITERIA") and not hasattr(results, "LINK_KINDS")
+        assert not hasattr(results, "BridgeCheck") and not hasattr(results, "BRIDGE_RULES")
+
+    def test_the_notes_of_the_rules_and_of_the_two_writers(self):
+        """The notes of a dissent, of the stated exceptions and of the two readings of a name are codes with a tone."""
+        warnings = {
+            "contested",
+            "id_kept_content_moved",
+            "record_contradicted",
+            "gene_at_old_place",
+            "record_key",
+            "several_meanings",
+            "alias_only",
+            "content_elsewhere",
+            "writers_disagree",
+            "authority_undated",
+            "withdrawn_by_database",
+            "last_attached",
+        }
+        facts = {"fork_separated", "authority_agrees", "authority_only", "replaced_by_database"}
+        assert {code: NOTE_CODES[code].tone for code in warnings | facts} == {
+            **dict.fromkeys(warnings, "warning"),
+            **dict.fromkeys(facts, "fact"),
+        }
+        assert list(STANDARD_COLUMNS)[8:12] == ["route", "change", "class", "record_answer"]
+
+    def test_the_join_classes(self):
+        """The report classes of a join are those of the design."""
         assert list(REPORT_CLASSES["join"]) == [
             "kept",
             "lost_by_id",
@@ -166,7 +296,6 @@ class TestVocabulary:
             "not_found",
         ]
         assert set(REPORT_CLASSES) == {"join", "crosswalk", "vocab"}
-        assert CRITERIA[:3] == ("own_version", "final_confidence", "tier") and CRITERIA[-1] == "annotation"
 
     def test_the_status_notes_are_codes_of_their_own(self):
         """The notes that say why there is no target are note codes, each once."""
@@ -274,6 +403,8 @@ class TestConversionTable:
         }
         assert summary["route"]["same_id"] == 1 and summary["route"]["none"] == 2
         assert summary["change"]["unchanged"] == 1 and summary["change"]["none"] == 2
+        assert summary["decided_by"] == {**dict.fromkeys(DECIDED_BY, 0), "none": 3}
+        assert summary["agreement"] == {**dict.fromkeys(AGREEMENTS, 0), "none": 3}
         assert summary["notes"] == {"no_path_to_target": 1, "read_at_another_release": 1, "tie": 1}
         json.dumps(summary, allow_nan=False)
         assert round_trip(table) == table and round_trip(table).provenance == made
@@ -382,3 +513,101 @@ class TestTheOtherResults:
     def test_every_exported_name_exists(self):
         """``__all__`` names only what the module defines."""
         assert all(hasattr(results, name) for name in results.__all__)
+
+
+class TestEvidence:
+    """The rows of evidence of an answer, and what a result says of its decision."""
+
+    @staticmethod
+    def rows() -> tuple[EvidenceRow, ...]:
+        """The rows of an answer by hand: the record names A itself, the content and the place name B."""
+        return (
+            EvidenceRow("kept_transcript", "A.1", "B.1", ("T1", "T2"), (), 4, 9, True),
+            EvidenceRow("transcript_record", "A.1", "B.1", ("T3",), (("T3.1", "T9.1", 5, 6, 0.97, None),), 4, 9, True),
+            EvidenceRow("same_coordinates", "A.1", "B.1", (), (), 4, 9, True, "identical"),
+            EvidenceRow("same_id", "A.1", "A.2", (), (), 4, 9, True),
+            EvidenceRow("gene_record", "A.1", "A.2", (), (("A.1", "A.2", 5, 6, None, 3),), 4, 9, True),
+        )
+
+    def test_a_row_names_its_statement_and_origin_and_refuses_unknown_words(self):
+        """A row's statement and origin follow from its kind; a kind or a place outside the vocabulary is refused."""
+        kept, by_record, place, same, record = self.rows()
+        assert (kept.statement, kept.origin) == (by_record.statement, by_record.origin) == ("content", "mapping")
+        assert (place.statement, place.origin, place.place) == ("place", "coordinates", "identical")
+        assert (same.statement, record.statement, record.origin) == ("record", "record", "mapping")
+        with pytest.raises(errors.IntegrityError, match="not one of EVIDENCE_KINDS"):
+            EvidenceRow("bridge", "A.1", "B.1", (), (), 4, 9, True)
+        with pytest.raises(errors.IntegrityError, match="not one of PLACE_CLASSES"):
+            EvidenceRow("nearest_place", "A.1", "B.1", (), (), 4, 9, False, "near")
+
+    def test_a_result_carries_its_evidence_its_decision_and_the_records_own_answer(self):
+        """D1 by hand: the content decides against the record; the record's answer and the dissent stand beside it."""
+        answered = result(
+            candidates=(candidate("B.1", "B.1"), candidate("A.2", "A.2", best=False)),
+            decided_by="content",
+            record_answer=("A.2",),
+            agreement="contested",
+            origins_for=("mapping", "coordinates"),
+            origins_against=("mapping",),
+            assembly_relation="same",
+            fork=False,
+            evidence=self.rows(),
+            written_by="annotation",
+        )
+        assert answered.answer_class == "content/contested/same/no_fork"
+        assert [row.kind for row in answered.evidence_of("B.1")] == [
+            "kept_transcript",
+            "transcript_record",
+            "same_coordinates",
+        ]
+        assert [row.kind for row in answered.evidence_of("A.2")] == ["same_id", "gene_record"]
+        assert answered.evidence_of("C.1") == ()
+        assert answered.record_answer == ("A.2",) and answered.gene == "B.1"  # a departure, never silent
+        back = round_trip(answered)
+        assert back == answered and back.evidence[1].events == (("T3.1", "T9.1", 5, 6, 0.97, None),)
+        assert back.evidence[4].events[0][5] == 3 and isinstance(back.evidence[0].objects, tuple)
+
+    def test_a_result_of_an_engine_that_states_nothing_has_no_class(self):
+        """Where the conversion states neither decision nor evidence, the fields are ``None`` or empty."""
+        plain = result()
+        assert (plain.decided_by, plain.record_answer, plain.agreement, plain.reading_agreement) == (None,) * 4
+        assert (plain.origins_for, plain.origins_against, plain.evidence, plain.written_by) == ((), (), (), None)
+        assert (plain.assembly_relation, plain.fork, plain.answer_class) == (None, None, None)
+        assert round_trip(plain) == plain
+
+    @pytest.mark.parametrize(
+        "more",
+        [
+            {"decided_by": "bridge_gap"},
+            {"decided_by": "display_name"},
+            {"agreement": "confirmed"},
+            {"reading_agreement": "2:1"},
+            {"assembly_relation": "lifted"},
+            {"origins_for": ("record",)},
+            {"origins_against": ("sequence",)},
+            {"written_by": "infer"},
+        ],
+    )
+    def test_a_result_refuses_a_word_outside_the_vocabulary(self, more):
+        """A criterion of the earlier ranking, or any other word outside its table, is no value of a result."""
+        with pytest.raises(errors.IntegrityError):
+            result(**more)
+
+    def test_a_candidate_states_its_links_sources_and_content(self):
+        """A candidate's links are kinds of evidence; its sources and its share of the content read back."""
+        made = dataclasses.replace(
+            candidate("B.1", "B.1"),
+            links=("kept_transcript", "same_coordinates"),
+            route=route_of(["kept_transcript", "same_coordinates"]),
+            sources=("Ensembl 115", "HGNC 2026-11-19"),
+            content=(7, 8),
+        )
+        assert made.route == "transcript_record"
+        back = Candidate.from_dict(json.loads(json.dumps(made.to_dict(), allow_nan=False)))
+        assert back == made and back.content == (7, 8)
+
+    def test_the_check_of_a_shared_identifier_reads_back(self):
+        """The explained path lists the links through a shared identifier that the search considered."""
+        check = SharedIdentifierCheck("A.1", "B.1", "same_place", True, (("123", "same_place"),))
+        path = ExplainedPath(nodes=(), steps=(), shared_identifiers=(check,))
+        assert ExplainedPath.from_dict(json.loads(json.dumps(path.to_dict()))) == path

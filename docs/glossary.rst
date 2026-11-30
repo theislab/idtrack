@@ -102,22 +102,79 @@ What the answer rests on: the route
 
     route
         What an answer rests on, one word of :py:data:`idtrack.results.ROUTES`, from the strongest to the weakest: the
-        identifier is the answer's own gene id or a name of it (``same_id``); every link between two gene ids is an
-        event of Ensembl's gene id history (``gene_record``); a link is Ensembl's record of a transcript or a
-        translation (``transcript_record``); a link is IDTrack's inference (``inferred``). The weakest link on the
-        path decides (:py:func:`idtrack.results.route_of`).
+        identifier is the answer's own gene id or a name of it (``same_id``); Ensembl's gene id history leads to the
+        answer (``gene_record``); the answer holds the transcripts of the gene read, by Ensembl's record of them
+        (``transcript_record``); the identifier was carried by the record of its own database
+        (``authority_record``); the answer is IDTrack's inference (``inferred``). The strongest kind of evidence that
+        names the gene decides (:py:func:`idtrack.results.route_of`).
 
     recorded link
         A step from one gene id to its successor that Ensembl's history states, with Ensembl's mapping score.
 
     inferred link
-        A step IDTrack takes where Ensembl records no successor: to a gene at the same place that carried the same
-        identifier next. The package calls such a link through an identifier two genes carried a **bridge**
-        (:ref:`concept-bridges`); ``inference=False`` follows Ensembl's record alone.
+        A link IDTrack makes where Ensembl records no successor: to the gene at the identical place, to the gene that
+        holds the records of other databases that were the gene's own, or, last, to a gene at the same place that
+        carried the same identifier (a link through a **shared identifier**, the kind ``shared_identifier``, which
+        :ref:`concept-bridges` describes under the name of a bridge); ``inference=False`` follows Ensembl's record
+        alone.
 
     path
         The links from the identifier as written to the answer, as IDTrack returns it with ``explain=True``
-        (:ref:`concept-explained-path`; its steps' kinds are :py:data:`idtrack.results.STEP_KINDS`).
+        (:ref:`concept-explained-path`; its steps' kinds are :py:data:`idtrack.results.STEP_KINDS`). Both sides of a
+        link through a shared identifier are steps of the kind ``shared_identifier``, and the links of that kind that
+        the search considered are listed with the rule that took or refused each
+        (:py:class:`idtrack.results.SharedIdentifierCheck`, :py:data:`idtrack.results.SHARED_IDENTIFIER_RULES`).
+
+
+What decided the answer: statements, origins, evidence
+------------------------------------------------------
+
+.. glossary::
+
+    statement
+        One kind of evidence about which gene of the target release a gene is, one word of
+        :py:data:`idtrack.results.STATEMENTS`, read in this order: the ``record`` (Ensembl's gene id history, and the
+        id itself where it is still listed), the ``content`` (the genes that hold the gene's transcripts), the
+        ``place`` (the gene at the identical place), the ``keys`` (the genes that hold, as their own, the records of
+        other databases that were the gene's own) and, last, a ``shared_identifier``.
+
+    decided by
+        The kind of statement that produced an answer (``decided_by``, one word of
+        :py:data:`idtrack.results.DECIDED_BY`): a statement, ``same_release`` for an identifier asked for the release it
+        was read at, or ``tie``. Empty where a conversion does not state it.
+
+    record answer
+        What Ensembl's gene record alone gives (``record_answer``), stated beside every answer so that an answer that
+        departs from the record never does so silently.
+
+    origin
+        An independent source of evidence (:py:data:`idtrack.results.ORIGINS`): Ensembl's ``mapping`` of stable ids
+        (the record and the content are one origin), the ``coordinates`` of the genes, and the ``attachment`` of
+        another database's record.
+
+    agreement
+        How many origins agree on an answer, one word of :py:data:`idtrack.results.AGREEMENTS`: ``corroborated`` (two
+        or three name it and none names only other genes), ``single`` (one names it) or ``contested`` (an origin names
+        only other genes; ``origins_for`` and ``origins_against`` say which).
+
+    evidence row
+        One row of an answer's evidence (:py:class:`idtrack.results.EvidenceRow`): a kind of
+        :py:data:`idtrack.results.EVIDENCE_KINDS`, the gene read, the gene it names, the objects that say so
+        (transcripts, records of other databases, identifiers) and the events of Ensembl's history that carried them,
+        each with its score and its fork, so that a program can find the same facts in the graph.
+
+    fork
+        The events of one identifier at one step between two releases that name more than one successor (a split; read
+        towards an earlier release, a merge). A score of Ensembl's is compared only inside one fork.
+
+    class of an answer
+        A label of four parts (:py:func:`idtrack.results.class_of`): what decided the answer, the agreement, how the
+        assemblies of the two releases relate (:py:data:`idtrack.results.ASSEMBLY_RELATIONS`) and whether a fork lies
+        on the way, as in ``content/contested/same/no_fork``. It is a label, never a number.
+
+    writer
+        Who wrote an identifier (:py:data:`idtrack.results.WRITERS`): an ``annotation`` (the features of a count
+        table), or the identifier's own database (``authority``: a symbol as its naming committee records it).
 
 
 What became of the identifier: the change

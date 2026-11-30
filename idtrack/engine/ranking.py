@@ -39,8 +39,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import NamedTuple
 
-#: The criteria of the lineage, in the order of :py:attr:`Pair.lineage` (named as
-#: :py:data:`idtrack.results.CRITERIA` names them).
+#: The criteria of the lineage, in the order of :py:attr:`Pair.lineage`: words of this ranking
+#: (:py:attr:`idtrack.engine.track.Conversion.decided_by`), not of a result.
 LINEAGE_CRITERIA: tuple[str, ...] = ("final_confidence", "bridges", "bridge_gap", "display_name", "entry_support")
 
 

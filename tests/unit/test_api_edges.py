@@ -171,7 +171,7 @@ def test_not_found_says_why(api, unknown, reason):
         {"score": float("nan")},
         {"score": float("inf")},
         {"score": float("-inf")},
-        {"bridges": np.int64(1)},
+        {"history_steps": np.int64(1)},
     ],
     ids=["nan", "inf", "-inf", "numpy-int"],
 )

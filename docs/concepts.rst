@@ -119,7 +119,7 @@ Bridges and their checks
 
 Where Ensembl's history leads to no gene at the target release (a gene retired without a successor), the search may
 pass from that gene to another through an identifier the two genes carried one after the other: a **bridge**
-(``Candidate.bridges`` counts them; :py:attr:`idtrack.settings.SearchSettings.bridge_limit`, 2 by default, bounds them
+(the explained path shows each as two steps of the kind ``shared_identifier``; :py:attr:`idtrack.settings.SearchSettings.bridge_limit`, 2 by default, bounds them
 per path; ``inference=False`` turns them off). No record of Ensembl states a bridge: it is IDTrack's inference that
 one gene became the other, so it is taken only where the identifier is evidence of that:
 
@@ -127,7 +127,7 @@ one gene became the other, so it is taken only where the identifier is evidence 
     :header-rows: 1
     :widths: 28 72
 
-    * - Check (the rule in ``BridgeCheck.through``)
+    * - Check (the rule in ``SharedIdentifierCheck.through``)
       - A bridge is taken or refused because
     * - ``same_place`` (taken)
       - The two genes overlap on one assembly (same sequence region and strand), or, across an assembly change for
@@ -155,8 +155,8 @@ one gene became the other, so it is taken only where the identifier is evidence 
 
 Identifiers of databases that name a family or a clone, not a gene (Rfam's accessions, the clone-based names:
 :py:data:`idtrack.settings.NON_BRIDGING_DATABASES`), and labels that named more genes over their releases than
-:py:attr:`idtrack.settings.GraphSettings.hyperconnective_threshold` (5 by default), are never bridges. ``result.path.bridges`` lists
-every bridge the search considered, taken or refused, with its rule (:py:class:`idtrack.results.BridgeCheck`), also
+:py:attr:`idtrack.settings.GraphSettings.hyperconnective_threshold` (5 by default), are never bridges. ``result.path.shared_identifiers`` lists
+every bridge the search considered, taken or refused, with its rule (:py:class:`idtrack.results.SharedIdentifierCheck`), also
 when nothing was found. How often a bridge decides an answer, and why its answer is a plausible successor rather
 than a proven one: :doc:`limitations`.
 
@@ -193,9 +193,9 @@ How candidates are ranked
 
 The search returns every **candidate** it reached (:py:class:`idtrack.results.Candidate`): a gene at the target
 release and its **target** (the gene id itself, or its id in the database asked for, ``to_database``). The
-candidates are ranked by the criteria of :py:data:`idtrack.results.CRITERIA`, in this order; the first criterion in
-which two candidates differ decides between them, and ``result.decided_by`` names the one that put the best answer
-before the runner-up.
+candidates are ranked by the criteria below, in this order; the first criterion in which two candidates differ decides
+between them. (A result's ``decided_by`` is another thing: the kind of statement that produced the answer,
+:py:data:`idtrack.results.DECIDED_BY`, which a conversion states where it weighs kinds of statement.)
 
 .. list-table::
     :header-rows: 1
@@ -264,8 +264,8 @@ a **tie** (``result.tie`` is true, ``status == "tie"``), its targets in ascendin
 IDTrack returns a tie rather than a guess.
 
 So a split is a tie only where its descendants are also equal in score and annotation: the successors of one entry
-gene share its lineage, and Ensembl's mapping scores usually tell them apart (then ``decided_by`` is ``"score"`` or
-``"annotation"``, and ``view("all")`` lists the other descendants). Several ids of one gene in ``to_database`` (two
+gene share its lineage, and Ensembl's mapping scores usually tell them apart (then the score or the annotation
+decides, and ``view("all")`` lists the other descendants). Several ids of one gene in ``to_database`` (two
 RefSeq accessions) are also a tie: one gene, several targets. A tie is judged among the genes that can be named in the
 final database (genes without an id there leave the result, ``result.no_target_genes``), so a symbol that two
 databases give to two genes is a tie converted to Ensembl gene ids and one answer converted to a symbol database in
@@ -293,7 +293,7 @@ columns are those of :doc:`harmonization`):
         ``<final database>_alternatives``
     * - A split with a best descendant
       - ``ENSMUSG00000001417``
-      - ``converted``: ENSMUSG00000103766.6, ``decided_by="score"``; ``view("all")`` adds ENSMUSG00000104445.2
+      - ``converted``: ENSMUSG00000103766.6, by its score; ``view("all")`` adds ENSMUSG00000104445.2
       - ``converted``
     * - A split with tied descendants
       - ``ENSMUSG00000037381``
@@ -371,7 +371,7 @@ read at another release, that a version was not judged (``result.note_codes()`` 
       - ``no_path_to_target``
       - Neither Ensembl's history nor an inferred link allowed (a bridge) leads to a gene at the target release: a
         retired id.
-      - ``result.path.bridges`` with ``explain=True`` shows what was considered.
+      - ``result.path.shared_identifiers`` with ``explain=True`` shows what was considered.
     * - ``error``
       - ``error``
       - In a batch: this item raised (an empty string, a missing value, a search past its budget); ``result.error``
@@ -452,10 +452,10 @@ The explained path
 ``convert(..., explain=True)`` adds ``result.path``, an :py:class:`idtrack.results.ExplainedPath`: one graph per
 conversion with every node once (:py:class:`idtrack.results.PathNode`: kind, label, databases, active releases, the
 assemblies that serve them, and for a gene its places) and every step once (:py:class:`idtrack.results.PathStep`: its
-kind, ``entry``, ``history``, ``self_loop``, ``bridge_near``, ``bridge_far``, ``final`` or ``identity``; the releases;
+kind, ``entry``, ``history``, ``self_loop``, ``shared_identifier`` (either side of a bridge), ``final`` or ``identity``; the releases;
 Ensembl's score; the splits and merges of a history event; where the later gene lies relative to the earlier one,
 ``places``; the databases and assembly of a cross reference; why it was taken, ``reason``). Each candidate lists the
-indices of its steps (``path`` to the gene, ``final_path`` from the gene to the target). ``result.path.bridges``
+indices of its steps (``path`` to the gene, ``final_path`` from the gene to the target). ``result.path.shared_identifiers``
 lists every bridge considered, and ``result.path.refused`` the history steps refused.
 
 .. code-block:: python
@@ -476,8 +476,8 @@ lists every bridge considered, and ``result.path.refused`` the history steps ref
     converted ('ENSG00000275004.1',)
     entry ENSG00000198477 -> ENSG00000198477.2 | release 48 | entry
     history ENSG00000198477.2 -> ENSG00000198477.3 | release 49 to 50 | new_version
-    bridge_near ENSG00000198477.3 -> ZNF280B | release 75 | bridge_near
-    bridge_far ZNF280B -> ENSG00000275004.1 | release 76 | bridge_far
+    shared_identifier ENSG00000198477.3 -> ZNF280B | release 75 | shared_identifier_out
+    shared_identifier ZNF280B -> ENSG00000275004.1 | release 76 | shared_identifier_in
 
 Every result is a frozen dataclass with ``to_dict()``, strict JSON (``json.dumps(result.to_dict(),
 allow_nan=False)`` works), and ``ConversionResult.from_dict`` reads it back.

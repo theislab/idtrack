@@ -41,7 +41,7 @@ from idtrack.harmonize.core import (
 from idtrack.results import ConversionResult, ConversionTable
 from idtrack.settings import RULES_VERSION
 
-_CACHE_FORMAT = 5
+_CACHE_FORMAT = 6
 
 
 def read_feature_names(path: str) -> list[str]:

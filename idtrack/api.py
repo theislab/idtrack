@@ -45,7 +45,6 @@ from idtrack.reading import Reading, read_identifier
 from idtrack.releases import ReleaseRange, release_date
 from idtrack.results import (
     AssemblyDescription,
-    BridgeCheck,
     Candidate,
     ConversionResult,
     ConversionTable,
@@ -57,6 +56,7 @@ from idtrack.results import (
     OtherReading,
     Provenance,
     ReleaseDate,
+    SharedIdentifierCheck,
     SourceInference,
 )
 from idtrack.settings import GraphSettings, SearchSettings, check_graph_settings, check_search
@@ -107,8 +107,11 @@ def _best_genes(conversion: Conversion | None) -> tuple[str, ...]:
     return tuple(sorted({candidate.gene for candidate in conversion.candidates if candidate.best}))
 
 
-def _lineage(candidate: Candidate) -> tuple:
+def _lineage(candidate: Candidate, compared: tuple[int, int]) -> tuple:
     """Return the key by which one conversion compares the lineages of its entry genes, for a candidate.
+
+    ``compared`` is the candidate's entry of the engine's :py:attr:`idtrack.engine.track.Conversion.ranked`: its links
+    through a shared identifier and their gap.
 
     Being the queried id's own version, then the lineage of :py:func:`idtrack.engine.ranking.make_pair` (final
     confidence, bridges, their gap, the identifier being the entry gene's display name, support of the identifier on
@@ -117,8 +120,8 @@ def _lineage(candidate: Candidate) -> tuple:
     pair = ranking.make_pair(
         own=candidate.own_version,
         confidence=candidate.final_confidence if candidate.final_confidence is not None else 0,
-        bridges=candidate.bridges,
-        gap=candidate.bridge_gap,
+        bridges=compared[0],
+        gap=compared[1],
         support=candidate.entry_support,
         unscored=candidate.unscored_steps,
         score=candidate.score,
@@ -153,14 +156,19 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
     """
     first = conversions[0]
     joined = [c for c in conversions if c.no_target == first.no_target and c.final_database == first.final_database]
-    leading = {id(c): _lineage(next(x for x in c.candidates if x.best)) for c in joined}
+    compared = {id(c): dict(zip(((x.gene, x.target) for x in c.candidates), c.ranked)) for c in joined}
+
+    def lineage(pair: tuple[Candidate, Conversion]) -> tuple:
+        return _lineage(pair[0], compared[id(pair[1])][(pair[0].gene, pair[0].target)])
+
+    leading = {id(c): lineage((next(x for x in c.candidates if x.best), c)) for c in joined}
     winning = min(leading.values())
     found: dict[tuple[str, str], tuple[Candidate, Conversion]] = {}
     nodes: list = []
     steps: list = []
     step_index: dict = {}
     node_ids: set[str] = set()
-    bridges: dict[tuple[str, str], BridgeCheck] = {}
+    bridges: dict[tuple[str, str], SharedIdentifierCheck] = {}
     for conversion in joined:
         remap: list[int] = []
         if conversion.path is not None:
@@ -168,7 +176,7 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
                 if node.id not in node_ids:
                     node_ids.add(node.id)
                     nodes.append(node)
-            for check in conversion.path.bridges:
+            for check in conversion.path.shared_identifiers:
                 have = bridges.get((check.source, check.target))
                 if have is not None and have != check:
                     check = dataclasses.replace(
@@ -203,20 +211,21 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
     order = list(found.values())
     ordered = sorted(
         (pair for pair in order if pair[0].best), key=lambda pair: ranking.best_order(pair[0].gene, pair[0].target)
-    ) + sorted((pair for pair in order if not pair[0].best), key=lambda pair: _lineage(pair[0]))
+    ) + sorted((pair for pair in order if not pair[0].best), key=lineage)
     candidates = tuple(candidate for candidate, _ in ordered)
     tie = len({(c.gene, c.target) for c in candidates if c.best}) > 1
     decided_by = None
     runner_up = next((pair for pair in ordered if not pair[0].best), None)
     if not tie and runner_up is not None:
         names = ("own_version", *ranking.LINEAGE_CRITERIA)
-        differs = [name for name, a, b in zip(names, _lineage(candidates[0]), _lineage(runner_up[0])) if a != b]
+        differs = [name for name, a, b in zip(names, lineage(ordered[0]), lineage(runner_up)) if a != b]
         # equal in lineage: the runner-up lost within its own reading, by that reading's criterion
         decided_by = differs[0] if differs else runner_up[1].decided_by
     return dataclasses.replace(
         first,
         from_databases=tuple(sorted(set().union(*(c.from_databases for c in joined)))),
         candidates=candidates,
+        ranked=tuple(compared[id(conversion)][(candidate.gene, candidate.target)] for candidate, conversion in ordered),
         tie=tie,
         decided_by=decided_by,
         alternative_locus_genes=tuple(sorted(set().union(*(c.alternative_locus_genes for c in joined)))),
@@ -225,7 +234,9 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
             None
             if first.path is None
             else ExplainedPath(
-                nodes=tuple(nodes), steps=tuple(steps), bridges=tuple(bridges[pair] for pair in sorted(bridges))
+                nodes=tuple(nodes),
+                steps=tuple(steps),
+                shared_identifiers=tuple(bridges[pair] for pair in sorted(bridges)),
             )
         ),
     )
@@ -921,7 +932,15 @@ class API:
             change=None,
             notes=tuple(Note.of(code) for code in reasons),
             tie=hit.tie if hit is not None else False,
-            decided_by=hit.decided_by if hit is not None else None,
+            # The ranking's own criterion is no word of a result; the kinds of statement are stated by the engine.
+            decided_by=None,
+            record_answer=None,
+            agreement=None,
+            origins_for=(),
+            origins_against=(),
+            reading_agreement=None,
+            assembly_relation=None,
+            fork=None,
             alternative_locus_genes=hit.alternative_locus_genes if hit is not None else (),
             no_target=hit.no_target if hit is not None else False,
             no_target_genes=hit.no_target_genes if hit is not None else (),
@@ -1274,6 +1293,13 @@ class API:
             notes=(Note.of("error"),),
             tie=False,
             decided_by=None,
+            record_answer=None,
+            agreement=None,
+            origins_for=(),
+            origins_against=(),
+            reading_agreement=None,
+            assembly_relation=None,
+            fork=None,
             alternative_locus_genes=(),
             no_target=False,
             no_target_genes=(),

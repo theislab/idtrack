@@ -48,7 +48,7 @@ class TestPlacingABridge:
         builder.place("A.1", "1", 100, 200, 1, range(1, 7)).place("B.1", "1", 120, 220, 1, range(3, 10))
         builder.xref("X", "A.1", "EntrezGene", [2, 6]).xref("X", "B.1", "EntrezGene", [3, 7])
         result = builder.track().convert("A.1", from_release=1, to_release=9, explain=True)
-        assert genes(result) == ["B.1"] and cand(result, "B.1").bridge_gap == 1
+        assert genes(result) == ["B.1"] and result.gap(cand(result, "B.1")) == 1
         assert [release for _, release in bridge_releases(result)] == [6, 7]
         assert Track._place_bridge((2, 6), (3, 7), 1, 6, 9, False) == (6, 7)
 
@@ -63,7 +63,7 @@ class TestPlacingABridge:
         builder.place("A.1", "1", 100, 200, 1, range(5, 10)).place("B.1", "1", 120, 220, 1, range(1, 4))
         builder.xref("X", "A.1", "EntrezGene", range(5, 10)).xref("X", "B.1", "EntrezGene", range(1, 4))
         result = builder.track().convert("A.1", from_release=9, to_release=3, explain=True)
-        assert genes(result) == ["B.1"] and cand(result, "B.1").bridges == 1
+        assert genes(result) == ["B.1"] and result.shared_identifiers(cand(result, "B.1")) == 1
         assert [release for _, release in bridge_releases(result)] == [5, 3]
         assert Track._place_bridge((5, 6, 7, 8, 9), (1, 2, 3), 5, 9, 3, True) == (5, 3)
 
@@ -181,7 +181,7 @@ class TestBridgeLimit:
         result = chain.track(SearchSettings(bridge_limit=limit)).convert("A.1", from_release=1, to_release=9)
         assert genes(result) == found
         if found:
-            assert cand(result, "C.1").bridges == 2
+            assert result.shared_identifiers(cand(result, "C.1")) == 2
         else:
             assert nothing(result)
 

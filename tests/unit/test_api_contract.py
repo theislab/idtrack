@@ -11,7 +11,7 @@ import pytest
 from idtrack import errors
 from idtrack.errors import InactiveAtReleaseError, SearchBudgetExceededError, UnknownVersionError
 from idtrack.results import ConversionResult
-from tests._results import first_note, release_given, release_inferred, release_read
+from tests._results import first_note, release_given, release_inferred, release_read, shared_identifier_links
 from tests.unit._fake_engine import fake_api
 
 ANSWERS = {
@@ -225,7 +225,7 @@ def test_results_are_strict_json_and_read_back_equal(api):
             assert type(data["no_target"]) is bool
     r = api.convert("MIXED", to_database="HGNC Symbol", explain=True)
     first = r.candidates[0]
-    assert (first.gene, first.target, first.entry_gene, first.bridges, first.score) == (
+    assert (first.gene, first.target, first.entry_gene, shared_identifier_links(r, first)[0], first.score) == (
         "ENSG00000000001.2",
         "SYM1",
         "ENSG00000000001.2",

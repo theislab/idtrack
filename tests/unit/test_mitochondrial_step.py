@@ -12,7 +12,7 @@ from __future__ import annotations
 from idtrack.engine.track import _Search
 from idtrack.graph.genes import CHROMOSOME, MITOCHONDRIAL, SCAFFOLD
 from idtrack.graph.store import _Places
-from idtrack.results import BRIDGE_RULES, STEP_REASONS
+from idtrack.results import SHARED_IDENTIFIER_RULES, STEP_REASONS
 from tests.unit.test_track import GraphBuilder, genes, nothing
 
 ALL = range(1, 10)
@@ -148,7 +148,7 @@ def reused():
 
 def bridge_rules(result) -> dict:
     """``{(source, target): {id: rule}}`` of the bridges an explained conversion considered."""
-    return {(b.source, b.target): dict(b.through) for b in result.path.bridges}
+    return {(b.source, b.target): dict(b.through) for b in result.path.shared_identifiers}
 
 
 def test_the_mitochondrial_gene_of_the_new_assembly_is_reached_by_its_name():
@@ -178,7 +178,7 @@ def test_a_bridge_between_the_two_genes_of_a_reused_id_is_refused():
     assert genes(forward) == ["M.1"]
     rules = bridge_rules(forward)
     assert rules[("C.1", "C.2")] == {"ND4": "mitochondrial_genome"} and rules[("C.1", "M.1")] == {"ND4": "never_shared"}
-    assert "mitochondrial genome" in BRIDGE_RULES["mitochondrial_genome"]
+    assert "mitochondrial genome" in SHARED_IDENTIFIER_RULES["mitochondrial_genome"]
     back = track.convert("C.2", from_release=9, to_release=2, explain=True)
     assert "C.1" not in genes(back) and bridge_rules(back)[("C.2", "C.1")] == {"ND4": "mitochondrial_genome"}
 

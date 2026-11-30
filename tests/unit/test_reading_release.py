@@ -19,7 +19,7 @@ import pytest
 from idtrack import API
 from idtrack.errors import ArgumentTypeError
 from idtrack.results import NOTE_CODES, ConversionResult, ConversionTable
-from tests._results import first_note, release_given, release_inferred, release_read
+from tests._results import first_note, release_given, release_inferred, release_read, shared_identifier_links
 from tests.unit.test_explained_path import _Writer
 
 ALL = range(1, 10)
@@ -109,9 +109,11 @@ def test_joined_readings_are_ranked_by_the_evidence_of_their_lineage(api):
     E is the best answer, G a candidate after it, decided by the bridges. Fails if every reading's best answer is
     marked best (the tie E, G of the rule before), which ignores the evidence of each reading.
     """
-    result = api.convert("TW_1", from_release=2, to_release=9)
-    assert best(result) == ["E.1"] and not result.tie and result.decided_by == "bridges"
+    result = api.convert("TW_1", from_release=2, to_release=9, explain=True)
+    assert best(result) == ["E.1"] and not result.tie
     assert [c.gene for c in result.candidates] == ["E.1", "G.1"]
+    # decided by the bridges: E by history alone, G through one shared identifier
+    assert [shared_identifier_links(result, c)[0] for c in result.candidates] == [0, 1]
     assert [(o.graph_id, o.reason, o.genes) for o in result.other_readings] == [("TW.1", "same_step", ("G.1",))]
 
 

@@ -15,7 +15,7 @@ from idtrack.errors import InvalidArgumentError, UnknownDatabaseError, UnknownId
 from idtrack.graph.store import _Places
 from idtrack.graph.types import ReleaseSet
 from idtrack.results import ConversionResult, SourceInference
-from tests._results import first_note, release_given, release_inferred
+from tests._results import first_note, ranking_criterion, release_given, release_inferred
 from tests.unit.test_explained_path import _Writer
 
 NAN = math.nan
@@ -110,7 +110,7 @@ def test_a_step_ensembl_scored_0_ranks_below_a_measured_score(api):
     Fails if no score is read as the factor 1 (B would win with 1.0 against 0.1).
     """
     result = api.convert("A.1", to_release=9, explain=True)
-    assert best(result) == ["C.1"] and result.decided_by == "score"
+    assert best(result) == ["C.1"] and ranking_criterion(api, "A.1", to_release=9) == "score"
     by_gene = {c.gene: c for c in result.candidates}
     assert (by_gene["B.1"].unscored_steps, by_gene["C.1"].unscored_steps) == (1, 0)
     assert by_gene["C.1"].score == pytest.approx(0.1)
@@ -136,7 +136,7 @@ def test_a_number_in_two_numbering_schemes_is_a_tie_with_its_databases_named(api
 def test_within_one_numbering_the_support_still_decides(api):
     """``456``: EntrezGene gives it to H and K, WikiGene to H too: H. Fails if every number became a tie."""
     result = api.convert("456")
-    assert best(result) == ["H.1"] and result.decided_by == "entry_support"
+    assert best(result) == ["H.1"] and ranking_criterion(api, "456") == "entry_support"
 
 
 def test_the_ranking_record_names_the_authority(api):
@@ -278,7 +278,7 @@ def test_a_target_in_a_database_is_an_id_of_the_gene_answered(api):
     that a gene of a lower rank becomes the certain answer; and the harmonizer would move the feature onto PG2.
     """
     genes = api.convert("TWOGENES")
-    assert best(genes) == ["PG1.1"] and genes.decided_by == "entry_support"
+    assert best(genes) == ["PG1.1"] and ranking_criterion(api, "TWOGENES") == "entry_support"
     named = api.convert("TWOGENES", to_database="HGNC Symbol")
     assert (named.status, named.no_target, first_note(named)) == ("no_target", True, "no_id_in_final_database")
     assert [c.target for c in named.best] == ["PG1.1"] and "OTHERSYM" not in named.targets("all")

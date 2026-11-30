@@ -46,6 +46,17 @@ Version numbers follow ``pyproject.toml``; the package, its web app (`idtrack-we
       - ``--to-database``, ``--no-inference``; the column ``notes`` (the codes of the notes)
     * - ``idtrack verify --repository``
       - ``idtrack verify --tables``
+    * - ``Candidate.bridges``, ``Candidate.bridge_gap``
+      - removed; with ``explain=True`` a bridge is two steps of the kind ``shared_identifier`` on the candidate's
+        path, and no release distance between its two sides is stated
+    * - step kinds ``bridge_near``, ``bridge_far``
+      - ``shared_identifier`` for both; ``PathStep.reason`` is ``shared_identifier_out`` or ``shared_identifier_in``
+    * - ``result.path.bridges``, ``idtrack.results.BridgeCheck``, ``BRIDGE_RULES``, ``BRIDGE_RULES_TAKEN``
+      - ``result.path.shared_identifiers``, :py:class:`idtrack.results.SharedIdentifierCheck`,
+        :py:data:`idtrack.results.SHARED_IDENTIFIER_RULES`, ``SHARED_IDENTIFIER_RULES_TAKEN``
+    * - ``result.decided_by`` as a criterion of the ranking; ``idtrack.results.CRITERIA``
+      - ``result.decided_by`` is the kind of statement that produced the answer
+        (:py:data:`idtrack.results.DECIDED_BY`); ``CRITERIA`` is removed
 
 **Answers that change:** none; the same identifiers give the same genes.
 

@@ -38,7 +38,7 @@ from idtrack.errors import (
 )
 from idtrack.graph import genes
 from idtrack.graph.types import ReleaseSet, served_mask
-from idtrack.results import BRIDGE_RULES_TAKEN, BridgeCheck, Candidate, ExplainedPath
+from idtrack.results import SHARED_IDENTIFIER_RULES_TAKEN, Candidate, ExplainedPath, SharedIdentifierCheck
 from idtrack.settings import SearchSettings, check_search
 
 if TYPE_CHECKING:
@@ -672,13 +672,18 @@ class Conversion:
             without candidates.
         candidates (tuple[Candidate, ...]): Every candidate, ranked, the best marked.
         tie (bool): The best answer holds several pairs.
-        decided_by (str | None): The criterion between the best answer and the runner-up.
+        decided_by (str | None): The criterion of the ranking (:py:mod:`idtrack.engine.ranking`) between the best
+            answer and the runner-up; a word of the engine, not of a result.
         alternative_locus_genes (tuple[str, ...]): Copies outside the reference sequence left out.
         no_target (bool): No gene of the best answer (ranked as Ensembl genes) has an id in the final database; the
             genes are the targets.
         no_target_genes (tuple[str, ...]): Genes without an id in the final database while others have one.
         reason (str | None): Why there is no candidate (a key of :py:data:`idtrack.results.NOTE_CODES`).
         path (ExplainedPath | None): The explanation, when asked for.
+        ranked (tuple[tuple[int, int], ...]): What the ranking compared of each candidate beside the candidate's own
+            fields, in the order of :py:attr:`candidates`: the links through a shared identifier on its path (0:
+            Ensembl's history alone), and the releases between leaving a gene and entering the next, summed over
+            those links.
     """
 
     graph_id: str
@@ -695,6 +700,15 @@ class Conversion:
     no_target_genes: tuple[str, ...]
     reason: str | None
     path: ExplainedPath | None
+    ranked: tuple[tuple[int, int], ...] = ()
+
+    def shared_identifiers(self, candidate: Candidate) -> int:
+        """Return the links through a shared identifier on a candidate's path (0: Ensembl's history alone)."""
+        return self.ranked[self.candidates.index(candidate)][0]
+
+    def gap(self, candidate: Candidate) -> int:
+        """Return the releases between leaving a gene and entering the next, summed over those links."""
+        return self.ranked[self.candidates.index(candidate)][1]
 
 
 class Track:
@@ -723,8 +737,8 @@ class Track:
        overlap there; from or to a copy outside the reference sequence, only through an id both carried at one
        release that names one gene at each such release; elsewhere (their places cannot be compared), only when no
        release gave the id to both
-       (:py:data:`idtrack.results.BRIDGE_RULES`). The explained path lists every bridge considered with the rule that
-       took or refused it (:py:class:`idtrack.results.BridgeCheck`).
+       (:py:data:`idtrack.results.SHARED_IDENTIFIER_RULES`). The explained path lists every bridge considered with
+       the rule that took or refused it (:py:class:`idtrack.results.SharedIdentifierCheck`).
     5. **Copies beside the reference sequence.** Genes on alternative loci and assembly patches, and LRG records,
        leave the answer when a gene of the reference sequence was reached too; they are reported apart.
     6. **Final conversion.** Each gene found is reported as itself or converted to the ids of ``to_database``
@@ -1270,7 +1284,7 @@ class Track:
         rule = checks.get(middle)
         if rule is None:
             rule = checks[middle] = self._bridge_rule(search, gene, other, middle)
-        return rule in BRIDGE_RULES_TAKEN
+        return rule in SHARED_IDENTIFIER_RULES_TAKEN
 
     def _bridge_rule(self, search: _Search, gene: str, other: str, middle: str) -> str:
         """Decide whether a chain from one gene through an id to another gene is a bridge.
@@ -1313,7 +1327,7 @@ class Track:
             middle (str): The external id, or the transcript, that the two genes carry.
 
         Returns:
-            str: A key of :py:data:`idtrack.results.BRIDGE_RULES`.
+            str: A key of :py:data:`idtrack.results.SHARED_IDENTIFIER_RULES`.
         """
         if middle.startswith(ids.SYNONYM_PREFIX):
             return "synonym"
@@ -1874,21 +1888,21 @@ class Track:
 
     # The conversion
 
-    def _bridge_report(self, search: _Search) -> tuple[BridgeCheck, ...]:
+    def _bridge_report(self, search: _Search) -> tuple[SharedIdentifierCheck, ...]:
         """Return every bridge the search considered, per pair of genes, with the rule of each id between them.
 
         Args:
             search (_Search): Scratch memory of the conversion.
 
         Returns:
-            tuple[BridgeCheck, ...]: Ordered by source and target; the ids of each in order.
+            tuple[SharedIdentifierCheck, ...]: Ordered by source and target; the ids of each in order.
         """
         return tuple(
-            BridgeCheck(
+            SharedIdentifierCheck(
                 source=source,
                 target=target,
                 places=search.relation(source, target),
-                taken=any(rule in BRIDGE_RULES_TAKEN for rule in through.values()),
+                taken=any(rule in SHARED_IDENTIFIER_RULES_TAKEN for rule in through.values()),
                 through=tuple(sorted(through.items())),
             )
             for (source, target), through in sorted(search.bridge_checks.items())
@@ -1957,12 +1971,12 @@ class Track:
         Search: from the genes the identifier stands for, Ensembl's stable-id history is followed to the target
         release. Only when that leads to no gene, and ``inference`` allows it, the search passes through an
         external id or transcript that two genes carried at the same time or one after the other, with as few such
-        bridges as possible (:py:attr:`idtrack.results.Candidate.bridges`: 0 is history only). A bridge is taken only
+        bridges as possible (:py:meth:`Conversion.shared_identifiers`: 0 is history only). A bridge is taken only
         where it is evidence that one gene became the other (never through a synonym; on one assembly only between
         genes whose places overlap; from or to a copy outside the reference sequence only through an id both carried
         at one release that names one gene at each such release; elsewhere only through an id that no release gave to
         both:
-        :py:data:`idtrack.results.BRIDGE_RULES`).
+        :py:data:`idtrack.results.SHARED_IDENTIFIER_RULES`).
 
         Final conversion: with ``to_database`` the answer is first a gene: the genes found are ranked as Ensembl
         genes (below), and a target in the final database is an id of that database attached at the target release to
@@ -2250,6 +2264,7 @@ class Track:
         builder = PathBuilder(self.graph, start > target, target) if explain else None
 
         candidates: list[Candidate] = []
+        ranked: list[tuple[int, int]] = []
         position: dict[tuple[str, str], int] = {}
         for pair in ordered:
             gene, target_id = pair.gene, pair.target
@@ -2276,8 +2291,6 @@ class Track:
                 entry_support=support_of[gene],
                 own_version=gene in own,
                 final_confidence=per_gene[gene][1],
-                bridges=int(record["external_jump"]),
-                bridge_gap=int(record["external_gap"]),
                 score=float(record["score"]),
                 unscored_steps=int(record["unscored_steps"]),
                 same_as_query=pair.within[2] == 0,
@@ -2288,11 +2301,14 @@ class Track:
                 final_path=final_path,
             )
             key = (gene, reported)
+            compared = (int(record["external_jump"]), int(record["external_gap"]))
             if key in position:  # two nodes of one gene spelt alike: one target, as a result lists it once
                 candidates[position[key]] = candidate
+                ranked[position[key]] = compared
             else:
                 position[key] = len(candidates)
                 candidates.append(candidate)
+                ranked.append(compared)
 
         return Conversion(
             graph_id=node,
@@ -2309,6 +2325,7 @@ class Track:
             no_target_genes=tuple(without_target),
             reason=None,
             path=None if builder is None else self._explained(builder, memory),
+            ranked=tuple(ranked),
         )
 
     def _explained(self, builder: PathBuilder, search: _Search) -> ExplainedPath:

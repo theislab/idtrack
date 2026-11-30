@@ -11,25 +11,31 @@ here, with its meaning, as a table a program can read:
 
 - :py:data:`STATUSES`: what came back (``converted``, ``tie``, ``no_target``, ``unresolved``, ``not_found``,
   ``unknown_version``, ``error``);
-- :py:data:`ROUTES`: what the answer rests on (``same_id``, ``gene_record``, ``transcript_record``, ``inferred``);
+- :py:data:`ROUTES`: what the answer rests on (``same_id``, ``gene_record``, ``transcript_record``,
+  ``authority_record``, ``inferred``);
 - :py:data:`CHANGES`: what became of the identifier between the release it was read at and the target;
 - :py:data:`NOTE_CODES` with :py:data:`NOTE_TONES`: what a reader should weigh, as :py:class:`Note` objects;
 - :py:data:`REPORT_CLASSES`: the classes of the reports of joins, crosswalks and vocabularies;
-- :py:data:`STEP_KINDS`, :py:data:`LINK_KINDS`, :py:data:`CRITERIA`, :py:data:`STANDARD_COLUMNS` and the other
-  tables below.
+- :py:data:`STATEMENTS`, :py:data:`ORIGINS` and :py:data:`EVIDENCE_KINDS`: the kinds of statement an answer is
+  decided by, the independent origins behind them, and the kinds of the rows of evidence (:py:class:`EvidenceRow`);
+  :py:data:`DECIDED_BY` and :py:data:`AGREEMENTS`: which kind decided, and how many origins agree;
+- :py:data:`STEP_KINDS`, :py:data:`STANDARD_COLUMNS` and the other tables below.
 
 **The results.**
 
 - :py:class:`ConversionResult`: one identifier converted (:py:meth:`idtrack.API.convert`). Its
   :py:attr:`~ConversionResult.candidates` are every target the search reached, ranked, the best marked
   (:py:attr:`Candidate.best`); ``best`` and ``all`` are two views of the one search
-  (:py:meth:`ConversionResult.view`). :py:attr:`~ConversionResult.decided_by` names the criterion that put the best
-  answer before the runner-up, :py:attr:`~ConversionResult.status` says what came back and
-  :py:attr:`~ConversionResult.notes` say, in words, what a reader should weigh.
+  (:py:meth:`ConversionResult.view`). :py:attr:`~ConversionResult.decided_by` names the kind of statement that
+  produced the answer, :py:attr:`~ConversionResult.record_answer` what Ensembl's gene record alone gives,
+  :py:attr:`~ConversionResult.agreement` how many independent origins agree, and
+  :py:attr:`~ConversionResult.evidence` the rows a program can check; :py:attr:`~ConversionResult.status` says what
+  came back and :py:attr:`~ConversionResult.notes` say, in words, what a reader should weigh.
 - :py:class:`ConversionTable`: the results of a batch (:py:meth:`idtrack.API.convert_many`), with the
   :py:class:`Provenance` of the call.
 - :py:class:`ExplainedPath`: the path of every candidate as data, one graph per conversion (nodes and steps),
-  with every bridge the search considered and the rule that took or refused it (:py:class:`BridgeCheck`).
+  with every link through a shared identifier the search considered and the rule that took or refused it
+  (:py:class:`SharedIdentifierCheck`).
 - :py:class:`GraphDescription`: what a loaded graph holds, without the network.
 - :py:class:`NameMatch`: a name of an external database attached to a gene at releases.
 - :py:class:`ReleaseDate`: the month Ensembl published a release (:py:mod:`idtrack.releases`).
@@ -79,7 +85,7 @@ STATUSES: dict[str, str] = {
 }
 
 #: What an answer rests on (:py:attr:`ConversionResult.route`, :py:attr:`Candidate.route`): route to meaning, from the
-#: strongest to the weakest. The weakest link on a path decides its route (:py:func:`route_of`).
+#: strongest to the weakest. The strongest kind of evidence that names a gene gives its route (:py:func:`route_of`).
 ROUTES: dict[str, str] = {
     "same_id": (
         "The identifier is the answer's gene id (a version of it), or a name of it at the release read: no link "
@@ -87,12 +93,18 @@ ROUTES: dict[str, str] = {
     ),
     "gene_record": "Every link between two gene ids is an event of Ensembl's gene id history.",
     "transcript_record": (
-        "A link is Ensembl's own statement at another level: a recorded event of a transcript or translation id whose "
-        "successor belongs to another gene, or a transcript or translation id that Ensembl kept under another gene."
+        "The answer is Ensembl's own statement at another level: the gene that holds, at the target release, the "
+        "transcripts of the gene read, each carried by its own stable id or by its own recorded events (a translation "
+        "where its transcript cannot be carried)."
+    ),
+    "authority_record": (
+        "The identifier was carried by the record of its own database (a naming committee's record of a symbol, "
+        "NCBI's of a gene id, UniProt's of an accession) and crossed to an Ensembl gene at the target release; it is "
+        "neither Ensembl's history nor an inference."
     ),
     "inferred": (
-        "A link is IDTrack's inference where Ensembl's record ends: a gene at the identical place, or an identifier "
-        "two genes carried (a bridge)."
+        "The answer is IDTrack's inference where Ensembl's record ends: the gene at the identical place, the gene that "
+        "holds the records of other databases that were the gene's own, or a gene that carried the same identifier."
     ),
 }
 
@@ -206,6 +218,47 @@ NOTE_CODES: dict[str, NoteCode] = {
         "The same string is also read as another identifier, with another answer (`other_readings` give each, with "
         "its reason: among them a name that is also a recorded synonym of another gene).",
     ),
+    "several_meanings": NoteCode(
+        "warning",
+        "Over the releases it was read at, the name denotes several entities of its database (it was reused); each "
+        "meaning is returned with its releases, and none is chosen.",
+    ),
+    "alias_only": NoteCode(
+        "warning",
+        "No database ever issued the string as an identifier of its own: it is recorded only as an alias, and the "
+        "genes it leads to are candidates, never a silent answer.",
+    ),
+    "writers_disagree": NoteCode(
+        "warning",
+        "The identifier read as Ensembl's annotation wrote it and read by its own database's record lead to different "
+        "genes; the answer follows the writer of the list, and the other reading is shown.",
+    ),
+    "authority_agrees": NoteCode(
+        "fact", "The record of the identifier's own database gives the same gene as Ensembl's reading."
+    ),
+    "authority_only": NoteCode(
+        "fact",
+        "The identifier's own database pairs it with the gene; Ensembl attaches the identifier to no gene at the "
+        "release read.",
+    ),
+    "authority_undated": NoteCode(
+        "warning",
+        "Several records of the identifier's own database claim the string and nothing dates them: the reading is a "
+        "tie of the records.",
+    ),
+    "replaced_by_database": NoteCode(
+        "fact", "The identifier's own database replaced it by another identifier, which was followed."
+    ),
+    "withdrawn_by_database": NoteCode(
+        "warning",
+        "The identifier's own database withdrew, discontinued or deleted it and names no successor; a gene Ensembl "
+        "once attached it to is another reading, not the answer.",
+    ),
+    "last_attached": NoteCode(
+        "warning",
+        "The answer rests on an identifier that the target release no longer attaches to a gene; the note gives the "
+        "last release that did, and its date.",
+    ),
     "also_read_same_step": NoteCode("fact", "The same string is also read as another identifier at the same step."),
     "spreadsheet_date": NoteCode(
         "warning",
@@ -271,8 +324,29 @@ NOTE_CODES: dict[str, NoteCode] = {
     ),
     "gene_at_old_place": NoteCode(
         "warning",
-        "Every recorded successor lies elsewhere, and a gene lies at the identical place of the gene read: that gene "
-        "is listed as another candidate.",
+        "Ensembl's gene record names a gene elsewhere, while the gene at the identical place of the gene read also "
+        "holds the records of other databases that were its own: that gene is listed as another candidate.",
+    ),
+    "contested": NoteCode(
+        "warning",
+        "A kind of statement below the one that decided the answer names only other genes: the answer stands, and "
+        "the note names the kind and the genes.",
+    ),
+    "id_kept_content_moved": NoteCode(
+        "warning",
+        "The gene id read is still listed at the target release, but another gene holds more of the transcripts it "
+        "had at the release read: the answer is that gene, and the record's own answer is shown beside it.",
+    ),
+    "record_contradicted": NoteCode(
+        "warning",
+        "Ensembl's gene record names one gene, and the transcripts of the gene read (alone within one assembly, or "
+        "with a second independent origin) name another: the answer is that gene, and the record's own answer is "
+        "shown beside it.",
+    ),
+    "fork_separated": NoteCode(
+        "fact",
+        "The kind of statement that speaks first names several genes; a kind below it names exactly one of them, "
+        "which is the answer.",
     ),
     "history_places_unknown": NoteCode(
         "fact",
@@ -281,33 +355,39 @@ NOTE_CODES: dict[str, NoteCode] = {
     ),
     "transcript_record": NoteCode(
         "warning",
-        "Ensembl's record of the gene ends; the link to the answer is Ensembl's record of one of its transcripts or "
-        "translations, which continues under another gene.",
+        "Ensembl's gene record is silent or names several genes; the answer is the gene that holds the transcripts of "
+        "the gene read at the target release (Ensembl's record at the level of the transcript).",
     ),
     "same_coordinates": NoteCode(
         "warning",
-        "Ensembl's record of the gene ends; the answer lies at exactly the same place (IDTrack's inferred link).",
+        "Ensembl's record of the gene and of its transcripts ends; the answer lies at exactly the same place "
+        "(IDTrack's inference).",
     ),
-    "bridge": NoteCode(
+    "record_key": NoteCode(
         "warning",
-        "The best answer is reached through a bridge: where Ensembl's record gives the gene no successor, the path "
-        "passes to another gene that carried the same identifier, where their places overlap or cannot be compared. "
+        "Ensembl's record of the gene and of its transcripts ends and no gene lies at its place; the answer holds, as "
+        "its own, the records of other databases that were the gene's own (IDTrack's inference).",
+    ),
+    "shared_identifier": NoteCode(
+        "warning",
+        "The best answer is reached through a shared identifier: where every other kind of statement is silent, the "
+        "answer is another gene that carried the same identifier, where their places overlap or cannot be compared. "
         "That is IDTrack's inference, not Ensembl's record.",
     ),
-    "bridge_beside": NoteCode(
+    "shared_identifier_beside": NoteCode(
         "warning",
-        "A bridge on the best answer's path joins two genes that both exist at one release: the gene it enters lived "
-        "beside the gene it leaves rather than after it.",
-    ),
-    "bridge_rival": NoteCode(
-        "warning",
-        "The bridge taken enters the gene nearest in releases, while another gene, reached by a bridge through other "
-        "identifiers, ranks below by the bridge's gap alone.",
+        "A link through a shared identifier on the best answer's path joins two genes that both exist at one release: "
+        "the gene it enters lived beside the gene it leaves rather than after it.",
     ),
     "places_unknown": NoteCode(
         "warning",
-        "A bridge of the best answer's path joins genes whose places cannot be compared, so it was taken without a "
-        "check of places.",
+        "A link through a shared identifier on the best answer's path joins genes whose places cannot be compared, so "
+        "it was taken without a check of places.",
+    ),
+    "content_elsewhere": NoteCode(
+        "warning",
+        "The gene that the identifier's own database gives holds, at the target release, neither the transcripts nor "
+        "the other databases' records it had: another gene holds them, and the note names it.",
     ),
     "outside_reference": NoteCode(
         "warning",
@@ -372,10 +452,10 @@ STEP_REASONS: dict[str, str] = {
     "merge": "Ensembl's id history: a merge.",
     "split_and_merge": "Ensembl's id history: a split and a merge.",
     "self_loop": "Ensembl re-mapped the gene to itself with a score.",
-    "bridge_near": (
+    "shared_identifier_out": (
         "The history reaches no gene at the target release: the walk leaves the gene through an id it carries."
     ),
-    "bridge_far": "The walk enters another gene that carries the same id.",
+    "shared_identifier_in": "The walk enters another gene that carries the same id.",
     "final": "The gene carries the id in the final database at the target release.",
     "final_other_release": (
         "The id is attached at the target release to a transcript or translation the gene had at another release."
@@ -386,7 +466,7 @@ STEP_REASONS: dict[str, str] = {
     ),
 }
 
-#: Where two genes lie relative to each other (:py:attr:`BridgeCheck.places` and :py:attr:`PathStep.places`), from
+#: Where two genes lie relative to each other (:py:attr:`SharedIdentifierCheck.places` and :py:attr:`PathStep.places`), from
 #: the places the graph holds (:py:meth:`idtrack.TheGraph.places`). Two places are compared base by base on one
 #: assembly and on its reference sequence (they overlap when they share a base on one sequence region and one strand),
 #: and across an assembly change where Ensembl's mapping of the two assemblies carries the earlier place onto the later
@@ -417,9 +497,10 @@ PLACE_RELATIONS: dict[str, str] = {
     "no_place": "The graph holds no place for one of the two genes.",
 }
 
-#: Why a bridge between two genes was taken or refused (:py:attr:`BridgeCheck.through`). A bridge is evidence that one
-#: gene became the other only when the id leaves one gene for the other at the same place.
-BRIDGE_RULES: dict[str, str] = {
+#: Why a link through an identifier that two genes carried was taken or refused
+#: (:py:attr:`SharedIdentifierCheck.through`). A shared identifier is evidence that one gene became the other only when
+#: the id leaves one gene for the other at the same place.
+SHARED_IDENTIFIER_RULES: dict[str, str] = {
     "same_place": (
         "Taken: the two genes overlap on one assembly, or Ensembl's mapping of their two assemblies carries one onto "
         "the other."
@@ -433,7 +514,7 @@ BRIDGE_RULES: dict[str, str] = {
         "LRG record), where places are not compared, both genes carried the id at one release, and at every such "
         "release the genes that carried it are one gene: the copy and the gene it stands for."
     ),
-    "synonym": "Refused: a synonym is no bridge (it names other genes too often to stand for one).",
+    "synonym": "Refused: a synonym is no shared identifier (it names other genes too often to stand for one).",
     "places_apart": (
         "Refused: on one assembly the two genes do not overlap, or Ensembl's mapping of their two assemblies carries "
         "one elsewhere, or a copy's reference region does not hold the other gene, or on two assemblies that no "
@@ -459,55 +540,266 @@ BRIDGE_RULES: dict[str, str] = {
     ),
 }
 
-#: The rules of :py:data:`BRIDGE_RULES` under which a bridge is taken.
-BRIDGE_RULES_TAKEN: frozenset[str] = frozenset({"same_place", "never_shared", "outside_reference"})
+#: The rules of :py:data:`SHARED_IDENTIFIER_RULES` under which the link is taken.
+SHARED_IDENTIFIER_RULES_TAKEN: frozenset[str] = frozenset({"same_place", "never_shared", "outside_reference"})
 
-#: The criteria that order candidates, in the order in which they decide (:py:attr:`ConversionResult.decided_by`):
-#: being the queried gene id's own version; the confidence of the final hop; the tier of the weakest link
-#: (:py:data:`ROUTES`); the bridges and their gap; the identifier being an entry gene's display name; the databases that
-#: support the identifier on the entry gene; then, between successors of one entry gene: steps without a score of
-#: Ensembl's, a successor that moved away from the old place, Ensembl's mapping score, the target being the identifier
-#: itself, and the gene's annotation. ``decided_by`` names the first that differs between the best answer and the
-#: runner-up; a criterion on which every candidate is equal never decides.
-CRITERIA: tuple[str, ...] = (
-    "own_version",
-    "final_confidence",
-    "tier",
-    "bridges",
-    "bridge_gap",
-    "display_name",
-    "entry_support",
-    "unscored",
-    "moved",
-    "score",
-    "same_as_query",
-    "annotation",
-)
+#: The kinds of statement an answer is decided by, in the order in which they are read: statement to meaning. For a
+#: gene read at one release and a target release, each names the genes of the target release it supports; the first
+#: that names a gene gives the answer, and where it names several the kinds below it separate them
+#: (:py:attr:`ConversionResult.decided_by`). ``shared_identifier`` is the last kind and is asked only where the four
+#: above it are silent.
+STATEMENTS: dict[str, str] = {
+    "record": (
+        "The genes of the target release that Ensembl's gene-level events reach from the gene read; its own id where "
+        "it is listed there."
+    ),
+    "content": (
+        "The genes of the target release that hold the transcripts the gene had at the release read, each carried by "
+        "its own stable id, else by its own recorded events; a translation stands for a transcript that cannot be "
+        "carried."
+    ),
+    "place": (
+        "The gene of the target release at the identical place of the gene read (one assembly, or carried by "
+        "Ensembl's mapping of the assemblies)."
+    ),
+    "keys": (
+        "The genes of the target release that hold, as their own, the records of other databases that were the gene's "
+        "own at the release read (a naming committee's record, the NCBI gene, a protein or transcript entry)."
+    ),
+    "shared_identifier": (
+        "The genes that carried an identifier the gene read carried, where their places overlap or cannot be compared."
+    ),
+}
 
-#: The kinds of the steps of an explained path (:py:attr:`PathStep.kind`): kind to meaning.
+#: The independent origins behind the statements (:py:attr:`ConversionResult.origins_for`): origin to meaning.
+#: Agreement is counted by origin, never by statement: the record and the content are one origin at two levels.
+ORIGINS: dict[str, str] = {
+    "mapping": "Ensembl's mapping of stable ids between releases: the gene record and the content.",
+    "coordinates": "Where the genes lie on the genome: the place.",
+    "attachment": (
+        "The attachment of another database's record to a gene: the keys and a shared identifier (Ensembl's "
+        "attachment and the database's own pair of one record count once)."
+    ),
+}
+
+
+@dataclass(frozen=True)
+class EvidenceKind:
+    """What a kind of :py:data:`EVIDENCE_KINDS` is.
+
+    Attributes:
+        statement (str): The statement its rows belong to, a key of :py:data:`STATEMENTS`.
+        origin (str): The origin behind it, a key of :py:data:`ORIGINS`.
+        route (str): The route of an answer that rests on it first, a key of :py:data:`ROUTES`.
+        step (str | None): The kind of the step that shows it on an explained path, a key of :py:data:`STEP_KINDS`;
+            ``None`` for a kind no step shows.
+        meaning (str): What a row of the kind says.
+    """
+
+    statement: str
+    origin: str
+    route: str
+    step: str | None
+    meaning: str
+
+
+#: The kinds of the rows of evidence (:py:attr:`EvidenceRow.kind`, :py:attr:`Candidate.links`), the strongest first:
+#: kind to what it is. A link between the gene read and a gene of the target release is a kind of evidence.
+EVIDENCE_KINDS: dict[str, EvidenceKind] = {
+    "same_id": EvidenceKind(
+        "record",
+        "mapping",
+        "same_id",
+        "identity",
+        "The gene id read is listed at the target release (a version of it).",
+    ),
+    "gene_record": EvidenceKind(
+        "record",
+        "mapping",
+        "gene_record",
+        "history",
+        "Events of Ensembl's gene id history lead from the gene read to the gene (each with its score and its fork).",
+    ),
+    "kept_transcript": EvidenceKind(
+        "content",
+        "mapping",
+        "transcript_record",
+        "kept_transcript",
+        "Transcripts of the gene read are listed under the gene at the target release, by their own stable ids.",
+    ),
+    "transcript_record": EvidenceKind(
+        "content",
+        "mapping",
+        "transcript_record",
+        "transcript_history",
+        "Transcripts of the gene read lead, by their own recorded events, to transcripts of the gene.",
+    ),
+    "kept_translation": EvidenceKind(
+        "content",
+        "mapping",
+        "transcript_record",
+        "kept_translation",
+        "Translations standing for transcripts that cannot be carried are listed under the gene, by their own ids.",
+    ),
+    "translation_record": EvidenceKind(
+        "content",
+        "mapping",
+        "transcript_record",
+        "translation_history",
+        "Translations standing for transcripts that cannot be carried lead, by their recorded events, to the gene.",
+    ),
+    "same_coordinates": EvidenceKind(
+        "place", "coordinates", "inferred", "same_coordinates", "The gene lies at the identical place of the gene read."
+    ),
+    "nearest_place": EvidenceKind(
+        "place",
+        "coordinates",
+        "inferred",
+        None,
+        "Among genes another kind names, the gene lies nearest the place of the gene read (a class of "
+        "PLACE_CLASSES); it selects, and names no gene by itself.",
+    ),
+    "part": EvidenceKind(
+        "place",
+        "coordinates",
+        "inferred",
+        None,
+        "The gene only overlaps or contains the place of the gene read: a candidate, never the answer by that fact.",
+    ),
+    "record_key": EvidenceKind(
+        "keys",
+        "attachment",
+        "inferred",
+        "record_key",
+        "Records of other databases that were the gene read's own are the gene's own at the release held.",
+    ),
+    "authority_pair": EvidenceKind(
+        "keys",
+        "attachment",
+        "authority_record",
+        "authority_pair",
+        "The record's own database pairs it with the gene's stable id.",
+    ),
+    "shared_identifier": EvidenceKind(
+        "shared_identifier",
+        "attachment",
+        "inferred",
+        "shared_identifier",
+        "The gene carried identifiers that the gene read carried, where a rule of SHARED_IDENTIFIER_RULES takes them.",
+    ),
+}
+
+#: What decided an answer (:py:attr:`ConversionResult.decided_by`): word to meaning. The four statements and the last
+#: kind are the keys of :py:data:`STATEMENTS`.
+DECIDED_BY: dict[str, str] = {
+    "same_release": (
+        "The identifier was asked for the release it was read at: the answer is that release's own table, and no "
+        "evidence is consulted."
+    ),
+    "record": "Ensembl's gene record names the answer (alone, or it was the first kind to speak and named one gene).",
+    "content": (
+        "The content produced the single answer: the record is silent, or names several genes of which the content "
+        "names one, or the content stands against the record by a stated rule (the notes say which)."
+    ),
+    "place": (
+        "The place produced the single answer: identical place where the kinds above are silent, or the nearest place "
+        "among the genes they name."
+    ),
+    "keys": "The keys produced the single answer, where the kinds above are silent or name several genes.",
+    "shared_identifier": "A shared identifier produced the answer, where every kind of statement is silent.",
+    "tie": "No kind of statement names exactly one gene: the genes are returned together.",
+}
+
+#: How many independent origins agree on an answer (:py:attr:`ConversionResult.agreement`, and, for the two readings of
+#: a name, :py:attr:`ConversionResult.reading_agreement`): word to meaning.
+AGREEMENTS: dict[str, str] = {
+    "corroborated": "Two or three independent origins name the answer, and none that speaks names only other genes.",
+    "single": "One origin names the answer, and none that speaks names only other genes.",
+    "contested": "An origin that speaks names only other genes (the counts for and against are given).",
+}
+
+#: How near two places are (:py:attr:`EvidenceRow.place`), the nearest first: class to meaning. Only ``identical``
+#: asserts that two genes are one; the others select among genes that another kind of statement names.
+PLACE_CLASSES: dict[str, str] = {
+    "identical": (
+        "The same assembly (or carried by Ensembl's mapping of the assemblies), sequence region, strand, first and last "
+        "base."
+    ),
+    "half": "On one strand of one sequence region, each place covers at least half of the other.",
+    "overlap": "On one strand of one sequence region, the two places share a base.",
+}
+
+#: How the assembly of the release read relates to that of the target release
+#: (:py:attr:`ConversionResult.assembly_relation`): relation to meaning.
+ASSEMBLY_RELATIONS: dict[str, str] = {
+    "same": "One assembly serves both releases.",
+    "chain": (
+        "Two assemblies, and Ensembl publishes a mapping of the earlier onto the later (directly, or through the "
+        "assembly between them)."
+    ),
+    "none": "Two assemblies that no published mapping joins.",
+}
+
+#: Who wrote an identifier, as a caller says it (``written_by``): value to meaning. ``None`` says that the writer is
+#: unknown: both readings stand, and where they differ the answer is a tie.
+WRITERS: dict[str, str] = {
+    "annotation": (
+        "An annotation wrote it (the features of a count table, a GTF's gene names): read as Ensembl's annotation "
+        "wrote it at the release read."
+    ),
+    "authority": (
+        "It is written in the terms of its own database (a gene list of a paper, a typed name): read by that "
+        "database's record."
+    ),
+    "infer": (
+        "Decided from the form of the list: the features of a count table are the annotation's, anything else its "
+        "own database's."
+    ),
+}
+
+#: What a record of an identifier's own database states (the relations of the graph's authority records): relation to
+#: meaning, in the order of their codes in a graph file.
+AUTHORITY_RELATIONS: dict[str, str] = {
+    "approved_symbol": "The symbol is the approved symbol of the record.",
+    "previous_symbol": "The symbol is a previous symbol of the record.",
+    "alias": "The string is an alias of the record.",
+    "withdrawn": "The record is withdrawn, with no successor.",
+    "merged_into": "The record was merged into another record.",
+    "split_into": "The record was split into other records.",
+    "replaced_by": "The identifier was replaced by another identifier of its database.",
+    "discontinued": "The identifier was discontinued, with no successor.",
+    "pairs_with_ensembl": "The database's own pair of the record with an Ensembl gene id.",
+    "secondary_of": "The accession is a secondary accession of another.",
+    "deleted": "The accession was deleted.",
+}
+
+#: The kinds of the steps of an explained path (:py:attr:`PathStep.kind`): kind to meaning. The path is the walk of
+#: Ensembl's gene record; a step of another kind joins the gene read and the gene named, and its facts are the rows of
+#: evidence of the candidate (:py:attr:`ConversionResult.evidence`).
 STEP_KINDS: dict[str, str] = {
     "identity": "The gene is its own answer: it exists at the target release.",
     "entry": "From the identifier to the gene it stands for at the release it is read at.",
     "history": "An event of Ensembl's gene id history.",
     "self_loop": "A scored re-mapping of a gene to itself in Ensembl's history.",
-    "transcript_history": (
-        "A recorded event of a transcript id of the gene whose successor belongs to another gene (Ensembl's record at "
-        "the transcript level)."
+    "transcript_history": "Transcripts of the gene lead, by their own recorded events, to transcripts of another gene.",
+    "translation_history": "Translations of the gene lead, by their own recorded events, to translations of another gene.",
+    "kept_transcript": "Transcript ids of the gene that Ensembl lists under another gene at the target release.",
+    "kept_translation": "Translation ids of the gene that Ensembl lists under another gene at the target release.",
+    "same_coordinates": "IDTrack's inference where Ensembl's record ends: the gene at exactly the same place.",
+    "record_key": (
+        "IDTrack's inference where Ensembl's record ends: the gene that holds, as its own, the records of other "
+        "databases that were the gene's own."
     ),
-    "translation_history": (
-        "A recorded event of a translation id of the gene whose successor belongs to another gene (Ensembl's record "
-        "at the translation level)."
+    "shared_identifier": (
+        "One side of a link through a shared identifier (IDTrack's inference of the last kind): the path leaves a gene "
+        "through an identifier it carries, or enters another gene that carries the same identifier."
     ),
-    "kept_transcript": "A transcript id of the gene that Ensembl keeps under another gene at a later release.",
-    "kept_translation": "A translation id of the gene that Ensembl keeps under another gene at a later release.",
-    "same_coordinates": (
-        "IDTrack's inferred link where Ensembl's record ends: a gene that begins next at exactly the same place."
-    ),
-    "bridge_near": (
-        "The first side of a bridge (IDTrack's inferred link): the path leaves the gene through an identifier it "
-        "carries."
-    ),
-    "bridge_far": "The second side of a bridge: the path enters another gene that carries the same identifier.",
+    "authority_symbol": "From a symbol to the record of its own database whose approved symbol it is.",
+    "authority_previous": "From a symbol to the record of its own database whose previous symbol it is.",
+    "authority_alias": "From a string to the record of a database that lists it as an alias.",
+    "authority_pair": "From a record of a database to the Ensembl gene the database pairs it with.",
+    "authority_history": "From an identifier or a record to its successor in its own database's history.",
+    "authority_secondary": "From a secondary accession to its primary accession.",
     "final": "From the gene to its id in the database asked.",
     "final_other_release": (
         "From the gene to its id in the database asked, attached at the target release to a transcript or translation "
@@ -515,38 +807,65 @@ STEP_KINDS: dict[str, str] = {
     ),
 }
 
-#: The kinds of the links between two different gene ids on a path (:py:attr:`Candidate.links`), each with the route
-#: it gives (a key of :py:data:`ROUTES`). A bridge is one link made of the steps ``bridge_near`` and ``bridge_far``.
-LINK_KINDS: dict[str, str] = {
-    "history": "gene_record",
-    "transcript_history": "transcript_record",
-    "translation_history": "transcript_record",
-    "kept_transcript": "transcript_record",
-    "kept_translation": "transcript_record",
-    "same_coordinates": "inferred",
-    "bridge": "inferred",
-}
 
+def route_of(links: Iterable[str], issuer: bool = False) -> str | None:
+    """Return the route of an answer from the kinds of evidence that name its gene: the strongest kind decides.
 
-def route_of(links: Iterable[str]) -> str:
-    """Return the route of a path from the kinds of its links between two gene ids: the weakest link decides.
+    The kinds are those of :py:data:`EVIDENCE_KINDS`, whose order is from the strongest to the weakest; the route is
+    that of the first of the given kinds in that order (the first kind of statement to speak names the answer: a gene
+    that Ensembl's record names is a recorded answer, however many weaker kinds agree).
 
     Args:
-        links: Keys of :py:data:`LINK_KINDS`, in any order.
+        links: Keys of :py:data:`EVIDENCE_KINDS`, in any order.
+        issuer: The identifier was carried by the record of its own database (the route is then
+            ``authority_record``, whatever crossed it to the gene).
 
     Returns:
-        str: A key of :py:data:`ROUTES`: ``same_id`` without a link.
+        str | None: A key of :py:data:`ROUTES`; ``None`` without a link.
 
     Raises:
-        idtrack.errors.IntegrityError: For a kind that is not a key of :py:data:`LINK_KINDS`.
+        idtrack.errors.IntegrityError: For a kind that is not a key of :py:data:`EVIDENCE_KINDS`.
     """
-    order = list(ROUTES)
-    weakest = 0
+    order = list(EVIDENCE_KINDS)
+    strongest: int | None = None
     for link in links:
-        if link not in LINK_KINDS:
-            raise IntegrityError(f"A path holds a link of an unknown kind: {link!r}; known: {list(LINK_KINDS)}.")
-        weakest = max(weakest, order.index(LINK_KINDS[link]))
-    return order[weakest]
+        if link not in EVIDENCE_KINDS:
+            raise IntegrityError(f"An answer holds evidence of an unknown kind: {link!r}; known: {order}.")
+        position = order.index(link)
+        strongest = position if strongest is None else min(strongest, position)
+    if strongest is None:
+        return None
+    return "authority_record" if issuer else EVIDENCE_KINDS[order[strongest]].route
+
+
+def class_of(
+    decided_by: str | None, agreement: str | None, assembly_relation: str | None, fork: bool | None
+) -> str | None:
+    """Return the class of an answer: a label of what decided it, how many origins agree, the assemblies and the fork.
+
+    The class is a function of the rows of evidence of an answer and of its two releases; it is a label, never a number.
+
+    Args:
+        decided_by: A key of :py:data:`DECIDED_BY`.
+        agreement: A key of :py:data:`AGREEMENTS`.
+        assembly_relation: A key of :py:data:`ASSEMBLY_RELATIONS`.
+        fork: An event of the answer's evidence belongs to a fork.
+
+    Returns:
+        str | None: ``"<decided_by>/<agreement>/<assembly_relation>/<fork|no_fork>"``; ``None`` where one of the four
+        is ``None``.
+
+    Raises:
+        idtrack.errors.IntegrityError: For a word outside its vocabulary.
+    """
+    if decided_by is None or agreement is None or assembly_relation is None or fork is None:
+        return None
+    for word, table in ((decided_by, DECIDED_BY), (agreement, AGREEMENTS), (assembly_relation, ASSEMBLY_RELATIONS)):
+        if word not in table:
+            raise IntegrityError(
+                f"An answer's class holds a word outside its vocabulary: {word!r}; known: {list(table)}."
+            )
+    return f"{decided_by}/{agreement}/{assembly_relation}/{'fork' if fork else 'no_fork'}"
 
 
 #: How an identifier matched the graph node it was read as (:py:attr:`ConversionResult.match`): the steps of name
@@ -591,6 +910,12 @@ MATCH_PREFIXES: dict[str, str] = {
         "reported apart."
     ),
     "lrg": "An LRG record's id, answered with the gene the record describes.",
+    "secondary": "A secondary accession, read as the primary accession its database gives it.",
+    "isoform": "An isoform accession (<accession>-<n>), read as its entry where no link of the isoform itself exists.",
+    "embedded": (
+        "A label of a form that embeds another identifier of its database (measured in the graph: a prefix before the "
+        "database's own accession), read as that identifier."
+    ),
     "synonym": "A synonym that a database records for the gene, not the name the database gives it.",
 }
 
@@ -633,6 +958,10 @@ READING_REASONS: dict[str, str] = {
         "The string holds a Greek letter; this is the reading with the letter written as its Latin initial (the first "
         "letter of its name in Unicode)."
     ),
+    "other_writer": (
+        "The reading of the other writer: Ensembl's annotation where the answer follows the identifier's own "
+        "database, that database's record where the answer follows the annotation."
+    ),
 }
 
 #: The two views of the candidates of a conversion (:py:meth:`ConversionResult.view`): the best answer, and every
@@ -665,7 +994,10 @@ REPORT_CLASSES: dict[str, dict[str, str]] = {
         "merged_into_present": "The successor gene was already active at the earlier release.",
         "split": "Several successor genes.",
         "restored_by_transcript": "The successor is reached by Ensembl's record of a transcript or translation.",
-        "inferred": "The successor is reached by IDTrack's inferred link (identical place, or a bridge).",
+        "inferred": (
+            "The successor is IDTrack's inference (the gene at the identical place, the holder of the gene's own "
+            "records of other databases, or a gene that carried the same identifier)."
+        ),
         "retired": "No gene at the later release.",
         "tie": "Several successors the evidence cannot rank.",
     },
@@ -730,6 +1062,11 @@ STANDARD_COLUMNS: dict[str, str] = {
     "symbol": "The organism's name authority's symbol of the gene at the target release (empty where none).",
     "route": "A key of :py:data:`ROUTES`.",
     "change": "A key of :py:data:`CHANGES`.",
+    "class": "The class of the answer (:py:func:`class_of`): what decided it, how many origins agree, the assemblies, a fork.",
+    "record_answer": (
+        "What Ensembl's gene record alone gives (:py:attr:`ConversionResult.record_answer`): gene ids with version, "
+        "joined by ``;``."
+    ),
     "candidates": "The number of (gene, target) pairs the search reached.",
     "notes": "The codes of the notes (:py:data:`NOTE_CODES`), joined by ``;``.",
     "note": "The text of the first warning (or, without a warning, of the first fact).",
@@ -901,9 +1238,6 @@ class Candidate(_Result):
         final_confidence (int | None): 0: the target is attached to the gene at the target release; 1: attached to a
             transcript or translation that belonged to the gene at another release; ``None``: no gene has an id in
             the requested database and the gene itself is the target.
-        bridges (int): The bridges through external ids (or shared transcripts) on the path; 0 is Ensembl's history
-            alone.
-        bridge_gap (int): The releases between leaving a gene and entering the next, summed over the bridges.
         score (float): The product of Ensembl's mapping scores along the history of the path (1.0 without a scored
             event).
         unscored_steps (int): The history steps of the path between two different ids that Ensembl gave no score
@@ -921,12 +1255,17 @@ class Candidate(_Result):
             :py:attr:`target` (empty when the gene is the target).
         route (str | None): What the candidate rests on, a key of :py:data:`ROUTES` (:py:func:`route_of` of
             :py:attr:`links`); ``None`` where the engine did not state it.
-        links (tuple[str, ...]): The kinds of the links between two different gene ids on the candidate's path, in
-            order (keys of :py:data:`LINK_KINDS`); empty for a gene reached without such a link, or where the
-            engine did not state them (then :py:attr:`route` is ``None``).
+        links (tuple[str, ...]): The kinds of the evidence that names the candidate's gene (keys of
+            :py:data:`EVIDENCE_KINDS`: the kinds of its rows of :py:attr:`ConversionResult.evidence` that count), each
+            once, the strongest first; empty where the engine did not state them (then :py:attr:`route` is ``None``).
         place_at_start (GenePlace | None): Where :py:attr:`entry_gene` lies at the release read; ``None`` where the
             graph holds no place or it was not asked.
         place_at_target (GenePlace | None): Where :py:attr:`gene` lies at the target release; ``None`` likewise.
+        sources (tuple[str, ...]): Every source that supports the candidate, each with its release or date
+            (``"Ensembl 49"``, ``"HGNC 2026-11-19"``); empty where the engine did not state them.
+        content (tuple[int, int] | None): How many of the transcripts that the gene read had at the release read this
+            gene holds at the target release, and how many the gene read had (``(7, 8)``: 7 of 8); ``None`` where the
+            engine did not state it.
     """
 
     gene: str
@@ -940,8 +1279,6 @@ class Candidate(_Result):
     entry_support: int
     own_version: bool
     final_confidence: int | None
-    bridges: int
-    bridge_gap: int
     score: float
     unscored_steps: int
     same_as_query: bool
@@ -954,6 +1291,8 @@ class Candidate(_Result):
     links: tuple[str, ...] = ()
     place_at_start: GenePlace | None = None
     place_at_target: GenePlace | None = None
+    sources: tuple[str, ...] = ()
+    content: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)
@@ -981,22 +1320,22 @@ class GenePlace(_Result):
 
 
 @dataclass(frozen=True)
-class BridgeCheck(_Result):
-    """A bridge the search considered from one gene to another, and the rule that took or refused it.
+class SharedIdentifierCheck(_Result):
+    """A link through a shared identifier that the search considered between two genes, and the rule that took or refused it.
 
-    The search considers bridges only where Ensembl's history leads to no gene at the target release, from every gene
-    the history reached, and only those it can place in time (the far side holds at a release between the near side's
-    and the target release); every such pair of genes is listed once.
+    The search considers such links only where Ensembl's history leads to no gene at the target release, from every
+    gene the history reached, and only those it can place in time (the far side holds at a release between the near
+    side's and the target release); every such pair of genes is listed once.
 
     Attributes:
         source (str): The gene the walk would leave.
         target (str): The gene the walk would enter.
         places (str): Where the two genes lie relative to each other: a key of :py:data:`PLACE_RELATIONS` (the nodes
             of the path hold both places).
-        taken (bool): The rules allow at least one of the ids in :py:attr:`through` as a bridge (whether a path then
+        taken (bool): The rules allow at least one of the ids in :py:attr:`through` as a link (whether a path then
             uses it depends on the releases and on the other candidates).
         through (tuple[tuple[str, str], ...]): Every id the two genes carried in common, as ``(node, rule)`` with a
-            key of :py:data:`BRIDGE_RULES`; the node is an external id or a transcript.
+            key of :py:data:`SHARED_IDENTIFIER_RULES`; the node is an external id or a transcript.
     """
 
     source: str
@@ -1044,9 +1383,9 @@ class PathStep(_Result):
     Attributes:
         kind (str): A key of :py:data:`STEP_KINDS`: ``identity`` (the gene is its own answer), ``entry`` (from the
             identifier to the gene it stands for), ``history`` (an event of Ensembl's id history), ``self_loop`` (a
-            scored re-mapping of a gene to itself), ``bridge_near`` and ``bridge_far`` (the two sides of a bridge
-            through an id two genes carry), ``final`` (from the gene to its id in the final database), and the kinds
-            of Ensembl's record at another level and of an inferred link at the same place.
+            scored re-mapping of a gene to itself), ``shared_identifier`` (either side of a link through an id two
+            genes carry: :py:attr:`reason` says which), ``final`` (from the gene to its id in the final database), and
+            the kinds that show another kind of evidence between the gene read and the gene named.
         source (str | None): The node the step leaves (``None`` for ``identity``).
         target (str): The node the step enters.
         key (int | None): The key of a history edge (Ensembl events between the same two ids); ``None`` otherwise.
@@ -1098,10 +1437,12 @@ class ExplainedPath(_Result):
     """The paths of a conversion as one graph: every node and step once; candidates refer to steps by index.
 
     Attributes:
-        nodes (tuple[PathNode, ...]): The nodes of every step and of every bridge considered, ordered by first use.
+        nodes (tuple[PathNode, ...]): The nodes of every step and of every link through a shared identifier
+            considered, ordered by first use.
         steps (tuple[PathStep, ...]): The steps of every candidate's path, each once, ordered by first use.
-        bridges (tuple[BridgeCheck, ...]): Every bridge the search considered, taken or refused, with its rule (empty
-            when Ensembl's history alone reached the target release); ordered by source and target.
+        shared_identifiers (tuple[SharedIdentifierCheck, ...]): Every link through a shared identifier the search
+            considered, taken or refused, with its rule (empty when Ensembl's history alone reached the target
+            release); ordered by source and target.
         refused (tuple[PathStep, ...]): The history steps of Ensembl the search did not follow, in the direction of the
             walk, each with the rule that refused it as its :py:attr:`PathStep.reason` (a step between the
             mitochondrial genome and a nuclear sequence); ordered by source, target and key.
@@ -1109,7 +1450,7 @@ class ExplainedPath(_Result):
 
     nodes: tuple[PathNode, ...]
     steps: tuple[PathStep, ...]
-    bridges: tuple[BridgeCheck, ...] = ()
+    shared_identifiers: tuple[SharedIdentifierCheck, ...] = ()
     refused: tuple[PathStep, ...] = ()
 
 
@@ -1197,6 +1538,67 @@ class Note(_Result):
 
 
 @dataclass(frozen=True)
+class EvidenceRow(_Result):
+    """One row of the evidence of an answer: one kind of evidence by which one gene read names one gene of the target.
+
+    A row holds what a program needs to find the same facts again in the graph: the objects that say so (transcripts,
+    records of other databases, identifiers) and the stored events that carried them.
+
+    Attributes:
+        kind (str): A key of :py:data:`EVIDENCE_KINDS`.
+        entry_gene (str | None): The gene read (``<id>.<version>``); ``None`` where the identifier was carried by the
+            record of its own database, which is then the object.
+        gene (str): The gene of the target release that the row names (``<id>.<version>``).
+        objects (tuple[str, ...]): What says so, ascending: the stable ids of the transcripts or translations (as the
+            gene read holds them), the records of other databases as ``<database>:<accession>``, or the identifiers;
+            empty for the kinds ``same_id`` and ``gene_record`` and for the kinds of place.
+        events (tuple[tuple[str, str, int, int, float | None, int | None], ...]): The events of Ensembl's history
+            that carried it, each as ``(earlier id, later id, old release, new release, score, fork)``: the ids with
+            version, the score ``None`` where Ensembl gave none, the fork the number of the event's group in the
+            graph where that group names more than one id, else ``None``; ordered by old release, earlier id and
+            later id. For ``gene_record``: one walk from the gene read to the gene, the one with the fewest events.
+        read_release (int): The release at which the gene read holds the objects.
+        held_release (int): The release at which :py:attr:`gene` holds them: the target release; for a record of
+            another database, the release nearest the target release that attaches it (the events then lead on).
+        votes (bool): The row counts for its statement (``False`` for a branch of a part's fork, for a place that is
+            not identical, and for a gene that only overlaps).
+        place (str | None): For the kinds of place: how near the two places are, a key of :py:data:`PLACE_CLASSES`;
+            ``None`` otherwise.
+
+    Raises:
+        idtrack.errors.IntegrityError: For a kind that is not one of :py:data:`EVIDENCE_KINDS`, or a place that is not
+            one of :py:data:`PLACE_CLASSES`.
+    """
+
+    kind: str
+    entry_gene: str | None
+    gene: str
+    objects: tuple[str, ...]
+    events: tuple[tuple[str, str, int, int, float | None, int | None], ...]
+    read_release: int
+    held_release: int
+    votes: bool
+    place: str | None = None
+
+    def __post_init__(self) -> None:
+        """Check the kind and the class of place: one vocabulary in every output."""
+        if self.kind not in EVIDENCE_KINDS:
+            raise IntegrityError(f"A row of evidence has a kind that is not one of EVIDENCE_KINDS: {self.kind!r}.")
+        if self.place is not None and self.place not in PLACE_CLASSES:
+            raise IntegrityError(f"A row of evidence has a place that is not one of PLACE_CLASSES: {self.place!r}.")
+
+    @property
+    def statement(self) -> str:
+        """The statement the row belongs to, a key of :py:data:`STATEMENTS`."""
+        return EVIDENCE_KINDS[self.kind].statement
+
+    @property
+    def origin(self) -> str:
+        """The origin behind the row, a key of :py:data:`ORIGINS`."""
+        return EVIDENCE_KINDS[self.kind].origin
+
+
+@dataclass(frozen=True)
 class ConversionResult(_Result):
     """One identifier converted to a target release and database (:py:meth:`idtrack.API.convert`).
 
@@ -1232,8 +1634,28 @@ class ConversionResult(_Result):
             asked; that the identifier was read at another release than the one given; that a version written was not
             judged), then the others. Empty for a result with targets read as asked and nothing to weigh.
         tie (bool): The best answer is shared by several genes or targets equal in all evidence.
-        decided_by (str | None): The criterion (:py:data:`CRITERIA`) that put the best answer before the runner-up;
-            ``None`` without a runner-up.
+        decided_by (str | None): The kind of statement that produced the answer, a key of :py:data:`DECIDED_BY`
+            (``tie`` where no kind names exactly one gene); ``None`` without an answer, or where the conversion did
+            not state it.
+        record_answer (tuple[str, ...] | None): What Ensembl's gene record alone gives: the genes of the target
+            release (``<id>.<version>``, ascending) that the gene-level events reach from the gene or genes read,
+            their own ids where listed there; empty where the record names none; ``None`` where no gene was read, or
+            where the conversion did not state it. It stands beside every answer, so that an answer that departs from
+            the record never does so silently.
+        agreement (str | None): How many independent origins agree on the best answer, a key of
+            :py:data:`AGREEMENTS`; ``None`` without an answer, or where the conversion did not state it.
+        origins_for (tuple[str, ...]): The origins (:py:data:`ORIGINS`, in that order) of which a statement names a
+            gene of the best answer.
+        origins_against (tuple[str, ...]): The origins of which a statement speaks and names only other genes (an
+            origin can be in both: the record for, the content against).
+        reading_agreement (str | None): For a name or an identifier of another database, read both as Ensembl's
+            annotation wrote it and by its own database's record: whether the two readings agree
+            (:py:data:`AGREEMENTS`: ``corroborated`` the same genes, ``single`` one reading reaches a gene,
+            ``contested`` they differ); ``None`` for an Ensembl id, or where the conversion did not state it.
+        assembly_relation (str | None): How the assembly of the release read relates to that of the target release, a
+            key of :py:data:`ASSEMBLY_RELATIONS`; ``None`` where nothing was read or the conversion did not state it.
+        fork (bool | None): An event among the evidence of the best answer belongs to a group that names more than one
+            id (a split read forward, a merge read backward); ``None`` where the conversion did not state it.
         alternative_locus_genes (tuple[str, ...]): Copies on alternative loci and patches, LRG records, and the Y
             copies of pseudoautosomal genes (beside their gene on X), that the identifier also leads to beside genes
             of the reference sequence; not candidates.
@@ -1245,9 +1667,15 @@ class ConversionResult(_Result):
             resolution put after :py:attr:`graph_id`, with what they would answer, those read by the same step,
             whose candidates are part of a tie, and those the string has at other releases only, with those releases
             (:py:meth:`idtrack.graph.TheGraph.readings`).
+        evidence (tuple[EvidenceRow, ...]): The evidence of every candidate, each row once: ordered by the position
+            of its gene among the candidates, then the gene read, then the kind (:py:data:`EVIDENCE_KINDS`), the rows
+            that count first. Empty where the conversion did not state it.
+        written_by (str | None): The writer whose reading the answer follows, ``annotation`` or ``authority``
+            (:py:data:`WRITERS`); ``None`` where both readings stand (a tie where they differ), or where the
+            conversion did not state it.
         error (ErrorInfo | None): In a batch, the error that stopped this identifier's conversion.
         path (ExplainedPath | None): With ``explain``: the paths of the candidates (no step when there is no
-            candidate) and the bridges the search considered; ``None`` without ``explain``.
+            candidate) and the links through a shared identifier the search considered; ``None`` without ``explain``.
     """
 
     query_id: str
@@ -1267,12 +1695,39 @@ class ConversionResult(_Result):
     notes: tuple[Note, ...]
     tie: bool
     decided_by: str | None
+    record_answer: tuple[str, ...] | None
+    agreement: str | None
+    origins_for: tuple[str, ...]
+    origins_against: tuple[str, ...]
+    reading_agreement: str | None
+    assembly_relation: str | None
+    fork: bool | None
     alternative_locus_genes: tuple[str, ...]
     no_target: bool
     no_target_genes: tuple[str, ...]
     other_readings: tuple[OtherReading, ...] = ()
+    evidence: tuple[EvidenceRow, ...] = ()
+    written_by: str | None = None
     error: ErrorInfo | None = None
     path: ExplainedPath | None = None
+
+    def __post_init__(self) -> None:
+        """Check the words of the answer's decision: one vocabulary in every output."""
+        for name, table in (
+            ("decided_by", DECIDED_BY),
+            ("agreement", AGREEMENTS),
+            ("reading_agreement", AGREEMENTS),
+            ("assembly_relation", ASSEMBLY_RELATIONS),
+        ):
+            word = getattr(self, name)
+            if word is not None and word not in table:
+                raise IntegrityError(f"A result's `{name}` is outside its vocabulary: {word!r}; known: {list(table)}.")
+        for name in ("origins_for", "origins_against"):
+            unknown = [origin for origin in getattr(self, name) if origin not in ORIGINS]
+            if unknown:
+                raise IntegrityError(f"A result's `{name}` holds what is no origin: {unknown}; known: {list(ORIGINS)}.")
+        if self.written_by is not None and self.written_by not in ("annotation", "authority"):
+            raise IntegrityError(f"A result's `written_by` is neither annotation nor authority: {self.written_by!r}.")
 
     def view(self, strategy: str = "best") -> tuple[Candidate, ...]:
         """Return the candidates of a strategy: ``best`` (the best answer) or ``all`` (every candidate, ranked).
@@ -1329,6 +1784,22 @@ class ConversionResult(_Result):
         targets = self.targets("best")
         return targets[0] if len(targets) == 1 else None
 
+    @property
+    def answer_class(self) -> str | None:
+        """The class of the answer (:py:func:`class_of`); ``None`` where the conversion did not state its parts."""
+        return class_of(self.decided_by, self.agreement, self.assembly_relation, self.fork)
+
+    def evidence_of(self, gene: str) -> tuple[EvidenceRow, ...]:
+        """Return the rows of :py:attr:`evidence` that name a gene, in order.
+
+        Args:
+            gene: A gene of the target release (``<id>.<version>``), as :py:attr:`Candidate.gene` names it.
+
+        Returns:
+            tuple[EvidenceRow, ...]: Its rows; empty for a gene no row names.
+        """
+        return tuple(row for row in self.evidence if row.gene == gene)
+
     def note_codes(self) -> tuple[str, ...]:
         """Return the codes of :py:attr:`notes`, in order.
 
@@ -1376,14 +1847,14 @@ class ConversionTable(_Result, Sequence):
         return iter(self.results)
 
     def summary(self) -> dict[str, Any]:
-        """Count the results by the vocabulary of every output: per status, route, change and note code.
+        """Count the results by the vocabulary of every output: per status, route, change, decision and note code.
 
         Returns:
-            dict[str, Any]: ``results`` (their number); ``status``, ``route`` and ``change`` (each key of
-            :py:data:`STATUSES`, :py:data:`ROUTES`, :py:data:`CHANGES` in its order, with ``0`` where none, and for
-            route and change ``none``: the results without one); ``notes`` (each code of :py:data:`NOTE_CODES` that a
-            result carries, with the number of results that carry it, in the order of :py:data:`NOTE_CODES`). JSON
-            data.
+            dict[str, Any]: ``results`` (their number); ``status``, ``route``, ``change``, ``decided_by`` and
+            ``agreement`` (each key of :py:data:`STATUSES`, :py:data:`ROUTES`, :py:data:`CHANGES`,
+            :py:data:`DECIDED_BY`, :py:data:`AGREEMENTS` in its order, with ``0`` where none, and for all but the
+            status ``none``: the results without one); ``notes`` (each code of :py:data:`NOTE_CODES` that a result
+            carries, with the number of results that carry it, in the order of :py:data:`NOTE_CODES`). JSON data.
         """
 
         def count(values: list[str | None], vocabulary: Iterable[str], none: bool) -> dict[str, int]:
@@ -1406,6 +1877,8 @@ class ConversionTable(_Result, Sequence):
             "status": count([r.status for r in self.results], STATUSES, none=False),
             "route": count([r.route for r in self.results], ROUTES, none=True),
             "change": count([r.change for r in self.results], CHANGES, none=True),
+            "decided_by": count([r.decided_by for r in self.results], DECIDED_BY, none=True),
+            "agreement": count([r.agreement for r in self.results], AGREEMENTS, none=True),
             "notes": {code: n for code, n in carried.items() if n},
         }
 
@@ -1833,35 +2306,43 @@ class VocabularyCard:
 
 
 __all__ = [
-    "BRIDGE_RULES",
-    "BRIDGE_RULES_TAKEN",
+    "AGREEMENTS",
+    "ASSEMBLY_RELATIONS",
+    "AUTHORITY_RELATIONS",
     "CHANGES",
-    "CRITERIA",
+    "DECIDED_BY",
+    "EVIDENCE_KINDS",
     "JOIN_METHODS",
-    "LINK_KINDS",
     "LIST_KINDS",
     "MATCH_PREFIXES",
     "MATCH_STEPS",
     "NOTE_CODES",
     "NOTE_TONES",
+    "ORIGINS",
+    "PLACE_CLASSES",
     "PLACE_RELATIONS",
     "READING_REASONS",
     "REPORT_CLASSES",
     "ROUTES",
+    "SHARED_IDENTIFIER_RULES",
+    "SHARED_IDENTIFIER_RULES_TAKEN",
     "STANDARD_COLUMNS",
+    "STATEMENTS",
     "STATUSES",
     "STATUS_NOTE_CODES",
     "STEP_KINDS",
     "STEP_REASONS",
     "STRATEGIES",
     "TIE_POLICIES",
+    "WRITERS",
     "AssemblyDescription",
-    "BridgeCheck",
     "Candidate",
     "ConversionResult",
     "ConversionTable",
     "Crosswalk",
     "ErrorInfo",
+    "EvidenceKind",
+    "EvidenceRow",
     "ExplainedPath",
     "GeneLife",
     "GeneList",
@@ -1878,9 +2359,11 @@ __all__ = [
     "PathStep",
     "Provenance",
     "ReleaseDate",
+    "SharedIdentifierCheck",
     "SourceInference",
     "VocabularyCard",
     "VocabularyMap",
     "check_strategy",
+    "class_of",
     "route_of",
 ]
