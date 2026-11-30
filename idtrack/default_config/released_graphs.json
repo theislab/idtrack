@@ -1,0 +1,86 @@
+{
+    "catalogue_format": 1,
+    "about": "The graphs this version of IDTrack fetches by name (`idtrack fetch`). Written by tools/make_catalogue.py from the graph files; a fetched file is accepted when the content digest computed from it is the entry's digest.",
+    "graphs": [
+        {
+            "organism": "homo_sapiens",
+            "assembly": 38,
+            "first_release": 48,
+            "snapshot_release": 115,
+            "graph_format": 6,
+            "digest": "f922779314f8a27dd1d1a7a4f24e7b6a316fa7fb8f7b071f3d66857095682cfb",
+            "file": "graph_homo_sapiens_assembly38_min48_max115.npz",
+            "size": 155632271,
+            "sha256": "7d3094b04f39e9d4f1235b459cd386e092df7f28fb2f8e019dd9733a1a927b03",
+            "built_by": "0.1.3",
+            "built_commit": "ac7fd5875dbc06ef26c002e04ee7d56abe78c9dd",
+            "addresses": [
+                "https://github.com/theislab/idtrack-web/releases/download/v0.1.3/graph_homo_sapiens_assembly38_min48_max115.npz"
+            ]
+        },
+        {
+            "organism": "macaca_fascicularis",
+            "assembly": 6,
+            "first_release": 91,
+            "snapshot_release": 115,
+            "graph_format": 6,
+            "digest": "881d8af7db843120b8bdbb8c9c503089a449f5694dd321baf06c1233ebf9cccc",
+            "file": "graph_macaca_fascicularis_assembly6_min91_max115.npz",
+            "size": 22454067,
+            "sha256": "37cb929c2f649e7a69503afb7c1212843c01f69f5c4f13450f1f766b8564806b",
+            "built_by": "0.1.3",
+            "built_commit": "ac7fd5875dbc06ef26c002e04ee7d56abe78c9dd",
+            "addresses": [
+                "https://github.com/theislab/idtrack-web/releases/download/v0.1.3/graph_macaca_fascicularis_assembly6_min91_max115.npz"
+            ]
+        },
+        {
+            "organism": "macaca_mulatta",
+            "assembly": 10,
+            "first_release": 48,
+            "snapshot_release": 115,
+            "graph_format": 6,
+            "digest": "19866fe1699f8de855226a1f8fbf4dc97c4c6e912bc21095ea1a708f289668fa",
+            "file": "graph_macaca_mulatta_assembly10_min48_max115.npz",
+            "size": 34028525,
+            "sha256": "2aa72b645edceb46d8d9256c6cedc41dbe6489b55519e67a7a60ce707262cc6b",
+            "built_by": "0.1.3",
+            "built_commit": "ac7fd5875dbc06ef26c002e04ee7d56abe78c9dd",
+            "addresses": [
+                "https://github.com/theislab/idtrack-web/releases/download/v0.1.3/graph_macaca_mulatta_assembly10_min48_max115.npz"
+            ]
+        },
+        {
+            "organism": "mus_musculus",
+            "assembly": 39,
+            "first_release": 48,
+            "snapshot_release": 115,
+            "graph_format": 6,
+            "digest": "a0663af01bd72b7785c06a69de0eadb7cfc4bf5faa27d8a328fec22a9bf963fc",
+            "file": "graph_mus_musculus_assembly39_min48_max115.npz",
+            "size": 100943092,
+            "sha256": "7d00e9c018c2490fbbb101591372e16c5f1f993e86a0fd10af57caf9774ac59c",
+            "built_by": "0.1.3",
+            "built_commit": "ac7fd5875dbc06ef26c002e04ee7d56abe78c9dd",
+            "addresses": [
+                "https://github.com/theislab/idtrack-web/releases/download/v0.1.3/graph_mus_musculus_assembly39_min48_max115.npz"
+            ]
+        },
+        {
+            "organism": "sus_scrofa",
+            "assembly": 111,
+            "first_release": 56,
+            "snapshot_release": 115,
+            "graph_format": 6,
+            "digest": "80bda9b3bb224243664e8b35d2ea602255b02b4dd39abb22e982f7aa2aff62df",
+            "file": "graph_sus_scrofa_assembly111_min56_max115.npz",
+            "size": 40236982,
+            "sha256": "52aa056df325471b60a850e497025021ecf93e1162191d421c5ee9d852de5598",
+            "built_by": "0.1.3",
+            "built_commit": "ac7fd5875dbc06ef26c002e04ee7d56abe78c9dd",
+            "addresses": [
+                "https://github.com/theislab/idtrack-web/releases/download/v0.1.3/graph_sus_scrofa_assembly111_min56_max115.npz"
+            ]
+        }
+    ]
+}

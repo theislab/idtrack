@@ -49,14 +49,23 @@ What else the checks need: [pandoc](https://pandoc.org/installing.html) for the 
 
 IDTrack has no configuration file. What it needs:
 
-- **The local repository**: a folder you choose, where IDTrack keeps what it downloads from Ensembl (`idtrack_tables/`, per assembly one compressed HDF5 file per table and release; `ensembl_https_index_*.json`, the listing of Ensembl's dumps; `assembly_chain/`, Ensembl's mappings between assemblies) and the graph files it builds (`graph_<organism>_assembly<key>_min<first>_max<snapshot>.npz`). It is the `local_repository` argument of `idtrack.API.build` and the `--repository` of `idtrack build` (default `idtrack_cache` in the working folder; the command makes it). The API does not make it: `API.build` refuses a folder that does not exist. A graph file can be copied anywhere and loaded alone (`idtrack.API.load(<file>)`, `idtrack convert <file> ...`): loading needs no tables, no network and no repository. Several graphs (organisms, snapshot releases) share one repository. A file `<organism>_externals_modified.yml` in the repository replaces the selection of external databases shipped with the package (the documentation's page External databases, and tutorial 6); a graph records the selection it was built with and is refused under another.
+- **The local repository**: a folder you choose, where IDTrack keeps what it downloads from Ensembl (`idtrack_tables/`, per assembly one compressed HDF5 file per table and release; `ensembl_https_index_*.json`, the listing of Ensembl's dumps; `assembly_chain/`, Ensembl's mappings between assemblies) and the graph files it builds (`graph_<organism>_assembly<key>_min<first>_max<snapshot>.npz`). It is the `local_repository` argument of `idtrack.API.build`, the `repository` of `idtrack.API.fetch` and `idtrack.API.open`, and the `-r`/`--repository` of every command (default: the environment variable `IDTRACK_REPOSITORY`, else `idtrack_cache` in the working folder; `idtrack build` and `idtrack fetch` make it). A graph in it is named by its organism (`human`, `human@115`), its content digest or its file (the documentation's page Graphs by name). The API does not make it: `API.build` refuses a folder that does not exist. A graph file can be copied anywhere and loaded alone (`idtrack.API.load(<file>)`, `idtrack convert <file> ...`): loading needs no tables, no network and no repository. Several graphs (organisms, snapshot releases) share one repository. A file `<organism>_externals_modified.yml` in the repository replaces the selection of external databases shipped with the package (the documentation's page External databases, and tutorial 6); a graph records the selection it was built with and is refused under another.
 - **How Ensembl is reached**: over HTTPS (`https://ftp.ensembl.org/pub/`, its MySQL dumps, and `https://rest.ensembl.org/`) or over Ensembl's public MySQL server (`ensembldb.ensembl.org`, ports 3306, 5306 and 3337). The tables are the same either way. Many institutional networks and clusters block the MySQL ports; then set `IDTRACK_ENSEMBL_ACCESS=https` (the default, `auto`, probes each port once per process with a short timeout and falls back to HTTPS). The same setting from Python, with the timeouts and retries: `idtrack.settings.configure_ensembl(access="https", reading_timeout=120, rest_attempts=5)`. An HTTPS proxy is read from `HTTPS_PROXY`.
-- **Environment variables**: IDTrack itself reads `IDTRACK_ENSEMBL_ACCESS` only (`auto` or `https`). The test suite reads `IDTRACK_SKIP_SLOW` (`0` runs the tests marked slow, as `--runslow` does). The tutorial notebooks read `IDTRACK_LOCAL_REPO` for their local repository (default `idtrack_cache`).
+- **Environment variables**: IDTrack itself reads `IDTRACK_ENSEMBL_ACCESS` (`auto` or `https`) and `IDTRACK_REPOSITORY` (the repository where none is given). The test suite reads `IDTRACK_SKIP_SLOW` (`0` runs the tests marked slow, as `--runslow` does). The tutorial notebooks read `IDTRACK_LOCAL_REPO` for their local repository (default `idtrack_cache`).
 - **Logging**: IDTrack logs through Python's `logging` under the logger `idtrack`; `idtrack.API.configure_logger("INFO")` shows its messages on the console (`idtrack build` does so).
 
-## 3. Data: build and check a graph
+## 3. Data: fetch or build, and check a graph
 
-A graph holds the identifier history of one organism from its first release in IDTrack to a snapshot release. It is built once from Ensembl's tables of every release and then loaded from its file. With the environment of section 1 active, in its folder (the smallest organism first, 12 to 14 minutes):
+A graph holds the identifier history of one organism from its first release in IDTrack to a snapshot release. Each version of IDTrack lists the graphs released with it (`idtrack/default_config/released_graphs.json`); `idtrack fetch` downloads one into the repository and accepts it only when the content digest computed from it is the listed one (seconds, plus the download):
+
+```bash
+idtrack fetch cynomolgus
+idtrack graphs
+```
+
+`--from <folder or address>` fetches from a mirror instead (a copy on a cluster without internet access); the digest still decides.
+
+A graph is also built from Ensembl's tables of every release and then loaded from its file. With the environment of section 1 active, in its folder (the smallest organism first, 12 to 14 minutes):
 
 ```bash
 export IDTRACK_ENSEMBL_ACCESS=https
@@ -74,7 +83,7 @@ The organisms are `homo_sapiens` (`human`), `mus_musculus` (`mouse`), `sus_scrof
 
 Run a long build where it may run for hours (a batch job on a cluster, or `nohup`); an interrupted build starts again from the tables already downloaded.
 
-Check a graph file: that this version reads it, that its record fits, and that its content gives the digest it records (seconds):
+Check a graph file: that this version reads it, that its record fits, and that its content gives the digest it records (seconds); for a graph this version lists it also says so (`idtrack verify cynomolgus` checks the fetched graph by its name):
 
 ```bash
 idtrack verify idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz
@@ -94,18 +103,18 @@ idtrack info idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz
 
 ## 4. Use it
 
-From the command line, with the graph of section 3 (to the snapshot release; `--to-database "VGNC Symbol"` for symbols, `--from-release` for identifiers of an older table, `--json` for the full results, `--file` for a list):
+From the command line, with the graph of section 3 by its name (to the snapshot release; `--to-database "VGNC Symbol"` for symbols, `--from-release` for identifiers of an older table, `--format json` for the full results, `--file` for a list or a 10x feature file); the table starts with comment lines of its provenance (version, graph and content digest, command, options, time), left out here:
 
 ```bash
-idtrack convert idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz TP53 BRCA1 MT-CO1 NOT_A_GENE
+idtrack convert cynomolgus TP53 BRCA1 MT-CO1 NOT_A_GENE
 ```
 
 ```text
-query	status	targets	notes
-TP53	converted	ENSMFAG00000038506.2
-BRCA1	converted	ENSMFAG00000043956.2
-MT-CO1	converted	ENSMFAG00000060073.1	renamed
-NOT_A_GENE	not_found		not_in_graph
+query	read_as	match	read_at	status	gene	target	symbol	route	change	class	record_answer	candidates	notes	note
+TP53	TP53	exact	115	converted	ENSMFAG00000038506.2	ENSMFAG00000038506.2			unchanged			1
+BRCA1	BRCA1	exact	115	converted	ENSMFAG00000043956.2	ENSMFAG00000043956.2			unchanged			1
+MT-CO1	MT-CO1	exact	114	converted	ENSMFAG00000060073.1	ENSMFAG00000060073.1			renamed			1	renamed	MT-CO1 named ENSMFAG00000060073.1 at 114; at 115 the gene no longer carries it and it is named COX1 there.
+NOT_A_GENE				not_found								0	not_in_graph	NOT_A_GENE is not an identifier of this graph at any release (91–115).
 ```
 
 From Python, with the path behind an answer (`explain=True`): a gene id of release 91, on the assembly Macaca_fascicularis_5.0, that Ensembl's history ends; the search passes to the gene of the next assembly through the NCBI gene id both carried (a bridge):
@@ -173,10 +182,19 @@ The tools need a local repository with the organism's complete tables (one in wh
 
 ## 6. Release
 
-The version is written in one place, `version` in `[project]` of `pyproject.toml`; the package, the documentation and the graph files read it from the installed metadata. For a release:
+The version is written in one place, `version` in `[project]` of `pyproject.toml`; the package, the documentation and the graph files read it from the installed metadata. The released graphs are the assets of the GitHub release of the version that built them, and the wheel pins each by its content digest in `idtrack/default_config/released_graphs.json` (the catalogue). Publishing a GitHub release starts `.github/workflows/publish_package.yml` (`on: release: types: [published]`), which uploads the wheel to PyPI, and a version is published once; so the graphs exist and are in the catalogue before the tag, they are attached to the release while it is a draft, and the release is published once, after its assets are checked. For a release:
 
 1. Set the version in `pyproject.toml`, add its section to `docs/changes.rst` (what a user must do, the answers that change, what is new), set the install lines of section 1, of the README and of the installation page to the new tag, commit on `main`, and check that the workflows pass on that commit. IDTrack, its web app (github.com/theislab/idtrack-web) and its benchmark repository (github.com/theislab/idtrack-reproducibility) carry one version number: a release sets the same version in all three, the web app pins the package's tag of that version, and the benchmark repository's default tree is that tag.
-2. Build and check the distributions locally:
+2. The graphs. Build each organism's graph with that commit (section 3; jobs of hours for human) into one folder, check each (`idtrack verify <file>`), and write the catalogue from them:
+
+    ```bash
+    python tools/make_catalogue.py write <folder> \
+        --address-base https://github.com/theislab/idtrack/releases/download/v<version> --sums <folder>/SHA256SUMS
+    ```
+
+    A graph whose content digest the previous catalogue lists keeps its address there (it is not uploaded again; a later version points to where it is); every other graph gets the address of this release's assets. A change of the graph format (`GRAPH_FORMAT_VERSION`) makes every graph new. Commit the catalogue and check that the workflows pass on that commit (the digest is in the wheel, so the graphs exist before the tag; the content digest is a function of the content, not of the commit or the date, so the files built in this step serve the tagged commit when it changes nothing of `idtrack/build/`, `idtrack/graph/` and the externals files after them).
+
+3. Build and check the distributions locally:
 
     ```bash
     make dist
@@ -184,6 +202,20 @@ The version is written in one place, `version` in `[project]` of `pyproject.toml
     ../idtrack-tools/bin/twine check --strict dist/*
     ```
 
-3. Tag the commit `v<version>` in each of the three repositories (for version 0.1.2, for example: `git tag v0.1.2`, `git push origin v0.1.2`; a pushed tag is never moved: a change after it is a new version) and publish a GitHub release of that tag. Publishing the release starts `.github/workflows/publish_package.yml`, which checks that the tag equals the version, builds and uploads to PyPI with the repository secret `PYPI_TOKEN` (an API token of the PyPI project). A version that is already on PyPI fails: a version is published once, so every check of this section is green before the release is published. Read the Docs builds the documentation of `main` on every push.
+4. Tag the commit `v<version>` in each of the three repositories (for version 0.1.2, for example: `git tag v0.1.2`, `git push origin v0.1.2`; a pushed tag is never moved: a change after it is a new version).
+5. Make the GitHub release of the tag as a **draft** (a draft starts no workflow), attach the new graphs, `SHA256SUMS` and the catalogue as its assets, download them back and check them (the catalogue's graphs that kept an earlier address are fetched from it):
 
-Steps 1 and 3 change `main`, the tags and PyPI; the maintainer does them.
+    ```bash
+    gh release create v<version> --draft --verify-tag --title v<version> --notes-file <notes>
+    gh release upload v<version> <folder>/graph_*.npz <folder>/SHA256SUMS idtrack/default_config/released_graphs.json
+    gh release download v<version> --dir <check folder>
+    python tools/make_catalogue.py check <check folder>
+    ```
+
+    The last line ends `every graph is right`. Other files the release carries for users (fetched once and cut sources of the build, tables of whole releases) are attached to the same draft. Asset names are one flat namespace: each kind of file has its own name prefix (`graph_`).
+
+6. Publish the release (`gh release edit v<version> --draft=false`): the only `published` event of the version, which starts `publish_package.yml`; it checks that the tag equals the version, builds and uploads to PyPI with the repository secret `PYPI_TOKEN` (an API token of the PyPI project). A version that is already on PyPI fails: a version is published once, so every check of this section is green before the release is published. Then `python tools/make_catalogue.py check` (no mirror: from the catalogue's public addresses) ends `every graph is right`. Read the Docs builds the documentation of `main` on every push.
+
+No second release is ever made for graphs: an asset that is missing or wrong after publishing is uploaded again to the same release (`gh release upload v<version> <file> --clobber`), which edits the release and starts no workflow, and the wheel accepts the new file only when its content digest is the catalogue's. A copy of the files elsewhere (a DOI deposit, an institute's mirror) needs no release either: `idtrack fetch --from <address>` reads it, and the next version's catalogue may list it as an address.
+
+Steps 1, 4, 5 and 6 change `main`, the tags, the release and PyPI; the maintainer does them.

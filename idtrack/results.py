@@ -55,9 +55,9 @@ import functools
 import math
 import types
 import typing
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, overload
+from typing import IO, TYPE_CHECKING, Any, overload
 
 from idtrack.errors import IntegrityError, InvalidArgumentError
 
@@ -1852,6 +1852,30 @@ class ConversionTable(_Result, Sequence):
     def __iter__(self) -> Iterator[ConversionResult]:
         """Iterate over the results, in order."""
         return iter(self.results)
+
+    def to_frame(self, symbols: Mapping[str, str] | None = None, strategy: str = "best") -> pd.DataFrame:
+        """Return the standard columns as a pandas DataFrame (:py:func:`idtrack.output.to_frame`)."""
+        from idtrack import output
+
+        return output.to_frame(self, symbols, strategy)
+
+    def to_tsv(self, target: str | IO[str], symbols: Mapping[str, str] | None = None, strategy: str = "best") -> None:
+        """Write the table as TSV with its provenance's comment lines (:py:func:`idtrack.output.to_tsv`)."""
+        from idtrack import output
+
+        output.to_tsv(self, target, symbols, strategy)
+
+    def to_json(self, target: str | IO[str]) -> None:
+        """Write the table as JSON, every result whole, with its provenance (:py:func:`idtrack.output.to_json`)."""
+        from idtrack import output
+
+        output.to_json(self, target)
+
+    def to_xlsx(self, target: str, symbols: Mapping[str, str] | None = None, strategy: str = "best") -> None:
+        """Write the table as an xlsx workbook with a sheet of its provenance (:py:func:`idtrack.output.to_xlsx`)."""
+        from idtrack import output
+
+        output.to_xlsx(self, target, symbols, strategy)
 
     def summary(self) -> dict[str, Any]:
         """Count the results by the vocabulary of every output: per status, route, change, decision and note code.

@@ -1,5 +1,7 @@
 """The command line (``idtrack``, ``python -m idtrack``): its help and its five commands on a real graph."""
 
+import argparse
+import importlib.util
 import json
 import logging
 
@@ -42,16 +44,16 @@ def test_package_exports_resolve() -> None:
 
 
 def test_without_a_command_the_help_says_what_the_program_does_and_how_to_start(capsys) -> None:
-    """``idtrack`` alone prints the help: what it does, the five commands and the first commands to run."""
+    """``idtrack`` alone prints the help: what it does, every command and the first commands to run."""
     assert idtrack_main.main([]) == 0
     out = capsys.readouterr().out
     assert out.startswith("usage: idtrack")
     words = " ".join(out.split())  # argparse wraps the help's lines
     assert "IDTrack converts gene identifiers" in words
-    assert "(`idtrack build`; it downloads" in words and "(`idtrack <command> --help`)" in words
-    for command in ("build", "verify", "info", "convert", "releases"):
+    assert "(`idtrack fetch human`; or build one" in words and "(`idtrack <command> --help`)" in words
+    for command in idtrack_main._COMMANDS:
         assert f"    {command} " in out
-    assert "how to start:" in out and "idtrack build human 115" in out and "idtrack convert " in out
+    assert "how to start:" in out and "idtrack fetch human" in out and "idtrack convert human " in out
 
 
 def test_version_flag_prints_the_version(capsys) -> None:
@@ -136,23 +138,167 @@ def test_info_shows_what_the_graph_holds(pig_graph, capsys) -> None:
 
 
 @needs_pig_tables
-def test_convert_answers_as_the_api_does(pig_graph, tmp_path, capsys) -> None:
-    """``idtrack convert`` gives, for identifiers of the arguments and of a file, what ``convert_many`` gives."""
+def test_convert_writes_the_standard_columns_after_the_provenance(pig_graph, tmp_path, capsys) -> None:
+    """``idtrack convert`` writes what ``convert_many`` gives, as the standard columns after the provenance.
+
+    For identifiers of the arguments and of a file; the comment lines hold the command line; JSON holds every result.
+    """
+    from idtrack import output
+
     api = idtrack.API.load(pig_graph)
     gene = next(node for node in api.graph.nodes if api.graph.node_type(node) == idtrack.ids.BASE_GENE)
     listing = tmp_path / "ids.txt"
     listing.write_text("  NOT_A_GENE  \n\n")
-    assert idtrack_main.main(["convert", pig_graph, gene, "-f", str(listing), "--all"]) == 0
+    argv = ["convert", pig_graph, gene, "-f", str(listing), "--all"]
+    assert idtrack_main.main(argv) == 0
     lines = capsys.readouterr().out.splitlines()
     expected = api.convert_many([gene, "NOT_A_GENE"])
-    assert lines[0] == "query\tstatus\ttargets\tnotes"
-    assert lines[1:] == [
-        f"{r.query_id}\t{r.status}\t{','.join(r.targets('all'))}\t{';'.join(r.note_codes())}" for r in expected
+    symbols = output.authority_symbols(api, expected, "all")
+    assert lines[0] == f"# IDTrack {idtrack.__version__}"
+    assert lines[2] == "# command idtrack " + " ".join(argv)
+    assert json.loads(lines[3][len("# options ") :])["strategy"] == "all"
+    header = lines.index("\t".join(idtrack.results.STANDARD_COLUMNS))
+    assert lines[header + 1 :] == [
+        "\t".join(str(values[c]) for c in idtrack.results.STANDARD_COLUMNS)
+        for values in output.rows(expected, symbols, "all")
     ]
-    assert lines[2] == "NOT_A_GENE\tnot_found\t\tnot_in_graph"
-    assert idtrack_main.main(["convert", pig_graph, gene, "--json", "--to-database", "base_ensembl_gene"]) == 0
-    (result,) = json.loads(capsys.readouterr().out)
-    assert result == api.convert_many([gene], to_database="base_ensembl_gene")[0].to_dict()
+    assert lines[-1].startswith("NOT_A_GENE\t\t\t\tnot_found\t")
+    out = tmp_path / "out.json"
+    assert idtrack_main.main(["convert", pig_graph, gene, "--format", "json", "-o", str(out)]) == 0
+    assert output.read_json(str(out)) == api.convert_many([gene])
+    assert idtrack_main.main(["convert", pig_graph, gene, "--format", "xlsx"]) == 1
+    assert "give --out" in capsys.readouterr().err
+    assert idtrack_main.main(["convert", pig_graph, gene, "--explain"]) == 1
+    assert "--format json" in capsys.readouterr().err
+
+
+@needs_pig_tables
+def test_a_gene_without_an_id_in_the_database_asked_has_an_empty_target(pig_graph, capsys) -> None:
+    """``no_target``: the column ``target`` is empty and ``gene`` holds the gene (never a gene id as the target)."""
+    api = idtrack.API.load(pig_graph)
+    genes = sorted(node for node in api.graph.nodes if api.graph.node_type(node) == idtrack.ids.BASE_GENE)
+    assert idtrack_main.main(["convert", pig_graph, *genes, "--to-database", "VGNC Symbol"]) == 0
+    rows = [line.split("\t") for line in capsys.readouterr().out.splitlines() if not line.startswith("#")]
+    columns = rows[0]
+    no_target = [dict(zip(columns, row)) for row in rows[1:] if row[columns.index("status")] == "no_target"]
+    assert no_target, "the test needs a gene without a VGNC symbol"
+    assert all(row["target"] == "" and row["gene"].startswith("ENSSSCG") for row in no_target)
+
+
+@needs_pig_tables
+def test_a_10x_feature_file_is_read_by_its_columns(pig_graph, tmp_path, capsys) -> None:
+    """The gene ids of a 10x feature file are converted: its lines are never one identifier each.
+
+    Its symbols are beside them, and the rows of another feature type are set apart, not converted.
+    """
+    api = idtrack.API.load(pig_graph)
+    genes = sorted(node for node in api.graph.nodes if api.graph.node_type(node) == idtrack.ids.BASE_GENE)[:20]
+    features = tmp_path / "features.tsv.gz"
+    lines = [f"{gene}\tNAME{i}\tGene Expression" for i, gene in enumerate(genes)] + [
+        "CD3\tCD3_TotalSeqB\tAntibody Capture"
+    ]
+    import gzip
+
+    features.write_bytes(gzip.compress(("\n".join(lines) + "\n").encode()))
+    assert idtrack_main.main(["convert", pig_graph, "-f", str(features)]) == 0
+    captured = capsys.readouterr()
+    rows = [line.split("\t") for line in captured.out.splitlines() if not line.startswith("#")][1:]
+    assert [row[0] for row in rows] == genes
+    assert all(row[4] != "not_found" for row in rows) and any(row[4] == "converted" for row in rows)
+    assert "1 rows set apart" in captured.err and "a 10x feature file" in captured.err
+    assert "10x feature type Antibody Capture" in captured.err
+    plain = tmp_path / "genes.tsv"  # 10x's first form: two columns, no feature type
+    plain.write_text("".join(f"{gene}\tNAME{i}\n" for i, gene in enumerate(genes)))
+    assert idtrack_main.main(["convert", pig_graph, "-f", str(plain), "--column", "1"]) == 0
+    assert [line.split("\t")[0] for line in capsys.readouterr().out.splitlines() if not line.startswith("#")][
+        1:
+    ] == genes
+
+
+@needs_pig_tables
+def test_a_file_of_which_too_little_is_found_exits_with_status_3(pig_graph, tmp_path, capsys) -> None:
+    """The input was read but almost nothing was found: exit status 3.
+
+    The table is written, and the message says how the file was read.
+    """
+    names = tmp_path / "names.csv"
+    names.write_text("symbol,logFC\nNOT_A_GENE_1,1.5\nNOT_A_GENE_2,-0.5\n")
+    assert idtrack_main.main(["convert", pig_graph, "-f", str(names)]) == 3
+    captured = capsys.readouterr()
+    assert "0 of 2 distinct identifiers were found" in captured.err
+    assert (
+        "a table (comma-separated, 2 columns, a header)" in captured.err and "converted column symbol" in captured.err
+    )
+    assert captured.out.splitlines()[-1].startswith("NOT_A_GENE_2\t")
+    assert idtrack_main.main(["convert", pig_graph, "-f", str(names), "--min-found", "0"]) == 0
+    capsys.readouterr()
+    assert idtrack_main.main(["convert", pig_graph, "-f", str(names), "--column", "nope"]) == 1
+    assert "has no column 'nope'" in capsys.readouterr().err
+
+
+def test_a_pipelines_conditions_give_status_4(capsys) -> None:
+    """``--fail-on-tie`` with a tie, ``--max-unresolved`` exceeded: status 4; too little found comes first (3)."""
+    from types import SimpleNamespace
+
+    def table(*statuses):
+        return [SimpleNamespace(query_id=f"q{i}", status=s, error=None) for i, s in enumerate(statuses)]
+
+    def args(**kwargs):
+        return argparse.Namespace(**{"min_found": 0.5, "fail_on_tie": False, "max_unresolved": None, **kwargs})
+
+    assert idtrack_main._convert_status(args(), table("converted", "tie", "unresolved"), None) == 0
+    assert idtrack_main._convert_status(args(fail_on_tie=True), table("converted", "tie"), None) == 4
+    assert "1 rows are ties" in capsys.readouterr().err
+    assert idtrack_main._convert_status(args(max_unresolved=0), table("converted", "unresolved"), None) == 4
+    assert idtrack_main._convert_status(args(max_unresolved=1), table("converted", "unresolved"), None) == 0
+    assert idtrack_main._convert_status(args(fail_on_tie=True), table("not_found", "not_found", "tie"), None) == 3
+
+
+def test_the_reader_of_files_is_this_modules_until_the_lists_module_exists() -> None:
+    """The command reads a file through one function of its own until :py:mod:`idtrack.lists` exists.
+
+    When that module exists, this test fails, and ``_gene_list`` becomes a call of ``read_gene_list``.
+    """
+    assert importlib.util.find_spec("idtrack.lists") is None
+
+
+@pytest.mark.parametrize(
+    ("argv", "needed"),
+    [
+        (["date", "pig", "list.txt"], "date_list"),
+        (["join", "pig", "a.tsv", "b.tsv"], "join"),
+        (["crosswalk", "pig", "110", "114"], "crosswalk"),
+        (["vocab", "pig", "features.tsv", "tokens.txt"], "map_to_vocabulary"),
+    ],
+)
+def test_a_command_whose_function_this_version_lacks_says_so(argv, needed, capsys) -> None:
+    """The command exists and says plainly that this version does not offer it yet (status 1).
+
+    When the API gains the function, this test fails, so that the command is wired then.
+    """
+    assert not hasattr(idtrack.API, needed)
+    assert idtrack_main.main(argv) == 1
+    assert f"does not offer it yet: it needs API.{needed}" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["convert", "pig", "TP53", "--from-release", "74-75"],
+        ["convert", "pig", "TP53", "--from-release", "infer"],
+        ["convert", "pig", "TP53", "--from-year", "2014"],
+        ["releases", "--year", "2014"],
+    ],
+)
+def test_reading_at_a_range_or_a_year_waits_for_dating(argv, capsys) -> None:
+    """A range, ``infer`` and a year need dating; until it exists the option says so.
+
+    They need :py:mod:`idtrack.dating` and :py:func:`idtrack.releases.in_use`; when these exist, this test fails, so
+    that the options are wired then.
+    """
+    assert importlib.util.find_spec("idtrack.dating") is None and not hasattr(idtrack.releases, "in_use")
+    assert idtrack_main.main(argv) == 1
+    assert "does not offer it yet" in capsys.readouterr().err
 
 
 @needs_pig_tables
@@ -235,3 +381,90 @@ def test_a_release_without_a_date_is_written_alone(pig_graph, monkeypatch, capsy
     assert capsys.readouterr().out.splitlines()[1].split("\t")[1] == ""
     assert idtrack_main.main(["releases", pig_graph, "--json"]) == 0
     assert all(row["date"] is None for row in json.loads(capsys.readouterr().out))
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Graphs by name: fetch, graphs, and a name in every command
+
+from tests.unit.test_catalogue import needs_tools, released  # noqa: E402, F401 - the fixture of a released graph
+
+
+@needs_pig_tables
+@needs_tools
+def test_fetch_puts_a_released_graph_into_the_repository_and_graphs_lists_it(released, capsys) -> None:  # noqa: F811
+    """``idtrack fetch pig --from <mirror>`` fetches, checks the digest and prints it.
+
+    ``graphs`` shows the graph present, and every command takes its name.
+    """
+    entry = released.entry
+    assert idtrack_main.main(["graphs"]) == 0
+    assert capsys.readouterr().out.splitlines()[1].endswith("\tabsent")
+    assert idtrack_main.main(["fetch", "pig", "--from", str(released.mirror)]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[0].startswith(str(released.repository / entry.file) + "\t") and "(the published file)" in out[0]
+    assert out[1] == f"content digest: ok ({entry.digest})"
+    assert idtrack_main.main(["fetch", "--digest", entry.digest[:12]]) == 0
+    assert "already in the repository" in capsys.readouterr().out
+    assert idtrack_main.main(["graphs"]) == 0
+    assert capsys.readouterr().out.splitlines()[1] == (
+        f"{entry.name}\t{entry.first_release}-{entry.snapshot_release}\t{entry.graph_format}\t{entry.digest[:12]}\t"
+        f"{entry.size / 1e6:.1f} MB\tpresent"
+    )
+    assert idtrack_main.main(["graphs", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)[0]["digest"] == entry.digest
+    assert idtrack_main.main(["info", "pig"]) == 0
+    assert f"content digest: {entry.digest}" in capsys.readouterr().out
+    assert idtrack_main.main(["verify", "pig"]) == 0
+    assert f"released graph: {entry.name} of this version's catalogue" in capsys.readouterr().out
+    assert idtrack_main.main(["convert", entry.digest[:12], "NOT_A_GENE", "--min-found", "0"]) == 0
+    assert f"digest {entry.digest}" in capsys.readouterr().out
+
+
+@needs_pig_tables
+@needs_tools
+def test_fetch_takes_one_graph_and_says_what_is_missing(released, capsys) -> None:  # noqa: F811
+    """One of a name, a digest or ``--all``; a graph not in the repository names the command that fetches it."""
+    assert idtrack_main.main(["fetch"]) == 1
+    assert "name one graph" in capsys.readouterr().err
+    assert idtrack_main.main(["fetch", "pig@114"]) == 1
+    assert "lists no released graph of sus_scrofa at 114" in capsys.readouterr().err
+    assert idtrack_main.main(["info", "pig"]) == 1
+    assert "fetch it with `idtrack fetch sus_scrofa@115`" in capsys.readouterr().err
+    assert idtrack_main.main(["fetch", "--all", "--from", str(released.mirror)]) == 0
+    assert "content digest: ok" in capsys.readouterr().out
+
+
+@needs_pig_tables
+def test_harmonize_merges_datasets_into_one_file(pig_graph, tmp_path, capsys) -> None:
+    """``idtrack harmonize`` converts each dataset's features and writes the merged ``.h5ad``."""
+    ad = pytest.importorskip("anndata")
+    import numpy as np
+    import pandas as pd
+
+    api = idtrack.API.load(pig_graph)
+    genes = sorted(node for node in api.graph.nodes if api.graph.node_type(node) == idtrack.ids.BASE_GENE)[:6]
+    paths = []
+    for name, features in (("first", genes[:4]), ("second", genes[2:])):
+        path = tmp_path / f"{name}.h5ad"
+        ad.AnnData(X=np.ones((2, len(features)), dtype=np.float32), var=pd.DataFrame(index=features)).write_h5ad(path)
+        paths.append(str(path))
+    out = tmp_path / "merged.h5ad"
+    argv = [
+        "harmonize",
+        pig_graph,
+        *paths,
+        "--out",
+        str(out),
+        "--cache",
+        str(tmp_path / "cache"),
+        "--to-database",
+        "base_ensembl_gene",
+    ]
+    assert idtrack_main.main(argv) == 0
+    assert capsys.readouterr().out == f"{out}\t4 cells\t6 features\t2 datasets\n"
+    merged = ad.read_h5ad(out)
+    assert merged.n_obs == 4 and set(merged.var["idtrack_status_first"].dropna()) == {"converted"}
+    assert idtrack_main.main([*argv, "--from-release", "first=infer"]) == 1
+    assert "does not offer it yet" in capsys.readouterr().err
+    assert idtrack_main.main([*argv, "--from-release", "third=100"]) == 1
+    assert "is not NAME=RELEASE of a dataset" in capsys.readouterr().err

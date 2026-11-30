@@ -4,7 +4,7 @@
 Time and Memory
 ===============
 
-What building, loading and converting cost, for the five organisms, snapshot release 115, the window from each
+What building, fetching, loading and converting cost, for the five organisms, snapshot release 115, the window from each
 organism's first release and the shipped externals configurations.
 Other pages give ranges and point here; this table is the one place that holds the numbers.
 
@@ -42,6 +42,12 @@ Other pages give ranges and point here; this table is the one place that holds t
       - 22.5 MB
       - 100.9 MB
       - 155.6 MB
+    * - Fetch from a mirror folder
+      - 1.4 s
+      - 1.3 s
+      - 0.7 s
+      - 4.3 s
+      - 7.3 s
     * - Load of the graph file
       - 0.82 s
       - 0.68 s
@@ -85,6 +91,10 @@ How each row was measured, with this version on a Linux server:
   those builds, which also hold tables of other selections of databases, so these are upper bounds.
 * **Graph file**: the files of the graphs of 115. Sizes vary a little from build to build (the cynomolgus graph file
   has been 22.5 to 24.1 MB).
+* **Fetch**: ``idtrack fetch --all --from <folder>`` into an empty repository, the folder and the repository on a
+  networked file system: the copy of the file, the load of the graph and the computation of its content digest (the
+  check that accepts it), the median of three runs. A download from the release's assets adds the transfer of the
+  file's size (the row above), which depends on the network. The check alone peaks at 1.7 GB of memory for human.
 * **Load** and **memory**: :py:meth:`idtrack.API.load` in a new process with the file in the operating system's cache,
   the lower median of three runs, and the process's resident memory after it. ``import idtrack`` adds about 0.5 s (up
   to 16 s on a cold network file system); the first load of a file on a machine reads it from disk and takes longer.

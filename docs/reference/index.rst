@@ -20,8 +20,13 @@ The public API at a glance
 
     * - Method
       - Does
+    * - :py:meth:`~idtrack.API.fetch`, :py:meth:`~idtrack.API.open`
+      - Fetch a released graph by name into the repository and load it; load a graph by its name (an organism,
+        ``<organism>@<release>``, a content digest or a file) without the network (:doc:`catalogue`).
     * - :py:meth:`~idtrack.API.build`, :py:meth:`~idtrack.API.load`, :py:meth:`~idtrack.API.graph_path`
       - Build a graph (or load its file from the local repository); load a graph file; the path of a graph's file.
+    * - :py:meth:`~idtrack.API.provenance`
+      - The provenance every output carries: version, graph and digest, options, time.
     * - :py:meth:`~idtrack.API.convert`, :py:meth:`~idtrack.API.convert_many`
       - Convert one identifier, or a batch.
     * - :py:meth:`~idtrack.API.source_inference`, :py:meth:`~idtrack.API.infer_source`
@@ -64,6 +69,11 @@ with its meaning, gathered in the :doc:`../glossary`): :py:data:`~idtrack.result
 :py:data:`~idtrack.results.READING_REASONS`, :py:data:`~idtrack.results.STEP_REASONS`,
 :py:data:`~idtrack.results.SHARED_IDENTIFIER_RULES` (explained in :doc:`../concepts`).
 
+**Outputs** (:doc:`output`): the standard columns of a table and its provenance, written as TSV, JSON or xlsx
+(:py:meth:`idtrack.results.ConversionTable.to_tsv` and the other writers) and read back.
+
+**Graphs by name** (:doc:`catalogue`): the catalogue of released graphs, the names of a graph, fetching.
+
 **Errors** (:doc:`errors`): every error is an :py:class:`idtrack.errors.IdtrackError`; a caller's mistake is an
 :py:class:`~idtrack.errors.InputError` that names the argument and the valid values.
 
@@ -87,7 +97,9 @@ Modules
    :maxdepth: 1
 
    api
+   catalogue
    results
+   output
    errors
    settings
    organisms

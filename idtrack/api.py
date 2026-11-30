@@ -6,8 +6,9 @@ calls: every conversion is a function of its arguments and the graph, every resu
 search starts. A wrong argument raises an :py:class:`idtrack.errors.InputError` that names it and the accepted
 values; nothing else is the caller's fault.
 
-Loading a graph file (:py:meth:`API.load`) reads that one file and nothing else: no network, no table, and none of
-the build stack (pandas, h5py, PyMySQL, PyYAML) is imported. Building (:py:meth:`API.build`) is its own call.
+Loading a graph file (:py:meth:`API.load`, or by its name: :py:meth:`API.open`) reads that one file and nothing else:
+no network, no table, and none of the build stack (pandas, h5py, PyMySQL, PyYAML) is imported. Fetching a released
+graph (:py:meth:`API.fetch`) and building one (:py:meth:`API.build`) are their own calls.
 
 Conversions only read the graph, so several threads may convert at once with the same answers as one; the search
 holds the interpreter lock, so a server scales with processes, not threads.
@@ -265,8 +266,10 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
 class API:
     """The public interface of IDTrack over one loaded graph.
 
-    Make one with :py:meth:`load` (a graph file), :py:meth:`build` (from Ensembl, or the file of the same graph in a
-    local repository) or ``API(graph)`` (a graph in memory).
+    Make one with :py:meth:`fetch` (a released graph, fetched by name into the repository), :py:meth:`open` (a graph
+    by its name in the repository: an organism, ``<organism>@<release>``, a content digest or a file), :py:meth:`load`
+    (a graph file), :py:meth:`build` (from Ensembl, or the file of the same graph in a local repository) or
+    ``API(graph)`` (a graph in memory).
 
     Attributes:
         graph (TheGraph): The graph.
@@ -345,6 +348,117 @@ class API:
                 path,
             )
         return cls(graph, search=search)
+
+    @classmethod
+    def open(
+        cls,
+        graph: str,
+        *,
+        repository: str | None = None,
+        search: SearchSettings | None = None,
+        graph_settings: GraphSettings | None = None,
+    ) -> API:
+        """Load a graph by its name: a file path, an organism, ``<organism>@<release>`` or a content digest.
+
+        The name is resolved in the repository without the network (:py:func:`idtrack.catalogue.resolve`): an
+        organism names the released graph of this version's catalogue (the newest snapshot), which the repository must
+        hold; ``idtrack fetch`` (:py:meth:`fetch`) puts it there.
+
+        Args:
+            graph: The name of the graph (``"human"``, ``"human@115"``, ``"f922779314f8"``, or a file).
+            repository: The folder of graph files; ``None``: the environment variable ``IDTRACK_REPOSITORY``, else
+                ``idtrack_cache``.
+            search: The default search settings of the API.
+            graph_settings: The caches and hyper-connectivity threshold of the graph.
+
+        Returns:
+            API: An API over the graph.
+
+        Raises:
+            idtrack.errors.GraphFileError: If the repository does not hold the graph (the message names the command that
+                fetches or builds it), or the file cannot be read as a graph file.
+            idtrack.errors.GraphMismatchError: If the repository holds another graph under the released graph's name.
+            idtrack.errors.InputError: If the name is none of the forms of a graph's name.
+        """
+        from idtrack import catalogue
+
+        return cls.load(catalogue.resolve(graph, repository), search=search, graph_settings=graph_settings)
+
+    @classmethod
+    def fetch(
+        cls,
+        organism: str | None = None,
+        release: int | None = None,
+        *,
+        digest: str | None = None,
+        repository: str | None = None,
+        source: str | None = None,
+        search: SearchSettings | None = None,
+        graph_settings: GraphSettings | None = None,
+    ) -> API:
+        """Fetch a released graph into the repository (unless it holds it already) and load it.
+
+        The graph is one of this version's catalogue (:py:func:`idtrack.catalogue.catalogue`), named by its organism
+        (and snapshot release; ``None``: the newest listed) or by its content digest. The file is downloaded from the
+        catalogue's addresses (the assets of the GitHub release that published it), or copied from *source* (a
+        mirror), and is
+        accepted only when the content digest computed from its content is the catalogue's
+        (:py:func:`idtrack.catalogue.fetch`). This is the only call of the API that uses the network for graphs.
+
+        Args:
+            organism: The organism (``"human"``, ``"homo_sapiens"``, ...), or ``None`` with *digest*.
+            release: The graph's snapshot release; ``None``: the newest the catalogue lists for the organism.
+            digest: The content digest (its first 12 characters or more), instead of *organism*.
+            repository: The folder of graph files, made if missing; ``None``: the environment variable
+                ``IDTRACK_REPOSITORY``, else ``idtrack_cache``.
+            source: A mirror to fetch from instead of the catalogue's addresses: a folder, a ``file://`` address or an
+                ``https://`` address of the folder of the graph files.
+            search: The default search settings of the API.
+            graph_settings: The caches and hyper-connectivity threshold of the graph.
+
+        Returns:
+            API: An API over the graph.
+
+        Raises:
+            idtrack.errors.InputError: If the catalogue lists no such graph.
+            idtrack.errors.GraphMismatchError: If every address served a file of another content digest, or the
+                repository holds another graph under the released graph's name (it is never replaced).
+            idtrack.errors.GraphFileError: If no address served the file.
+        """
+        from idtrack import catalogue
+
+        entry = catalogue.released_graph(organism, release, digest=digest)
+        fetched = catalogue.fetch(entry, repository, source)
+        return cls.load(fetched.path, search=search, graph_settings=graph_settings)
+
+    def provenance(self, options: dict[str, Any] | None = None) -> Provenance:
+        """Return the provenance of an output made now with this API's graph and *options*.
+
+        Every output of IDTrack carries it (:py:mod:`idtrack.output`: the header of a table, the ``provenance`` of a
+        JSON file, a sheet of a workbook): the package's version, the graph's organism, releases, format and content
+        digest (what a paper cites), the options of the call that change an answer, and the time.
+
+        Args:
+            options: The options of the call, as JSON data (a range of releases written as ``"74-75"``); ``None``: none.
+
+        Returns:
+            Provenance: The provenance (``command`` is ``None``: the command line fills it).
+        """
+        from idtrack import __version__
+
+        graph = self.graph
+        record = graph.record
+        return Provenance(
+            package_version=__version__,
+            graph_digest=None if record is None else record.content_digest,
+            organism=str(graph.organism),
+            first_release=int(min(graph.releases)),
+            snapshot_release=int(graph.snapshot_release),
+            graph_format=None if record is None else GRAPH_FORMAT_VERSION,
+            options=dict(options or {}),
+            command=None,
+            written=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        )
 
     @staticmethod
     def graph_path(
@@ -1318,25 +1432,7 @@ class API:
             "from_database": source,
             "inference": inference,
         }
-        return ConversionTable(tuple(by_identifier[identifier] for identifier in items), self._provenance(options))
-
-    def _provenance(self, options: dict[str, Any]) -> Provenance:
-        """Return the provenance of an output of this API's graph made with *options* (JSON data), now."""
-        from idtrack import __version__
-
-        graph = self.graph
-        record = graph.record
-        return Provenance(
-            package_version=__version__,
-            graph_digest=None if record is None else record.content_digest,
-            organism=str(graph.organism),
-            first_release=int(min(graph.releases)),
-            snapshot_release=int(graph.snapshot_release),
-            graph_format=None if record is None else GRAPH_FORMAT_VERSION,
-            options=dict(options),
-            command=None,
-            written=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        )
+        return ConversionTable(tuple(by_identifier[identifier] for identifier in items), self.provenance(options))
 
     def _read_where(
         self, text: str, from_release: int | None, from_database: str | None, to_release: int

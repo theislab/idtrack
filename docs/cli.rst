@@ -4,9 +4,10 @@
 Command Line
 ============
 
-``idtrack`` (or ``python -m idtrack``) builds, checks, describes and converts with graph files, and dates Ensembl's
-releases, without writing Python. Each command is a thin layer over the API, and gives the same answers. ``idtrack --help`` and
-``idtrack <command> --help`` print the options below; ``idtrack --version`` the version.
+``idtrack`` (or ``python -m idtrack``) fetches, builds, checks and describes graphs, converts identifiers and files of
+them, harmonizes ``.h5ad`` datasets and dates Ensembl's releases, without writing Python. Each command is a thin layer
+over the API and gives its answers. ``idtrack --help`` and ``idtrack <command> --help`` print the options below;
+``idtrack --version`` the version.
 
 
 A first session
@@ -14,22 +15,59 @@ A first session
 
 .. code-block:: console
 
-    $ export IDTRACK_ENSEMBL_ACCESS=https          # where Ensembl's MySQL ports are blocked
-    $ idtrack build cynomolgus 115 --repository idtrack_cache
-    $ idtrack info idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz
-    $ idtrack convert idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz TP53 BRCA1 MT-CO1 NOT_A_GENE
+    $ idtrack fetch cynomolgus
+    $ idtrack info cynomolgus
+    $ idtrack convert cynomolgus TP53 BRCA1 MT-CO1 NOT_A_GENE
 
-The last command prints:
+The last command prints the provenance of the table, then one row per identifier:
 
 .. code-block:: text
 
-    query	status	targets	notes
-    TP53	converted	ENSMFAG00000038506.2
-    BRCA1	converted	ENSMFAG00000043956.2
-    MT-CO1	converted	ENSMFAG00000060073.1	renamed
-    NOT_A_GENE	not_found		not_in_graph
+    # IDTrack 0.2.0
+    # graph macaca_fascicularis 91-115 format 6 digest 881d8af7db843120b8bdbb8c9c503089a449f5694dd321baf06c1233ebf9cccc
+    # command idtrack convert cynomolgus TP53 BRCA1 MT-CO1 NOT_A_GENE
+    # options {"from_database": null, "from_release": null, "inference": true, "to_database": "ensembl_gene", "to_release": 115}
+    # written 2026-11-30T20:03:29Z
+    query	read_as	match	read_at	status	gene	target	symbol	route	change	class	record_answer	candidates	notes	note
+    TP53	TP53	exact	115	converted	ENSMFAG00000038506.2	ENSMFAG00000038506.2			unchanged			1
+    BRCA1	BRCA1	exact	115	converted	ENSMFAG00000043956.2	ENSMFAG00000043956.2			unchanged			1
+    MT-CO1	MT-CO1	exact	114	converted	ENSMFAG00000060073.1	ENSMFAG00000060073.1			renamed			1	renamed	MT-CO1 named ENSMFAG00000060073.1 at 114; at 115 the gene no longer carries it and it is named COX1 there.
+    NOT_A_GENE				not_found								0	not_in_graph	NOT_A_GENE is not an identifier of this graph at any release (91–115).
 
-The cynomolgus graph is the smallest (12 to 14 minutes from nothing); human takes hours (:doc:`performance`).
+Every command that takes a graph takes its **name**: a file, an organism (``human``, ``cynomolgus``),
+``<organism>@<release>`` or the start of its content digest, resolved in the repository (``-r``; else the
+environment variable ``IDTRACK_REPOSITORY``; else ``idtrack_cache``) without the network (:doc:`graphs`). The
+cynomolgus graph is the smallest (22.5 MB); human is 155.6 MB (:doc:`performance`).
+
+
+``idtrack fetch``
+-----------------
+
+.. code-block:: text
+
+    idtrack fetch [--digest DIGEST] [--all] [--from SOURCE] [-r REPOSITORY] [graph]
+
+Fetches a released graph of this version's catalogue into the repository (made if missing): ``human`` (the newest
+snapshot listed), ``human@115``, ``--digest`` (12 or more characters of the content digest) or ``--all``. The file is
+downloaded under a temporary name, its content digest is computed and, only when it is the catalogue's, the file takes
+its name; a graph the repository holds already is checked and kept, and a file of another graph under the released
+graph's name is never replaced. ``--from`` fetches from a mirror (a folder, or the address of a folder of graph files)
+instead of the release's assets. It prints, per graph, the file, its size, where it came from (``already in the
+repository``, or the address and whether the bytes are those of the published file) and the time, then
+``content digest: ok (<digest>)``. :doc:`graphs` says what a released graph is and how its digest is checked.
+
+
+``idtrack graphs``
+------------------
+
+.. code-block:: text
+
+    idtrack graphs [--json] [-r REPOSITORY]
+
+Lists the released graphs of this version's catalogue and the graph files of the repository, one tab-separated line
+each: ``name``, ``releases``, ``format``, ``digest`` (its first 12 characters), ``size`` and ``state`` (``present``,
+``absent``, ``other_graph``, ``not_readable``, ``not_listed``: :doc:`graphs`). It reads the files' records, not the
+network. ``--json`` prints the list with full digests and paths.
 
 
 ``idtrack build``
@@ -52,7 +90,7 @@ are not downloaded again; if the repository holds the file of this graph, it is 
     * - ``snapshot_release``
       - The last Ensembl release of the graph (e.g. ``115``).
     * - ``-r``, ``--repository``
-      - The local repository: the folder of downloaded tables and graph files; made if missing (default
+      - The folder of downloaded tables and graph files; made if missing (default: ``IDTRACK_REPOSITORY``, else
         ``idtrack_cache``).
     * - ``--first-release``
       - The first release of the graph (default: the organism's first release in IDTrack).
@@ -61,19 +99,24 @@ are not downloaded again; if the repository holds the file of this graph, it is 
     * - ``-q``, ``--quiet``
       - Log warnings and errors only (progress is logged to standard error).
 
+A graph you build is named like a released one where the catalogue lists none of its organism and release
+(``idtrack convert pig@110 ...`` after ``idtrack build pig 110``).
+
 
 ``idtrack verify``
 ------------------
 
 .. code-block:: text
 
-    idtrack verify [--tables TABLES] graph
+    idtrack verify [--tables TABLES] [-r REPOSITORY] graph
 
-Checks a graph file: that this version reads its format, that its record is valid for this version's organism table,
-and that its content gives the digest the file records (seconds). With ``--tables`` (the folder of the tables it was
-built from, the repository of ``idtrack build``; a table it lacks is downloaded), the self-tests of :py:class:`idtrack.checks.GraphChecks` also compare the graph with
-its tables (cynomolgus under a minute, human about 8 minutes). It prints one line per check and ``verified`` or ``NOT
-verified``; the exit status is 0 when everything holds and 1 otherwise.
+Checks a graph: that this version reads its format, that its record is valid for this version's organism table,
+and that its content gives the digest the file records (seconds); for a graph this version lists, it also says so
+(``released graph: homo_sapiens@115 of this version's catalogue``). With ``--tables`` (the folder of the tables it was
+built from, the repository of ``idtrack build``; a table it lacks is downloaded), the self-tests of
+:py:class:`idtrack.checks.GraphChecks` also compare the graph with its tables (cynomolgus under a minute, human about
+8 minutes). It prints one line per check and ``verified`` or ``NOT verified``; the exit status is 0 when everything
+holds and 1 otherwise.
 
 
 ``idtrack info``
@@ -81,9 +124,9 @@ verified``; the exit status is 0 when everything holds and 1 otherwise.
 
 .. code-block:: text
 
-    idtrack info [--json] graph
+    idtrack info [--json] [-r REPOSITORY] graph
 
-Shows what a graph file holds (:py:meth:`idtrack.API.describe`): organism, releases, primary assembly, the assemblies
+Shows what a graph holds (:py:meth:`idtrack.API.describe`): organism, releases, primary assembly, the assemblies
 with the releases they serve, the external and final databases, the IDTrack version and commit that built it, and its
 content digest. ``--json`` prints the description as JSON. The line of releases names the month Ensembl published the
 first and the last (:doc:`releases`):
@@ -99,12 +142,14 @@ first and the last (:doc:`releases`):
 
 .. code-block:: text
 
-    idtrack convert [-f FILE] [--from-release FROM_RELEASE] [--to-release TO_RELEASE]
-                    [--to-database TO_DATABASE] [--from-database FROM_DATABASE]
-                    [--all] [--no-inference] [--json] graph [identifiers ...]
+    idtrack convert [-f FILE] [--column COLUMN] [--from-release FROM_RELEASE] [--from-year FROM_YEAR]
+                    [--to-release TO_RELEASE] [--to-database TO_DATABASE] [--from-database FROM_DATABASE]
+                    [--all] [--no-inference] [--format {tsv,json,xlsx}] [-o OUT] [--explain]
+                    [--min-found MIN_FOUND] [--fail-on-tie] [--max-unresolved MAX_UNRESOLVED]
+                    [-r REPOSITORY] graph [identifiers ...]
 
-Converts identifiers with a graph file (:py:meth:`idtrack.API.convert_many`; no network), to the graph's snapshot
-release unless ``--to-release`` says otherwise.
+Converts identifiers, of the command line and of a file (:py:meth:`idtrack.API.convert_many`; no network), to the
+graph's snapshot release unless ``--to-release`` says otherwise, and writes a table (:ref:`cli-outputs`).
 
 .. list-table::
     :widths: 32 68
@@ -112,9 +157,15 @@ release unless ``--to-release`` says otherwise.
     * - ``identifiers``
       - The identifiers, on the command line.
     * - ``-f``, ``--file``
-      - A file of identifiers, one per line (``-`` for standard input); blank lines are skipped.
+      - A file of identifiers (``-`` for standard input), read by its form (:ref:`cli-files`).
+    * - ``--column``
+      - The column of the file to convert: its header's name or its number from 1.
     * - ``--from-release``
-      - The release the identifiers are read at (``from_release``; default: :ref:`reading-starting-release`).
+      - The release the identifiers are read at (``from_release``; default: :ref:`reading-starting-release`). A range
+        (``74-75``) and ``infer`` (the release dated from the list) need dating, which this version does not offer
+        yet: the command says so and exits with status 1.
+    * - ``--from-year``
+      - The year a list was written, as the reading time; it too needs dating, not offered by this version yet.
     * - ``--to-release``
       - The target release (default: the graph's snapshot release).
     * - ``--to-database``
@@ -122,29 +173,160 @@ release unless ``--to-release`` says otherwise.
     * - ``--from-database``
       - The external database the identifiers are ids of.
     * - ``--all``
-      - Print every candidate's target, not only the best answer's (``view("all")``).
+      - Write every candidate's gene and target, in rank order, not only the best answer's (``view("all")``); the
+        provenance's options say ``"strategy": "all"``.
     * - ``--no-inference``
-      - Follow Ensembl's record only, without IDTrack's inferred links, the bridges (``inference=False``).
-    * - ``--json``
-      - Print the full results as a JSON list (``ConversionResult.to_dict()`` of each).
+      - Follow Ensembl's record only, without IDTrack's inferred links (``inference=False``).
+    * - ``--format``
+      - ``tsv`` (default), ``json`` (every result whole) or ``xlsx`` (needs ``--out``).
+    * - ``-o``, ``--out``
+      - The file to write (default: standard output).
+    * - ``--explain``
+      - Add every candidate's path (``explain=True``) to the JSON output (with ``--format json``).
+    * - ``--min-found``
+      - The share of the distinct identifiers that must be found (default 0.5); below it the exit status is 3.
+    * - ``--fail-on-tie``
+      - Exit with status 4 when a row is a tie.
+    * - ``--max-unresolved``
+      - Exit with status 4 when more rows than this are ``unresolved``.
 
-**Output.** A header line, then one tab-separated line per identifier: the identifier, its status, its targets
-(separated by commas: several targets of the best answer are a tie, of several genes or of several ids of one gene:
-:ref:`concept-ties`)
-and the codes of its notes, separated by semicolons (:ref:`concept-statuses`). An identifier that cannot be converted is a line with its status, never an
-error of the command. To another database (the genes of cynomolgus's newest assembly carry few VGNC or HGNC
-symbols, so ``--to-database "VGNC Symbol"`` answers these ``no_target``; UniProt's gene names they do carry):
+An identifier that cannot be converted is a row with its status (:ref:`concept-statuses`), never an error of the
+command. To another database: the genes of cynomolgus's newest assembly carry few VGNC or HGNC symbols, so
+``--to-database "VGNC Symbol"`` answers these three ``no_target`` (``target`` empty, ``gene`` the gene), while
+UniProt's gene names they do carry:
 
 .. code-block:: console
 
-    $ idtrack convert idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz --to-database "UniProtKB Gene Name" TP53 BRCA1 MT-CO1
+    $ idtrack convert cynomolgus --to-database "UniProtKB Gene Name" TP53 BRCA1 MT-CO1
 
 .. code-block:: text
 
-    query	status	targets	notes
-    TP53	converted	TP53
-    BRCA1	converted	BRCA1
-    MT-CO1	converted	COX1	renamed
+    query	read_as	match	read_at	status	gene	target	symbol	route	change	class	record_answer	candidates	notes	note
+    TP53	TP53	exact	115	converted	ENSMFAG00000038506.2	TP53			unchanged			1
+    BRCA1	BRCA1	exact	115	converted	ENSMFAG00000043956.2	BRCA1			unchanged			1
+    MT-CO1	MT-CO1	exact	114	converted	ENSMFAG00000060073.1	COX1			renamed			1	renamed	MT-CO1 named ENSMFAG00000060073.1 at 114; at 115 the gene no longer carries it and it is named COX1 there.
+
+(the comment lines of the provenance come first; they are left out here).
+
+
+.. _cli-files:
+
+Reading a file
+^^^^^^^^^^^^^^
+
+``-f`` reads a file by its form, each rule a rule of the file and none of its content's meaning:
+
+1. gzip by its first bytes, not by its name;
+2. the delimiter (tab, comma, semicolon) that splits each of the first 50 lines into the same number of fields; a
+   file that no delimiter splits holds one identifier per line, and a line that holds a delimiter is never read as one
+   identifier;
+3. a header when, in some column, the first row is of another form than nine in ten of the values below it (a column
+   of Ensembl ids, a column of numbers);
+4. the column whose values are Ensembl ids (nine in ten of them) is converted, and the text column with the most
+   distinct values beside it is kept as the symbols; without a column of Ensembl ids, that text column is converted;
+   ``--column`` chooses another;
+5. a 10x feature file (tab-separated, an Ensembl id column first, a name second and, from 10x's version 3 on, the
+   feature type third): the rows of another type than ``Gene Expression`` (antibody capture, CRISPR guides) are set
+   apart, counted on standard error and not converted.
+
+The 10x feature file of a public dataset (``filtered_feature_bc_matrix/features.tsv.gz`` of 10x Genomics' 1k PBMCs
+of 2018), to HGNC symbols:
+
+.. code-block:: console
+
+    $ idtrack convert human -f features.tsv.gz --to-database "HGNC Symbol" -o pbmc1k.tsv
+    $ grep -v '^#' pbmc1k.tsv | head -3
+
+.. code-block:: text
+
+    query	read_as	match	read_at	status	gene	target	symbol	route	change	class	record_answer	candidates	notes	note
+    ENSG00000243485	ENSG00000243485	exact	115	converted	ENSG00000243485.6	MIR1302-2HG	MIR1302-2HG		unchanged			1
+    ENSG00000237613	ENSG00000237613	exact	115	converted	ENSG00000237613.3	FAM138A	FAM138A		unchanged			1
+
+Its 33,538 rows are 25,816 ``converted``, 7,521 ``no_target`` (genes without an HGNC symbol at 115), 197
+``unresolved`` and 4 ``tie``.
+
+
+.. _cli-outputs:
+
+Outputs
+^^^^^^^
+
+Every table starts with comment lines of its **provenance** (:py:class:`idtrack.results.Provenance`): ``# IDTrack``
+and the version, ``# graph`` with the organism, the releases, the graph format and the content digest, ``# command``
+with the command line, ``# options`` with the options that change an answer (JSON), and ``# written`` with the time
+(UTC). Then a header line and one tab-separated row per identifier, with the standard columns
+(:py:data:`idtrack.results.STANDARD_COLUMNS`):
+
+.. list-table::
+    :header-rows: 1
+    :widths: 18 82
+
+    * - Column
+      - Holds
+    * - ``query``
+      - The identifier as given.
+    * - ``read_as``, ``match``
+      - The graph's identifier it was read as, and how it matched (:doc:`reading`).
+    * - ``read_at``
+      - The release it was read at.
+    * - ``status``
+      - What came back (:ref:`concept-statuses`).
+    * - ``gene``
+      - The answer's gene id with version; for a tie, the genes joined by ``;``; empty without an answer.
+    * - ``target``
+      - Its id in the database asked (``;``-joined for a tie); **empty** for ``no_target`` and without an answer: a
+        gene id never stands in for a target.
+    * - ``symbol``
+      - The organism's name authority's symbol of the gene at the target release (HGNC for human, MGI for mouse,
+        VGNC, then HGNC, for pig and the macaques; :py:data:`idtrack.organisms.SYMBOL_DATABASES`), the name the
+        authority attaches to the gene itself there; empty where it gives none.
+    * - ``route``, ``change``
+      - What the answer rests on, and what became of the identifier (:doc:`glossary`); empty where the conversion
+        does not state them.
+    * - ``class``
+      - The class of the answer (:py:func:`idtrack.results.class_of`: what decided it, how many independent origins
+        agree, the assemblies, a fork); empty where the conversion does not state it.
+    * - ``record_answer``
+      - The genes Ensembl's gene record alone names at the target release, joined by ``;``; empty where the
+        conversion does not state it.
+    * - ``candidates``
+      - The number of (gene, target) pairs the search reached.
+    * - ``notes``, ``note``
+      - The codes of the notes, joined by ``;``, and the sentence of the first warning (or of the first fact).
+
+``--format json`` writes ``{"provenance": ..., "results": [...]}``, each result whole
+(``ConversionResult.to_dict()``); ``--format xlsx`` a workbook whose sheet ``conversion`` holds
+the standard columns as text cells (a spreadsheet does not turn ``MARCHF1`` or ``SEPTIN7`` into a date) and whose sheet
+``provenance`` holds the provenance. From Python, :py:class:`idtrack.results.ConversionTable` has the same writers
+(``to_tsv``, ``to_json``, ``to_xlsx``, ``to_frame``; :py:mod:`idtrack.output`, whose
+:py:func:`~idtrack.output.read_tsv` and :py:func:`~idtrack.output.read_json` read the files back).
+
+
+``idtrack harmonize``
+---------------------
+
+.. code-block:: text
+
+    idtrack harmonize --out OUT [--to-release TO_RELEASE] [--to-database TO_DATABASE]
+                      [--from-release NAME=RELEASE] [--merge {flag,sum}] [--features {union,intersect}]
+                      [--cache CACHE] [-r REPOSITORY] graph inputs [inputs ...]
+
+Converts the features of each ``.h5ad`` dataset to the target release and merges the datasets into one ``.h5ad``
+file (:py:class:`idtrack.harmonize.HarmonizeFeatures` and its
+:py:meth:`~idtrack.harmonize.HarmonizeFeatures.unify_multiple_anndatas`; :doc:`harmonization`). Each dataset is named
+by its file's name without the extension; ``--from-release NAME=RELEASE`` (repeated) gives the release a dataset was
+annotated with; ``--merge`` and ``--features`` are the harmonizer's ``merge`` and ``features``; the conversions are
+cached per dataset in ``--cache`` (default: the folder ``harmonize`` in the repository). It needs the ``harmonize``
+extra (:doc:`installation`) and prints the file, the cells, the features and the datasets.
+
+
+``idtrack date``, ``join``, ``crosswalk``, ``vocab``
+----------------------------------------------------
+
+Dating a list, joining two lists, the table of a whole release and a dataset mapped onto a vocabulary are commands of
+the command line whose functions this version does not have yet: each says so (``idtrack: error: `idtrack date`: this
+version of IDTrack does not offer it yet: it needs API.date_list (dating a list)``) and exits with status 1.
 
 
 ``idtrack releases``
@@ -152,12 +334,13 @@ symbols, so ``--to-database "VGNC Symbol"`` answers these ``no_target``; UniProt
 
 .. code-block:: text
 
-    idtrack releases [--json] [graph]
+    idtrack releases [--year YEAR] [--json] [-r REPOSITORY] [graph]
 
 Prints the month and the year Ensembl published each release (:py:mod:`idtrack.releases`; no network), one
-tab-separated line each after a header line. Without a graph file, every release of the table (``release``,
+tab-separated line each after a header line. Without a graph, every release of the table (``release``,
 ``published``); with one, the graph's releases and the assembly key that serves each (``release``, ``published``,
-``assembly``), an empty ``published`` where the table states no date.
+``assembly``), an empty ``published`` where the table states no date. ``--year`` (the releases in use for a list
+written in a year) needs dating, which this version does not offer yet.
 
 .. code-block:: console
 
@@ -175,9 +358,30 @@ tab-separated line each after a header line. Without a graph file, every release
 ``date`` the release's ``ReleaseDate.to_dict()`` or ``null``. What a date is, and where it comes from: :doc:`releases`.
 
 
+.. _cli-exit-status:
+
 Exit status
 -----------
 
-0 when the command did its work (``convert``: whatever the statuses of the identifiers); 1 when IDTrack raised an
-error (printed as one line, ``idtrack: error: <message>``, on standard error) or, for ``verify``, a check does not
-hold; 2 when the command line cannot be parsed. ``idtrack`` without a command prints its help.
+.. list-table::
+    :header-rows: 1
+    :widths: 10 90
+
+    * - Status
+      - Means
+    * - 0
+      - The command did its work (``convert``: whatever the statuses of the identifiers, above ``--min-found``).
+    * - 1
+      - An error of IDTrack (printed as one line, ``idtrack: error: <message>``, on standard error), a check of
+        ``verify`` that does not hold, or a command or option this version does not offer yet.
+    * - 2
+      - The command line cannot be parsed.
+    * - 3
+      - The input was read, but fewer of its distinct identifiers were found than ``--min-found`` asks (default half):
+        the table is written, and the message on standard error says how many were found and how the file was read
+        (a file read the wrong way finds almost nothing).
+    * - 4
+      - A condition set to stop a pipeline holds: a tie with ``--fail-on-tie``, more unresolved rows than
+        ``--max-unresolved``.
+
+``idtrack`` without a command prints its help.

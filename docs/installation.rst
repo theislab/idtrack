@@ -110,6 +110,29 @@ package's metadata (``unknown`` when the code runs from a source folder that is 
 prints the same.
 
 
+.. _getting-a-graph:
+
+Getting a graph
+---------------
+
+IDTrack answers from a graph of an organism's identifier history. Fetch the released one, checked by its content
+digest, into the repository (``idtrack_cache`` in the working folder, unless ``-r`` or ``IDTRACK_REPOSITORY`` names
+another):
+
+.. code-block:: console
+
+    $ idtrack fetch human
+    $ idtrack graphs
+
+or build one from Ensembl's tables (``idtrack build human 115``; hours for human, :doc:`performance`). Every command
+and function then takes the graph by its name (``human``, ``human@115``, its digest or its file): :doc:`graphs`.
+
+.. toctree::
+   :maxdepth: 1
+
+   graphs
+
+
 .. _ensembl-access:
 
 Network access: MySQL or HTTPS
@@ -162,9 +185,10 @@ read as "Ensembl has no such release". On a slow network, raise the timeouts bef
 
     idtrack.settings.configure_ensembl(reading_timeout=120, rest_attempts=5)
 
-**What needs the network.** Only downloading Ensembl's tables (a build) and asking for the latest release
+**What needs the network.** Only fetching a released graph (``idtrack fetch``, :py:meth:`idtrack.API.fetch`; from a
+mirror folder, not even that), downloading Ensembl's tables (a build) and asking for the latest release
 (:py:meth:`idtrack.API.ensembl_organism`). The names of a supported organism (``"homo_sapiens"``, ``"Homo sapiens"``,
-``"human"``, ``"GRCh38"``) resolve without it, and a graph file on disk loads and converts without it, as does a
+``"human"``, ``"GRCh38"``) resolve without it, and a graph on disk loads and converts without it, by its file or its name, as does a
 harmonization whose graph is on disk. The local repository may be read-only: it then serves the tables and graphs it
 holds, and a table that would have to be computed raises :py:class:`PermissionError` naming the folder.
 
@@ -174,11 +198,12 @@ holds, and a table that would have to be computed raises :py:class:`PermissionEr
 Environment variables
 ---------------------
 
-IDTrack reads one environment variable, ``IDTRACK_ENSEMBL_ACCESS`` (``auto`` or ``https``, above). The HTTP library
-it uses, requests, honours ``HTTPS_PROXY`` (and ``REQUESTS_CA_BUNDLE`` for a certificate bundle) for the downloads.
-The tutorials read ``IDTRACK_LOCAL_REPO`` for their local repository (default ``idtrack_cache``); that is a convention
-of the tutorials, which pass it on to :py:meth:`idtrack.API.build`: IDTrack itself takes the folder as an argument
-and reads no variable for it.
+IDTrack reads two environment variables: ``IDTRACK_ENSEMBL_ACCESS`` (``auto`` or ``https``, above) and
+``IDTRACK_REPOSITORY``, the folder of graph files where a command has no ``-r`` and :py:meth:`idtrack.API.fetch` or
+:py:meth:`idtrack.API.open` no ``repository`` (default ``idtrack_cache``; :doc:`graphs`). The HTTP library it uses,
+requests, honours ``HTTPS_PROXY`` (and ``REQUESTS_CA_BUNDLE`` for a certificate bundle) for the downloads. The
+tutorials read ``IDTRACK_LOCAL_REPO`` for their local repository (default ``idtrack_cache``); that is a convention of
+the tutorials, which pass it on to :py:meth:`idtrack.API.build`.
 
 
 Troubleshooting
@@ -199,6 +224,9 @@ the one it finds: install h5py from conda-forge into a fresh environment, then I
 or point ``REQUESTS_CA_BUNDLE`` at your institution's bundle.
 
 **Permission errors during installation.** Install into a virtual environment (above) rather than the system Python.
+
+**A fetch cannot reach GitHub** (a cluster without internet access): copy the graph files to a folder the cluster
+sees, and fetch from it with ``--from <folder>``; the content digest decides as for a download (:doc:`graphs`).
 
 **A build cannot reach Ensembl.** Set ``IDTRACK_ENSEMBL_ACCESS=https`` where the MySQL ports are blocked; behind a
 proxy, set ``HTTPS_PROXY``.
