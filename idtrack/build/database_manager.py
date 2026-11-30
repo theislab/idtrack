@@ -2899,7 +2899,7 @@ class DatabaseManager:
             bare = {n[len(prefix) :] if n.startswith(prefix) else n for n in selection}
             ed = ed[ed["db_name"].isin(bare) | ed["label_name"].isin(bare)]
 
-        x = self.get_table("xref", usecols=list(XREF_COLUMNS), **m)
+        x = self._keys_of_empty(self.get_table("xref", usecols=list(XREF_COLUMNS), **m), ("xref_id",))
         x = self._numeric_key(x, "external_db_id", "xref")
         if selection is not None:
             x = x[x["external_db_id"].isin(ed["external_db_id"])]
@@ -2911,10 +2911,11 @@ class DatabaseManager:
         ox = self.get_table(
             "object_xref", usecols=["ensembl_id", "ensembl_object_type", "xref_id", "object_xref_id"], **m
         )
+        ox = self._keys_of_empty(ox, ("ensembl_id", "xref_id", "object_xref_id"))
         ox = ox[ox["ensembl_object_type"].str.lower() == self.form.lower()]
         if selection is not None:
             ox = ox[ox["xref_id"].isin(x["xref_id"])]
-        ix = self._identity_table()
+        ix = self._keys_of_empty(self._identity_table(), ("object_xref_id",))
         ix = ix[ix["object_xref_id"].isin(ox["object_xref_id"])]
 
         # External ids and synonyms without surrounding white space (Ensembl stores some synonyms with a trailing
@@ -3054,6 +3055,26 @@ class DatabaseManager:
             numeric = numeric.loc[~bad]
         df[col] = numeric
         return df
+
+    @staticmethod
+    def _keys_of_empty(df: pd.DataFrame, keys: tuple[str, ...]) -> pd.DataFrame:
+        """Return *df*, its join keys as numbers if it has no rows.
+
+        A table without rows carries no types: its dump (and a query of it) gives every column as text, while the same
+        column holds numbers in every table with rows. Ensembl's cross-reference tables of a release can be empty
+        (marmoset's of release 105, the first release of mCalJac1.pat.X): such a release has no cross references, and
+        its keys must still join with those of the other tables. A table with rows is returned as it is.
+
+        Args:
+            df: A table.
+            keys: Its join keys.
+
+        Returns:
+            pandas.DataFrame: The table.
+        """
+        if len(df):
+            return df
+        return df.astype({key: np.int64 for key in keys if key in df.columns})
 
     def _identity_table(self) -> pd.DataFrame:
         """Return ``identity_xref`` with the columns ``ensembl_identity``, ``xref_identity`` and ``object_xref_id``.

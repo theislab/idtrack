@@ -5,6 +5,7 @@ A fake Ensembl (tables per release, faked downloads and core-database index) sta
 names the review finding it guards.
 """
 
+import io
 import logging
 import os
 import stat
@@ -482,6 +483,22 @@ def test_external_ids_and_synonyms_are_stripped(tmp_path, fake):
     assert not any(i != i.strip() or i.strip() in ("", ids.SYNONYM_PREFIX.strip()) for i in labels)
     tp53 = ext[(ext["id_db"] == "TP53") & (ext["graph_id"] == "ENSG00000000001.6")]
     assert sorted(tp53["name_db"]) == ["HGNC Symbol", "UniProtKB/Swiss-Prot"]  # once per database
+
+
+def test_a_release_whose_cross_reference_tables_are_empty_has_no_cross_references(tmp_path, fake):
+    """Empty tables as a dump gives them (text columns, no rows: marmoset 105) give no cross references, not an error."""
+    from idtrack.build.mysql_dump import read_mysql_dump
+
+    for table, columns in (
+        ("xref", ["xref_id", "external_db_id", "dbprimary_acc", "display_label", "version"]),
+        ("object_xref", ["ensembl_id", "ensembl_object_type", "xref_id", "object_xref_id"]),
+        ("identity_xref", ["ensembl_identity", "xref_identity", "object_xref_id"]),
+        ("external_synonym", ["xref_id", "synonym"]),
+    ):
+        fake.replaced[table] = read_mysql_dump(io.StringIO(""), columns=columns)
+        assert len(fake.replaced[table]) == 0
+    for mode in ("all", "database"):
+        assert len(_dm(tmp_path).create_external_db(mode)) == 0
 
 
 def test_relevant_rows_equal_the_filtered_full_join(tmp_path, fake):
