@@ -7,8 +7,9 @@
 
 Each function makes one stored table of the graph file from what the build holds (Ensembl's tables through the
 managers, the history edges, the packed store): the fork and merge groups of the gene-level events
-(:py:func:`history_groups`) and the transcript- and translation-level events whose stable id changes, with their groups
-(:py:func:`placed_part_events`, :py:func:`part_events`).
+(:py:func:`history_groups`); the transcript- and translation-level events whose stable id changes, with their groups
+(:py:func:`placed_part_events`, :py:func:`part_events`); and the holders of every transcript and translation version
+(:py:func:`part_holders`).
 
 Every table is a tuple of NumPy arrays with the dtypes, shapes and row orders the graph layer reads
 (:py:mod:`idtrack.graph.store`). Node numbers are positions in the graph's sorted node names; a release mask is a row of
@@ -28,6 +29,7 @@ import numpy as np
 
 from idtrack import ids
 from idtrack.errors import IntegrityError
+from idtrack.graph.types import _KIND_XREF, serving_line
 
 # ---------------------------------------------------------------------------------------------- release masks
 
@@ -365,9 +367,129 @@ def part_events(
     )
 
 
+# ---------------------------------------------------------------------------------------------- the links of a store
+
+
+class ServedLinks:
+    """The cross-reference edges of a packed store per database, each with the releases at which it counts.
+
+    A link counts at a release on the assembly that serves the release (:py:func:`idtrack.graph.types.served_mask`,
+    the one rule); an edge whose database counts at no release is not a link of that database.
+    """
+
+    def __init__(self, store, serving_assembly: Mapping[int, int], words: int):
+        """Read the connections of the store's cross-reference edges once, per database.
+
+        Args:
+            store: The packed store (:py:class:`idtrack.graph.store._Store`).
+            serving_assembly: ``{release: assembly that serves it}``.
+            words: The number of words of a release mask (:py:func:`mask_words`).
+        """
+        self.store = store
+        self.words = words
+        self.edges = np.flatnonzero(store.e_kind == _KIND_XREF)
+        codes = store.e_ref[self.edges].astype(np.int64)
+        line = {a: r.mask for a, r in serving_line(serving_assembly).items()}
+        found: dict[str, tuple[list[int], list[int]]] = {}
+        for code in np.unique(codes).tolist():
+            per_database: dict[str, int] = {}
+            for database, assembly, releases in store.connections[code].items:
+                served = line.get(assembly)
+                if served is not None and releases.mask & served:
+                    per_database[database] = per_database.get(database, 0) | (releases.mask & served)
+            for database, mask in per_database.items():
+                entry = found.setdefault(database, ([], []))
+                entry[0].append(code)
+                entry[1].append(mask)
+        self._codes = codes
+        self._by_database = {
+            database: (np.asarray(c, dtype=np.int64), masks_of(m, words)) for database, (c, m) in found.items()
+        }
+
+    @property
+    def databases(self) -> list[str]:
+        """Return the databases that have a link, sorted."""
+        return sorted(self._by_database)
+
+    def of(self, database: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Return the links of one database: sources, targets and release masks (uint64 ``[n, words]``)."""
+        entry = self._by_database.get(database)
+        if entry is None:
+            empty = np.zeros(0, dtype=np.int64)
+            return empty, empty, np.zeros((0, self.words), dtype=np.uint64)
+        codes, masks = entry
+        position = np.searchsorted(codes, self._codes)
+        position[position >= len(codes)] = 0
+        hit = codes[position] == self._codes
+        edges = self.edges[hit]
+        return (
+            self.store.e_src[edges].astype(np.int64),
+            self.store.e_dst[edges].astype(np.int64),
+            masks[position[hit]],
+        )
+
+
+# ---------------------------------------------------------------------------------------------- 1.3 part holders
+
+
+class PartHolders(NamedTuple):
+    """The holders of a part: membership resolved to the gene and the release (graph format, section 1.3).
+
+    Attributes:
+        hp_part: int32 ``[R]``: a transcript or translation version.
+        hp_gene: int32 ``[R]``: the gene version that holds it.
+        hp_via: int32 ``[R]``: for a translation, the transcript version through which the gene holds it; ``-1``
+            for a transcript.
+        hp_mask: uint64 ``[R, W]``: the releases at which it does (for a translation: both memberships count then).
+    """
+
+    hp_part: np.ndarray
+    hp_gene: np.ndarray
+    hp_via: np.ndarray
+    hp_mask: np.ndarray
+
+
+def part_holders(links: ServedLinks) -> PartHolders:
+    """Return the holders of every transcript and translation version, from the membership edges of the store.
+
+    A transcript version is held by the gene version of its membership edge (database ``ensembl_transcript``) at the
+    releases the edge counts; a translation version by the gene version that holds its transcript version, through
+    that transcript, at the releases at which both memberships count. Rows with an empty mask are left out.
+
+    Args:
+        links: The links of the packed store (:py:class:`ServedLinks`).
+
+    Returns:
+        PartHolders: The rows, ordered by ``(hp_part, hp_gene, hp_via)``, each triple once.
+    """
+    t_src, t_dst, t_mask = links.of(ids.ENSEMBL_TYPE["transcript"])
+    p_src, p_dst, p_mask = links.of(ids.ENSEMBL_TYPE["translation"])
+    order = np.argsort(t_src, kind="stable")
+    t_src, t_dst, t_mask = t_src[order], t_dst[order], t_mask[order]
+    first = np.searchsorted(t_src, p_dst, side="left")
+    last = np.searchsorted(t_src, p_dst, side="right")
+    count = last - first
+    translation_rows = np.repeat(np.arange(len(p_src)), count)
+    transcript_rows = (
+        np.concatenate([np.arange(a, b) for a, b in zip(first.tolist(), last.tolist()) if b > a])
+        if count.sum()
+        else np.zeros(0, dtype=np.int64)
+    )
+    both = p_mask[translation_rows] & t_mask[transcript_rows]
+    part = np.concatenate([t_src, p_src[translation_rows]])
+    gene = np.concatenate([t_dst, t_dst[transcript_rows]])
+    via = np.concatenate([np.full(len(t_src), -1, dtype=np.int64), p_dst[translation_rows]])
+    masks = np.concatenate([t_mask, both])
+    held = masks.any(axis=1)
+    (part, gene, via), masks = grouped_masks([part[held], gene[held], via[held]], masks[held])
+    return PartHolders(part.astype(np.int32), gene.astype(np.int32), via.astype(np.int32), masks)
+
+
 __all__ = [
     "HistoryGroups",
     "PartEvents",
+    "PartHolders",
+    "ServedLinks",
     "bits_of",
     "grouped_masks",
     "history_groups",
@@ -375,5 +497,6 @@ __all__ = [
     "mask_words",
     "masks_of",
     "part_events",
+    "part_holders",
     "placed_part_events",
 ]

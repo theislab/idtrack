@@ -274,3 +274,43 @@ def test_part_events_of_the_cut_tables_against_the_tables(organism, cut):
     for old, release, new in found:
         forks[(old.split(".")[0], release)].add(new.split(".")[0])
     assert sorted(events.pf_size.tolist()) == sorted(len(v) for v in forks.values())
+
+
+# ---------------------------------------------------------------------------------------------- 1.3 part holders
+
+
+@pytest.mark.parametrize("organism", ORGANISMS_CUT)
+def test_part_holders_against_the_tables(organism, cut):
+    """The holders of every transcript and translation at every release are those of the id tables."""
+    made = cut(organism)
+    world, store = made.world, made.store
+    holders = made.made("part_holders")
+    assert holders.hp_part.dtype == holders.hp_gene.dtype == holders.hp_via.dtype == np.int32
+    assert holders.hp_mask.dtype == np.uint64 and holders.hp_mask.shape == (len(holders.hp_part), made.words)
+    found = {
+        (store.names[p], store.names[g], store.names[v] if v >= 0 else None): set(made.releases(m))
+        for p, g, v, m in zip(holders.hp_part.tolist(), holders.hp_gene.tolist(), holders.hp_via.tolist(),
+                              holders.hp_mask)  # fmt: skip
+    }
+    expected: dict[tuple, set[int]] = collections.defaultdict(set)
+    for release, assembly in world.backbone.items():
+        genes = world.ensembl.genes(assembly, release)
+        transcripts = world.ensembl._ids(assembly, release, "transcript")
+        gene_ids = world.ensembl._ids(assembly, release, "gene")
+        gene_of = dict(zip(gene_ids["gene_id"], gene_ids["stable_id"]))
+        named = {}
+        for tid, stable, version, gid in zip(transcripts["transcript_id"], transcripts["stable_id"],
+                                             transcripts["version"], transcripts["gene_id"]):  # fmt: skip
+            gene = gene_of[gid]
+            name = f"{stable}.{int(version)}"
+            named[tid] = (name, f"{gene}.{genes[gene]}")
+            expected[(name, f"{gene}.{genes[gene]}", None)].add(release)
+        translations = world.ensembl._ids(assembly, release, "translation")
+        for stable, version, tid in zip(
+            translations["stable_id"], translations["version"], translations["transcript_id"]
+        ):
+            transcript, gene = named[tid]
+            expected[(f"{stable}.{int(version)}", gene, transcript)].add(release)
+    assert found == dict(expected)
+    rows = list(zip(holders.hp_part.tolist(), holders.hp_gene.tolist(), holders.hp_via.tolist()))
+    assert rows == sorted(rows) and len(set(rows)) == len(rows)
