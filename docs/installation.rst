@@ -28,13 +28,13 @@ To harmonize ``.h5ad`` datasets (:doc:`harmonization`), add the ``harmonize`` ex
 Conversions, graph building and the pure core of harmonization (:py:mod:`idtrack.harmonize`) do not need the extra;
 without it, using :py:class:`idtrack.harmonize.HarmonizeFeatures` raises an ImportError that names it.
 
-The same release from GitHub, by its tag (without ``@v0.1.2`` pip installs the current ``main``, which may be ahead
+The same release from GitHub, by its tag (without ``@v0.1.3`` pip installs the current ``main``, which may be ahead
 of these pages):
 
 .. code-block:: console
 
-    $ pip install "git+https://github.com/theislab/idtrack.git@v0.1.2"
-    $ pip install "idtrack[harmonize] @ git+https://github.com/theislab/idtrack.git@v0.1.2"
+    $ pip install "git+https://github.com/theislab/idtrack.git@v0.1.3"
+    $ pip install "idtrack[harmonize] @ git+https://github.com/theislab/idtrack.git@v0.1.3"
 
 In a conda or mamba environment, install Python from conda-forge and IDTrack with pip (IDTrack is not on
 conda-forge or bioconda):
@@ -100,7 +100,7 @@ Checking the install
 
 .. code-block:: text
 
-    idtrack version: 0.1.2
+    idtrack version: 0.1.3
     Organisms: homo_sapiens, macaca_fascicularis, macaca_mulatta, mus_musculus, sus_scrofa
     Resolved organism: homo_sapiens
     Latest Ensembl release: 116

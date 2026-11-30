@@ -19,7 +19,7 @@ pip install idtrack
 idtrack --version
 ```
 
-`idtrack --version` prints `idtrack 0.1.2`. The same release from GitHub is `pip install "git+https://github.com/theislab/idtrack.git@v0.1.2"` (the release's tag; without `@v0.1.2` pip installs the current `main`, which may be ahead of this guide). To harmonize `.h5ad` datasets (`idtrack.harmonize.HarmonizeFeatures`), add the `harmonize` extra (anndata and scipy, about 150 MB):
+`idtrack --version` prints `idtrack 0.1.3`. The same release from GitHub is `pip install "git+https://github.com/theislab/idtrack.git@v0.1.3"` (the release's tag; without `@v0.1.3` pip installs the current `main`, which may be ahead of this guide). To harmonize `.h5ad` datasets (`idtrack.harmonize.HarmonizeFeatures`), add the `harmonize` extra (anndata and scipy, about 150 MB):
 
 ```bash
 pip install "idtrack[harmonize]"
@@ -41,7 +41,7 @@ poetry run idtrack --version
 poetry env info --path
 ```
 
-`make install` (`poetry install`) installs IDTrack in editable mode with the development tools at the versions of `poetry.lock`, into a virtual environment that Poetry manages, of the Python that `poetry env use` names (without it Poetry takes the Python it runs on, or one it finds, and `poetry env info --path` prints nothing when that Python is too old); the last line shows where the environment is. The clone is the current `main` (the code under development); `git checkout v0.1.2` gives the code of this release. The block takes about 4 minutes. Every development command runs in it through `poetry run` (the `make` targets do so: `make` lists them). The tools folder `../idtrack-tools` holds Poetry and nox only; any other installation of them works (with pipx, for example), as long as the export plugin sits beside Poetry and nox-poetry beside nox.
+`make install` (`poetry install`) installs IDTrack in editable mode with the development tools at the versions of `poetry.lock`, into a virtual environment that Poetry manages, of the Python that `poetry env use` names (without it Poetry takes the Python it runs on, or one it finds, and `poetry env info --path` prints nothing when that Python is too old); the last line shows where the environment is. The clone is the current `main` (the code under development); `git checkout v0.1.3` gives the code of this release. The block takes about 4 minutes. Every development command runs in it through `poetry run` (the `make` targets do so: `make` lists them). The tools folder `../idtrack-tools` holds Poetry and nox only; any other installation of them works (with pipx, for example), as long as the export plugin sits beside Poetry and nox-poetry beside nox.
 
 What else the checks need: [pandoc](https://pandoc.org/installing.html) for the documentation (`make docs` stops with "Please check that pandoc is installed" without it; without root, unpack the `linux-amd64` tarball of its [GitHub release](https://github.com/jgm/pandoc/releases) and put its `bin/` on the `PATH`), Node.js for the prettier hook of `nox -s pre-commit` (pre-commit installs one if `node` is not on the path), and, for the sessions of several Python versions, each interpreter on the path as `python3.12` to `python3.15`.
 

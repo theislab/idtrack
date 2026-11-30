@@ -1,15 +1,16 @@
 Changes
 =======
 
-What changed for users, newest first. For each version: what you must do, the answers that change, and what is new.
+What changed for users, newest first. For each version, after the day it was released: what you must do, the answers
+that change, and what is new.
 Version numbers follow ``pyproject.toml``; the package, its web app (`idtrack-web
 <https://github.com/theislab/idtrack-web>`_) and its benchmark repository (`idtrack-reproducibility
 <https://github.com/theislab/idtrack-reproducibility>`_) carry one version number, and each release tags all three
 ``v<version>``.
 
 
-0.1.3 (in preparation)
-----------------------
+0.1.3 (2026-11-30)
+------------------
 
 **What you must do:** nothing. Conversions, graphs and file formats are those of 0.1.0 to 0.1.2
 (:py:data:`idtrack.settings.RULES_VERSION` is unchanged); graphs built with 0.1.0 to 0.1.2 are read, and their answers
@@ -30,15 +31,26 @@ are the same.
   115)``); ``idtrack info --json`` is unchanged.
 * **The name IDTrack** in every text a person reads: the package's messages and help texts (a file that is no graph
   "cannot be read as an IDTrack graph file"; the help sets the commands it names in backticks), its docstrings, the
-  README and these pages. ``idtrack`` stays where it is code: the package, its import and its command, file names, and the
-  program's name in what it prints (``idtrack 0.1.3`` of ``--version``, the prefix ``idtrack: error:``). A graph built
-  from a source folder records its version as ``none: built from a source folder, not an installed IDTrack``; a graph
-  built earlier keeps the text it recorded. Codes, statuses, reasons, error classes (``IdtrackError``) and field names
-  are unchanged.
+  README and these pages. ``idtrack`` stays where it is code: the package, its import and its command, file names, and
+  the program's name in what it prints (``idtrack 0.1.3`` of ``--version``, the prefix ``idtrack: error:``).
+  ``idtrack info`` writes ``built by: IDTrack <version> (commit <commit>), <date>`` (it wrote ``built by: idtrack``). A
+  graph built from a source folder records its version as ``none: built from a source folder, not an installed
+  IDTrack``; a graph built earlier keeps the text it recorded. Codes, statuses, reasons, error classes
+  (``IdtrackError``) and field names are unchanged.
 * **The documentation's look:** the theme furo, in the colours of IDTrack's web app (light and dark, as your system or
   the switch at the top of each page sets it) and its three faces (Inter, Source Serif 4 and JetBrains Mono, served
   with the pages); the first page is the documentation's own, with the logo, and the page ``readme.html`` is gone (its
   text is the first page).
+* **The documentation's content:** a page :doc:`comparison`, which sets IDTrack beside the tools people use for the
+  same questions (Ensembl's REST service, BioMart, g:Profiler, MyGene.info, UniProt's ID mapping, R and Python packages
+  such as ensembldb, pyensembl, limma and Seurat), each asked the same lines and judged by the same truth in the
+  benchmark repository. :doc:`limitations` counts each limitation in the benchmarks where they measure it, has four
+  entries more (a name that another source gives another gene, the successors of a split whose best answer does not
+  look at the old place, MGI's symbols of mouse releases 48 to 54 that are Havana ids, miRBase's names on miRNA genes
+  only), and its entry on numbers covers every string of digits (numbers that several numbering schemes share).
+  :doc:`reading` lists more forms that are not read (``GeneID:7157``, ``7.157e+03``, ``07157``, letters of other
+  scripts, brackets, emoji and spaces inside an identifier, the remains of a terminal's escape sequence; the reading is
+  that of 0.1.2). The tutorials are run with this version.
 * **Where a list comes from, said exactly:** a list none of whose strings counts at any origin is refused by
   :py:meth:`idtrack.API.source_inference` and :py:meth:`~idtrack.API.infer_source` with "None of the 1 identifiers
   counts at any origin, so their source cannot be inferred: a string counts only where the graph reads it as an
@@ -48,8 +60,8 @@ are the same.
   count at no origin. The refusal is raised where it was, as an ``UnknownIdentifierError``.
 
 
-0.1.2
------
+0.1.2 (2026-11-24)
+------------------
 
 **What you must do:** nothing. Conversions, graphs and file formats are those of 0.1.0 and 0.1.1
 (:py:data:`idtrack.settings.RULES_VERSION` is unchanged, so a harmonizer's result cache stays valid); graphs built
@@ -77,8 +89,8 @@ with 0.1.0 or 0.1.1 are read, and their answers are the same.
 * ``idtrack --help`` prints the version on a line of its own.
 
 
-0.1.1
------
+0.1.1 (2026-11-23)
+------------------
 
 **What you must do:** nothing. Conversions, graphs and file formats are those of 0.1.0: a graph built with 0.1.0 is
 read by 0.1.1 and one built with 0.1.1 by 0.1.0 (the loader checks the graph format, the organism table and the
@@ -101,8 +113,8 @@ selection of external databases, not the package version; a graph's record names
   compiler for h5py).
 
 
-0.1.0
------
+0.1.0 (2026-11-23)
+------------------
 
 This version changes what conversions return where 0.0.5 returned wrong genes, how graphs are stored, the layout of
 the package and its whole API. Graphs and table caches of 0.0.5 are not read.

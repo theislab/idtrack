@@ -130,7 +130,7 @@ If you use IDTrack in your research, please cite:
       author = {Inecik, Kemal},
       title = {IDTrack: Cross-Temporal and Cross-Database Biological Identifier Mapping},
       url = {https://github.com/theislab/idtrack},
-      version = {0.1.2},
+      version = {0.1.3},
       year = {2026}
     }
 
