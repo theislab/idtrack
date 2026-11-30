@@ -663,6 +663,36 @@ def test_releases_after_the_externals_settings_take_the_last_settings_and_say_so
     assert g.connection("SLA", "ENSSSCG3.1").as_dict == {"VGNC Symbol": {111: {115}}}
 
 
+def test_a_release_between_listed_ones_is_one_without_cross_references_at_ensembl(monkeypatch, tmp_path):
+    """No entry at 114 between entries at 113 and 115: Ensembl has no cross references there, and the build says so."""
+    from idtrack.build.externals import write_externals_yaml
+
+    os.makedirs(tmp_path, exist_ok=True)
+    selection = {"Ensembl release": "113,115", "Include": True}
+    write_externals_yaml(
+        {"sus_scrofa": {"gene": {"VGNC Symbol": {"Assembly": {"111": dict(selection)}}}}},
+        os.path.join(str(tmp_path), "sus_scrofa_externals_modified.yml"),
+    )
+    with pytest.warns(UserWarning, match=r"releases \[114\] hold no cross reference of any database") as caught:
+        g = build(symbols_world(), monkeypatch, tmp_path, 111)
+    assert not any("extend_modified_yaml" in str(w.message) for w in caught)
+    assert g.record.externals_settings == {113: 113, 115: 115}
+
+
+def test_a_release_before_the_listed_ones_is_one_the_file_does_not_cover(monkeypatch, tmp_path):
+    """No entry at 113, before the listed releases: the file does not cover it, and the build says how to extend it."""
+    from idtrack.build.externals import write_externals_yaml
+
+    os.makedirs(tmp_path, exist_ok=True)
+    selection = {"Ensembl release": "114,115", "Include": True}
+    write_externals_yaml(
+        {"sus_scrofa": {"gene": {"VGNC Symbol": {"Assembly": {"111": dict(selection)}}}}},
+        os.path.join(str(tmp_path), "sus_scrofa_externals_modified.yml"),
+    )
+    with pytest.warns(UserWarning, match=r"no entry for sus_scrofa Ensembl releases \[113\].*extend_modified_yaml"):
+        build(symbols_world(), monkeypatch, tmp_path, 111)
+
+
 def test_a_mirbase_entry_links_only_where_it_names_one_gene_over_the_releases(monkeypatch, tmp_path):
     """Decision 73: a miRBase entry given to genes at several loci, at once or one after the other, links no gene.
 

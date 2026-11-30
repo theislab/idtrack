@@ -975,8 +975,13 @@ class GraphMaker:
         of that last release (:py:meth:`idtrack.ExternalDatabases.settings_release`), announced once in the log and
         recorded in the graph's record. Releases of :py:meth:`graph_releases` before or between the listed ones get
         no external identifiers in the graph. That is announced here once, as a :py:class:`UserWarning` and in the
-        log, with the way to fix it (:py:meth:`idtrack.ExternalDatabases.extend_modified_yaml`), instead of being
-        skipped quietly release by release.
+        log, instead of being skipped quietly release by release: for a release before the listed ones, with the way
+        to fix it (:py:meth:`idtrack.ExternalDatabases.extend_modified_yaml`); for a release between them, as a release
+        at which Ensembl has no cross reference of any database the file lists. A file made from Ensembl's tables
+        (:py:meth:`idtrack.ExternalDatabases.create_template_yaml`) lists every database at every release at which
+        Ensembl has it, so no entry at a release between listed ones means that Ensembl's tables of that release hold
+        no cross references (marmoset release 105): nothing a file can add gives the graph external identifiers
+        there.
 
         Returns:
             dict[int, int]: ``{release whose external identifiers are added: release whose settings it takes}``.
@@ -998,20 +1003,31 @@ class GraphMaker:
                     f"{later} take its settings of release {max(covered)} (recorded in the graph's record)."
                 )
         missing = [r for r in releases if r not in settings]
-        if missing:
-            path = external_inst._modified_yaml_path()
-            if covered:
-                msg = (
-                    f"The externals YAML `{path}` has no entry for {self.database_manager.organism} Ensembl releases "
-                    f"{missing}: the graph gets no external identifiers (symbols, NCBI gene, UniProt, ...) for these "
-                    "releases. Extend the file with `ExternalDatabases.extend_modified_yaml` (tutorial 02) and "
-                    "rebuild the graph."
+        path = external_inst._modified_yaml_path()
+        organism = self.database_manager.organism
+        messages = []
+        if missing and not covered:
+            messages.append(
+                f"The externals YAML `{path}` has no entry for {organism}: the graph is built without external "
+                "identifiers."
+            )
+        elif missing:
+            before = [r for r in missing if r < min(covered)]
+            between = [r for r in missing if r > min(covered)]
+            if before:
+                messages.append(
+                    f"The externals YAML `{path}` has no entry for {organism} Ensembl releases {before}: the graph "
+                    "gets no external identifiers (symbols, NCBI gene, UniProt, ...) for these releases. Extend the "
+                    "file with `ExternalDatabases.extend_modified_yaml` (tutorial 06) and rebuild the graph."
                 )
-            else:
-                msg = (
-                    f"The externals YAML `{path}` has no entry for {self.database_manager.organism}: the graph is built "
-                    "without external identifiers."
+            if between:
+                messages.append(
+                    f"Ensembl's tables of {organism} releases {between} hold no cross reference of any database of "
+                    f"the externals YAML `{path}`, which lists releases before and after them: the graph has no "
+                    "external identifiers (symbols, NCBI gene, UniProt, ...) at these releases, and nothing a "
+                    "configuration can add gives it any."
                 )
+        for msg in messages:
             warnings.warn(msg, UserWarning, stacklevel=3)
             self.log.warning(msg)
         return dict(sorted(settings.items()))
