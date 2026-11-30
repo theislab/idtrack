@@ -11,9 +11,10 @@ managers, the history edges, the packed store): the fork and merge groups of the
 (:py:func:`placed_part_events`, :py:func:`part_events`); the holders of every transcript and translation version
 (:py:func:`part_holders`); the label and record of one cross reference and the holders of every record key with the
 releases at which the record is the gene's own (:py:func:`record_keys`, from
-:py:meth:`idtrack.build.DatabaseManager.create_record_rows`); and the meanings of every label (:py:func:`meanings`), with
+:py:meth:`idtrack.build.DatabaseManager.create_record_rows`); the meanings of every label (:py:func:`meanings`), with
 one list of the databases of these three tables (:py:func:`key_databases`); the forms of every database's identifiers
-and the forms that embed another identifier (:py:func:`identifier_schemes`).
+and the forms that embed another identifier (:py:func:`identifier_schemes`); and the facts of every gene stable id
+that the one rule of a gene compares (:py:func:`store_gene_facts`, :py:func:`gene_facts`).
 
 Every table is a tuple of NumPy arrays with the dtypes, shapes and row orders the graph layer reads
 (:py:mod:`idtrack.graph.store`). Node numbers are positions in the graph's sorted node names; a release mask is a row of
@@ -33,7 +34,7 @@ import numpy as np
 
 from idtrack import ids
 from idtrack.errors import IntegrityError
-from idtrack.graph.types import _KIND_XREF, serving_line
+from idtrack.graph.types import _KIND_HISTORY, _KIND_XREF, serving_line
 
 # ---------------------------------------------------------------------------------------------- release masks
 
@@ -1168,7 +1169,221 @@ def identifier_schemes(store, links: ServedLinks, keys: RecordKeys, share: float
     return dict(sorted(schemes.items()))
 
 
+# ---------------------------------------------------------------------------------------------- 1.10 gene facts
+
+
+class GeneFactsTable(NamedTuple):
+    """The facts of every gene stable id that the one rule of a gene compares (graph format, section 1.10).
+
+    One row per gene stable id (:py:class:`idtrack.graph.genes.GeneFacts`, every version together), its places as
+    segment rows, the names of its whole sequences, and the pairs of ids that Ensembl's history joins.
+
+    Attributes:
+        facts_gene: int32 ``[G]``: the base gene node, ascending.
+        facts_alive: uint64 ``[G, W]``: :py:attr:`GeneFacts.alive`.
+        facts_outside: uint64 ``[G, W]``: :py:attr:`GeneFacts.outside_at`.
+        facts_flags: uint8 ``[G]``: bit 0 ``placed``, bit 1 ``sequences`` is not ``None``, bit 2 ``region_sequences``
+            is not ``None``.
+        facts_seg_gene: int32 ``[S]``: the row of ``facts_gene``, ascending.
+        facts_seg_kind: int8 ``[S]``: 0 a place on the reference sequence (``spans``), 1 a carried place
+            (``carried``), 2 a region a copy stands for (``regions``).
+        facts_seg_assembly: int32 ``[S]``: the assembly key.
+        facts_seg_region: int32 ``[S]``: the region's code in ``regions``.
+        facts_seg_start: int64 ``[S]``: the first base.
+        facts_seg_end: int64 ``[S]``: the last base.
+        facts_seg_strand: int8 ``[S]``: ``1``, ``-1``; ``0`` for kind 2.
+        facts_seg_mask: uint64 ``[S, W]``: kind 0: the releases of the span; else zero.
+        facts_seq_gene: int32 ``[Q]``: the row of ``facts_gene``.
+        facts_seq_kind: int8 ``[Q]``: 0 a name of ``sequences``, 1 of ``region_sequences``.
+        facts_seq_name: int32 ``[Q]``: the name's code in ``regions``.
+        facts_join_a: int32 ``[J]``: the row of one id that an event edge joins to another.
+        facts_join_b: int32 ``[J]``: the row of the other (``a < b``; each pair once).
+        regions: The names of the regions and sequences, sorted (``tables.facts_regions``).
+    """
+
+    facts_gene: np.ndarray
+    facts_alive: np.ndarray
+    facts_outside: np.ndarray
+    facts_flags: np.ndarray
+    facts_seg_gene: np.ndarray
+    facts_seg_kind: np.ndarray
+    facts_seg_assembly: np.ndarray
+    facts_seg_region: np.ndarray
+    facts_seg_start: np.ndarray
+    facts_seg_end: np.ndarray
+    facts_seg_strand: np.ndarray
+    facts_seg_mask: np.ndarray
+    facts_seq_gene: np.ndarray
+    facts_seq_kind: np.ndarray
+    facts_seq_name: np.ndarray
+    facts_join_a: np.ndarray
+    facts_join_b: np.ndarray
+    regions: list[str]
+
+
+def store_gene_facts(store, repeats, exceptions) -> tuple[dict, dict]:
+    """Return the facts of every gene by stable id and the ids Ensembl's history joins, from a packed store.
+
+    The facts are those a built graph holds (:py:meth:`idtrack.TheGraph.count_genes`): every gene version's places with
+    the kinds of their regions and their releases (a version lives at the releases of its places), the releases at
+    which it lies outside the reference sequence, its places carried onto later assemblies, and Ensembl's history
+    between two gene versions; they are assembled by the one function of the rule
+    (:py:func:`idtrack.graph.genes.facts_by_stable_id`).
+
+    Args:
+        store: The packed store.
+        repeats: The organism's regions that repeat another (:py:func:`idtrack.organisms.pseudoautosomal_repeats`).
+        exceptions: Ensembl's assembly exceptions by assembly and region (:py:data:`idtrack.graph.genes.Exceptions`).
+
+    Returns:
+        tuple: ``{stable id: GeneFacts}`` and ``{stable id: the stable ids the history joins to it}``.
+
+    Raises:
+        IntegrityError: If a gene version of the store holds no place (a built graph places every version).
+    """
+    from idtrack.graph import genes as genes_rule
+    from idtrack.graph.store import _words_to_masks
+
+    names = store.names
+    per_version: dict[str, list[tuple]] = {}
+    table = store.places
+    if len(table):
+        masks = _words_to_masks(table.masks)
+        for j, node in enumerate(table.node.tolist()):
+            per_version.setdefault(names[node], []).append(
+                (
+                    int(table.assembly[j]),
+                    table.regions[int(table.region[j])],
+                    int(table.start[j]),
+                    int(table.end[j]),
+                    int(table.strand[j]),
+                    masks[j],
+                    genes_rule.PLACE_KINDS[int(table.kind[j])],
+                )
+            )
+    history: set[tuple[str, str]] = set()
+    if store.backbone_code >= 0:
+        versions = np.flatnonzero(store.ntype == store.backbone_code).tolist()
+        unplaced = [
+            names[i]
+            for i in versions
+            if ids.is_versioned_name(names[i])
+            and ids.split(names[i])[1] not in ids.SENTINEL_VERSIONS
+            and names[i] not in per_version
+        ]
+        if unplaced:
+            raise IntegrityError(f"Gene versions of the graph hold no place: {unplaced[:5]}.")
+        steps = np.flatnonzero(store.e_kind == _KIND_HISTORY)
+        src, dst = store.e_src[steps], store.e_dst[steps]
+        keep = (store.ntype[src] == store.backbone_code) & (store.ntype[dst] == store.backbone_code) & (src != dst)
+        history = {(names[a], names[b]) for a, b in set(zip(src[keep].tolist(), dst[keep].tolist()))}
+    outside = {names[node]: releases.mask for node, releases in store.non_reference.items()}
+    carried: dict[str, list[tuple]] = {}
+    moved = store.carried
+    for j, node in enumerate(moved.node.tolist()):
+        carried.setdefault(names[node], []).append(
+            (
+                int(moved.assembly[j]),
+                moved.regions[int(moved.region[j])],
+                int(moved.start[j]),
+                int(moved.end[j]),
+                int(moved.strand[j]),
+            )
+        )
+    return genes_rule.facts_by_stable_id(per_version, outside, history, repeats, None, (), carried, exceptions)
+
+
+def gene_facts(facts: Mapping, joined: Mapping, number: Mapping[str, int], words: int) -> GeneFactsTable:
+    """Return the facts of every gene stable id as the arrays of the graph file.
+
+    Args:
+        facts: ``{stable id: GeneFacts}`` (:py:func:`store_gene_facts`).
+        joined: ``{stable id: the stable ids Ensembl's history joins to it}``.
+        number: The node number of every node name (the base gene nodes among them).
+        words: The number of words of a release mask.
+
+    Returns:
+        GeneFactsTable: The rows; segment rows ordered by ``(gene, kind, assembly, region, start, end, strand)`` and,
+        where a gene holds one place on the reference sequence at releases of two versions, by the mask; name rows by
+        ``(gene, kind, name)``; join rows by ``(a, b)``.
+
+    Raises:
+        IntegrityError: If a stable id has no base gene node, or the history joins an id that has no facts.
+    """
+    missing = [s for s in facts if s not in number]
+    if missing:
+        raise IntegrityError(f"Gene stable ids without a base gene node: {missing[:5]}.")
+    stable_ids = sorted(facts, key=lambda s: number[s])
+    row_of = {s: i for i, s in enumerate(stable_ids)}
+    names: set[str] = set()
+    for s in stable_ids:
+        one = facts[s]
+        names.update(segment[0] for _a, segment, _m in one.spans)
+        names.update(segment[0] for segments in one.carried.values() for segment in segments)
+        names.update(region[0] for found in one.regions.values() for region in found)
+        names.update(one.sequences or ())
+        names.update(one.region_sequences or ())
+    regions = sorted(names)
+    code = {name: i for i, name in enumerate(regions)}
+    segments: list[tuple] = []
+    sequences: list[tuple[int, int, int]] = []
+    for g, s in enumerate(stable_ids):
+        one = facts[s]
+        for assembly, (region, start, end, strand), mask in one.spans:
+            segments.append((g, 0, int(assembly), code[region], int(start), int(end), int(strand), int(mask)))
+        for assembly, found in one.carried.items():
+            for region, start, end, strand in found:
+                segments.append((g, 1, int(assembly), code[region], int(start), int(end), int(strand), 0))
+        for assembly, found in one.regions.items():
+            for region, start, end in found:
+                segments.append((g, 2, int(assembly), code[region], int(start), int(end), 0, 0))
+        sequences.extend((g, 0, code[name]) for name in one.sequences or ())
+        sequences.extend((g, 1, code[name]) for name in one.region_sequences or ())
+    segments.sort()
+    sequences.sort()
+    pairs: set[tuple[int, int]] = set()
+    for s, others in joined.items():
+        for other in others:
+            if s not in row_of or other not in row_of:
+                raise IntegrityError(f"Ensembl's history joins {s!r} and {other!r}, and one of them has no facts.")
+            a, b = row_of[s], row_of[other]
+            if a != b:
+                pairs.add((min(a, b), max(a, b)))
+    join = sorted(pairs)
+
+    def column(rows: list[tuple], i: int, dtype) -> np.ndarray:
+        return np.asarray([r[i] for r in rows], dtype=dtype).reshape(len(rows))
+
+    flags = [
+        (1 if facts[s].placed else 0)
+        | (2 if facts[s].sequences is not None else 0)
+        | (4 if facts[s].region_sequences is not None else 0)
+        for s in stable_ids
+    ]
+    return GeneFactsTable(
+        np.asarray([number[s] for s in stable_ids], dtype=np.int32).reshape(len(stable_ids)),
+        masks_of([facts[s].alive for s in stable_ids], words),
+        masks_of([facts[s].outside_at for s in stable_ids], words),
+        np.asarray(flags, dtype=np.uint8).reshape(len(stable_ids)),
+        column(segments, 0, np.int32),
+        column(segments, 1, np.int8),
+        column(segments, 2, np.int32),
+        column(segments, 3, np.int32),
+        column(segments, 4, np.int64),
+        column(segments, 5, np.int64),
+        column(segments, 6, np.int8),
+        masks_of([r[7] for r in segments], words),
+        column(sequences, 0, np.int32),
+        column(sequences, 1, np.int8),
+        column(sequences, 2, np.int32),
+        column(join, 0, np.int32),
+        column(join, 1, np.int32),
+        regions,
+    )
+
+
 __all__ = [
+    "GeneFactsTable",
     "HistoryGroups",
     "Meanings",
     "NodeFinder",
@@ -1177,6 +1392,7 @@ __all__ = [
     "RecordKeys",
     "ServedLinks",
     "bits_of",
+    "gene_facts",
     "grouped_masks",
     "history_groups",
     "identifier_schemes",
@@ -1191,4 +1407,5 @@ __all__ = [
     "place_keys",
     "placed_part_events",
     "record_keys",
+    "store_gene_facts",
 ]

@@ -472,3 +472,56 @@ def test_identifier_schemes_count_forms_and_find_embedded_ids(organism, cut):
         assert entry["forms"] == dict(sorted(expected.items()))
     ncbi = [e for e in schemes.get("NCBI gene (formerly Entrezgene)", {}).get("embeds", []) if e["form"] == "LOC#"]
     assert ncbi and ncbi[0]["prefix"] == "LOC" and ncbi[0]["database"] == "EntrezGene" and ncbi[0]["share"] >= 0.99
+
+
+# ---------------------------------------------------------------------------------------------- 1.10 gene facts
+
+
+@pytest.mark.parametrize("organism", ORGANISMS_CUT)
+def test_gene_facts_read_back_are_the_graphs_own(organism, cut):
+    """The stored facts, read back, are the facts the graph computes from what it holds today."""
+    from idtrack.graph.genes import GeneFacts
+
+    made = cut(organism)
+    store = made.store
+    table = made.made("gene_facts")
+    assert table.facts_gene.tolist() == sorted(table.facts_gene.tolist())
+    assert table.facts_alive.shape == (len(table.facts_gene), made.words) and table.facts_flags.dtype == np.uint8
+    segments = list(zip(table.facts_seg_gene.tolist(), table.facts_seg_kind.tolist(), table.facts_seg_assembly.tolist(),
+                        table.facts_seg_region.tolist(), table.facts_seg_start.tolist(), table.facts_seg_end.tolist(),
+                        table.facts_seg_strand.tolist()))  # fmt: skip
+    assert segments == sorted(segments) and table.regions == sorted(table.regions)
+    ints = [made.releases(m) for m in table.facts_seg_mask]
+    decoded = {}
+    for row, gene in enumerate(table.facts_gene.tolist()):
+        mine = [i for i, s in enumerate(segments) if s[0] == row]
+        spans = tuple(sorted((segments[i][2], (table.regions[segments[i][3]], *segments[i][4:7]),
+                              sum(1 << r for r in ints[i])) for i in mine if segments[i][1] == 0))  # fmt: skip
+        reference: dict = {}
+        for assembly, segment, _mask in spans:
+            reference.setdefault(assembly, set()).add(segment)
+        carried: dict = {}
+        regions: dict = {}
+        for i in mine:
+            a, region, start, end, strand = segments[i][2], table.regions[segments[i][3]], *segments[i][4:7]
+            if segments[i][1] == 1:
+                carried.setdefault(a, set()).add((region, start, end, strand))
+            elif segments[i][1] == 2:
+                regions.setdefault(a, set()).add((region, start, end))
+        names = [(k, table.regions[n]) for g, k, n in zip(table.facts_seq_gene.tolist(), table.facts_seq_kind.tolist(),
+                                                          table.facts_seq_name.tolist()) if g == row]  # fmt: skip
+        flags = int(table.facts_flags[row])
+        outside = sum(1 << r for r in made.releases(table.facts_outside[row]))
+        decoded[store.names[gene]] = GeneFacts(
+            {a: tuple(sorted(s)) for a, s in reference.items()}, bool(outside), bool(flags & 1), spans,
+            sum(1 << r for r in made.releases(table.facts_alive[row])), outside,
+            frozenset(n for k, n in names if k == 0) if flags & 2 else None,
+            {a: tuple(sorted(s)) for a, s in carried.items()}, {a: tuple(sorted(s)) for a, s in regions.items()},
+            frozenset(n for k, n in names if k == 1) if flags & 4 else None,
+        )  # fmt: skip
+    facts, joined = made.graph._compute_genes()
+    assert decoded == facts
+    pairs = {tuple(sorted((store.names[table.facts_gene[a]], store.names[table.facts_gene[b]])))
+             for a, b in zip(table.facts_join_a.tolist(), table.facts_join_b.tolist())}  # fmt: skip
+    assert pairs == {tuple(sorted((a, b))) for a, others in joined.items() for b in others}
+    assert all(a < b for a, b in zip(table.facts_join_a.tolist(), table.facts_join_b.tolist()))
