@@ -490,6 +490,36 @@ def test_session_that_two_pairs_fit_equally_stops_the_build(monkeypatch, tmp_pat
         GraphMaker(world.manager(tmp_path, 38)).construct_graph(forms=["gene"])
 
 
+def rat_like(recorded_old, recorded_new):
+    """A session with no event between two different ids: G9 re-mapped onto itself, G5 changing version at 106 to 107.
+
+    Ensembl's rat session named ``..._core_109_72`` to ``..._core_110_72`` is recorded as releases 109 to 109.
+    """
+    genes = lifetimes({"G5": [(104, 106, 1), (107, 108, 2)], "G9": [(104, 108, 1)]})
+    return World(
+        "homo_sapiens",
+        {38: genes},
+        events=[(7, "G9", 1, "G9", 1, 0.7), (7, "G5", 1, "G5", 2, 0.5)],
+        sessions=[(7, recorded_old, recorded_new)],
+    )
+
+
+def test_session_placed_by_nothing_else_is_placed_by_its_version_changes(monkeypatch, tmp_path):
+    """No event between two ids and recorded releases that are no pair: the version changes decide the pair."""
+    g = build(rat_like(106, 106), monkeypatch, tmp_path, 38)
+
+    assert self_events(g, "G9.1") == [(106, 107, 0.7)]
+    assert g.record.history["corrections"] == [{"recorded": [106, 106], "used": [106, 107], "events": 1, "edges": 1}]
+
+
+def test_version_changes_do_not_move_a_session_with_a_valid_recorded_pair(monkeypatch, tmp_path):
+    """A session without an event between two ids keeps a recorded pair of consecutive releases."""
+    g = build(rat_like(105, 106), monkeypatch, tmp_path, 38)
+
+    assert self_events(g, "G9.1") == [(105, 106, 0.7)]
+    assert g.record.history["corrections"] == []
+
+
 def test_event_naming_a_version_that_did_not_exist_is_placed_with_the_version_of_the_release(monkeypatch, tmp_path):
     """Decision 76: Ensembl's event names the gene; a version the id did not have at the old release is its slip.
 

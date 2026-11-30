@@ -1034,10 +1034,11 @@ class GraphMaker:
         mapping session (:py:meth:`_events_and_weights`). The releases of a session are not taken from
         ``mapping_session``: an event from ``A`` to ``B`` belongs to the pair of consecutive releases at which ``A``
         exists in the first and ``B`` in the second. For every session the pair that most of its events fit is
-        determined; it replaces the recorded pair where the two differ (Ensembl's pig session 106 to 107 is recorded
-        as 106 to 104; sessions over a gap such as rhesus 50 to 52 belong to 51 to 52). An event whose old version did
-        not exist at the session's old release, while its stable id did, is placed with the version the id had
-        there; an event that does not fit its session's pair otherwise is placed at the nearest pair it fits; an
+        determined; it replaces the recorded pair where the two differ (Ensembl's pig session 106 to 107 is recorded as
+        106 to 104; sessions over a gap such as rhesus 50 to 52 belong to 51 to 52). A session with no event between two
+        different ids whose recorded releases are no such pair is placed by its version changes. An event whose old
+        version did not exist at the session's old release, while its stable id did, is placed with the version the id
+        had there; an event that does not fit its session's pair otherwise is placed at the nearest pair it fits; an
         event that fits no pair, or whose ids are in no id table, contradicts the tables and is left out
         (:py:meth:`_place_sessions`). All of it is counted in the report. The edges are put in a deterministic order,
         keyed and checked against the id tables (:py:func:`_key_and_validate`).
@@ -1068,8 +1069,18 @@ class GraphMaker:
         table = database_manager.get_db(table_key="idhistory" if session_details else "idhistory_narrow").copy()
         self._table_counts[("idhistory", "tables")] += 1
         self._table_counts[("idhistory", "rows")] += len(table)
-        events, weights, session_columns = self._events_and_weights(table, releases, session_details)
+        events, weights, session_columns, version_changes = self._events_and_weights(table, releases, session_details)
         sessions = _sessions_of(events, alive, session_columns, session_details, table.columns)
+        # A session's version changes (an id at one release, its next version at the next) say where it belongs as
+        # its events between different ids do; they decide a session that nothing else places (`_session_pair`).
+        for row in version_changes.itertuples(index=False):
+            key = tuple(getattr(row, c) for c in session_columns)
+            if key not in sessions:
+                continue
+            old = ids.join(row.old_stable_id, int(row.old_version))
+            new = ids.join(row.new_stable_id, int(row.new_version))
+            if old in alive and new in alive:
+                sessions[key].setdefault("version_votes", Counter())[alive[old] & (alive[new] >> 1)] += 1
         edges, loop_release, report_sessions, corrections, versions_placed = self._place_sessions(
             sessions, releases, form, timeline, alive
         )
@@ -1119,7 +1130,7 @@ class GraphMaker:
 
     def _events_and_weights(
         self, table: pd.DataFrame, releases: list[int], session_details: bool
-    ) -> tuple[pd.DataFrame, dict[tuple, float], list[str]]:
+    ) -> tuple[pd.DataFrame, dict[tuple, float], list[str], pd.DataFrame]:
         """Choose the rows of Ensembl's id-history table that are events, and the scores of version changes.
 
         An id that a session maps onto itself is an event of the history in two cases: the mapping is not perfect
@@ -1134,8 +1145,9 @@ class GraphMaker:
             session_details: Whether it is the full table (otherwise sessions are told apart by their release pair).
 
         Returns:
-            The event rows, the weights ``{(old id, old version, new id, new version): score}``, and the columns that
-            name a session.
+            The event rows, the weights ``{(old id, old version, new id, new version): score}``, the columns that
+            name a session, and the rows of the version changes (an id and its next version) that the weights come
+            from.
         """
         for column in ("old_stable_id", "new_stable_id"):
             table[column] = table[column].replace("", np.nan)
@@ -1195,7 +1207,7 @@ class GraphMaker:
                 weights[key] = float(score)
         if twice:
             self.log.warning(f"Edge weights ignored due to duplicate entries: {len(twice)}.")
-        return table.loc[is_event], weights, session_columns
+        return table.loc[is_event], weights, session_columns, table.loc[is_weight]
 
     def _place_sessions(
         self,
@@ -1209,15 +1221,17 @@ class GraphMaker:
     ]:
         """Give every mapping session the pair of consecutive releases its events fit, and make their edges.
 
-        A session takes the pair that most of its events between different ids fit; where it ties, the recorded
-        pair if it is among the best, and otherwise the history cannot be read from the tables (no such session
-        exists in the graphs of the organisms IDTrack ships, so no rule that would choose between the pairs is
-        guessed). An event takes its session's pair. An event whose old version did not exist at the session's
-        old release, while its stable id did and its new id exists at the session's new release, is placed with the
-        version the id had at the old release (Ensembl's event names the gene; the version field is its slip); it is
-        counted and listed. An event that fits only other pairs is placed at the nearest of them
-        (none does in the five graphs; two equally near ones are refused as above). An event that fits no pair is
-        left out and counted.
+        A session takes the pair that most of its events between different ids fit; where it ties, the recorded pair if
+        it is among the best, and otherwise the history cannot be read from the tables (no such session exists in the
+        graphs of the organisms IDTrack ships, so no rule that would choose between the pairs is guessed). A session
+        without such an event takes its recorded pair, and where that is no pair of consecutive releases of the graph,
+        the pair that most of its version changes fit (an id at one release and its next version at the next: rat's
+        session named releases 109 to 110 and recorded as 109 to 109 holds only re-mappings of ids onto themselves,
+        births and one version change). An event takes its session's pair. An event whose old version did not exist at
+        the session's old release, while its stable id did and its new id exists at the session's new release, is placed
+        with the version the id had at the old release (Ensembl's event names the gene; the version field is its slip);
+        it is counted and listed. An event that fits only other pairs is placed at the nearest of them (none does in the
+        five graphs; two equally near ones are refused as above). An event that fits no pair is left out and counted.
 
         Args:
             sessions: The sessions of :py:func:`_sessions_of`.
@@ -1276,7 +1290,7 @@ class GraphMaker:
                 made += 1
                 if old == new and (old not in loop_release or loop_release[old][0] < releases[pair]):
                     loop_release[old] = (releases[pair], releases[pair + 1])
-            entry = {k: v for k, v in session.items() if k not in ("votes", "rows")}
+            entry = {k: v for k, v in session.items() if k not in ("votes", "rows", "version_votes", "voted_by")}
             entry.update(
                 {
                     "used": None if used is None else [releases[used], releases[used + 1]],
@@ -1293,7 +1307,7 @@ class GraphMaker:
                 self.log.warning(
                     f"History corrected ({form}): Ensembl's mapping session recorded as releases {recorded[0]} to "
                     f"{recorded[1]} belongs to releases {entry['used'][0]} to {entry['used'][1]} according to the "
-                    f"id tables ({best} of {voters} events between different ids fit that pair); {made} edges."
+                    f"id tables ({best} of {voters} {session['voted_by']} fit that pair); {made} edges."
                 )
         return edges, loop_release, report_sessions, corrections, versions_placed
 
@@ -1313,11 +1327,16 @@ class GraphMaker:
         if recorded[0] in position and recorded[1] in position and position[recorded[1]] == position[recorded[0]] + 1:
             recorded_pair = position[recorded[0]]
         tally = [0] * max(last, 1)
-        for fits, count in session["votes"].items():
+        # Its events between different ids decide; a session without one whose recorded releases are no pair of
+        # consecutive releases of the graph is decided by its version changes.
+        unplaced = not sum(session["votes"].values()) and recorded_pair is None
+        votes = session.get("version_votes", Counter()) if unplaced else session["votes"]
+        session["voted_by"] = "events between different ids" if votes is session["votes"] else "version changes"
+        for fits, count in votes.items():
             for i in range(last):
                 if fits >> i & 1:
                     tally[i] += count
-        voters = sum(session["votes"].values())
+        voters = sum(votes.values())
         best = max(tally) if voters else 0
         if voters and best == 0:
             raise HistoryValidationError(
