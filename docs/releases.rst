@@ -14,8 +14,9 @@ What a release is
 -----------------
 
 Ensembl publishes its genomes, gene sets and cross references in numbered releases, a few a year. Each release has
-its own databases and its own archive site (``may2012.archive.ensembl.org`` for release 67), and Ensembl's history of
-identifiers says, release by release, which id became which. IDTrack reads releases from 48 on (:doc:`organisms`); the
+its own databases and had its own archive site (``may2012.archive.ensembl.org`` for release 67; Ensembl keeps the sites
+of some releases online, below), and Ensembl's history of identifiers says, release by release, which id became
+which. IDTrack reads releases from 48 on (:doc:`organisms`); the
 table below dates every release Ensembl lists, from 3 on.
 
 
@@ -62,8 +63,51 @@ With a graph, :py:meth:`idtrack.API.release_dates` dates the releases the graph 
     48 December 2007 to 115 September 2025
 
 Which release a list of 2012 was made with is not Ensembl's statement, and IDTrack does not guess it from a date:
-``releases_in(2012)`` gives the four candidates, and :py:meth:`idtrack.API.source_inference` (``mode="release"``) says
-at which releases the identifiers themselves are found, and which releases the list cannot tell apart.
+``releases_in(2012)`` gives the four releases published that year, :py:func:`~idtrack.releases.in_use` the releases a
+list written then can be at (below), and :py:meth:`idtrack.API.date_list` says at which releases the identifiers
+themselves are found, and which releases the list cannot tell apart (:doc:`dating`).
+
+
+.. _releases-in-use:
+
+The releases in use at a time
+-----------------------------
+
+A list is written with a reference some years old. :py:func:`idtrack.releases.in_use` gives the releases a list
+written in a year or a month can be at: those Ensembl published on or before the end of the period and not more than
+:py:data:`idtrack.releases.RELEASE_LAG_YEARS` (4) years before its start, as a :py:class:`idtrack.releases.ReleaseRange`
+that ``from_release`` and :py:meth:`idtrack.API.date_list` (``written=``) take:
+
+.. code-block:: python
+
+    print(releases.in_use(2014), releases.in_use("2014-06"), releases.RELEASE_LAG_YEARS)
+
+.. code-block:: text
+
+    57-78 59-75 4
+
+The lag of four years is the package's stated default, to be replaced by the releases in use per year that the survey
+of public deposits measures (:ref:`dating-constants`).
+
+
+.. _releases-archive-sites:
+
+Archive sites
+-------------
+
+:py:func:`idtrack.releases.archive_site` gives the address of the archive site Ensembl keeps for a release, and
+``None`` for a release whose site is retired:
+
+.. code-block:: python
+
+    print(releases.archive_site(80), releases.archive_site(67), releases.archive_site(115))
+
+.. code-block:: text
+
+    https://may2015.archive.ensembl.org None https://sep2025.archive.ensembl.org
+
+A release has a site where the table of Ensembl's archive pages links one (16 releases: 54, 75, 77, 80 and 105 to
+116); the address is written in lower case with ``https``.
 
 
 From the command line
@@ -125,30 +169,39 @@ Two statements of Ensembl, each read for its months:
     * - ``ens_release``
       - The table ``ens_release`` of Ensembl's archive database, read from its MySQL dump
         (``https://ftp.ensembl.org/pub/release-116/mysql/ensembl_archive_116/ens_release.txt.gz``): Ensembl's list
-        of its releases, each with the month it was published and the name of its archive site.
+        of its releases, each with the month it was published, the name of its archive site and whether the site is
+        online.
       - Releases 3 to 116.
     * - ``archive_list``
       - The table of assemblies of Ensembl's archive pages (``https://www.ensembl.org/info/website/archives/assembly.html``,
-        which answers from the archive of release 116): each release over its month, linked to its archive site.
+        which answers from the archive of release 116): each release over its month, linked to its archive site
+        where the site exists.
       - Releases 54 to 116.
 
 **The rule:** a release one source states is taken from it; where both state a release and differ, the archive
-list is taken, and the difference is recorded. A dump's newest rows are written before the release is published and
+list is taken, and the difference is recorded. The same holds for a release's archive site: the archive list links
+the sites that exist, and where the dump's flag of a site online says otherwise, the archive list is taken and the
+difference recorded. A dump's newest rows are written before the release is published and
 can state the month that was planned: the dump of release 105 states October 2021 for 105, that of 112 November 2023
 for 111, that of 113 September 2024 for 113, while Ensembl published them in December 2021, January 2024 and October
 2024 (the archive list, the later dumps and the archive sites say so). The table is made from the newest dump, of
-116, and it agrees with the archive list on all 63 releases both state.
+116, and it agrees with the archive list on the months of all 63 releases both state; on the sites they differ at 103
+and 104, which the dump marks online and the archive list does not link.
 
 :py:func:`idtrack.releases.provenance` says where the shipped table comes from:
 
 .. code-block:: python
 
     origin = releases.provenance()
-    print(origin["retrieved"], origin["sources"]["ens_release"]["release"], origin["disagreements"])
+    print(origin["retrieved"], origin["sources"]["ens_release"]["release"], [d["release"] for d in origin["disagreements"]])
+    print(origin["disagreements"][0])
 
 .. code-block:: text
 
-    2026-11-28 116 []
+    2026-11-28 116 [103, 104]
+    {'release': 103, 'about': 'archive', 'ens_release': 'https://feb2021.archive.ensembl.org', 'archive_list': None, 'taken': 'archive_list'}
+
+Each disagreement says what it is ``about`` (``month`` or ``archive``), what each source states, and the source taken.
 
 ``sources`` also holds each source's address and the sha256 of the file as Ensembl served it; the two files are kept
 with the package's tests, so the table can be made again without the network (``tools/make_release_dates.py``,

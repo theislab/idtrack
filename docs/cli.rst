@@ -161,11 +161,14 @@ graph's snapshot release unless ``--to-release`` says otherwise, and writes a ta
     * - ``--column``
       - The column of the file to convert: its header's name or its number from 1.
     * - ``--from-release``
-      - The release the identifiers are read at (``from_release``; default: :ref:`reading-starting-release`). A range
-        (``74-75``) and ``infer`` (the release dated from the list) need dating, which this version does not offer
-        yet: the command says so and exits with status 1.
+      - The release the identifiers are read at (``from_release``; default: :ref:`reading-starting-release`), a range
+        of releases (``74-75``), or ``infer``: the list is dated first, its ids and its names apart, and read at its
+        range (:doc:`dating`). The options of the table's provenance name the range read (``read_at``) and the dating.
     * - ``--from-year``
-      - The year a list was written, as the reading time; it too needs dating, not offered by this version yet.
+      - The year (``2014``) or month (``2014-06``) the list was written, as the reading time: the list is dated, its
+        range cut to the releases in use then (:py:func:`idtrack.releases.in_use`), and read there; a list that fits
+        none of them is read at the releases in use, and standard error says so. With ``--from-release``, only
+        ``infer``.
     * - ``--to-release``
       - The target release (default: the graph's snapshot release).
     * - ``--to-database``
@@ -214,20 +217,13 @@ UniProt's gene names they do carry:
 Reading a file
 ^^^^^^^^^^^^^^
 
-``-f`` reads a file by its form, each rule a rule of the file and none of its content's meaning:
-
-1. gzip by its first bytes, not by its name;
-2. the delimiter (tab, comma, semicolon) that splits each of the first 50 lines into the same number of fields; a
-   file that no delimiter splits holds one identifier per line, and a line that holds a delimiter is never read as one
-   identifier;
-3. a header when, in some column, the first row is of another form than nine in ten of the values below it (a column
-   of Ensembl ids, a column of numbers);
-4. the column whose values are Ensembl ids (nine in ten of them) is converted, and the text column with the most
-   distinct values beside it is kept as the symbols; without a column of Ensembl ids, that text column is converted;
-   ``--column`` chooses another;
-5. a 10x feature file (tab-separated, an Ensembl id column first, a name second and, from 10x's version 3 on, the
-   feature type third): the rows of another type than ``Gene Expression`` (antibody capture, CRISPR guides) are set
-   apart, counted on standard error and not converted.
+``-f`` reads a file as :py:func:`idtrack.read_gene_list` reads it (:ref:`dating-reading-a-file`), each rule a rule of
+the file's form: gzip by its first bytes; a 10x feature file (its ids converted, its names kept beside them, the rows
+of another feature type than ``Gene Expression`` set apart, counted on standard error and not converted), a matrix
+folder, a 10x ``.h5``, an AnnData file's ``var``, a GEO series matrix, a GMT file, a delimited table with or without a
+header (the column of Ensembl ids, else the column of names; ``--column`` chooses another, by its header or its
+number from 1), or one identifier per line; a line that holds a delimiter is never one identifier. ``-`` reads
+standard input as a text file.
 
 The 10x feature file of a public dataset (``filtered_feature_bc_matrix/features.tsv.gz`` of 10x Genomics' 1k PBMCs
 of 2018), to HGNC symbols:
@@ -321,12 +317,57 @@ cached per dataset in ``--cache`` (default: the folder ``harmonize`` in the repo
 extra (:doc:`installation`) and prints the file, the cells, the features and the datasets.
 
 
-``idtrack date``, ``join``, ``crosswalk``, ``vocab``
-----------------------------------------------------
+``idtrack date``
+----------------
 
-Dating a list, joining two lists, the table of a whole release and a dataset mapped onto a vocabulary are commands of
-the command line whose functions this version does not have yet: each says so (``idtrack: error: `idtrack date`: this
-version of IDTrack does not offer it yet: it needs API.date_list (dating a list)``) and exits with status 1.
+.. code-block:: text
+
+    idtrack date [--column COLUMN] [--format {text,json}] [-r REPOSITORY] graph file
+
+Dates a list from its identifiers (:py:meth:`idtrack.API.date_list`; :doc:`dating`): the file is read as ``-f`` reads
+it, and the command prints the provenance, how the file was read (``# list``), then one tab-separated line per field
+of the dating (:py:data:`idtrack.dating.DATE_COLUMNS`); ``--format json`` prints ``{"provenance", "list", "dating"}``,
+the dating being :py:class:`idtrack.results.ListDate`'s ``to_dict()``. Exit status 3 when nothing of the list is found
+at any release. The 2016 10x feature file (``filtered_gene_bc_matrices/hg19/genes.tsv`` of 10x Genomics' pbmc3k):
+
+.. code-block:: console
+
+    $ idtrack date human genes.tsv
+
+.. code-block:: text
+
+    # IDTrack 0.2.0
+    # graph homo_sapiens 48-115 format 6 digest f922779314f8a27dd1d1a7a4f24e7b6a316fa7fb8f7b071f3d66857095682cfb
+    # command idtrack date human genes.tsv
+    # options {"dating": "written at Ensembl 75 (February 2014), GRCh37; by its gene ids and symbols, 65378 of 65381 identifiers found"}
+    # written 2026-11-30T23:42:06Z
+    # list genes.tsv; tab, 2 columns, no header; a 10x feature file; Ensembl ids in column '1' (32738 of 32738); names in column '2' (32643 distinct)
+    field	value
+    range	75
+    assembly	GRCh37
+    datable	yes
+    years	2014-2014
+    rests_on	gene ids and symbols
+    found	65378
+    distinct	65381
+    margin	155
+    next_best	74
+    gene ids	74 and 75 (32738 found, 0 not found)
+    symbols	75 (32643 found, 0 not found)
+    changes_if_read_today
+    differ_within_range
+    sentence	written at Ensembl 75 (February 2014), GRCh37; by its gene ids and symbols, 65378 of 65381 identifiers found
+
+The file's gene ids fit releases 74 and 75 alike, its names only 75: the list was written at 75. Read it there with
+``idtrack convert human -f genes.tsv --from-release infer``.
+
+
+``idtrack join``, ``crosswalk``, ``vocab``
+------------------------------------------
+
+Joining two lists, the table of a whole release and a dataset mapped onto a vocabulary are commands of the command line
+whose functions this version does not have yet: each says so (``idtrack: error: `idtrack join`: this version of
+IDTrack does not offer it yet: it needs API.join (joining two lists)``) and exits with status 1.
 
 
 ``idtrack releases``
@@ -339,8 +380,20 @@ version of IDTrack does not offer it yet: it needs API.date_list (dating a list)
 Prints the month and the year Ensembl published each release (:py:mod:`idtrack.releases`; no network), one
 tab-separated line each after a header line. Without a graph, every release of the table (``release``,
 ``published``); with one, the graph's releases and the assembly key that serves each (``release``, ``published``,
-``assembly``), an empty ``published`` where the table states no date. ``--year`` (the releases in use for a list
-written in a year) needs dating, which this version does not offer yet.
+``assembly``), an empty ``published`` where the table states no date. ``--year`` prints the releases in use for a list
+written in that year or month (:py:func:`idtrack.releases.in_use`), after a comment line that names them; with
+``--json``, ``{"written", "in_use", "releases"}``.
+
+.. code-block:: console
+
+    $ idtrack releases --year 2014 | head -4
+
+.. code-block:: text
+
+    # releases in use for a list written in 2014: 57-78 (published from 4 years before it to its end)
+    release	published
+    57	March 2010
+    58	May 2010
 
 .. code-block:: console
 

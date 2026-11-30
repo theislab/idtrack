@@ -34,16 +34,10 @@ condition the caller set to stop a pipeline holds (``--fail-on-tie``, ``--max-un
 from __future__ import annotations
 
 import argparse
-import csv
 import dataclasses
-import functools
-import gzip
-import importlib.util
 import inspect
-import io
 import json
 import os
-import re
 import shlex
 import sys
 import time
@@ -109,15 +103,6 @@ _GRAPH_HELP = (
     "The graph: a file, an organism (human, homo_sapiens, ...), <organism>@<release> or the first 12 or more characters "
     "of its content digest, in the repository."
 )
-
-#: The feature type of a 10x feature file's genes (the third column of ``features.tsv``, as 10x Genomics writes it):
-#: the rows of other types (antibody capture, CRISPR guide capture, ...) are not genes and are set apart.
-TENX_GENE_TYPE = "Gene Expression"
-
-#: The share of a column's values that must have one form for the column to be of that form (a column of Ensembl
-#: ids, a column of numbers): nine in ten, so that a few foreign rows (spike-ins, a control) do not hide the column.
-_FORM_SHARE = 0.9
-
 
 # ----------------------------------------------------------------------------------------------------------------------
 # The parser
@@ -233,7 +218,8 @@ def _build_parser() -> argparse.ArgumentParser:
             "comment lines of provenance (version, graph and digest, command, options, time). A file is read by its "
             "form: a 10x feature file (its gene ids are converted, its symbols kept beside them; rows of another "
             "feature type are set apart), a delimited table with or without a header (the column of Ensembl ids, "
-            "else of names; --column chooses), or one identifier per line; gzip is read by its content. An "
+            "else of names; --column chooses), an AnnData file's var, a 10x HDF5 matrix, a GEO series matrix, a GMT "
+            "file, or one identifier per line; gzip is read by its content (idtrack.lists). An "
             "identifier that cannot be converted is a row with its status. Exit status 3 when fewer distinct "
             "identifiers are found than --min-found asks; 4 for --fail-on-tie and --max-unresolved."
         ),
@@ -391,10 +377,6 @@ def _needs(what: str, available: bool) -> None:
     """Stop a command whose function is not part of this version, saying so plainly (exit status 1)."""
     if not available:
         raise _NotOffered(f"this version of IDTrack does not offer it yet: it needs {what}")
-
-
-def _module_exists(name: str) -> bool:
-    return importlib.util.find_spec(name) is not None
 
 
 def _api_has(name: str) -> bool:
@@ -560,10 +542,7 @@ def _releases(args: argparse.Namespace) -> int:
     from idtrack import releases as releases_module
 
     if args.year is not None:
-        _needs(
-            "idtrack.releases.in_use (the releases in use for a list written in a year)",
-            hasattr(releases_module, "in_use"),
-        )
+        return _releases_in_use(args, releases_module)
     if args.graph is None:
         dates = releases_module.release_dates()
         if args.json:
@@ -593,144 +572,47 @@ def _releases(args: argparse.Namespace) -> int:
 # Reading a file of identifiers
 
 
-@functools.cache
-def _ensembl_id() -> re.Pattern[str]:
-    """Return the form of an Ensembl or LRG id, with or without its version (the form of a column of gene ids)."""
-    from idtrack import ids
-
-    return re.compile(rf"(?i)^{ids.STABLE_ID_FORM}(?:\.[0-9]+)?$")
-
-
-def _is_number(text: str) -> bool:
-    try:
-        float(text)
-    except ValueError:
-        return False
-    return True
-
-
-def _share(values: list[str], test: Any) -> float:
-    present = [v for v in values if v]
-    return sum(1 for v in present if test(v)) / len(present) if present else 0.0
-
-
-def _read_text(path: str) -> tuple[str, str]:
-    """Return a file's text (gzip read by its first bytes, not its name) and its name for messages."""
-    if path == "-":
-        return sys.stdin.read(), "standard input"
-    with open(path, "rb") as handle:
-        content = handle.read()
-    if content[:2] == b"\x1f\x8b":
-        content = gzip.decompress(content)
-    return content.decode("utf-8-sig"), path
-
-
 def _gene_list(path: str, column: str | None) -> Any:
-    """Read a file of identifiers as a :py:class:`idtrack.results.GeneList`, by its form.
+    """Read a file of identifiers (``-``: standard input) as :py:func:`idtrack.lists.read_gene_list` reads it."""
+    from idtrack import lists
 
-    A 10x feature file, a table with or without a header, or one identifier per line; never a line that holds a
-    delimiter as one identifier.
+    if path == "-":
+        return lists._read_text_bytes(sys.stdin.buffer.read(), "standard input", column, None)[0]
+    return lists.read_gene_list(path, column=column)
 
-    Rules, each of the file's form: gzip by its first bytes; the delimiter (tab, comma, semicolon) that splits every
-    one of the first 50 lines into the same number of fields (else one identifier per line); a header when the first
-    row's value is of another form than nine in ten of the other values in some column (an Ensembl id column, a column
-    of numbers); the column of Ensembl ids (nine in ten of its values) is converted, the text column with the most
-    distinct values beside it is kept as the symbols; a 10x feature file (tab, an id column first, its third column
-    the feature type) sets apart the rows of another type than :py:data:`TENX_GENE_TYPE`; ``column`` (a header's name
-    or a number from 1) chooses the column to convert.
-    """
-    from idtrack.errors import InvalidArgumentError
-    from idtrack.results import GeneList
 
-    text, name = _read_text(path)
-    lines = [line.rstrip("\r") for line in text.split("\n") if line.strip()]
-    if not lines:
-        return GeneList((), None, None, (), f"{name}: no line", "plain")
-    sample = lines[:50]
-    delimiter = None
-    for candidate in ("\t", ",", ";"):
-        counts = {len(next(csv.reader([line], delimiter=candidate))) for line in sample}
-        if len(counts) == 1 and counts.pop() > 1:
-            delimiter = candidate
-            break
-    if delimiter is None:
-        if column not in (None, "1"):
-            raise InvalidArgumentError(
-                f"{name} holds one identifier per line; it has no column {column!r}.", argument="column", value=column
-            )
-        values = [line.strip() for line in lines]
-        return GeneList(
-            tuple(values), None, None, (), f"{name}: one identifier per line ({len(values)} lines)", "plain"
-        )
-    table = [
-        [field.strip() for field in fields] for fields in csv.reader(io.StringIO("\n".join(lines)), delimiter=delimiter)
-    ]
-    width = max(len(fields) for fields in table)
-    table = [fields + [""] * (width - len(fields)) for fields in table]
-    ensembl = _ensembl_id()
-    header = False
-    if len(table) > 1:
-        for c in range(width):
-            rest = [fields[c] for fields in table[1:]]
-            first = table[0][c]
-            for test in (ensembl.match, _is_number):
-                if _share(rest, test) >= _FORM_SHARE and first and not test(first):
-                    header = True
-    columns = tuple(table[0]) if header else tuple(str(c + 1) for c in range(width))
-    body = table[1:] if header else table
-    by_column = [[fields[c] for fields in body] for c in range(width)]
-    id_columns = [c for c in range(width) if _share(by_column[c], ensembl.match) >= _FORM_SHARE]
-    text_columns = [c for c in range(width) if c not in id_columns and _share(by_column[c], _is_number) < _FORM_SHARE]
-    id_column = id_columns[0] if id_columns else None
-    name_column = max(text_columns, key=lambda c: len(set(by_column[c]))) if text_columns else None
-    tenx = (
-        delimiter == "\t"
-        and not header
-        and id_column == 0
-        and width in (2, 3)
-        and (width == 2 or TENX_GENE_TYPE in set(by_column[2]))
+def _releases_in_use(args: argparse.Namespace, releases_module: Any) -> int:
+    """Run ``idtrack releases --year Y``: the releases in use for a list written then, each with its month."""
+    span = releases_module.in_use(args.year)
+    releases = list(span)
+    assemblies: dict[int, Any] = {}
+    if args.graph is not None:
+        api = _open(args)
+        serving = api.describe().serving_assembly
+        releases = [release for release in releases if str(release) in serving]
+        assemblies = {release: serving[str(release)] for release in releases}
+    dates = {release: releases_module.release_date(release) for release in releases}
+    if args.json:
+        listed = [
+            {
+                "release": release,
+                "date": None if dates[release] is None else dates[release].to_dict(),
+                **({"assembly": assemblies[release]} if args.graph is not None else {}),
+            }
+            for release in releases
+        ]
+        print(json.dumps({"written": str(args.year), "in_use": str(span), "releases": listed}, indent=1))
+        return 0
+    print(
+        f"# releases in use for a list written in {args.year}: {span} (published from "
+        f"{releases_module.RELEASE_LAG_YEARS} years before it to its end)"
     )
-    if column is not None:
-        if column in columns:
-            chosen = columns.index(column)
-        elif column.isdigit() and 1 <= int(column) <= width:
-            chosen = int(column) - 1
-        else:
-            raise InvalidArgumentError(
-                f"{name} has no column {column!r}; its columns: {', '.join(columns)}.", argument="column", value=column
-            )
-    elif id_column is not None:
-        chosen = id_column
-    elif name_column is not None:
-        chosen = name_column
-    else:
-        raise InvalidArgumentError(
-            f"{name} has no column of identifiers ({width} columns of numbers); give --column.", argument="column"
-        )
-    kept, set_apart = [], []
-    for fields in body:
-        if tenx and width == 3 and fields[2] != TENX_GENE_TYPE:
-            set_apart.append((fields[chosen], f"10x feature type {fields[2]}"))
-        elif fields[chosen]:
-            kept.append(fields)
-    identifiers = tuple(fields[chosen] for fields in kept)
-    ids_ = tuple(fields[id_column] for fields in kept) if id_column is not None else None
-    symbol_column = name_column if name_column is not None and name_column != id_column else None
-    symbols = tuple(fields[symbol_column] for fields in kept) if symbol_column is not None else None
-    form = {"\t": "tab", ",": "comma", ";": "semicolon"}[delimiter]
-    kind = "10x_features" if tenx else "table"
-    words = [
-        f"{name}: {'a 10x feature file' if tenx else 'a table'} ({form}-separated, {width} columns, "
-        f"{'a header' if header else 'no header'})",
-        f"converted column {columns[chosen]}"
-        + (f" (Ensembl ids: {len(identifiers)} values)" if chosen == id_column else f" ({len(identifiers)} values)"),
-    ]
-    if symbol_column is not None:
-        words.append(f"symbols in column {columns[symbol_column]}")
-    if set_apart:
-        types = Counter(why for _, why in set_apart)
-        words.append("set apart: " + ", ".join(f"{n} rows of {why}" for why, n in types.items()))
-    return GeneList(identifiers, symbols, ids_, columns, "; ".join(words), kind, None, tuple(set_apart))
+    print("release\tpublished" + ("\tassembly" if args.graph is not None else ""))
+    for release in releases:
+        date = dates[release]
+        line = f"{release}\t{'' if date is None else date.text}"
+        print(line + (f"\t{assemblies[release]}" if args.graph is not None else ""))
+    return 0
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -738,7 +620,7 @@ def _gene_list(path: str, column: str | None) -> Any:
 
 
 def _from_release(text: str | None) -> Any:
-    """Return ``--from-release`` as the API takes it: a release, or (where this version offers it) a range or infer."""
+    """Return ``--from-release`` as the API takes it: a release, a range (``74-75``) or ``infer``."""
     if text is None:
         return None
     text = text.strip()
@@ -746,7 +628,6 @@ def _from_release(text: str | None) -> Any:
         return int(text)
     from idtrack.releases import ReleaseRange
 
-    _needs("reading at a range of releases or at a dated list (idtrack.dating)", _module_exists("idtrack.dating"))
     return text if text == "infer" else ReleaseRange.parse(text)
 
 
@@ -761,11 +642,13 @@ def _convert(args: argparse.Namespace, argv: list[str]) -> int:
     if args.explain and args.format != "json":
         print("idtrack: error: --explain adds the paths to the JSON output: give --format json", file=sys.stderr)
         return 1
-    if args.from_year is not None:
-        from idtrack import releases as releases_module
-
-        _needs("idtrack.releases.in_use (a year as the reading time)", hasattr(releases_module, "in_use"))
     from_release = _from_release(args.from_release)
+    if args.from_year is not None and from_release not in (None, "infer"):
+        print(
+            "idtrack: error: --from-year is the reading time: give it alone or with --from-release infer",
+            file=sys.stderr,
+        )
+        return 1
     identifiers = list(args.identifiers)
     listed = None
     if args.file is not None:
@@ -777,6 +660,17 @@ def _convert(args: argparse.Namespace, argv: list[str]) -> int:
         print("idtrack: error: no identifiers (give them as arguments or with --file)", file=sys.stderr)
         return 1
     api = _open(args)
+    dated = None
+    if from_release == "infer" or args.from_year is not None:
+        # the list is dated as one, its ids and its names apart (a file's columns, or the identifiers given)
+        whole = listed if listed is not None and not args.identifiers else identifiers
+        dated = api.date_list(whole, written=args.from_year)
+        from_release = dated.range
+        if from_release is None and args.from_year is not None:
+            from idtrack.releases import in_use
+
+            print(f"idtrack: {dated.sentence}; read at the releases in use then", file=sys.stderr)
+            from_release = in_use(args.from_year)
     table = api.convert_many(
         identifiers,
         from_release,
@@ -791,6 +685,12 @@ def _convert(args: argparse.Namespace, argv: list[str]) -> int:
         options = dict(provenance.options)
         if args.all:
             options["strategy"] = "all"
+        if dated is not None:
+            options["read_at"] = None if from_release is None else str(from_release)
+            if args.from_release is not None:
+                options["from_release"] = "infer"
+            options["written"] = args.from_year
+            options["dating"] = dated.sentence
         provenance = dataclasses.replace(provenance, command=_command_line(argv), options=options)
     table = ConversionTable(table.results, provenance)
     strategy = "all" if args.all else "best"
@@ -887,10 +787,41 @@ def _harmonize(args: argparse.Namespace) -> int:
     return 0
 
 
-def _date(args: argparse.Namespace) -> int:
-    """Run ``idtrack date``."""
-    _needs("API.date_list (dating a list)", _api_has("date_list"))
-    raise _NotOffered("it is not wired to API.date_list yet")
+def _date(args: argparse.Namespace, argv: list[str]) -> int:
+    """Run ``idtrack date``: the dating of a list (:py:func:`idtrack.dating.date_rows`), after its provenance.
+
+    Exit status 3 when nothing of the list is found at any release of the graph.
+    """
+    from idtrack import dating, output
+
+    listed = _gene_list(args.file, args.column)
+    api = _open(args)
+    dated = api.date_list(listed)
+    provenance = api.provenance({"dating": dated.sentence})
+    provenance = dataclasses.replace(provenance, command=_command_line(argv))
+    if args.format == "json":
+        print(
+            json.dumps(
+                {
+                    "provenance": provenance.to_dict(),
+                    "list": {"source": listed.source, "kind": listed.kind, "set_apart": len(listed.set_apart)},
+                    "dating": dated.to_dict(),
+                },
+                indent=1,
+                allow_nan=False,
+            )
+        )
+    else:
+        for line in output.header_lines(provenance):
+            print(line)
+        print(f"# list {listed.source}")
+        print("field\tvalue")
+        for field, value in dating.date_rows(dated):
+            print(f"{field}\t{value}")
+    if dated.range is None:
+        print(f"idtrack: error: {dated.sentence}", file=sys.stderr)
+        return 3
+    return 0
 
 
 def _join(args: argparse.Namespace) -> int:
@@ -947,7 +878,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     command = _COMMANDS[args.command]
     try:
-        if args.command == "convert":
+        if args.command in ("convert", "date"):
             return int(command(args, argv))
         return int(command(args))
     except _NotOffered as missing:

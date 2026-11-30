@@ -18,17 +18,13 @@ from __future__ import annotations
 
 import dataclasses
 import logging
-import math
 import time
-from collections import Counter
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
-import numpy as np
-
 from idtrack import _arguments, ids, notes, organisms, reading
 from idtrack.engine import ranking
-from idtrack.engine.track import _ORIGIN_OF, Conversion, Track
+from idtrack.engine.track import Conversion, Track
 from idtrack.errors import (
     ArgumentTypeError,
     GraphMismatchError,
@@ -36,7 +32,7 @@ from idtrack.errors import (
     InputError,
     InvalidArgumentError,
     MissingValueError,
-    UnknownIdentifierError,
+    UnknownReleaseError,
 )
 from idtrack.graph import GRAPH_FORMAT_VERSION, files
 from idtrack.graph.graph import TheGraph
@@ -52,14 +48,15 @@ from idtrack.results import (
     ConversionTable,
     ErrorInfo,
     ExplainedPath,
+    GeneList,
     GraphDescription,
+    ListDate,
     NameMatch,
     Note,
     OtherReading,
     Provenance,
     ReleaseDate,
     SharedIdentifierCheck,
-    SourceInference,
 )
 from idtrack.settings import GraphSettings, SearchSettings, check_graph_settings, check_search
 
@@ -73,28 +70,11 @@ _HANDLER_MARK = "_idtrack_console_handler"
 _NO_PATH = ExplainedPath(nodes=(), steps=())
 
 
-def _plain(obj: Any) -> Any:
-    """Return an origin of :py:meth:`API.infer_source` as plain JSON data (tuples to lists, NumPy to Python)."""
-    if isinstance(obj, (list, tuple)):
-        return [_plain(v) for v in obj]
-    if isinstance(obj, (bool, np.bool_)):
-        return bool(obj)
-    if isinstance(obj, (int, np.integer)):
-        return int(obj)
-    if isinstance(obj, (float, np.floating)):
-        return float(obj)
-    return obj
-
-
-def _origin_key(origin: Any) -> tuple:
-    """Total order on origins (scalars or tuples of mixed scalars)."""
-    values = origin if isinstance(origin, tuple) else (origin,)
-    return tuple((type(v).__name__, v) for v in values)
-
-
-def _range(release: int | None) -> ReleaseRange | None:
-    """Return a release as a range of one release (``None`` for none)."""
-    return None if release is None else ReleaseRange(release, release)
+def _range(release: int | ReleaseRange | None) -> ReleaseRange | None:
+    """Return a release as a range of one release, a range as it is (``None`` for none)."""
+    if release is None or isinstance(release, ReleaseRange):
+        return release
+    return ReleaseRange(release, release)
 
 
 def _public(node: str | None) -> str | None:
@@ -864,21 +844,56 @@ class API:
 
     def _conversion_arguments(
         self, from_release: Any, to_release: Any, to_database: Any, from_database: Any
-    ) -> tuple[int | None, int, str, str | None]:
+    ) -> tuple[int | ReleaseRange | str | None, int, str, str | None]:
         """Check the arguments shared by single and batch conversions with the engine's checks.
 
         Returns:
-            tuple: ``(from_release, to_release, to_database, from_database)``.
+            tuple: ``(from_release, to_release, to_database, from_database)``; ``from_release`` is a release, a range
+            of several releases, ``"infer"`` or ``None``.
         """
         engine = self.engine
         to_rel = engine._check_target_release(to_release)
-        from_rel = None if from_release is None else engine._check_release(from_release, "from_release")
         return (
-            from_rel,
+            self._from_release(from_release),
             to_rel,
             engine._check_to_database(to_database, to_rel),
             engine._check_from_database(from_database),
         )
+
+    def _from_release(self, value: Any) -> int | ReleaseRange | str | None:
+        """Check a ``from_release``: a release of the graph, a range of releases, ``"infer"`` or ``None``.
+
+        A range of one release is that release; a range is accepted where one of its releases is in the graph (the
+        others are not read).
+
+        Raises:
+            idtrack.errors.ArgumentTypeError: For a value of another type (a string other than ``"infer"``).
+            idtrack.errors.UnknownReleaseError: For a release, or a range, of which the graph covers no release.
+        """
+        if value is None or value == "infer":
+            return value
+        if isinstance(value, ReleaseRange):
+            if value.release is not None:
+                return self.engine._check_release(value.release, "from_release")
+            covered = [int(r) for r in self.graph.releases if int(r) in value]
+            if not covered:
+                releases = self.releases()
+                raise UnknownReleaseError(
+                    f"`from_release`={value} holds no release of this graph, which covers the Ensembl releases "
+                    f"{releases[0]} to {releases[-1]}.",
+                    argument="from_release",
+                    value=str(value),
+                    allowed=releases,
+                )
+            return value
+        if isinstance(value, str):
+            raise ArgumentTypeError(
+                f"`from_release` must be a release, a range of releases (`idtrack.ReleaseRange(74, 75)`, "
+                f'`idtrack.releases.in_use(2014)`) or "infer", got {value!r}.',
+                argument="from_release",
+                value=value,
+            )
+        return self.engine._check_release(value, "from_release")
 
     # ------------------------------------------------------------------------------------------------------------
     # Conversion
@@ -886,7 +901,7 @@ class API:
     def convert(
         self,
         identifier: str,
-        from_release: int | None = None,
+        from_release: int | ReleaseRange | str | None = None,
         to_release: int | None = None,
         to_database: str | None = None,
         *,
@@ -922,7 +937,12 @@ class API:
                 it is active there, otherwise at the latest release in which it is active. If a release is given at
                 which the graph does not hold the identifier, the identifier is read by the same rule as without
                 *from_release*, and the result says so (``read_at_fallback``, and the note
-                ``read_at_another_release``: an answer to what the identifier meant where it was read).
+                ``read_at_another_release``: an answer to what the identifier meant where it was read). A range of
+                releases (:py:class:`idtrack.releases.ReleaseRange`, such as :py:func:`idtrack.releases.in_use` gives)
+                reads the identifier at each release of the range at which the graph holds it: one answer where they
+                agree, else the tie of the answers with the note ``answers_differ_in_range``
+                (:py:func:`idtrack.dating.read_at_range`). ``"infer"`` reads it at the range its dating gives
+                (:py:meth:`date_list`; for a batch, the batch's).
             to_release: Target Ensembl release; ``None`` means the graph's snapshot release.
             to_database: Database of the targets (:py:meth:`final_databases` of *to_release*, matched
                 case-insensitively); ``None`` means ``"ensembl_gene"``.
@@ -944,11 +964,12 @@ class API:
             idtrack.errors.InputError: For an argument that is not valid (the subclass names which).
             idtrack.errors.SearchBudgetExceededError: If the search needs more than its budget.
         """
-        from_rel, to_rel, database, source = self._conversion_arguments(
+        given, to_rel, database, source = self._conversion_arguments(
             from_release, to_release, to_database, from_database
         )
         query = self._identifier(identifier, source)
         search = self._search(budget_states, budget_seconds)
+        from_rel, _ = self._read_from(given, [identifier])
         return self._convert(
             identifier, query, from_rel, to_rel, database, source, _arguments.boolean(explain, "explain"),
             _arguments.boolean(inference, "inference"), search,
@@ -958,7 +979,7 @@ class API:
         self,
         identifier: str,
         reading: Reading,
-        from_release: int | None,
+        from_release: int | ReleaseRange | None,
         to_release: int,
         to_database: str,
         from_database: str | None,
@@ -982,7 +1003,7 @@ class API:
         self,
         identifier: str,
         reading: Reading,
-        from_release: int | None,
+        from_release: int | ReleaseRange | None,
         to_release: int,
         to_database: str,
         from_database: str | None,
@@ -993,8 +1014,15 @@ class API:
 
         The path is built for every conversion, whether or not it was asked for: the notes read it
         (:py:mod:`idtrack.notes`); :py:meth:`_convert` leaves it out where ``explain`` was not asked. The other
-        readings of the string are converted without a path (only their genes are reported).
+        readings of the string are converted without a path (only their genes are reported). Read at a range of
+        releases, the string is answered by :py:func:`idtrack.dating.read_at_range`.
         """
+        if isinstance(from_release, ReleaseRange):
+            from idtrack import dating
+
+            return dating.read_at_range(
+                self, identifier, reading, from_release, to_release, to_database, from_database, inference, search
+            )
         graph = self.graph
         query = reading.text
         arguments: dict[str, Any] = {
@@ -1318,7 +1346,7 @@ class API:
     def convert_many(
         self,
         identifiers: Iterable[str],
-        from_release: int | None = None,
+        from_release: int | ReleaseRange | str | None = None,
         to_release: int | None = None,
         to_database: str | None = None,
         *,
@@ -1347,7 +1375,8 @@ class API:
         Args:
             identifiers: The identifiers (a list, tuple, NumPy array, pandas Index or Series of strings, which may hold
                 missing values; not a str).
-            from_release: See :py:meth:`convert`.
+            from_release: See :py:meth:`convert`; ``"infer"`` dates the batch (:py:meth:`date_list`) and reads every
+                item at its range, and the provenance names the range and the dating.
             to_release: See :py:meth:`convert`.
             to_database: See :py:meth:`convert`.
             from_database: See :py:meth:`convert`.
@@ -1365,15 +1394,16 @@ class API:
             idtrack.errors.InputError: For a batch or an argument that is not valid.
         """
         items = _arguments.strings(identifiers, "identifiers", missing=True)
-        from_rel, to_rel, database, source = self._conversion_arguments(
+        given, to_rel, database, source = self._conversion_arguments(
             from_release, to_release, to_database, from_database
         )
         search = self._search(budget_states, budget_seconds)
         explain, inference = _arguments.boolean(explain, "explain"), _arguments.boolean(inference, "inference")
+        from_rel, dated = self._read_from(given, items)
         distinct = list(dict.fromkeys(items))
         # An item that is another item with a make-unique suffix (and no exact name of its own) is that
-        # item's copy; it is answered after the item it copies.
-        copies = self._copies(distinct, from_rel, source, to_rel)
+        # item's copy; it is answered after the item it copies (read at a range: a copy at every release of it).
+        copies = self._copies_at(distinct, from_rel, source, to_rel)
         distinct = [identifier for identifier in distinct if identifier not in copies]
         loop: Iterable[str] = distinct
         if _arguments.boolean(progress, "progress"):
@@ -1426,12 +1456,16 @@ class API:
             for identifier, result in by_identifier.items()
         }
         options = {
-            "from_release": from_rel,
+            "from_release": str(from_rel) if isinstance(from_rel, ReleaseRange) else from_rel,
             "to_release": to_rel,
             "to_database": database,
             "from_database": source,
             "inference": inference,
         }
+        if given == "infer":
+            options["from_release"] = "infer"
+            options["read_at"] = None if from_rel is None else str(from_rel)
+            options["dating"] = None if dated is None else dated.sentence
         return ConversionTable(tuple(by_identifier[identifier] for identifier in items), self.provenance(options))
 
     def _read_where(
@@ -1457,6 +1491,20 @@ class API:
         if from_release is not None and not self.engine.reads_at(text, from_release, to_release, from_database):
             return self.graph.readings(text, None, from_database, to_release), True
         return self.graph.readings(text, from_release, from_database, to_release), False
+
+    def _copies_at(
+        self,
+        identifiers: list[str],
+        from_release: int | ReleaseRange | None,
+        from_database: str | None,
+        to_release: int,
+    ) -> dict[str, str]:
+        """Find the copies of a batch (:py:meth:`_copies`); read at a range, the items that are copies at each release."""
+        if not isinstance(from_release, ReleaseRange):
+            return self._copies(identifiers, from_release, from_database, to_release)
+        covered = [int(r) for r in self.graph.releases if int(r) in from_release]
+        found = [self._copies(identifiers, release, from_database, to_release) for release in covered]
+        return {item: base for item, base in found[0].items() if all(other.get(item) == base for other in found[1:])}
 
     def _copies(
         self, identifiers: list[str], from_release: int | None, from_database: str | None, to_release: int
@@ -1511,7 +1559,12 @@ class API:
         return copies
 
     def _error_result(
-        self, identifier: str, from_release: int | None, to_release: int, error: BaseException, explain: bool
+        self,
+        identifier: str,
+        from_release: int | ReleaseRange | None,
+        to_release: int,
+        error: BaseException,
+        explain: bool,
     ) -> ConversionResult:
         """Return the batch result of an identifier whose conversion raised (with *explain*, an empty path)."""
         result = ConversionResult(
@@ -1550,207 +1603,48 @@ class API:
     # ------------------------------------------------------------------------------------------------------------
     # Where a list comes from
 
-    def source_inference(self, identifiers: Iterable[str], mode: str = "assembly_release") -> SourceInference:
-        """Infer where a list of identifiers comes from: the origins it cannot tell apart, and by how much.
+    def date_list(
+        self, identifiers: Iterable[str] | GeneList, *, written: str | int | None = None, changes: bool = False
+    ) -> ListDate:
+        """Date a list by its identifiers: the range of releases they fit alike, or that it cannot tell.
 
-        Each distinct identifier counts once for every origin (database, assembly, release) at which it
-        is an identifier, read as it is at that release: a string counts at a release where name
-        resolution at that release (:py:meth:`idtrack.graph.TheGraph.readings`) reads it as a name of that release,
-        so that a name renamed later counts as the name it was where it was one, and not at the releases where it is
-        only a synonym (a synonym says the string was once a name or an alias, not that a table of that release wrote
-        it). An Ensembl id counts at every origin of its node
-        (:py:meth:`idtrack.graph.TheGraph.trios`). A string that counts at no origin is counted in
-        :py:attr:`SourceInference.not_found`: a string refused as an identifier (a missing value, one of the graph's
-        internal names), a missing value as a table holds it (``None``, NaN, ``pd.NA``, ``NaT``), a string not in the
-        graph, and a string the graph reads only as a synonym.
-
-        The best origin is the one where most identifiers are found. Another origin belongs to the *band* of origins
-        the list cannot tell apart from the best unless the identifiers found at one of the two and not at the other
-        make it significantly worse: a one-sided sign test on those identifiers at the level
-        :py:data:`SOURCE_SIGNIFICANCE` (a list of the names of release R is found whole at R, and its neighbours lose
-        only the few names renamed between them). The margin is the best count minus the count of the best origin
-        outside the band.
+        Each kind of identifier (Ensembl ids; names) is counted at every release at which the graph reads it as that
+        release wrote it, and the releases the list is found at alike are its range (:py:mod:`idtrack.dating` states
+        the rule). Read the list at its range with ``from_release=listdate.range`` (or ``from_release="infer"``).
 
         Args:
-            identifiers: Identifiers (a sequence of strings, which may hold missing values; not a str).
-            mode: Granularity of an origin (:py:data:`idtrack.engine.SOURCE_MODES`): ``"complete"`` →
-                ``[database, assembly, release]``, ``"release"`` → ``release``, ``"assembly"`` → ``assembly``,
-                ``"assembly_release"`` (default) → ``[assembly, release]``.
+            identifiers: A :py:class:`idtrack.results.GeneList` (:py:func:`idtrack.lists.read_gene_list`), whose ids
+                and names are dated apart, or a sequence of strings (which may hold missing values; not a str).
+            written: When the list was written, a year or a month (``2014``, ``"2014-06"``); the range is cut to the
+                releases in use then (:py:func:`idtrack.releases.in_use`). ``None``: no time is given.
+            changes: Also count what reading the list at its range changes (``changes_if_read_today``,
+                ``differ_within_range``); it costs a conversion of the list at every release of the range.
 
         Returns:
-            SourceInference: The band, the margin and the count of every origin.
+            ListDate: The dating (:py:class:`idtrack.results.ListDate`).
 
         Raises:
-            idtrack.errors.InvalidArgumentError: If *mode* is unknown.
-            idtrack.errors.ArgumentTypeError: If *identifiers* is not a sequence of strings.
-            idtrack.errors.UnknownIdentifierError: If none of the identifiers counts at any origin.
+            idtrack.errors.InputError: For an argument that is not valid (the subclass names which).
         """
-        mode = self.engine._check_mode(mode)
-        items = _arguments.strings(identifiers, "identifiers", missing=True)
-        project = _ORIGIN_OF[mode]
-        origins_of: list[frozenset] = []
-        seen: set[str] = set()
-        not_found = 0
-        for item in dict.fromkeys(items):
-            try:
-                text = read_identifier(item).text
-            except InputError:
-                not_found += 1
-                continue
-            if text in seen:  # two spellings of one identifier (white space, quotes) are one identifier
-                continue
-            seen.add(text)
-            origins = self._origins(text, project, served_only=mode == "release")
-            if origins:
-                origins_of.append(origins)
-            else:
-                not_found += 1
-        if not_found:
-            self.log.warning(
-                f"{not_found} of {len(items)} identifiers count at no origin and are not used: a string counts only "
-                "where the graph reads it as an identifier, never where it is only a synonym."
-            )
-        if not origins_of:
-            raise UnknownIdentifierError(
-                f"None of the {len(items)} identifiers counts at any origin, so their source cannot be inferred: a "
-                "string counts only where the graph reads it as an identifier, never where it is only a synonym.",
-                argument="identifiers",
-            )
-        counts: Counter = Counter()
-        for origins in origins_of:
-            counts.update(origins)
-        ranking = sorted(counts.items(), key=lambda oc: (-oc[1], _origin_key(oc[0])))
-        best, top = ranking[0]
-        shared: Counter = Counter()  # identifiers found both at the best origin and at each other
-        for origins in origins_of:
-            if best in origins:
-                shared.update(origins)
-        band: list = [best]
-        outside: list = []
-        for origin, count in ranking[1:]:
-            fewer = _significantly_fewer(top - shared[origin], count - shared[origin])
-            (outside if fewer else band).append(origin)
-        return SourceInference(
-            mode=mode,
-            band=tuple(_plain(origin) for origin in band),
-            margin=None if not outside else int(top - counts[outside[0]]),
-            counts=tuple((_plain(origin), int(count)) for origin, count in ranking),
-            identifiers=len(origins_of),
-            not_found=not_found,
-        )
+        from idtrack import dating
 
-    def _origins(self, text: str, project: Any, served_only: bool = False) -> frozenset:
-        """Return the origins of one identifier, read at each release as name resolution reads it there.
+        return dating.date_list(self, identifiers, written=written, changes=changes)
 
-        An Ensembl id counts at every origin of its node. A string counts at a release, on the assembly that serves
-        it, where :py:meth:`idtrack.graph.TheGraph.readings` at that release reads it as a name of that release (its
-        exact name, a symbol read without letter case, a reading by case or separators); where it reads it as a
-        synonym, or as an identifier of another release, the string does not count there: a synonym records that the
-        string was once a name or an alias, not that a table of that release wrote it. The releases are read once
-        per run of releases at which the same nodes the string can mean exist (:py:meth:`name_candidates`).
-
-        Args:
-            text: The identifier, as read (:py:func:`idtrack.reading.read_identifier`).
-            project: The origin of a ``(database, assembly, release)`` trio in the mode asked for.
-            served_only: Count a release only on the assembly that serves it (the mode ``release``: a release is its
-                own annotation); otherwise the string counts too where it is exactly a name of an assembly Ensembl
-                keeps beside the one that serves the release (human GRCh37 with its names of release 75).
+    def _read_from(
+        self, from_release: int | ReleaseRange | str | None, identifiers: list[Any]
+    ) -> tuple[int | ReleaseRange | None, ListDate | None]:
+        """Return where a batch is read: a checked ``from_release`` as it is, or for ``"infer"`` the batch's dating.
 
         Returns:
-            frozenset: The origins; empty when the identifier counts at no origin.
+            tuple: The release or range (``None`` for none, or where ``"infer"`` finds nothing), and the dating
+            (``None`` unless ``"infer"`` was given).
         """
-        graph = self.graph
-        serving = graph.serving_assembly
-        nodes = [node for node, _ in graph.readings(text).taken] or list(graph.versions_of(text))
-        if not nodes:  # the string means nothing at any release
-            return frozenset()
-        if any(graph.node_type(node) != ids.EXTERNAL for node in nodes):
-            return frozenset(
-                project(trio)
-                for node in nodes
-                for trio in graph.trios(node)
-                if not served_only or serving.get(int(trio[2])) == int(trio[1])
-            )
-        candidates = graph.name_candidates(text)
-        if not candidates:
-            return frozenset()
-        trios = {node: graph.trios(node) for node in candidates}
-        served = {node: {int(r) for _d, a, r in trios[node] if serving.get(int(r)) == int(a)} for node in candidates}
-        runs: dict[frozenset, list[int]] = {}  # releases by the nodes that exist there
-        for release in sorted(set().union(*served.values())):
-            runs.setdefault(frozenset(node for node in candidates if release in served[node]), []).append(release)
-        origins: set = set()
-        for releases in runs.values():
-            found = graph.readings(text, releases[0])
-            if not found.here or not found.taken:
-                continue
-            names = [node for node, how in found.taken if not how.startswith("synonym:") and node in trios]
-            if len(names) < len(found.taken):
-                continue  # read as a synonym there
-            wanted = set(releases)
-            origins.update(
-                project(trio)
-                for node in names
-                for trio in trios[node]
-                if int(trio[2]) in wanted and serving.get(int(trio[2])) == int(trio[1])
-            )
-        if not served_only and text in trios:
-            origins.update(project(trio) for trio in trios[text] if serving.get(int(trio[2])) != int(trio[1]))
-        return frozenset(origins)
+        if not isinstance(from_release, str):
+            return from_release, None
+        from idtrack import dating
 
-    def infer_source(
-        self, identifiers: Iterable[str], mode: str = "assembly_release", report_only_winner: bool = True
-    ) -> list:
-        """Infer the origins (database, assembly, release) of a list of identifiers (:py:meth:`source_inference`).
-
-        Args:
-            identifiers: Identifiers (a sequence of strings, not a str).
-            mode: Granularity of an origin (:py:data:`idtrack.engine.SOURCE_MODES`): ``"complete"`` →
-                ``[database, assembly, release]``, ``"release"`` → ``release``, ``"assembly"`` → ``assembly``,
-                ``"assembly_release"`` (default) → ``[assembly, release]``.
-            report_only_winner: ``True`` (default) returns the band: the origins the list cannot tell apart from the
-                best one, best first (:py:attr:`SourceInference.band`); ``False`` returns every origin with the number
-                of distinct identifiers found there, by descending count, then origin (the margin is the band's
-                first count minus the first count outside it).
-
-        Returns:
-            list: The band, or ``[origin, count]`` pairs.
-
-        Raises:
-            idtrack.errors.InvalidArgumentError: If *mode* is unknown.
-            idtrack.errors.ArgumentTypeError: If *identifiers* is not a sequence of strings.
-            idtrack.errors.UnknownIdentifierError: If none of the identifiers counts at any origin.
-        """
-        report_only_winner = _arguments.boolean(report_only_winner, "report_only_winner")
-        inference = self.source_inference(identifiers, mode)
-        if not report_only_winner:
-            return [[origin, count] for origin, count in inference.counts]
-        return list(inference.band)
+        dated = dating.date_list(self, identifiers)  # "infer", the one string `_from_release` passes
+        return dated.range, dated
 
 
-#: The level of the sign test that tells the origins of a list apart (:py:meth:`API.source_inference`).
-SOURCE_SIGNIFICANCE = 0.05
-
-
-def _significantly_fewer(fewer: int, more: int) -> bool:
-    """Tell whether an origin is significantly worse than the best for a list (a one-sided sign test).
-
-    Args:
-        fewer: The identifiers found at the best origin and not at the other.
-        more: The identifiers found at the other origin and not at the best.
-
-    Returns:
-        bool: Whether ``fewer`` exceeds ``more`` more than chance would at :py:data:`SOURCE_SIGNIFICANCE`.
-    """
-    n = fewer + more
-    if fewer <= more:
-        return False
-    if n <= 1000:
-        p = sum(math.comb(n, k) for k in range(fewer, n + 1)) / 2**n
-    else:
-        z = (fewer - 0.5 - n / 2) / math.sqrt(n / 4)
-        p = 0.5 * math.erfc(z / math.sqrt(2))
-    return p < SOURCE_SIGNIFICANCE
-
-
-__all__ = ["API", "SOURCE_SIGNIFICANCE"]
+__all__ = ["API"]

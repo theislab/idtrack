@@ -177,7 +177,8 @@ def test_make_release_dates_writes_the_shipped_table_from_the_files_it_was_made_
     sources = _shipped_release_dates()["sources"]
     assert sources["ens_release"]["sha256"] == tool.sha256((RELEASE_DATES / _shipped_dump()).read_bytes())
     assert sources["archive_list"]["sha256"] == tool.sha256(tool.read_file(RELEASE_DATES / "archive_list.html.xz"))
-    assert "disagreements: none" in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert "archive sites: 16" in printed and '"release": 103, "about": "archive"' in printed
 
 
 def test_make_release_dates_takes_the_archive_list_over_a_planned_month(tmp_path):
@@ -185,8 +186,9 @@ def test_make_release_dates_takes_the_archive_list_over_a_planned_month(tmp_path
     tool = load_tool("make_release_dates")
     assert tool.main(_release_dates(tmp_path, dump="ens_release_113.txt.gz")) == 0
     made = json.loads((tmp_path / "out" / tool.TABLE_NAME).read_text(encoding="utf-8"))
-    assert made["disagreements"] == [
-        {"release": 113, "ens_release": "2024-09", "archive_list": "2024-10", "taken": "archive_list"}
+    months = [d for d in made["disagreements"] if d["about"] == "month"]
+    assert months == [
+        {"release": 113, "about": "month", "ens_release": "2024-09", "archive_list": "2024-10", "taken": "archive_list"}
     ]
     row = next(row for row in made["releases"] if row["release"] == 113)
     assert (row["year"], row["month"], row["sources"]) == (2024, 10, ["archive_list"])
@@ -277,3 +279,30 @@ def test_make_release_dates_finds_the_newest_dump_and_keeps_what_it_fetched(tmp_
     asked.clear()
     assert tool.main([*arguments[:-1], "--dump-release", str(newest)]) == 0
     assert asked == []  # read from what was kept
+
+
+def test_make_release_dates_takes_the_archive_sites_the_archive_list_links(tmp_path):
+    """A site is the archive list's link, in lower case with https.
+
+    Where the dump's flag of a site online differs, the archive list is taken and the difference recorded. Fails if a
+    retired site is kept, or a site linked is lost.
+    """
+    tool = load_tool("make_release_dates")
+    page = tool.read_file(RELEASE_DATES / "archive_list.html.xz").decode("utf-8")
+    assert '<a href="http://May2015.archive.ensembl.org">May 2015</a><br />v80' in page
+    damaged = tmp_path / "archive_list.html"
+    damaged.write_text(
+        page.replace('<a href="http://May2015.archive.ensembl.org">May 2015</a><br />v80', "May 2015<br />v80"),
+        encoding="utf-8",
+    )
+    assert tool.main(_release_dates(tmp_path, archive_list=damaged)) == 0
+    made = json.loads((tmp_path / "out" / tool.TABLE_NAME).read_text(encoding="utf-8"))
+    rows = {row["release"]: row for row in made["releases"]}
+    assert rows[80]["archive"] is None and rows[105]["archive"] == "https://dec2021.archive.ensembl.org"
+    assert {
+        "release": 80,
+        "about": "archive",
+        "ens_release": "https://may2015.archive.ensembl.org",
+        "archive_list": None,
+        "taken": "archive_list",
+    } in made["disagreements"]

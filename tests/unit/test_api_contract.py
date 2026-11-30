@@ -10,6 +10,7 @@ import pytest
 
 from idtrack import errors
 from idtrack.errors import InactiveAtReleaseError, SearchBudgetExceededError, UnknownVersionError
+from idtrack.releases import ReleaseRange
 from idtrack.results import ConversionResult
 from tests._results import first_note, release_given, release_inferred, release_read, shared_identifier_links
 from tests.unit._fake_engine import fake_api
@@ -258,18 +259,22 @@ def test_configure_logger_leaves_the_root_logger_alone(api):
         package.handlers[:] = old[1]
 
 
-def test_infer_source_names_every_tied_origin_and_rejects_nothing_to_infer(api):
-    """api_harmonize-10: no IndexError; ties are all returned, sorted; a string is not a list (accuracy_track-11)."""
-    with pytest.raises(errors.UnknownIdentifierError, match="None of the 0"):
-        api.infer_source([])
-    with pytest.raises(errors.UnknownIdentifierError, match="None of the 1"):
-        api.infer_source(["zzz"])
-    with pytest.raises(errors.InvalidArgumentError, match="is not a mode"):
-        api.infer_source(["QSER1"], mode="best")
+def test_dating_names_every_tied_release_and_says_when_nothing_is_found(api):
+    """api_harmonize-10: no IndexError; tied releases are all in the range; a string is not a list (accuracy_track-11).
+
+    Fails if an empty list or a list found nowhere raises instead of saying that it cannot tell, or if one release of
+    two that the list fits alike is chosen.
+    """
+    for nothing, count in (([], 0), (["zzz"], 1)):
+        dated = api.date_list(nothing)
+        assert (dated.range, dated.datable, dated.found, dated.distinct) == (None, False, 0, count)
+        assert dated.sentence.startswith(f"cannot tell when it was written: none of its {count} identifiers is read")
+    assert api.date_list(["zzz"]).by_kind["symbols"].not_found == 1
     with pytest.raises(errors.ArgumentTypeError, match="sequence of strings"):
-        api.infer_source("QSER1")
-    assert api.infer_source(["QSER1", "ENSG00000000003"]) == [[38, 100], [38, 101]]
-    assert api.infer_source(["QSER1"], mode="release", report_only_winner=False) == [[100, 1], [101, 1]]
+        api.date_list("QSER1")
+    both = api.date_list(["QSER1", "ENSG00000000003"])
+    assert both.range == ReleaseRange(100, 101) and both.rests_on == "gene ids and symbols"
+    assert api.date_list(["QSER1"]).by_kind["symbols"].counts == ((100, 1), (101, 1))
 
 
 def test_list_methods_return_copies(api):

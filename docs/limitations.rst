@@ -29,12 +29,34 @@ Without a release, a string is what it means today
 at other releases is reported in ``result.other_readings`` (``reason="other_release"``), not answered. ``RNR1``
 asked without a release is NR4A2's synonym, as Ensembl's records of release 115 have it; with ``from_release=90``
 it is MT-RNR1, whose NCBI symbol it was at releases 86 to 93 and 95. Give the release a table was made with to read its
-names as they were then.
+names as they were then, or let the list date itself (``from_release="infer"``, :doc:`dating`).
 
 A string is read in every name database the graph holds, so without a release a symbol is read at the target release
 wherever any of them gives it there, also where Ensembl's display name of the list's own release belonged to another
 gene: in the benchmarks' marker lists asked without a release (CellMarker and PanglaoDB), mouse 49 and human 713
 answers.
+
+.. _limitation-dating:
+
+What dating a list cannot tell
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**A human list made from a GRCh37 release after 75 is dated 74 or 75.** Ensembl froze GRCh37's gene set at release
+75 and publishes it again with every later release (``homo_sapiens_core_87_37``), and the graph counts a release on the
+assembly that serves it, so GRCh37 serves 75 and no later release: a list made from GRCh37's tables of release 87 is
+dated 74 or 75, the gene set it holds, never 87. See it in ``ListDate.assembly`` (``GRCh37``).
+
+**A list made of identifiers of several releases fits no single release.** Its range is the releases of its best
+releases' band, and the identifiers of other releases are read where the graph holds them, at the range, or as without
+a release (``read_at_fallback``). A model's vocabulary built from two references is such a list. See it in
+``ListDate.found`` against ``ListDate.distinct``, and in the band of each kind (``ListDate.by_kind``).
+
+**A short list cannot tell its release** (``ListDate.datable`` is false, and the sentence says so). Read at its range, a
+name with one meaning there has one answer, and a name with several is a tie of them; give the year the list was
+written (``written=``) to cut the range.
+
+**The two thresholds are stated defaults** (``DATABLE_YEARS``, ``RELEASE_LAG_YEARS``: :ref:`dating-constants`), not
+yet measured on real lists.
 
 .. _limitation-assembly-mapping:
 

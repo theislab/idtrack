@@ -1966,20 +1966,20 @@ class NameMatch(_Result):
 
 @dataclass(frozen=True)
 class SourceInference(_Result):
-    """Where a list of identifiers comes from (:py:meth:`idtrack.API.source_inference`).
+    """The dating of one kind of identifier of a list (:py:attr:`ListDate.by_kind`; :py:func:`idtrack.dating.band_of`).
 
-    An origin is ``[database, assembly, release]``, ``release``, ``assembly`` or ``[assembly, release]`` by the mode.
+    An origin is a release, counted on the assembly that serves it (:py:mod:`idtrack.dating`, rules 1 and 2).
 
     Attributes:
-        mode (str): The granularity of an origin.
-        band (tuple[Any, ...]): The origins the list cannot tell apart from the best one, best first.
-        margin (int | None): The best origin's count minus the count of the best origin outside the band; ``None``
-            when every origin is in the band.
-        counts (tuple[tuple[Any, int], ...]): Every origin with the number of distinct identifiers found there, by
-            descending count, then origin.
-        identifiers (int): The distinct identifiers that count at one origin at least.
-        not_found (int): The distinct strings that count at no origin: refused as identifiers (missing values), not in
-            the graph, or read only as a synonym.
+        mode (str): The granularity of an origin: ``"release"``.
+        band (tuple[Any, ...]): The releases the kind's identifiers cannot tell apart from the best one, best first,
+            then by descending count; empty when none of them is found at any release.
+        margin (int | None): The best release's count minus the count of the best release outside the band; ``None``
+            when every release with a count is in the band.
+        counts (tuple[tuple[Any, int], ...]): Every release with the number of distinct identifiers found there, by
+            descending count, then release.
+        identifiers (int): The distinct identifiers that count at one release at least.
+        not_found (int): The distinct strings that count at no release: not in the graph, or read only as a synonym.
     """
 
     mode: str
@@ -2172,12 +2172,14 @@ class ListDate(_Result):
         rests_on (str): Which kinds of identifier the dating rests on: ``"gene ids"``, ``"symbols"`` or
             ``"gene ids and symbols"``.
         found (int): The distinct identifiers found at the range.
-        distinct (int): The distinct identifiers of the list.
+        distinct (int): The distinct identifiers of the list (for a :py:class:`GeneList`, of its ids and its names
+            together).
         margin (int | None): The count at the range minus the count of the best release outside it; ``None`` when
             every release of the graph is in the range.
         next_best (int | None): The best release outside the range; ``None`` likewise.
-        by_kind (dict[str, SourceInference]): The dating of each kind of identifier apart (``"gene ids"``,
-            ``"symbols"``), with its counts per release.
+        by_kind (dict[str, SourceInference]): The dating of each kind of identifier apart, with its counts per
+            release: ``"gene ids"`` for Ensembl ids (of genes, transcripts and translations, with or without a
+            version), ``"symbols"`` for every other string (:py:data:`idtrack.dating.KINDS`).
         changes_if_read_today (int | None): The identifiers whose best answer read at the range differs from the
             answer read without a release; ``None`` where it was not counted.
         differ_within_range (int | None): The identifiers whose answers differ between releases of the range (each a

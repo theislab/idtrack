@@ -11,10 +11,11 @@ import math
 import pytest
 
 from idtrack import API
-from idtrack.errors import InvalidArgumentError, UnknownDatabaseError, UnknownIdentifierError
+from idtrack.errors import InvalidArgumentError, UnknownDatabaseError
 from idtrack.graph.store import _Places
 from idtrack.graph.types import ReleaseSet
-from idtrack.results import ConversionResult, SourceInference
+from idtrack.releases import ReleaseRange
+from idtrack.results import ConversionResult, ListDate, SourceInference
 from tests._results import first_note, ranking_criterion, release_given, release_inferred
 from tests.unit.test_explained_path import _Writer
 
@@ -307,19 +308,21 @@ def test_a_list_is_read_at_each_release_and_answered_as_a_band():
         w.xref(f"synonym_id::RENAMED{i}", f"N{i}.1", "synonym_id::HGNC Symbol", LATE)
     api = API(w.graph)
     names = [f"EARLY{i}" for i in range(6)] + [f"RENAMED{i}" for i in range(8)]
-    inference = api.source_inference(names, mode="release")
-    assert isinstance(inference, SourceInference)
+    dated = api.date_list(names)
+    inference = dated.by_kind["symbols"]
+    assert isinstance(inference, SourceInference) and list(dated.by_kind) == ["symbols"]
     assert sorted(inference.band) == [1, 2, 3, 4] and inference.margin is None
     assert dict(inference.counts) == {1: 14, 2: 14, 3: 14, 4: 14}
     assert inference.identifiers == 14 and inference.not_found == 0
-    assert sorted(api.infer_source(names, mode="release")) == [1, 2, 3, 4]
+    assert dated.range == ReleaseRange(1, 4) and (dated.found, dated.distinct) == (14, 14)
+    assert (dated.next_best, dated.margin, dated.assembly) == (5, 14, "GRCh37")
     # decision 97: each distinct identifier counts once; repeats and spellings of one identifier change nothing
-    again = api.source_inference(names + names[:7] + [" EARLY0", "'EARLY1'"], mode="release")
-    assert again.band == inference.band and again.counts == inference.counts
-    assert SourceInference.from_dict(inference.to_dict()) == inference
+    again = api.date_list(names + names[:7] + [" EARLY0", "'EARLY1'"])
+    assert again.by_kind == dated.by_kind and again.range == dated.range
+    assert ListDate.from_dict(dated.to_dict()) == dated
 
 
-def test_a_string_read_only_as_a_synonym_counts_nowhere_and_is_not_called_absent(caplog):
+def test_a_string_read_only_as_a_synonym_counts_nowhere_and_is_not_called_absent():
     """A synonym the graph reads (convert answers it) places no list, and the refusal says why, not that it is absent.
 
     Fails if a synonym counts at an origin, if the refusal or the warning says such a string is not in the graph, or if
@@ -330,20 +333,15 @@ def test_a_string_read_only_as_a_synonym_counts_nowhere_and_is_not_called_absent
     w.xref("synonym_id::FORMER", "S.1", "synonym_id::HGNC Symbol", ALL)
     api = API(w.graph)
     assert best(api.convert("FORMER")) == ["S.1"]  # the graph reads the string
-    with pytest.raises(UnknownIdentifierError) as refused:
-        api.source_inference(["FORMER"], mode="release")
-    message = str(refused.value)
-    assert message.startswith("None of the 1 identifiers counts at any origin, so their source cannot be inferred")
-    assert "only a synonym" in message and "in the graph," not in message and "is in the graph" not in message
-    caplog.clear()
-    with caplog.at_level("WARNING", logger="idtrack"):
-        inference = api.source_inference(["FORMER", "CURRENT"], mode="release")
+    refused = api.date_list(["FORMER"])
+    assert refused.range is None and refused.by_kind["symbols"].not_found == 1
+    assert refused.sentence == (
+        "cannot tell when it was written: none of its 1 identifiers is read as an identifier of a release of the "
+        "graph (a string read only as a synonym places no list)"
+    )
+    assert "not in the graph" not in refused.sentence
+    inference = api.date_list(["FORMER", "CURRENT"]).by_kind["symbols"]
     assert (inference.identifiers, inference.not_found) == (1, 1) and sorted(inference.band) == list(ALL)
-    warned = [r.getMessage() for r in caplog.records if "count at no origin" in r.getMessage()]
-    assert warned == [
-        "1 of 2 identifiers count at no origin and are not used: a string counts only where the graph reads it as an "
-        "identifier, never where it is only a synonym."
-    ]
 
 
 def test_a_band_holds_the_releases_a_small_difference_cannot_tell_apart():
@@ -357,7 +355,8 @@ def test_a_band_holds_the_releases_a_small_difference_cannot_tell_apart():
     for i in range(20):
         w.gene(f"G{i}", [(1, 1, 9)]).xref(f"ALWAYS{i}", f"G{i}.1", "HGNC Symbol", ALL)
     api = API(w.graph)
-    inference = api.source_inference(
-        [f"EARLY{i}" for i in range(3)] + [f"ALWAYS{i}" for i in range(20)], mode="release"
-    )
+    dated = api.date_list([f"EARLY{i}" for i in range(3)] + [f"ALWAYS{i}" for i in range(20)])
+    inference = dated.by_kind["symbols"]
     assert sorted(inference.band) == list(ALL) and inference.margin is None
+    assert dated.range == ReleaseRange(1, 9) and not dated.datable and dated.assembly is None
+    assert "(two assemblies)" in dated.sentence

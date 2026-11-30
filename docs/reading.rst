@@ -38,6 +38,13 @@ true, ``read_at_given`` is the release you gave, and the result has the note ``r
 first note of a result with targets, whose status stays ``"converted"`` or ``"tie"``; after the note of its status in a
 result without targets).
 
+**A range of releases, or the list's own date.** ``from_release`` also takes a
+:py:class:`idtrack.releases.ReleaseRange` (``ReleaseRange(74, 75)``, or the releases in use in a year,
+:py:func:`idtrack.releases.in_use`): the string is read at every release of the range at which the graph holds it, and
+where the answers differ inside the range the answer is the tie of them, with the note ``answers_differ_in_range``.
+``from_release="infer"`` dates the batch from its own identifiers first and reads it at that range. Both are on
+:doc:`dating`.
+
 ``read_at`` is the release the string was read at, also in a result without targets. Such an answer is what the
 identifier meant where it was read, which can be another gene than the one it meant at the release you gave: the note
 says so in every output, a batch's ``summary()`` counts it among the notes, and the harmonizer says so in
@@ -72,7 +79,7 @@ says so (:py:func:`idtrack.reading.read_identifier`; the prefixes are :py:data:`
   :py:class:`idtrack.errors.MissingValueError`, unless ``from_database`` names the database whose identifier it is
   (``NA`` is a synonym of a few genes, ``NaN`` an old one of SCN11A): pandas writes ``nan`` for a missing cell of a
   column converted to text, and a missing value is never a gene. In a batch (:py:meth:`idtrack.API.convert_many`,
-  :py:meth:`idtrack.API.source_inference`) a cell that holds no value as Python, NumPy and pandas hold it (``None``,
+  :py:meth:`idtrack.API.date_list`) a cell that holds no value as Python, NumPy and pandas hold it (``None``,
   a float NaN, ``pd.NA``, ``NaT``: what ``df[column]`` gives for an empty cell before a cast to text) is that item's
   missing value too, and the rest of the batch is answered; any other value that is not a string refuses the batch;
 * the graph's bookkeeping is no identifier: a string that begins with ``synonym_id::`` or is an Ensembl id with the
@@ -382,44 +389,12 @@ long to be an identifier, :py:class:`idtrack.errors.UnknownReleaseError` and :py
 :py:class:`idtrack.errors.IdtrackError`; :py:mod:`idtrack.errors` describes the hierarchy.
 
 
-.. _source-inference:
+.. _reading-a-list:
 
-Where a list comes from
------------------------
+Reading a list
+--------------
 
-:py:meth:`idtrack.API.source_inference` says which release (or assembly, or database, by ``mode``) a list of identifiers
-comes from, as an :py:class:`idtrack.results.SourceInference`. Each distinct identifier counts once for every origin at
-which it is an identifier, read as name resolution reads it at that release: a name counts where it is a name (a name
-renamed later counts as the name it was where it was one), never where it is only a synonym (a synonym says the string
-was once a name or an alias, not that a table of that release wrote it).
-
-The answer is a *band*: the origins the list cannot tell apart from the best one (a one-sided sign test on the
-identifiers found at one and not the other, at :py:data:`idtrack.api.SOURCE_SIGNIFICANCE`), with the margin to the best
-origin outside it. In the mode ``release`` a release counts on the assembly that serves it (a list of GRCh37's names of
-release 75 is release 75, not every later release at which Ensembl still lists GRCh37).
-:py:meth:`idtrack.API.infer_source` gives the band as a list, or with ``report_only_winner=False`` every origin with its
-count.
-
-.. code-block:: python
-
-    from idtrack import API
-
-    api = API.load(API.graph_path("homo_sapiens", 115, "./idtrack_cache"))
-    current = ["TP53", "BRCA1", "EGFR", "KRAS", "MYC"]
-    old = ["MLL", "MLL2", "MLL3", "C10orf2", "FAM5B", "C11orf30", "C1orf186", "C9orf3", "SEPT9", "GPR98", "TP53", "BRCA1"]
-    for names in (current, old):
-        inference = api.source_inference(names, mode="release")
-        band = sorted(inference.band)
-        print(f"best {inference.band[0]}; band {band[0]} to {band[-1]} ({len(band)} releases); margin {inference.margin}")
-
-.. code-block:: text
-
-    best 48; band 48 to 115 (68 releases); margin None
-    best 50; band 48 to 87 (40 releases); margin 5
-
-Five symbols that every release names cannot tell releases apart: every release is in the band, and ``margin`` is
-``None`` (no origin lies outside it). Symbols that HGNC renamed (``MLL`` is KMT2A since 2013) count only at the
-releases at which they were names, and the band shrinks to those; ``margin`` is the number of identifiers by which
-the best release leads the best release outside the band. The longer the list, the narrower the band. The other
-modes (:py:data:`idtrack.engine.SOURCE_MODES`) count by ``assembly``, by ``[assembly, release]``
-(``assembly_release``, the default) and by ``[database, assembly, release]`` (``complete``).
+A list comes as a file: a 10x feature file, a matrix folder, an AnnData file, a table, a GEO series matrix, a GMT file
+of gene sets. :py:func:`idtrack.read_gene_list` reads each by its form, without a graph, and says which column holds
+Ensembl ids and which names; :py:meth:`idtrack.API.date_list` dates the list from its identifiers. Both are on
+:doc:`dating`.

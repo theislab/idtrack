@@ -57,6 +57,12 @@ Version numbers follow ``pyproject.toml``; the package, its web app (`idtrack-we
     * - ``result.decided_by`` as a criterion of the ranking; ``idtrack.results.CRITERIA``
       - ``result.decided_by`` is the kind of statement that produced the answer
         (:py:data:`idtrack.results.DECIDED_BY`); ``CRITERIA`` is removed
+    * - ``API.source_inference(ids, mode="release")``, ``API.infer_source(...)``; ``idtrack.api.SOURCE_SIGNIFICANCE``
+      - ``API.date_list(ids)`` (:py:class:`idtrack.results.ListDate`; the band of each kind of identifier is in its
+        ``by_kind``); ``idtrack.dating.SIGNIFICANCE``. The modes ``complete``, ``assembly`` and
+        ``assembly_release`` of a list are gone: a list is dated by release, on the assembly that serves it.
+    * - ``idtrack.releases.provenance()["disagreements"]``: ``{release, ens_release, archive_list, taken}``
+      - ``{release, about, ens_release, archive_list, taken}``, ``about`` ``month`` or ``archive``
 
 **Answers that change:** none; the same identifiers give the same genes. The texts of the notes are sentences about
 the row (in 0.1.3 the field ``reason`` held a code only), and a result can hold more notes and other readings.
@@ -97,6 +103,18 @@ the row (in 0.1.3 the field ``reason`` held a code only), and a result can hold 
   the facts of every gene of the graph (about 10 s and 0.8 GB in human, 9 s and 0.7 GB in mouse, once per process); each
   gene's facts are read when it is counted. A graph file built by 0.1.3 is read and gets them when it is loaded, which
   takes longer (:ref:`known-costs`); building the graph again stores them.
+* **Reading the files people have** (:doc:`dating`): :py:func:`idtrack.read_gene_list` reads a 10x feature file or
+  matrix folder (with counts), a 10x ``.h5``, an AnnData ``var``, a GEO series matrix, a GMT file, a table or a plain
+  list, without a graph, and says which column holds what; rows of another 10x feature type are kept apart.
+* **Dating a list** (:doc:`dating`): :py:meth:`idtrack.API.date_list` gives the range of releases a list fits alike,
+  dating its Ensembl ids and its names apart, and says in words when a list cannot tell its release; on the command
+  line ``idtrack date`` (:doc:`cli`).
+* **Reading at a range of releases**: ``from_release`` takes a :py:class:`idtrack.releases.ReleaseRange` or
+  ``"infer"``; where the answers differ inside the range, the answer is the tie of them with the note
+  ``answers_differ_in_range``. :py:func:`idtrack.releases.in_use` gives the releases a list written in a year can be at;
+  :py:func:`idtrack.releases.archive_site` the archive site of a release (the shipped table of release dates gains
+  each release's site). On the command line: ``idtrack convert --from-release 74-75``, ``--from-release infer``,
+  ``--from-year 2014`` and ``idtrack releases --year 2014``.
 
 
 0.1.3 (2026-11-30)
@@ -142,7 +160,7 @@ are the same.
   scripts, brackets, emoji and spaces inside an identifier, the remains of a terminal's escape sequence; the reading is
   that of 0.1.2). The tutorials are run with this version.
 * **Where a list comes from, said exactly:** a list none of whose strings counts at any origin is refused by
-  :py:meth:`idtrack.API.source_inference` and :py:meth:`~idtrack.API.infer_source` with "None of the 1 identifiers
+  ``API.source_inference`` and ``API.infer_source`` with "None of the 1 identifiers
   counts at any origin, so their source cannot be inferred: a string counts only where the graph reads it as an
   identifier, never where it is only a synonym." (it said that the strings were not in the graph, which is not so of a
   string the graph reads only as a synonym); the warning on the strings a list does not use says the same, and the
@@ -245,8 +263,8 @@ What a user of 0.0.5 must do
         - :py:meth:`idtrack.API.final_databases`, :py:meth:`idtrack.API.external_databases`,
           :py:meth:`idtrack.API.databases_by_assembly`, :py:meth:`idtrack.API.database_forms`
       * - ``infer_identifier_source`` (modes ``ensembl_release``, ``assembly_ensembl_release``)
-        - :py:meth:`idtrack.API.infer_source` (``release``, ``assembly_release``) and
-          :py:meth:`idtrack.API.source_inference`
+        - ``API.infer_source`` (``release``, ``assembly_release``) and
+          ``API.source_inference``
       * - ``resolve_organism`` (with the network), ``list_genome_assemblies``
         - :py:meth:`idtrack.API.ensembl_organism`; the assemblies are in :py:meth:`idtrack.API.describe`
       * - ``get_database_manager``, ``API.track``
@@ -358,7 +376,7 @@ What the graph holds of external databases (:doc:`databases`):
 
 Lists and datasets:
 
-* :py:meth:`idtrack.API.source_inference` (new) and :py:meth:`idtrack.API.infer_source` count each distinct identifier
+* ``API.source_inference`` (new) and ``API.infer_source`` count each distinct identifier
   once, read as it was at each release (0.0.5 read every name as at the last release: 23 of 32 symbol tables of
   published single-cell studies were placed at 115), and answer the band of origins the list cannot tell apart.
 * **The harmonizer** (:doc:`harmonization`): the final-database column never holds an Ensembl id (0.0.5: 58 % of pig

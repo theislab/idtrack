@@ -199,12 +199,12 @@ def test_a_missing_value_as_a_table_holds_it_is_one_items_missing_value(api, mis
     results[1].to_dict()  # strict JSON: no NaN written
 
 
-def test_a_missing_value_in_a_series_and_in_source_inference(api):
-    """A pandas column with an empty cell converts, and a list with one is placed. Fails as above."""
+def test_a_missing_value_in_a_series_and_in_a_dated_list(api):
+    """A pandas column with an empty cell converts, and a list with one is dated. Fails as above."""
     results = api.convert_many(pd.Series(["NEWNAME", np.nan]))
     assert best(results[0]) == ["H.1"] and results[1].error.type == "MissingValueError"
-    inference = api.source_inference(["NEWNAME", None, "OLDNAME"], mode="release")
-    assert inference.not_found == 1 and inference.identifiers == 2
+    dated = api.date_list(["NEWNAME", None, "OLDNAME"])
+    assert dated.distinct == 3 and dated.by_kind["symbols"].identifiers == 2
 
 
 @pytest.mark.parametrize("other", [3, 1.5, b"NEWNAME", object()])

@@ -11,691 +11,820 @@
             "sha256": "b3b4a9be998e7a2d4123df62f21afb49ad27433aa5db62358fdf0d13a0213938"
         }
     },
-    "disagreements": [],
+    "disagreements": [
+        {
+            "release": 103,
+            "about": "archive",
+            "ens_release": "https://feb2021.archive.ensembl.org",
+            "archive_list": null,
+            "taken": "archive_list"
+        },
+        {
+            "release": 104,
+            "about": "archive",
+            "ens_release": "https://may2021.archive.ensembl.org",
+            "archive_list": null,
+            "taken": "archive_list"
+        }
+    ],
     "releases": [
         {
             "release": 3,
             "year": 2002,
             "month": 1,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 4,
             "year": 2002,
             "month": 3,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 5,
             "year": 2002,
             "month": 5,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 6,
             "year": 2002,
             "month": 6,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 7,
             "year": 2002,
             "month": 7,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 8,
             "year": 2002,
             "month": 9,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 9,
             "year": 2002,
             "month": 11,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 10,
             "year": 2003,
             "month": 2,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 11,
             "year": 2003,
             "month": 3,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 12,
             "year": 2003,
             "month": 4,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 13,
             "year": 2003,
             "month": 5,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 14,
             "year": 2003,
             "month": 6,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 15,
             "year": 2003,
             "month": 7,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 16,
             "year": 2003,
             "month": 8,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 17,
             "year": 2003,
             "month": 10,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 18,
             "year": 2003,
             "month": 11,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 19,
             "year": 2003,
             "month": 12,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 20,
             "year": 2004,
             "month": 4,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 21,
             "year": 2004,
             "month": 5,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 22,
             "year": 2004,
             "month": 6,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 23,
             "year": 2004,
             "month": 7,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 24,
             "year": 2004,
             "month": 9,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 25,
             "year": 2004,
             "month": 10,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 26,
             "year": 2004,
             "month": 11,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 27,
             "year": 2004,
             "month": 12,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 28,
             "year": 2005,
             "month": 2,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 29,
             "year": 2005,
             "month": 3,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 30,
             "year": 2005,
             "month": 4,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 31,
             "year": 2005,
             "month": 5,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 32,
             "year": 2005,
             "month": 7,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 33,
             "year": 2005,
             "month": 9,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 34,
             "year": 2005,
             "month": 10,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 35,
             "year": 2005,
             "month": 11,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 36,
             "year": 2005,
             "month": 12,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 37,
             "year": 2006,
             "month": 2,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 38,
             "year": 2006,
             "month": 4,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 39,
             "year": 2006,
             "month": 6,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 40,
             "year": 2006,
             "month": 8,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 41,
             "year": 2006,
             "month": 10,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 42,
             "year": 2006,
             "month": 12,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 43,
             "year": 2007,
             "month": 2,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 44,
             "year": 2007,
             "month": 4,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 45,
             "year": 2007,
             "month": 6,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 46,
             "year": 2007,
             "month": 8,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 47,
             "year": 2007,
             "month": 10,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 48,
             "year": 2007,
             "month": 12,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 49,
             "year": 2008,
             "month": 3,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 50,
             "year": 2008,
             "month": 7,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 51,
             "year": 2008,
             "month": 11,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 52,
             "year": 2008,
             "month": 12,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 53,
             "year": 2009,
             "month": 3,
-            "sources": ["ens_release"]
+            "sources": ["ens_release"],
+            "archive": null
         },
         {
             "release": 54,
             "year": 2009,
             "month": 5,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://may2009.archive.ensembl.org"
         },
         {
             "release": 55,
             "year": 2009,
             "month": 7,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 56,
             "year": 2009,
             "month": 9,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 57,
             "year": 2010,
             "month": 3,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 58,
             "year": 2010,
             "month": 5,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 59,
             "year": 2010,
             "month": 8,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 60,
             "year": 2010,
             "month": 11,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 61,
             "year": 2011,
             "month": 2,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 62,
             "year": 2011,
             "month": 4,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 63,
             "year": 2011,
             "month": 6,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 64,
             "year": 2011,
             "month": 9,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 65,
             "year": 2011,
             "month": 12,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 66,
             "year": 2012,
             "month": 2,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 67,
             "year": 2012,
             "month": 5,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 68,
             "year": 2012,
             "month": 7,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 69,
             "year": 2012,
             "month": 10,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 70,
             "year": 2013,
             "month": 1,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 71,
             "year": 2013,
             "month": 4,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 72,
             "year": 2013,
             "month": 6,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 73,
             "year": 2013,
             "month": 9,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 74,
             "year": 2013,
             "month": 12,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 75,
             "year": 2014,
             "month": 2,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://feb2014.archive.ensembl.org"
         },
         {
             "release": 76,
             "year": 2014,
             "month": 8,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 77,
             "year": 2014,
             "month": 10,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://oct2014.archive.ensembl.org"
         },
         {
             "release": 78,
             "year": 2014,
             "month": 12,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 79,
             "year": 2015,
             "month": 3,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 80,
             "year": 2015,
             "month": 5,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://may2015.archive.ensembl.org"
         },
         {
             "release": 81,
             "year": 2015,
             "month": 7,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 82,
             "year": 2015,
             "month": 9,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 83,
             "year": 2015,
             "month": 12,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 84,
             "year": 2016,
             "month": 3,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 85,
             "year": 2016,
             "month": 7,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 86,
             "year": 2016,
             "month": 10,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 87,
             "year": 2016,
             "month": 12,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 88,
             "year": 2017,
             "month": 3,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 89,
             "year": 2017,
             "month": 5,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 90,
             "year": 2017,
             "month": 8,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 91,
             "year": 2017,
             "month": 12,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 92,
             "year": 2018,
             "month": 4,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 93,
             "year": 2018,
             "month": 7,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 94,
             "year": 2018,
             "month": 10,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 95,
             "year": 2019,
             "month": 1,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 96,
             "year": 2019,
             "month": 4,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 97,
             "year": 2019,
             "month": 7,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 98,
             "year": 2019,
             "month": 9,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 99,
             "year": 2020,
             "month": 1,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 100,
             "year": 2020,
             "month": 4,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 101,
             "year": 2020,
             "month": 8,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 102,
             "year": 2020,
             "month": 11,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 103,
             "year": 2021,
             "month": 2,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 104,
             "year": 2021,
             "month": 5,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": null
         },
         {
             "release": 105,
             "year": 2021,
             "month": 12,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://dec2021.archive.ensembl.org"
         },
         {
             "release": 106,
             "year": 2022,
             "month": 4,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://apr2022.archive.ensembl.org"
         },
         {
             "release": 107,
             "year": 2022,
             "month": 7,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://jul2022.archive.ensembl.org"
         },
         {
             "release": 108,
             "year": 2022,
             "month": 10,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://oct2022.archive.ensembl.org"
         },
         {
             "release": 109,
             "year": 2023,
             "month": 2,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://feb2023.archive.ensembl.org"
         },
         {
             "release": 110,
             "year": 2023,
             "month": 7,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://jul2023.archive.ensembl.org"
         },
         {
             "release": 111,
             "year": 2024,
             "month": 1,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://jan2024.archive.ensembl.org"
         },
         {
             "release": 112,
             "year": 2024,
             "month": 5,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://may2024.archive.ensembl.org"
         },
         {
             "release": 113,
             "year": 2024,
             "month": 10,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://oct2024.archive.ensembl.org"
         },
         {
             "release": 114,
             "year": 2025,
             "month": 5,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://may2025.archive.ensembl.org"
         },
         {
             "release": 115,
             "year": 2025,
             "month": 9,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://sep2025.archive.ensembl.org"
         },
         {
             "release": 116,
             "year": 2026,
             "month": 6,
-            "sources": ["ens_release", "archive_list"]
+            "sources": ["ens_release", "archive_list"],
+            "archive": "https://jun2026.archive.ensembl.org"
         }
     ]
 }

@@ -36,6 +36,7 @@ from idtrack.errors import (
     UnknownIdentifierError,
 )
 from idtrack.graph import Connection, HistoryEdge, ReleaseSet, TheGraph, files
+from idtrack.releases import ReleaseRange
 from idtrack.results import Candidate
 from tests._results import release_given, release_inferred, release_read
 from tests.unit._paths import raw_steps
@@ -1347,7 +1348,7 @@ def test_engine_and_api_read_a_string_by_the_one_rule_of_the_graph(monkeypatch, 
 
     # decision 79: the source of a list is inferred from what each string means at each release: the old name at 103
     # and 104; at 105 and 106 it is only today's synonym, which places no list
-    counts = dict(map(tuple, api.infer_source(["Apc10"], mode="release", report_only_winner=False)))
+    counts = dict(api.date_list(["Apc10"]).by_kind["symbols"].counts)
     assert counts == {103: 1, 104: 1}
 
 
@@ -2762,8 +2763,9 @@ def test_api_loads_a_graph_file_without_manager_or_network_and_converts(monkeypa
     assert list(unnamed.targets("best")) == ["ENSSSCG3.1"]
     # WNT4 exists at 113 and 115, STAT2 at 113 to 115: two releases hold both; 114, which holds one, is not told
     # apart by two names (decision 79: the band, best first)
-    assert api.infer_source(["WNT4", "STAT2"], mode="release") == [113, 115, 114]
-    inference = api.source_inference(["WNT4", "STAT2"], mode="release")
+    dated = api.date_list(["WNT4", "STAT2"])
+    inference = dated.by_kind["symbols"]
+    assert inference.band == (113, 115, 114) and dated.range == ReleaseRange(113, 115)
     assert inference.counts[:2] == ((113, 2), (115, 2)) and inference.margin is None
 
     # decision 15: the engine is strict about a release at which the graph does not hold the id; the API reads the id

@@ -15,18 +15,22 @@ What Ensembl states, and where: two sources, each read for its statements of a r
   ``https://ftp.ensembl.org/pub/release-<N>/mysql/ensembl_archive_<N>/ens_release.txt.gz``, read with
   :py:func:`idtrack.build.mysql_dump.read_mysql_dump`. A statement is a row whose ``number`` is an integer and whose
   ``date`` is ``<Month> <YYYY>`` (``67  May 2012``); the other rows (``1.1``, ``1.2``, the row of the GRCh37 site,
-  which has no date) state nothing and are counted. Without ``--dump-release`` the dump is that of the newest release
-  whose folder holds the file: from the release Ensembl REST names (``/info/software``) downwards, a file that is
-  absent (HTTP 404 or 410) is told apart from one that is unknown (no answer), which stops the tool
-  (:py:func:`idtrack.build.ensembl_access.https_get`).
+  which has no date) state nothing and are counted. A row also names its release's archive site (``archive``,
+  ``May2012``) and says whether it is online (``online``, ``Y`` or ``N``). Without ``--dump-release`` the dump is
+  that of the newest release whose folder holds the file: from the release Ensembl REST names (``/info/software``)
+  downwards, a file that is absent (HTTP 404 or 410) is told apart from one that is unknown (no answer), which stops
+  the tool (:py:func:`idtrack.build.ensembl_access.https_get`).
 - ``archive_list``: the table of assemblies of Ensembl's archive pages,
   ``https://www.ensembl.org/info/website/archives/assembly.html`` (the address it answers from is recorded). A
-  statement is a head cell ``<Mon> <YYYY> v<N>`` (``May 2012`` over ``v67``).
+  statement is a head cell ``<Mon> <YYYY> v<N>`` (``May 2012`` over ``v67``); the cell links the release's archive
+  site where the site exists (``http://May2015.archive.ensembl.org``).
 
 The rule between them: a release only one source states is taken from it; where both state a release and differ, the
 archive list is taken, and the difference is recorded in the file's ``disagreements``. The archive list names the
 archive site that exists, while a dump's newest rows are written before the release is published and can state the
 month that was planned (the dump of 113 states September 2024 for 113, which Ensembl published in October 2024).
+A release's archive site is the one the archive list links, written ``https://<mon><yyyy>.archive.ensembl.org``
+(``None`` where it links none); where the dump's site that is online differs, the difference is recorded likewise.
 
 The tool stops, naming the release (exit status 2), when one source states two months for a release; when a row of
 ``ens_release`` names an archive site (``archive``, e.g. ``May2012``) that is not the first three letters of its
@@ -41,8 +45,9 @@ decompressed) and nothing is fetched; ``--dump-release`` then names the dump's r
 address the list was fetched from and ``--retrieved`` the day. A second passes between two requests to Ensembl.
 
 Writes, in ``--out``: ``ensembl_release_dates.json`` (``retrieved``; ``sources``: for ``ens_release`` its address,
-release and sha256, for ``archive_list`` its address and the sha256 of the page as fetched; ``disagreements``;
-``releases``: ``{release, year, month, sources}``, ascending) and ``release_dates.csv`` (``release,published``:
+release and sha256, for ``archive_list`` its address and the sha256 of the page as fetched; ``disagreements``, each
+``{release, about, ens_release, archive_list, taken}`` with ``about`` ``month`` or ``archive``; ``releases``:
+``{release, year, month, sources, archive}``, ascending) and ``release_dates.csv`` (``release,published``:
 ``67,May 2012``), which the documentation's page of the releases shows as its table. Copy them to
 ``idtrack/default_config/`` and ``docs/`` to ship them.
 
@@ -89,6 +94,7 @@ PAUSE_SECONDS = 1.0  # between two requests to Ensembl
 
 _FULL_DATE = re.compile(r"^(" + "|".join(MONTHS) + r") ([0-9]{4})$")
 _HEAD_CELL = re.compile(r"^(" + "|".join(m[:3] for m in MONTHS) + r") ([0-9]{4}) v([0-9]+)$")
+_SITE = re.compile(r"^(?:https?:)?//([A-Za-z]{3}[0-9]{4})\.archive\.ensembl\.org/?$")
 
 
 class Contradiction(ValueError):
@@ -136,14 +142,20 @@ def _state(statements: dict[int, tuple[int, int]], release: int, date: tuple[int
         raise Contradiction(release, f"{code} states two months, {_month(*before)} and {_month(*date)}")
 
 
-def ens_release_statements(data: bytes) -> tuple[dict[int, tuple[int, int]], int]:
+def site(name: str) -> str:
+    """Return an archive site's address as the table writes it, from its name (``May2015``)."""
+    return f"https://{name.lower()}.archive.ensembl.org"
+
+
+def ens_release_statements(data: bytes) -> tuple[dict[int, tuple[int, int]], int, dict[int, str]]:
     """Return the statements of a dump of ``ens_release`` (``{release: (year, month)}``) and its rows that state nothing.
 
     Args:
         data: The dump as fetched (gzip-compressed).
 
     Returns:
-        tuple: The statements, and the number of rows that state no release's month.
+        tuple: The statements, the number of rows that state no release's month, and the sites online
+        (``{release: address}``).
 
     Raises:
         Contradiction: For a release with two months, or a row whose archive site is not its month and year.
@@ -151,9 +163,10 @@ def ens_release_statements(data: bytes) -> tuple[dict[int, tuple[int, int]], int
     text = gzip.decompress(data).decode("utf-8")
     frame = read_mysql_dump(io.StringIO(text), ENS_RELEASE_COLUMNS, text_columns=ENS_RELEASE_COLUMNS)
     statements: dict[int, tuple[int, int]] = {}
+    online: dict[int, str] = {}
     other = 0
-    for number, date, archive in frame[["number", "date", "archive"]].itertuples(index=False):
-        number, date, archive = ("" if pd.isna(v) else str(v) for v in (number, date, archive))
+    for number, date, archive, up in frame[["number", "date", "archive", "online"]].itertuples(index=False):
+        number, date, archive, up = ("" if pd.isna(v) else str(v) for v in (number, date, archive, up))
         found = _FULL_DATE.match(date)
         if not number.isdigit() or found is None:
             other += 1
@@ -162,22 +175,29 @@ def ens_release_statements(data: bytes) -> tuple[dict[int, tuple[int, int]], int
         if archive and archive != f"{MONTHS[month - 1][:3]}{year}":
             raise Contradiction(release, f"ens_release states {date} and names the archive site {archive!r}")
         _state(statements, release, (year, month), "ens_release")
-    return statements, other
+        if archive and up == "Y":
+            online[release] = site(archive)
+    return statements, other, online
 
 
 class _HeadCells(html.parser.HTMLParser):
-    """Collect the text of every head cell (``<th>``) of a page, a line break read as a space."""
+    """Collect the text of every head cell (``<th>``) of a page, a line break read as a space, and the links in it."""
 
     def __init__(self) -> None:
         super().__init__()
         self.cells: list[str] = []
+        self.links: list[list[str]] = []
         self._cell: list[str] | None = None
+        self._links: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: Any) -> None:
         if tag == "th":
             self._cell = []
+            self._links = []
         elif tag == "br" and self._cell is not None:
             self._cell.append(" ")
+        elif tag == "a" and self._cell is not None:
+            self._links.extend(value for name, value in attrs if name == "href" and value)
 
     def handle_startendtag(self, tag: str, attrs: Any) -> None:
         self.handle_starttag(tag, attrs)
@@ -185,6 +205,7 @@ class _HeadCells(html.parser.HTMLParser):
     def handle_endtag(self, tag: str) -> None:
         if tag == "th" and self._cell is not None:
             self.cells.append(" ".join("".join(self._cell).split()))
+            self.links.append(self._links)
             self._cell = None
 
     def handle_data(self, data: str) -> None:
@@ -192,45 +213,80 @@ class _HeadCells(html.parser.HTMLParser):
             self._cell.append(data)
 
 
-def archive_list_statements(data: bytes) -> dict[int, tuple[int, int]]:
-    """Return the statements of the table of assemblies (``{release: (year, month)}``).
+def archive_list_statements(data: bytes) -> tuple[dict[int, tuple[int, int]], dict[int, str]]:
+    """Return the statements of the table of assemblies (``{release: (year, month)}``) and the sites it links.
 
     Args:
         data: The page as fetched.
 
     Returns:
-        dict: The statements.
+        tuple: The statements, and the archive sites linked (``{release: address}``).
 
     Raises:
-        Contradiction: For a release with two months.
+        Contradiction: For a release with two months, or with links to two sites.
     """
     parser = _HeadCells()
     parser.feed(data.decode("utf-8"))
     parser.close()
     statements: dict[int, tuple[int, int]] = {}
-    for cell in parser.cells:
+    sites: dict[int, str] = {}
+    for cell, links in zip(parser.cells, parser.links):
         found = _HEAD_CELL.match(cell)
         if found is not None:
+            release = int(found.group(3))
             month = [m[:3] for m in MONTHS].index(found.group(1)) + 1
-            _state(statements, int(found.group(3)), (int(found.group(2)), month), "archive_list")
-    return statements
+            _state(statements, release, (int(found.group(2)), month), "archive_list")
+            for link in links:
+                named = _SITE.match(link)
+                if named is None:
+                    continue
+                before = sites.setdefault(release, site(named.group(1)))
+                if before != site(named.group(1)):
+                    raise Contradiction(release, f"archive_list links two sites, {before} and {site(named.group(1))}")
+    return statements, sites
 
 
 def combine(
-    ens_release: dict[int, tuple[int, int]], archive_list: dict[int, tuple[int, int]]
+    ens_release: dict[int, tuple[int, int]],
+    archive_list: dict[int, tuple[int, int]],
+    online: dict[int, str] | None = None,
+    sites: dict[int, str] | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Return the table's releases and the disagreements of the two sources (the rule of the module's docstring).
+
+    Args:
+        ens_release: The months the dump states.
+        archive_list: The months the archive list states.
+        online: The archive sites the dump says are online.
+        sites: The archive sites the archive list links.
 
     Raises:
         Contradiction: When the months fall as the release numbers rise.
     """
+    online, sites = online or {}, sites or {}
     releases: list[dict[str, Any]] = []
     disagreements: list[dict[str, Any]] = []
     for release in sorted(set(ens_release) | set(archive_list)):
         one, two = ens_release.get(release), archive_list.get(release)
         if one is not None and two is not None and one != two:
             disagreements.append(
-                {"release": release, "ens_release": _month(*one), "archive_list": _month(*two), "taken": "archive_list"}
+                {
+                    "release": release,
+                    "about": "month",
+                    "ens_release": _month(*one),
+                    "archive_list": _month(*two),
+                    "taken": "archive_list",
+                }
+            )
+        if online.get(release) != sites.get(release) and two is not None:
+            disagreements.append(
+                {
+                    "release": release,
+                    "about": "archive",
+                    "ens_release": online.get(release),
+                    "archive_list": sites.get(release),
+                    "taken": "archive_list",
+                }
             )
         taken = two if two is not None else ens_release[release]
         sources = [code for code, date in (("ens_release", one), ("archive_list", two)) if date == taken]
@@ -241,7 +297,10 @@ def combine(
                 f"published {_month(*taken)}, before release {before['release']} "
                 f"({_month(before['year'], before['month'])})",
             )
-        releases.append({"release": release, "year": taken[0], "month": taken[1], "sources": sources})
+        archive = sites.get(release) if two is not None else online.get(release)
+        releases.append(
+            {"release": release, "year": taken[0], "month": taken[1], "sources": sources, "archive": archive}
+        )
     return releases, disagreements
 
 
@@ -256,9 +315,9 @@ def table(ens_release: Source, archive_list: Source, retrieved: str) -> tuple[di
     Returns:
         tuple: The content, and the counts (statements of each source, rows of the dump that state nothing).
     """
-    one, other = ens_release_statements(ens_release.data)
-    two = archive_list_statements(archive_list.data)
-    releases, disagreements = combine(one, two)
+    one, other, online = ens_release_statements(ens_release.data)
+    two, sites = archive_list_statements(archive_list.data)
+    releases, disagreements = combine(one, two, online, sites)
     content = {
         "retrieved": retrieved,
         "sources": {
@@ -272,7 +331,12 @@ def table(ens_release: Source, archive_list: Source, retrieved: str) -> tuple[di
         "disagreements": disagreements,
         "releases": releases,
     }
-    counts = {"ens_release": len(one), "ens_release_other_rows": other, "archive_list": len(two)}
+    counts = {
+        "ens_release": len(one),
+        "ens_release_other_rows": other,
+        "archive_list": len(two),
+        "sites": sum(row["archive"] is not None for row in releases),
+    }
     return content, counts
 
 
@@ -420,6 +484,7 @@ def main(argv: list[str] | None = None) -> int:
         f"nothing), archive_list {counts['archive_list']}; both {sum(len(r['sources']) == 2 for r in releases)}"
     )
     print(f"releases: {len(releases)}, {releases[0]['release']} to {releases[-1]['release']}")
+    print(f"archive sites: {counts['sites']}")
     print(f"disagreements: {json.dumps(content['disagreements']) if content['disagreements'] else 'none'}")
     for path in paths.values():
         print(f"written: {path}")

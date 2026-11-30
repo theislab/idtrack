@@ -107,11 +107,12 @@ def test_listings_of_the_graph_are_those_of_ensembls_tables(real_world, organism
 def test_source_of_a_list_of_identifiers_is_inferred_from_where_they_exist(real_world, organism):
     """The gene ids of one release, with their versions, exist together at the releases Ensembl had them all.
 
-    Decision 79: in the mode ``release`` a release counts for an id where the assembly that serves it has the id
-    there, each id once; the answer is the band of releases that a one-sided sign test on the ids found at one
-    release and not at the other cannot tell from the best (:py:data:`idtrack.api.SOURCE_SIGNIFICANCE`), best first.
+    Decision 79: a release counts for an id where the assembly that serves it has the id there, each id once; the
+    answer is the band of releases that a one-sided sign test on the ids found at one release and not at the other
+    cannot tell from the best (:py:data:`idtrack.dating.SIGNIFICANCE`), best first, and the range is its first to last
+    release.
     """
-    from idtrack.api import SOURCE_SIGNIFICANCE
+    from idtrack.dating import SIGNIFICANCE
 
     world = real_world(organism)
     api = world.api
@@ -140,16 +141,17 @@ def test_source_of_a_list_of_identifiers_is_inferred_from_where_they_exist(real_
                 p = sum(math.comb(n, k) for k in range(fewer, n + 1)) / 2**n
             else:
                 p = 0.5 * math.erfc((fewer - 0.5 - n / 2) / math.sqrt(n / 4) / math.sqrt(2))
-            return p < SOURCE_SIGNIFICANCE
+            return p < SIGNIFICANCE
 
         band = [r for r, _c in ranking if r == best or not worse(r)]
         assert release in band
-        assert api.infer_source(ids, mode="release") == band
-        assert api.infer_source(ids, mode="release", report_only_winner=False) == ranking
-    with pytest.raises(errors.UnknownIdentifierError, match="None of the 2 identifiers"):
-        api.infer_source(["no such id", "nor this"])
-    with pytest.raises(errors.InvalidArgumentError, match="is not a mode"):
-        api.infer_source(["x"], mode="somewhere")
+        dated = api.date_list(ids)
+        assert list(dated.by_kind["gene ids"].band) == band and dated.rests_on == "gene ids"
+        assert [list(pair) for pair in dated.by_kind["gene ids"].counts] == ranking
+        assert dated.range is not None and (dated.range.first, dated.range.last) == (min(band), max(band))
+        assert dated.found == len(ids) == dated.distinct
+    nothing = api.date_list(["no such id", "nor this"])
+    assert nothing.range is None and nothing.by_kind["symbols"].not_found == 2
 
 
 # --------------------------------------------------------------------------- batches

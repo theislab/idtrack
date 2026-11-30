@@ -18,7 +18,8 @@ import pytest
 
 import idtrack
 from idtrack import organisms, releases
-from idtrack.errors import ArgumentTypeError, IntegrityError
+from idtrack.errors import ArgumentTypeError, IntegrityError, InvalidArgumentError
+from idtrack.releases import ReleaseRange
 from idtrack.results import ReleaseDate
 from tests._real_tables import ORGANISMS, tables_path
 
@@ -190,6 +191,9 @@ def _set(index: int, key: str, value):
         lambda content: {key: value for key, value in content.items() if key != "disagreements"},
         lambda content: {**content, "sources": {"ens_release": {}}},
         lambda content: [content],
+        _set(70, "archive", "http://may2015.archive.ensembl.org"),
+        _set(70, "archive", "https://www.ensembl.org"),
+        lambda content: (content["releases"][3].pop("archive"), content)[1],
     ],
 )
 def test_a_damaged_table_is_an_integrity_error(damage):
@@ -213,3 +217,53 @@ def test_the_dates_of_a_graph_are_those_of_its_releases(real_world, organism):
     dates = api.release_dates()
     assert list(dates) == api.releases()
     assert all(date == releases.release_date(release) and date is not None for release, date in dates.items())
+
+
+def test_the_releases_in_use_for_a_year_or_a_month():
+    """Releases published by the end of the period and at most RELEASE_LAG_YEARS before its start.
+
+    Fails if the lag is counted from the end of the period, if a month is read as a year, or if a period without a
+    release gives an empty range.
+    """
+    assert releases.RELEASE_LAG_YEARS == 4
+    assert releases.in_use(2014) == ReleaseRange(57, 78) == releases.in_use("2014") == releases.in_use(" 2014 ")
+    assert releases.in_use("2014-06") == ReleaseRange(59, 75) == releases.in_use("2014-6")
+    span = releases.in_use(2014)
+    first, last = span.first, span.last
+    assert releases.release_date(first).iso >= "2010-01" and releases.release_date(first - 1).iso < "2010-01"
+    assert releases.release_date(last).iso <= "2014-12" and releases.release_date(last + 1).iso > "2014-12"
+    assert releases.in_use(2030) == ReleaseRange(116, 116)
+    assert idtrack.in_use is releases.in_use and "in_use" in idtrack.__all__
+    with pytest.raises(InvalidArgumentError, match="No release of Ensembl was in use"):
+        releases.in_use(1990)
+    for wrong in ("June 2014", "2014-13", "14"):
+        with pytest.raises(InvalidArgumentError):
+            releases.in_use(wrong)
+
+
+@pytest.mark.wrong_argument_type
+@pytest.mark.parametrize("wrong", [True, 2014.0, None])
+def test_a_time_of_writing_of_another_type_is_refused(wrong):
+    """Fails if a boolean, a float or nothing is read as a year."""
+    with pytest.raises(ArgumentTypeError):
+        releases.in_use(wrong)
+
+
+def test_the_archive_sites_are_those_the_archive_pages_link():
+    """Fails if a retired site is given an address, or the dump's flag overrides the archive list."""
+    sites = {r: releases.archive_site(r) for r in releases.release_dates()}
+    kept = sorted(r for r, address in sites.items() if address)
+    assert kept == [54, 75, 77, 80, *range(105, 117)]
+    assert releases.archive_site(80) == "https://may2015.archive.ensembl.org" and releases.archive_site(67) is None
+    assert releases.archive_site(500) is None
+    assert [(d["release"], d["about"], d["taken"]) for d in releases.provenance()["disagreements"]] == [
+        (103, "archive", "archive_list"),
+        (104, "archive", "archive_list"),
+    ]
+
+
+@pytest.mark.wrong_argument_type
+def test_the_archive_site_of_a_release_written_as_text_is_refused():
+    """Fails if ``"80"`` is read as release 80."""
+    with pytest.raises(ArgumentTypeError):
+        releases.archive_site("80")

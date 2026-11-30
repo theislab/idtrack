@@ -1,7 +1,6 @@
 """The command line (``idtrack``, ``python -m idtrack``): its help and its five commands on a real graph."""
 
 import argparse
-import importlib.util
 import json
 import logging
 
@@ -206,7 +205,7 @@ def test_a_10x_feature_file_is_read_by_its_columns(pig_graph, tmp_path, capsys) 
     assert [row[0] for row in rows] == genes
     assert all(row[4] != "not_found" for row in rows) and any(row[4] == "converted" for row in rows)
     assert "1 rows set apart" in captured.err and "a 10x feature file" in captured.err
-    assert "10x feature type Antibody Capture" in captured.err
+    assert "10x feature type 'Antibody Capture'" not in captured.out  # set apart rows are no rows of the table
     plain = tmp_path / "genes.tsv"  # 10x's first form: two columns, no feature type
     plain.write_text("".join(f"{gene}\tNAME{i}\n" for i, gene in enumerate(genes)))
     assert idtrack_main.main(["convert", pig_graph, "-f", str(plain), "--column", "1"]) == 0
@@ -226,14 +225,12 @@ def test_a_file_of_which_too_little_is_found_exits_with_status_3(pig_graph, tmp_
     assert idtrack_main.main(["convert", pig_graph, "-f", str(names)]) == 3
     captured = capsys.readouterr()
     assert "0 of 2 distinct identifiers were found" in captured.err
-    assert (
-        "a table (comma-separated, 2 columns, a header)" in captured.err and "converted column symbol" in captured.err
-    )
+    assert "names.csv; comma, 2 columns, a header; names in column 'symbol' (2 distinct)" in captured.err
     assert captured.out.splitlines()[-1].startswith("NOT_A_GENE_2\t")
     assert idtrack_main.main(["convert", pig_graph, "-f", str(names), "--min-found", "0"]) == 0
     capsys.readouterr()
     assert idtrack_main.main(["convert", pig_graph, "-f", str(names), "--column", "nope"]) == 1
-    assert "has no column 'nope'" in capsys.readouterr().err
+    assert "`column`='nope' is not a column of the list" in capsys.readouterr().err
 
 
 def test_a_pipelines_conditions_give_status_4(capsys) -> None:
@@ -254,18 +251,25 @@ def test_a_pipelines_conditions_give_status_4(capsys) -> None:
     assert idtrack_main._convert_status(args(fail_on_tie=True), table("not_found", "not_found", "tie"), None) == 3
 
 
-def test_the_reader_of_files_is_this_modules_until_the_lists_module_exists() -> None:
-    """The command reads a file through one function of its own until :py:mod:`idtrack.lists` exists.
+def test_a_file_is_read_by_the_lists_module(tmp_path, monkeypatch) -> None:
+    """``-f`` reads a file as :py:func:`idtrack.read_gene_list` reads it, and ``-`` reads standard input so.
 
-    When that module exists, this test fails, and ``_gene_list`` becomes a call of ``read_gene_list``.
+    Fails if the command keeps a reader of its own, or reads standard input one line per identifier.
     """
-    assert importlib.util.find_spec("idtrack.lists") is None
+    import io
+
+    listing = tmp_path / "genes.tsv"
+    listing.write_text("ENSG00000243485\tMIR1302-2HG\nENSG00000237613\tFAM138A\n")
+    assert idtrack_main._gene_list(str(listing), None) == idtrack.read_gene_list(listing)
+    monkeypatch.setattr("sys.stdin", io.TextIOWrapper(io.BytesIO(listing.read_bytes())))
+    read = idtrack_main._gene_list("-", None)
+    assert read.identifiers == ("ENSG00000243485", "ENSG00000237613") and read.symbols == ("MIR1302-2HG", "FAM138A")
+    assert read.source.startswith("standard input; tab, 2 columns")
 
 
 @pytest.mark.parametrize(
     ("argv", "needed"),
     [
-        (["date", "pig", "list.txt"], "date_list"),
         (["join", "pig", "a.tsv", "b.tsv"], "join"),
         (["crosswalk", "pig", "110", "114"], "crosswalk"),
         (["vocab", "pig", "features.tsv", "tokens.txt"], "map_to_vocabulary"),
@@ -281,24 +285,80 @@ def test_a_command_whose_function_this_version_lacks_says_so(argv, needed, capsy
     assert f"does not offer it yet: it needs API.{needed}" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize(
-    "argv",
-    [
-        ["convert", "pig", "TP53", "--from-release", "74-75"],
-        ["convert", "pig", "TP53", "--from-release", "infer"],
-        ["convert", "pig", "TP53", "--from-year", "2014"],
-        ["releases", "--year", "2014"],
-    ],
-)
-def test_reading_at_a_range_or_a_year_waits_for_dating(argv, capsys) -> None:
-    """A range, ``infer`` and a year need dating; until it exists the option says so.
+@needs_pig_tables
+def test_date_prints_the_dating_of_a_list_after_its_provenance(pig_graph, tmp_path, capsys) -> None:
+    """``idtrack date`` prints each field of the dating, or JSON; nothing found is status 3.
 
-    They need :py:mod:`idtrack.dating` and :py:func:`idtrack.releases.in_use`; when these exist, this test fails, so
-    that the options are wired then.
+    Fails if the command is not wired to the dating, or a list found nowhere exits as if it were dated.
     """
-    assert importlib.util.find_spec("idtrack.dating") is None and not hasattr(idtrack.releases, "in_use")
-    assert idtrack_main.main(argv) == 1
-    assert "does not offer it yet" in capsys.readouterr().err
+    api = idtrack.API.load(pig_graph)
+    genes = sorted(node for node in api.graph.nodes if api.graph.node_type(node) == idtrack.ids.BASE_GENE)[:30]
+    listing = tmp_path / "genes.txt"
+    listing.write_text("".join(f"{gene}\n" for gene in genes))
+    dated = api.date_list(idtrack.read_gene_list(listing))
+    assert idtrack_main.main(["date", pig_graph, str(listing)]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[0].startswith("# IDTrack ") and any(line.startswith("# command idtrack date ") for line in out)
+    fields = dict(line.split("\t", 1) for line in out if not line.startswith("#"))
+    assert fields.pop("field") == "value"
+    assert fields == dict(idtrack.dating.date_rows(dated))
+    assert idtrack_main.main(["date", pig_graph, str(listing), "--format", "json"]) == 0
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["dating"] == dated.to_dict() and printed["list"]["kind"] == "plain"
+    nothing = tmp_path / "nothing.txt"
+    nothing.write_text("NOT_A_GENE_1\nNOT_A_GENE_2\n")
+    assert idtrack_main.main(["date", pig_graph, str(nothing)]) == 3
+    assert "cannot tell when it was written" in capsys.readouterr().err
+
+
+@needs_pig_tables
+def test_convert_reads_at_a_range_at_the_list_s_date_or_at_a_year(pig_graph, tmp_path, capsys) -> None:
+    """``--from-release 100-101``, ``--from-release infer`` and ``--from-year`` read the list where they say.
+
+    Fails if the range is read as one release, the file is dated by its converted column alone, or the year is
+    ignored.
+    """
+    api = idtrack.API.load(pig_graph)
+    genes = sorted(node for node in api.graph.nodes if api.graph.node_type(node) == idtrack.ids.BASE_GENE)[:10]
+    listing = tmp_path / "genes.txt"
+    listing.write_text("".join(f"{gene}\n" for gene in genes))
+
+    def table(*options: str) -> tuple[list[list[str]], dict]:
+        assert idtrack_main.main(["convert", pig_graph, "-f", str(listing), *options, "--min-found", "0"]) == 0
+        lines = capsys.readouterr().out.splitlines()
+        header = json.loads(next(line for line in lines if line.startswith("# options "))[len("# options ") :])
+        return [line.split("\t") for line in lines if not line.startswith("#")][1:], header
+
+    rows, options = table("--from-release", f"{SNAPSHOT - 1}-{SNAPSHOT}")
+    assert options["from_release"] == f"{SNAPSHOT - 1}-{SNAPSHOT}"
+    dated = api.date_list(idtrack.read_gene_list(listing))
+    rows, options = table("--from-release", "infer")
+    assert options["from_release"] == "infer" and options["read_at"] == str(dated.range)
+    assert options["dating"] == dated.sentence
+    snapshot = idtrack.releases.release_date(SNAPSHOT)
+    assert snapshot is not None
+    year = snapshot.year
+    rows, options = table("--from-year", str(year))
+    written = api.date_list(idtrack.read_gene_list(listing), written=str(year))
+    assert options["written"] == str(year) and options["read_at"] == str(written.range)
+    both = ["convert", pig_graph, "-f", str(listing), "--from-release", "100", "--from-year", "2014"]
+    assert idtrack_main.main(both) == 1
+    assert "--from-year is the reading time" in capsys.readouterr().err
+
+
+def test_releases_in_use_for_a_year(capsys) -> None:
+    """``idtrack releases --year`` prints the releases in use for a list written then, and JSON.
+
+    Fails if the year is ignored or the lag is left unsaid.
+    """
+    span = idtrack.releases.in_use(2014)
+    assert idtrack_main.main(["releases", "--year", "2014"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0].startswith(f"# releases in use for a list written in 2014: {span}")
+    assert lines[1] == "release\tpublished" and [int(line.split("\t")[0]) for line in lines[2:]] == list(span)
+    assert idtrack_main.main(["releases", "--year", "2014", "--json"]) == 0
+    printed = json.loads(capsys.readouterr().out)
+    assert printed["in_use"] == str(span) and [row["release"] for row in printed["releases"]] == list(span)
 
 
 @needs_pig_tables

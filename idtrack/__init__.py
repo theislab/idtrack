@@ -21,7 +21,10 @@ The names of the package, each ``idtrack.<name>``:
   :py:class:`~idtrack.VocabularyCard`, :py:class:`~idtrack.GeneLife` and :py:class:`~idtrack.GeneVersion`; the words
   of every output are the tables of :py:mod:`idtrack.results` (:py:data:`idtrack.results.STATUSES`,
   :py:data:`idtrack.results.ROUTES`, :py:data:`idtrack.results.CHANGES`, :py:data:`idtrack.results.NOTE_CODES`, ...);
-- :py:class:`~idtrack.ReleaseRange`: a range of releases (:py:mod:`idtrack.releases`), what an identifier is read at;
+- :py:class:`~idtrack.ReleaseRange`: a range of releases (:py:mod:`idtrack.releases`), what an identifier is read at,
+  and :py:func:`~idtrack.in_use`: the releases a list written in a year can be at;
+- :py:func:`~idtrack.read_gene_list`: a gene list read from the files people have (:py:mod:`idtrack.lists`), which
+  :py:meth:`idtrack.API.date_list` dates (:py:mod:`idtrack.dating`);
 - the settings: :py:class:`~idtrack.SearchSettings` (how a search runs) and :py:class:`~idtrack.GraphSettings`
   (the graph's caches, and when an external id is too common to identify a gene);
 - the graph, its self-tests and building: :py:class:`~idtrack.TheGraph`, :py:class:`~idtrack.GraphChecks` and
@@ -38,7 +41,8 @@ that every install has; ``HarmonizeFeatures`` is imported by its name only.
 
 Modules: :py:mod:`idtrack.api` (the API), :py:mod:`idtrack.results` (typed results), :py:mod:`idtrack.errors`
 (the error hierarchy), :py:mod:`idtrack.settings`, :py:mod:`idtrack.organisms` (the organism table),
-:py:mod:`idtrack.releases` (the months Ensembl published its releases), :py:mod:`idtrack.ids` (the graph's
+:py:mod:`idtrack.releases` (the months Ensembl published its releases), :py:mod:`idtrack.lists` (reading gene
+lists), :py:mod:`idtrack.dating` (dating a list, reading at a range of releases), :py:mod:`idtrack.ids` (the graph's
 vocabulary), :py:mod:`idtrack.graph` (the graph and its file),
 :py:mod:`idtrack.engine` (the search and its ranking), :py:mod:`idtrack.checks` (the self-tests of a graph),
 :py:mod:`idtrack.build` (Ensembl access, tables and the graph builder) and :py:mod:`idtrack.harmonize`.
@@ -79,6 +83,8 @@ _EXPORTS: dict[str, str] = {
     "VocabularyCard": "idtrack.results",
     "VocabularyMap": "idtrack.results",
     "ReleaseRange": "idtrack.releases",
+    "in_use": "idtrack.releases",
+    "read_gene_list": "idtrack.lists",
     # settings
     "GraphSettings": "idtrack.settings",
     "SearchSettings": "idtrack.settings",

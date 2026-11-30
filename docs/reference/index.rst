@@ -29,8 +29,8 @@ The public API at a glance
       - The provenance every output carries: version, graph and digest, options, time.
     * - :py:meth:`~idtrack.API.convert`, :py:meth:`~idtrack.API.convert_many`
       - Convert one identifier, or a batch.
-    * - :py:meth:`~idtrack.API.source_inference`, :py:meth:`~idtrack.API.infer_source`
-      - Say which release, assembly or database a list comes from.
+    * - :py:meth:`~idtrack.API.date_list`
+      - Date a list from its identifiers: the range of releases it fits alike, or that it cannot tell.
     * - :py:meth:`~idtrack.API.genes_named`, :py:meth:`~idtrack.API.names_of`, :py:meth:`~idtrack.API.gene_to_database`
       - Which genes a name names; the names of a gene; a gene's ids in a database.
     * - :py:meth:`~idtrack.API.describe`, :py:meth:`~idtrack.API.releases`, :py:meth:`~idtrack.API.external_databases`,
@@ -82,8 +82,13 @@ with its meaning, gathered in the :doc:`../glossary`): :py:data:`~idtrack.result
 (how Ensembl is reached).
 
 **Release dates** (:doc:`releases`): :py:func:`idtrack.releases.release_date`,
-:py:func:`~idtrack.releases.release_dates`, :py:func:`~idtrack.releases.releases_in` and
+:py:func:`~idtrack.releases.release_dates`, :py:func:`~idtrack.releases.releases_in`,
+:py:func:`~idtrack.releases.in_use`, :py:func:`~idtrack.releases.archive_site` and
 :py:func:`~idtrack.releases.provenance`, from the table that ships with the package (:doc:`../releases`).
+
+**Lists and dating** (:doc:`lists`, :doc:`dating`): :py:func:`idtrack.lists.read_gene_list` reads the files people
+have, without a graph; :py:func:`idtrack.dating.date_list` (through :py:meth:`idtrack.API.date_list`) dates a list and
+:py:func:`idtrack.dating.read_at_range` reads an identifier at a range of releases (:doc:`../dating`).
 
 **Harmonization** (:doc:`harmonize`): :py:class:`idtrack.harmonize.HarmonizeFeatures` and its pure core.
 
@@ -104,6 +109,8 @@ Modules
    settings
    organisms
    releases
+   lists
+   dating
    reading
    notes
    harmonize
