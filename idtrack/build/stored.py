@@ -9,9 +9,11 @@ Each function makes one stored table of the graph file from what the build holds
 managers, the history edges, the packed store): the fork and merge groups of the gene-level events
 (:py:func:`history_groups`); the transcript- and translation-level events whose stable id changes, with their groups
 (:py:func:`placed_part_events`, :py:func:`part_events`); the holders of every transcript and translation version
-(:py:func:`part_holders`); and the label and record of one cross reference and the holders of every record key with the
+(:py:func:`part_holders`); the label and record of one cross reference and the holders of every record key with the
 releases at which the record is the gene's own (:py:func:`record_keys`, from
-:py:meth:`idtrack.build.DatabaseManager.create_record_rows`).
+:py:meth:`idtrack.build.DatabaseManager.create_record_rows`); and the meanings of every label (:py:func:`meanings`), with
+one list of the databases of these three tables (:py:func:`key_databases`); the forms of every database's identifiers
+and the forms that embed another identifier (:py:func:`identifier_schemes`).
 
 Every table is a tuple of NumPy arrays with the dtypes, shapes and row orders the graph layer reads
 (:py:mod:`idtrack.graph.store`). Node numbers are positions in the graph's sorted node names; a release mask is a row of
@@ -800,8 +802,375 @@ def _rows_to_ints(rows: np.ndarray) -> list[int]:
     return value.tolist()
 
 
+# ---------------------------------------------------------------------------------------------- 1.5 meanings
+
+
+class Meanings(NamedTuple):
+    """Per label, the releases over which it denotes one entity of its issuer (graph format, section 1.5).
+
+    Attributes:
+        mn_label: int32 ``[N]``: the label's external node.
+        mn_db: int32 ``[N]``: the code of the database its rows are filed under.
+        mn_key: int32 ``[N]``: the key the label denotes in this meaning; ``-1`` for a meaning without a record.
+        mn_key_db: int32 ``[N]``: the key's database code; ``-1`` likewise.
+        mn_gene: int32 ``[N]``: for a meaning without a record, the base gene node of the gene id that carries the label
+            at the meaning's first release (the least where several); ``-1`` for a meaning with a record.
+        mn_mask: uint64 ``[N, W]``: the releases of the meaning.
+        databases: The database names of the codes, sorted.
+        report: Counts: labels, meanings with and without a record, groups that join several keys' meanings.
+    """
+
+    mn_label: np.ndarray
+    mn_db: np.ndarray
+    mn_key: np.ndarray
+    mn_key_db: np.ndarray
+    mn_gene: np.ndarray
+    mn_mask: np.ndarray
+    databases: list[str]
+    report: dict
+
+
+def place_keys(store) -> dict[str, set[tuple]]:
+    """Return, per gene stable id, its places as the keys of identity: on its own assembly and carried onto later ones.
+
+    Two places are identical when assembly, region, strand, first and last base are equal; a place of an earlier
+    assembly is compared through its places carried by Ensembl's chain onto the later assembly.
+    """
+    found: dict[str, set[tuple]] = {}
+    for table in (store.places, store.carried):
+        for j, node in enumerate(table.node.tolist()):
+            key = (
+                int(table.assembly[j]),
+                table.regions[int(table.region[j])],
+                int(table.strand[j]),
+                int(table.start[j]),
+                int(table.end[j]),
+            )
+            found.setdefault(ids.split(store.names[node])[0], set()).add(key)
+    return found
+
+
+def meanings(
+    store, links: ServedLinks, holders: PartHolders, keys: RecordKeys, label_names: Collection[str], joined: Mapping
+) -> Meanings:
+    """Return the meanings of every label: the releases over which it denotes one entity of its issuer.
+
+    The rule, per label and database its rows are filed under: (1) every key that shares a row with the label
+    (``kl``) is one meaning, over all releases at which they share one; a change of the gene id that carries the key
+    is no change of meaning. (2) At the releases at which the label is attached without a key (a name only Ensembl
+    displays; an issuer whose accession rows the graph does not hold then), the gene stable ids that carry it there are
+    grouped, two ids being one entity when Ensembl's gene history joins them or two of their places are identical
+    (:py:func:`place_keys`), closed transitively inside the label's holders; a group one of whose ids carries the label
+    with a key at another release joins that key's meaning (each such key's, where it carried several); each other
+    group is a meaning of its own. Two meanings of one label may hold one release (a label on two records at once).
+
+    Args:
+        store: The packed store.
+        links: Its links (:py:class:`ServedLinks`).
+        holders: The holders of the parts (:py:func:`part_holders`).
+        keys: The record keys (:py:func:`record_keys`), whose ``carriers`` say which gene carried a label with a key.
+        label_names: The names of the databases' label rows (synonyms' databases carry the synonym prefix).
+        joined: ``{gene stable id: the stable ids Ensembl's history joins to it}`` (:py:func:`store_gene_facts`).
+
+    Returns:
+        Meanings: Ordered by ``(label, database, first release, key, gene)``.
+    """
+    words = links.words
+    names = store.names
+    labels_of = set(label_names)
+    databases = [d for d in links.databases if d in labels_of or (ids.is_synonym_database(d))]
+    hp_order = np.argsort(holders.hp_part, kind="stable")
+    hp_part = holders.hp_part[hp_order].astype(np.int64)
+    hp_gene = holders.hp_gene[hp_order].astype(np.int64)
+    hp_mask = holders.hp_mask[hp_order]
+    stable_of: dict[int, str] = {}
+
+    def stable(node: int) -> str:
+        found = stable_of.get(node)
+        if found is None:
+            found = stable_of[node] = ids.split(names[node])[0]
+        return found
+
+    # what keys say: per (label, database) the keys' masks, and per (label, database, key) the stable ids carrying it
+    kl_masks: dict[tuple[int, str], dict[tuple[int, str], int]] = {}
+    for label, db, key, key_db, mask in zip(
+        keys.kl_label.tolist(),
+        keys.kl_label_db.tolist(),
+        keys.kl_key.tolist(),
+        keys.kl_db.tolist(),
+        _rows_to_ints(keys.kl_mask),
+    ):
+        kl_masks.setdefault((label, keys.databases[db]), {})[(key, keys.databases[key_db])] = mask
+    with_key: dict[tuple[int, str, str], set[tuple[int, str]]] = {}
+    (c_label, c_db, c_key, c_key_db, c_gene), _c_mask = keys.carriers
+    for label, db, key, key_db, gene in zip(c_label.tolist(), c_db.tolist(), c_key.tolist(), c_key_db.tolist(),
+                                            c_gene.tolist()):  # fmt: skip
+        with_key.setdefault((label, keys.databases[db], stable(gene)), set()).add((key, keys.databases[key_db]))
+    places = None
+    rows: list[tuple[int, str, int, int, str, int, int]] = []  # label, db, first release, key, key db, gene, mask
+    report = {"labels": 0, "meanings_with_a_record": 0, "meanings_without": 0, "groups_joining_several_keys": 0}
+    for database in databases:
+        src, dst, masks = links.of(database)
+        external = store.ntype[src] == store.external_code
+        src, dst, masks = src[external], dst[external], masks[external]
+        gene_level = store.ntype[dst] == store.backbone_code
+        lab = [src[gene_level]]
+        gen = [dst[gene_level]]
+        msk = [masks[gene_level]]
+        part_src, part_dst, part_masks = src[~gene_level], dst[~gene_level], masks[~gene_level]
+        first = np.searchsorted(hp_part, part_dst, side="left")
+        last = np.searchsorted(hp_part, part_dst, side="right")
+        count = last - first
+        at = np.repeat(np.arange(len(part_src)), count)
+        holder_rows = (
+            np.concatenate([np.arange(a, b) for a, b in zip(first.tolist(), last.tolist()) if b > a])
+            if count.sum()
+            else np.zeros(0, dtype=np.int64)
+        )
+        lab.append(part_src[at])
+        gen.append(hp_gene[holder_rows])
+        msk.append(part_masks[at] & hp_mask[holder_rows])
+        (label_col, gene_col), carry = grouped_masks([np.concatenate(lab), np.concatenate(gen)], np.concatenate(msk))
+        carry_ints = _rows_to_ints(carry)
+        bounds = np.r_[np.flatnonzero(np.r_[True, label_col[1:] != label_col[:-1]]), len(label_col)]
+        for a, b in zip(bounds[:-1].tolist(), bounds[1:].tolist()):
+            label = int(label_col[a])
+            per_stable: dict[str, int] = {}
+            least_gene: dict[str, int] = {}
+            for row in range(a, b):
+                if carry_ints[row]:
+                    s = stable(int(gene_col[row]))
+                    per_stable[s] = per_stable.get(s, 0) | carry_ints[row]
+            if not per_stable:
+                continue
+            report["labels"] += 1
+            key_masks = kl_masks.get((label, database), {})
+            meaning_mask = {k: m for k, m in key_masks.items()}
+            with_keys = 0
+            for m in key_masks.values():
+                with_keys |= m
+            attached = 0
+            for m in per_stable.values():
+                attached |= m
+            without = attached & ~with_keys
+            if without:
+                holders_there = {s: m & without for s, m in per_stable.items() if m & without}
+                if places is None:
+                    places = place_keys(store)
+                groups = _entities(holders_there, joined, places)
+                for group in groups:
+                    releases = 0
+                    for s in group:
+                        releases |= holders_there[s]
+                    carried_keys = set()
+                    for s in group:
+                        carried_keys |= with_key.get((label, database, s), set())
+                    if carried_keys:
+                        if len(carried_keys) > 1:
+                            report["groups_joining_several_keys"] += 1
+                        for k in carried_keys:
+                            meaning_mask[k] = meaning_mask.get(k, 0) | releases
+                        continue
+                    first_release = (releases & -releases).bit_length() - 1
+                    there = [s for s in group if holders_there[s] >> first_release & 1]
+                    for s in there:
+                        least_gene.setdefault(s, store.index[s])
+                    gene = min(least_gene[s] for s in there)
+                    rows.append((label, database, first_release, -1, "", gene, releases))
+                    report["meanings_without"] += 1
+            for (key, key_db), m in meaning_mask.items():
+                rows.append((label, database, (m & -m).bit_length() - 1, key, key_db, -1, m))
+                report["meanings_with_a_record"] += 1
+    names_used = sorted({r[1] for r in rows} | {r[4] for r in rows if r[4]})
+    code = {name: i for i, name in enumerate(names_used)}
+    rows.sort(key=lambda r: (r[0], code[r[1]], r[2], r[3], r[5]))
+    n = len(rows)
+    return Meanings(
+        np.asarray([r[0] for r in rows], dtype=np.int32).reshape(n),
+        np.asarray([code[r[1]] for r in rows], dtype=np.int32).reshape(n),
+        np.asarray([r[3] for r in rows], dtype=np.int32).reshape(n),
+        np.asarray([code[r[4]] if r[4] else -1 for r in rows], dtype=np.int32).reshape(n),
+        np.asarray([r[5] for r in rows], dtype=np.int32).reshape(n),
+        masks_of([r[6] for r in rows], words),
+        names_used,
+        report,
+    )
+
+
+def _entities(holders: Mapping[str, int], joined: Mapping, places: Mapping[str, set]) -> list[list[str]]:
+    """Group gene stable ids into entities: joined by Ensembl's history or by an identical place, transitively."""
+    parent = {s: s for s in holders}
+
+    def root(s: str) -> str:
+        while parent[s] != s:
+            parent[s] = parent[parent[s]]
+            s = parent[s]
+        return s
+
+    def union(a: str, b: str) -> None:
+        ra, rb = root(a), root(b)
+        if ra != rb:
+            parent[max(ra, rb)] = min(ra, rb)
+
+    by_place: dict[tuple, str] = {}
+    for s in sorted(holders):
+        for other in joined.get(s, ()):
+            if other in parent:
+                union(s, other)
+        for key in places.get(s, ()):
+            if key in by_place:
+                union(s, by_place[key])
+            else:
+                by_place[key] = s
+    groups: dict[str, list[str]] = {}
+    for s in sorted(holders):
+        groups.setdefault(root(s), []).append(s)
+    return [groups[r] for r in sorted(groups)]
+
+
+def key_databases(keys: RecordKeys, found: Meanings) -> tuple[RecordKeys, Meanings, list[str]]:
+    """Return the record keys and the meanings with their database codes in one list (``tables.key_databases``).
+
+    Args:
+        keys: :py:func:`record_keys`.
+        found: :py:func:`meanings`.
+
+    Returns:
+        tuple: The two tables recoded and the sorted names of every database they use.
+    """
+    names = sorted(set(keys.databases) | set(found.databases))
+    position = {name: i for i, name in enumerate(names)}
+
+    def recode(codes: np.ndarray, local: list[str]) -> np.ndarray:
+        table = np.asarray([position[name] for name in local] + [-1], dtype=np.int32)
+        return table[np.where(codes < 0, len(local), codes)].astype(np.int32)
+
+    (c_label, c_db, c_key, c_key_db, c_gene), c_mask = keys.carriers
+    keys = keys._replace(
+        kl_label_db=recode(keys.kl_label_db, keys.databases),
+        kl_db=recode(keys.kl_db, keys.databases),
+        hk_db=recode(keys.hk_db, keys.databases),
+        databases=names,
+        carriers=((c_label, recode(c_db, keys.databases), c_key, recode(c_key_db, keys.databases), c_gene), c_mask),
+    )
+    found = found._replace(
+        mn_db=recode(found.mn_db, found.databases),
+        mn_key_db=recode(found.mn_key_db, found.databases),
+        databases=names,
+    )
+    return keys, found, names
+
+
+# ---------------------------------------------------------------------------------------------- 1.7 identifier schemes
+
+
+def identifier_schemes(store, links: ServedLinks, keys: RecordKeys, share: float | None = None) -> dict[str, dict]:
+    """Return, per database of the graph, the forms of its identifiers and the forms that embed another identifier.
+
+    ``forms`` are the forms of the database's identifiers (:py:func:`idtrack.build.continuity.identifier_form`) with
+    the number of distinct identifiers of each. An entry of ``embeds`` says that identifiers of one form are
+    ``<prefix><an accession of "database">`` or ``<an accession of "database"><suffix>`` (the suffix given by its form)
+    in at least ``share`` of the identifiers that have the form (:py:data:`idtrack.build.continuity.SCHEME_SHARE`),
+    measured over the label and the accession of one row (``kl``: NCBI's ``LOC<gene id>``) and over the accessions of
+    two databases that Ensembl attaches to one object at one release (an isoform accession ``<accession>-<n>``).
+
+    Args:
+        store: The packed store.
+        links: Its links.
+        keys: The record keys (:py:func:`record_keys`).
+        share: The least share; :py:data:`idtrack.build.continuity.SCHEME_SHARE` by default.
+
+    Returns:
+        dict: ``{database: {"forms": {form: identifiers}, "embeds": [{"form", "prefix", "suffix", "database", "rows",
+        "share"}, ...]}}``, databases and forms sorted.
+    """
+    from idtrack.build import continuity
+
+    least = continuity.SCHEME_SHARE if share is None else share
+    names = store.names
+    form_of: dict[int, str] = {}
+
+    def form(node: int) -> str:
+        found = form_of.get(node)
+        if found is None:
+            found = form_of[node] = continuity.identifier_form(names[node].removeprefix(ids.SYNONYM_PREFIX))
+        return found
+
+    schemes: dict[str, dict] = {}
+    for database in links.databases:
+        src, _dst, _masks = links.of(database)
+        nodes = np.unique(src[store.ntype[src] == store.external_code]).tolist()
+        if not nodes:
+            continue
+        counts: dict[str, int] = {}
+        for node in nodes:
+            counts[form(node)] = counts.get(form(node), 0) + 1
+        schemes[database] = {"forms": dict(sorted(counts.items())), "embeds": []}
+
+    def embeds(candidates: dict[tuple[str, str, str], dict[tuple[str, str], set[int]]], totals) -> None:
+        for (database, shape, other), found in sorted(candidates.items()):
+            total = totals.get((database, shape), 0)
+            if not total:
+                continue
+            (prefix, suffix), members = max(found.items(), key=lambda item: (len(item[1]), item[0]))
+            if len(members) >= least * total:
+                schemes.setdefault(database, {"forms": {}, "embeds": []})["embeds"].append(
+                    {"form": shape, "prefix": prefix, "suffix": suffix, "database": other, "rows": len(members),
+                     "share": round(len(members) / total, 6)}  # fmt: skip
+                )
+
+    # a label against the accession of its own row
+    candidates: dict[tuple[str, str, str], dict[tuple[str, str], set[int]]] = {}
+    totals: dict[tuple[str, str], int] = {}
+    seen: set[tuple[str, int]] = set()
+    for label, db, key, key_db in zip(
+        keys.kl_label.tolist(), keys.kl_label_db.tolist(), keys.kl_key.tolist(), keys.kl_db.tolist()
+    ):
+        database, other = keys.databases[db], keys.databases[key_db]
+        if (database, label) not in seen:
+            seen.add((database, label))
+            totals[(database, form(label))] = totals.get((database, form(label)), 0) + 1
+        text, accession = names[label].removeprefix(ids.SYNONYM_PREFIX), names[key]
+        if label != key and len(text) > len(accession):
+            if text.endswith(accession):
+                prefix, suffix = text[: -len(accession)], ""
+            elif text.startswith(accession):
+                prefix, suffix = "", continuity.identifier_form(text[len(accession) :])
+            else:
+                continue
+            candidates.setdefault((database, form(label), other), {}).setdefault((prefix, suffix), set()).add(label)
+    embeds(candidates, totals)
+
+    # the accessions of two databases on one object: one an accession of the other with a suffix
+    candidates, totals = {}, {}
+    by_object: dict[int, list[tuple[int, str]]] = {}
+    for key, db, obj in zip(keys.hk_key.tolist(), keys.hk_db.tolist(), keys.hk_object.tolist()):
+        by_object.setdefault(obj, []).append((key, keys.databases[db]))
+    counted: set[tuple[str, int]] = set()
+    for key, db in zip(keys.hk_key.tolist(), keys.hk_db.tolist()):
+        database = keys.databases[db]
+        if (database, key) not in counted:
+            counted.add((database, key))
+            totals[(database, form(key))] = totals.get((database, form(key)), 0) + 1
+    for held in by_object.values():
+        if len({d for _k, d in held}) < 2:
+            continue
+        for key, database in held:
+            text = names[key]
+            for other_key, other in held:
+                accession = names[other_key]
+                if other != database and len(text) > len(accession) and text.startswith(accession):
+                    suffix = continuity.identifier_form(text[len(accession) :])
+                    candidates.setdefault((database, form(key), other), {}).setdefault(("", suffix), set()).add(key)
+    embeds(candidates, totals)
+    for entry in schemes.values():
+        entry["embeds"].sort(key=lambda e: (e["form"], e["database"], e["prefix"], e["suffix"]))
+    return dict(sorted(schemes.items()))
+
+
 __all__ = [
     "HistoryGroups",
+    "Meanings",
     "NodeFinder",
     "PartEvents",
     "PartHolders",
@@ -810,12 +1179,16 @@ __all__ = [
     "bits_of",
     "grouped_masks",
     "history_groups",
+    "identifier_schemes",
     "is_event_edge",
     "key_database_names",
+    "key_databases",
     "mask_words",
     "masks_of",
+    "meanings",
     "part_events",
     "part_holders",
+    "place_keys",
     "placed_part_events",
     "record_keys",
 ]

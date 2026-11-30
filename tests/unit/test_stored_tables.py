@@ -412,3 +412,63 @@ def read_as_typed_label(text: str) -> str:
     if text.startswith(prefix):
         return prefix + read_as_typed(text[len(prefix) :])
     return read_as_typed(text)
+
+
+# ---------------------------------------------------------------------------------------------- 1.5 meanings, 1.7 schemes
+
+
+@pytest.mark.parametrize("organism", ORGANISMS_CUT)
+def test_meanings_cover_every_attachment_and_every_record(organism, cut):
+    """Every record of a label is a meaning over its releases; every release a label is attached is in a meaning."""
+    made = cut(organism)
+    store = made.store
+    found = made.made("meanings")
+    keys, coded, databases = made._made["coded"]
+    assert coded.databases == keys.databases == databases == sorted(databases)
+    rows = list(zip(coded.mn_label.tolist(), coded.mn_db.tolist(),
+                    [made.releases(m)[0] for m in coded.mn_mask], coded.mn_key.tolist(), coded.mn_gene.tolist()))  # fmt: skip
+    assert rows == sorted(rows)
+    assert all((k < 0) == (d < 0) and (k < 0) != (g < 0) for k, d, g in zip(coded.mn_key.tolist(),
+               coded.mn_key_db.tolist(), coded.mn_gene.tolist()))  # fmt: skip
+    meaning_of = collections.defaultdict(int)
+    for label, db, key, key_db, mask in zip(coded.mn_label.tolist(), coded.mn_db.tolist(), coded.mn_key.tolist(),
+                                            coded.mn_key_db.tolist(), coded.mn_mask):  # fmt: skip
+        meaning_of[(label, db, key, key_db)] |= sum(int(w) << (64 * i) for i, w in enumerate(mask.tolist()))
+    for label, ldb, key, kdb, mask in zip(keys.kl_label.tolist(), keys.kl_label_db.tolist(), keys.kl_key.tolist(),
+                                          keys.kl_db.tolist(), keys.kl_mask):  # fmt: skip
+        value = sum(int(w) << (64 * i) for i, w in enumerate(mask.tolist()))
+        assert value & ~meaning_of[(label, ldb, key, kdb)] == 0
+    covered = collections.defaultdict(int)
+    for (label, db, _k, _kd), value in meaning_of.items():
+        covered[(label, databases[db])] |= value
+    for name in databases:
+        if name not in made.label_names and not name.startswith(ids.SYNONYM_PREFIX):
+            continue
+        src, dst, masks = made.links.of(name)
+        for label, mask in zip(src.tolist(), masks):
+            if store.ntype_list[label] != store.external_code:
+                continue
+            value = sum(int(w) << (64 * i) for i, w in enumerate(mask.tolist()))
+            assert value & ~covered[(label, name)] == 0 or store.ntype_list[dst[0]] != store.backbone_code
+    assert found.report["meanings_without"] > 0 and found.report["meanings_with_a_record"] > 0
+    for gene in coded.mn_gene[coded.mn_gene >= 0].tolist():
+        assert store.node_types[store.ntype_list[gene]] == ids.BASE_GENE
+
+
+@pytest.mark.parametrize("organism", ORGANISMS_CUT)
+def test_identifier_schemes_count_forms_and_find_embedded_ids(organism, cut):
+    """The forms of every database's identifiers are counted; NCBI's ``LOC<gene id>`` labels embed the gene id."""
+    from idtrack.build import continuity
+
+    made = cut(organism)
+    store = made.store
+    keys, _coded, _names = made._made.get("coded") or (made.made("meanings") and made._made["coded"])
+    schemes = stored.identifier_schemes(store, made.links, keys)
+    for database, entry in schemes.items():
+        src, _dst, _m = made.links.of(database)
+        nodes = {s for s in src.tolist() if store.ntype_list[s] == store.external_code}
+        expected = collections.Counter(continuity.identifier_form(store.names[n].removeprefix(ids.SYNONYM_PREFIX))
+                                       for n in nodes)  # fmt: skip
+        assert entry["forms"] == dict(sorted(expected.items()))
+    ncbi = [e for e in schemes.get("NCBI gene (formerly Entrezgene)", {}).get("embeds", []) if e["form"] == "LOC#"]
+    assert ncbi and ncbi[0]["prefix"] == "LOC" and ncbi[0]["database"] == "EntrezGene" and ncbi[0]["share"] >= 0.99
