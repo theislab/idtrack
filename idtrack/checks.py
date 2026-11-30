@@ -364,7 +364,10 @@ class GraphChecks:
         ignores letter case; an identifier of the tables that is itself an Ensembl id of the graph is no external
         identifier there (:py:attr:`idtrack.TheGraph.misplaced_external_entries`) and is left out, and so is an entry of
         :py:data:`idtrack.build.database_manager.ONE_GENE_ONLY` that the build left out because the tables give it to
-        several genes over the releases of the graph (:py:attr:`idtrack.TheGraph.entries_of_several_genes`).
+        several genes over the releases of the graph (:py:attr:`idtrack.TheGraph.entries_of_several_genes`). A release
+        that took no externals settings (:py:attr:`idtrack.graph.GraphRecord.externals_settings`: the configuration
+        lists no database at it, as at a release whose cross-reference tables are empty) is not read from the tables:
+        the graph must hold no external identifier there.
 
         Args:
             progress (bool): Show a progress bar per assembly.
@@ -388,11 +391,28 @@ class GraphChecks:
                     in_graph.setdefault((assembly, release), {}).setdefault(database, set()).add(node.lower())
 
         pairs = self._assembly_releases()
+        record = self.graph.record
+        settled = None if record is None else set(record.externals_settings)
         compared = 0
         differing = []
         with tqdm(pairs, mininterval=0.25, disable=not progress, ncols=100) as loop_obj:
             for assembly, release in loop_obj:
                 loop_obj.set_postfix_str(f"Item:{assembly},{release}", refresh=False)
+                if settled is not None and release not in settled:
+                    for database, held in sorted(in_graph.get((assembly, release), {}).items()):
+                        compared += 1
+                        differing.append(
+                            {
+                                "database": database,
+                                "assembly": assembly,
+                                "release": release,
+                                "n_missing": 0,
+                                "missing": [],
+                                "n_extra": len(held),
+                                "extra": self._examples(sorted(held)),
+                            }
+                        )
+                    continue
                 manager = self._manager(release, assembly)
                 judged = manager.one_gene_only_names() if several else set()
                 in_tables: dict[str, set[str]] = {}

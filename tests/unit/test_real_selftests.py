@@ -197,3 +197,30 @@ def test_external_id_lists_are_checked_at_every_release(self_tests, organism):
     result = self_tests(organism).is_id_functions_consistent_external(progress=False)
     assert result.holds is True, result.details
     assert result.details["compared"] > 500
+
+
+def test_a_release_without_externals_settings_is_not_read_and_must_hold_no_external_id(
+    self_tests, organism, monkeypatch
+):
+    """A release that took no externals settings (empty cross-reference tables) is compared with nothing in the tables.
+
+    The record of the graph is changed to say that one release of the window took none: the check asks no manager for
+    it, and the external ids that the graph holds there are reported as ids the tables do not have.
+    """
+    import dataclasses
+
+    tests = self_tests(organism)
+    graph = tests.graph
+    record = graph.record
+    release = sorted(record.externals_settings)[len(record.externals_settings) // 2]
+    settings = {r: s for r, s in record.externals_settings.items() if r != release}
+    monkeypatch.setitem(graph.__dict__, "_record", dataclasses.replace(record, externals_settings=settings))
+    asked = []
+    manager = tests._manager
+    monkeypatch.setattr(tests, "_manager", lambda r, a: asked.append(int(r)) or manager(r, a))
+
+    result = tests.is_id_functions_consistent_external(progress=False)
+    assert release not in asked and asked
+    assert result.holds is False
+    assert {d["release"] for d in result.details["differing"]} == {release}
+    assert all(d["n_missing"] == 0 and d["n_extra"] > 0 for d in result.details["differing"])
