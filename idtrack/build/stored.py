@@ -8,8 +8,10 @@
 Each function makes one stored table of the graph file from what the build holds (Ensembl's tables through the
 managers, the history edges, the packed store): the fork and merge groups of the gene-level events
 (:py:func:`history_groups`); the transcript- and translation-level events whose stable id changes, with their groups
-(:py:func:`placed_part_events`, :py:func:`part_events`); and the holders of every transcript and translation version
-(:py:func:`part_holders`).
+(:py:func:`placed_part_events`, :py:func:`part_events`); the holders of every transcript and translation version
+(:py:func:`part_holders`); and the label and record of one cross reference and the holders of every record key with the
+releases at which the record is the gene's own (:py:func:`record_keys`, from
+:py:meth:`idtrack.build.DatabaseManager.create_record_rows`).
 
 Every table is a tuple of NumPy arrays with the dtypes, shapes and row orders the graph layer reads
 (:py:mod:`idtrack.graph.store`). Node numbers are positions in the graph's sorted node names; a release mask is a row of
@@ -22,7 +24,7 @@ from __future__ import annotations
 
 import bisect
 import math
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import NamedTuple
 
 import numpy as np
@@ -485,18 +487,335 @@ def part_holders(links: ServedLinks) -> PartHolders:
     return PartHolders(part.astype(np.int32), gene.astype(np.int32), via.astype(np.int32), masks)
 
 
+# ---------------------------------------------------------------------------------------------- 1.4 record keys
+
+
+class RecordKeys(NamedTuple):
+    """Record keys: the label and the record of one row, and the holders of a key (graph format, section 1.4).
+
+    Database codes are positions in ``databases`` until :py:func:`key_databases` puts the codes of every table of keys
+    in one list (``tables.key_databases``).
+
+    Attributes:
+        kl_label: int32 ``[L]``: the label's external node (a synonym's node for a row of ``external_synonym``).
+        kl_label_db: int32 ``[L]``: the code of the database the label row is filed under.
+        kl_key: int32 ``[L]``: the external node of the row's accession.
+        kl_db: int32 ``[L]``: the code of the accession's database.
+        kl_mask: uint64 ``[L, W]``: the releases at which a cross reference attached to an object of the graph holds both.
+        hk_key: int32 ``[K]``: the accession's external node.
+        hk_db: int32 ``[K]``: the code of its database.
+        hk_object: int32 ``[K]``: the Ensembl node the cross reference attaches (its node type is the level).
+        hk_gene: int32 ``[K]``: the gene version that holds that object then (the object itself at the gene level).
+        hk_mask: uint64 ``[K, W]``: the releases at which the attachment counts and the gene holds the object.
+        hk_own: uint64 ``[K, W]``: the releases, among those of ``hk_mask``, at which the record is the gene's own.
+        databases: The database names of the codes, sorted.
+        carriers: ``(label, label database code, key, key database code, gene version)`` of the attachments that
+            hold a label with its key, with their releases (``[n, W]``): what :py:func:`meanings` reads.
+    """
+
+    kl_label: np.ndarray
+    kl_label_db: np.ndarray
+    kl_key: np.ndarray
+    kl_db: np.ndarray
+    kl_mask: np.ndarray
+    hk_key: np.ndarray
+    hk_db: np.ndarray
+    hk_object: np.ndarray
+    hk_gene: np.ndarray
+    hk_mask: np.ndarray
+    hk_own: np.ndarray
+    databases: list[str]
+    carriers: tuple[tuple[np.ndarray, ...], np.ndarray]
+
+
+class NodeFinder:
+    """The external node of an identifier as the graph names it: its own name, else its spelling in another case."""
+
+    def __init__(self, store):
+        """Keep the store (its index of names and of lower-case names)."""
+        self.store = store
+        self._found: dict[str, int] = {}
+
+    def __call__(self, value: str) -> int:
+        """Return the node number of an external identifier, ``-1`` where the graph has no such external node."""
+        found = self._found.get(value)
+        if found is None:
+            store = self.store
+            found = store.index.get(value, -1)
+            if found < 0 or store.ntype_list[found] != store.external_code:
+                candidates = [
+                    i for i in store.lower_candidates(value.lower()) if store.ntype_list[i] == store.external_code
+                ]
+                found = candidates[0] if len(candidates) == 1 else -1
+            self._found[value] = found
+        return found
+
+
+def _edge_masks(links: ServedLinks, database: str, sources: np.ndarray, targets: np.ndarray) -> np.ndarray:
+    """Return the release mask at which each ``(source, target)`` link of a database counts (zero where it is none)."""
+    src, dst, masks = links.of(database)
+    keys = (src << 32) | dst
+    order = np.argsort(keys, kind="stable")
+    keys, masks = keys[order], masks[order]
+    wanted = (np.asarray(sources, dtype=np.int64) << 32) | np.asarray(targets, dtype=np.int64)
+    position = np.searchsorted(keys, wanted)
+    position[position >= len(keys)] = 0
+    found = np.zeros((len(wanted), links.words), dtype=np.uint64)
+    hit = (keys[position] == wanted) if len(keys) else np.zeros(len(wanted), dtype=bool)
+    found[hit] = masks[position[hit]]
+    return found
+
+
+def key_database_names(databases: Iterable[str], label_names: Collection[str]) -> list[str]:
+    """Return the databases of a graph whose external nodes are accessions: every database but labels and Ensembl's.
+
+    Args:
+        databases: The databases of the graph's links.
+        label_names: The names of the databases' label rows (:py:meth:`idtrack.DatabaseManager.label_names`).
+
+    Returns:
+        list[str]: The accessions' databases, sorted: neither a name of label rows, nor a synonym's database, nor a
+        relation between Ensembl's forms.
+    """
+    ensembl = set(ids.ENSEMBL_TYPE.values()) | set(ids.BASE_ENSEMBL_TYPE.values())
+    labels = set(label_names)
+    return sorted(d for d in databases if d not in labels and not d.startswith(ids.SYNONYM_PREFIX) and d not in ensembl)
+
+
+def record_keys(
+    rows_of_release: Iterable[tuple[int, object]],
+    store,
+    links: ServedLinks,
+    holders: PartHolders,
+    label_names: Collection[str],
+) -> RecordKeys:
+    """Return the label and record of one row (``kl_*``) and the holders of every key with the own bit (``hk_*``).
+
+    **Label and record.** A row of :py:meth:`idtrack.DatabaseManager.create_record_rows` holds a label and the
+    accession of one cross reference on one Ensembl object; it counts at its release where the graph holds both: the
+    label's node is linked to the object under the label's database and the accession's node under the accession's
+    database, each at that release (:py:class:`ServedLinks`). External nodes are found as the graph names them (merged
+    spellings share one node). A label whose row repeats its accession under one name (the same node filed under the
+    same database) is no label row of its own and gives no ``kl`` row.
+
+    **Holders of a key.** Every link of an accession's database (:py:func:`key_database_names`) attaches the key to an
+    object at the releases it counts; the gene that holds the object then is the object itself at the gene level and,
+    for a transcript or a translation, the gene of its holders (:py:func:`part_holders`) at the releases both hold.
+    The record is the gene's **own** at a release where the key's row is the gene's display cross reference there
+    (``gene.display_xref_id``), or where no gene of another stable id that lies on the reference sequence then holds
+    the key in that database.
+
+    Args:
+        rows_of_release: ``(release, rows of create_record_rows)`` of every form and release, each on the assembly that
+            serves the release.
+        store: The packed store.
+        links: Its links (:py:class:`ServedLinks`).
+        holders: The holders of the parts (:py:func:`part_holders`).
+        label_names: The names of the databases' label rows.
+
+    Returns:
+        RecordKeys: ``kl`` ordered by ``(label, label database, key, key database)``, ``hk`` by ``(key, database, gene,
+        object)``.
+    """
+    words = links.words
+    find = NodeFinder(store)
+    index = store.index
+    names = store.names
+    kl_parts: list[tuple] = []
+    carriers: list[tuple] = []
+    display: list[tuple] = []
+    database_code: dict[str, int] = {}
+
+    def code_of(values) -> np.ndarray:
+        return np.asarray([database_code.setdefault(v, len(database_code)) for v in values], dtype=np.int64)
+
+    hp_order = np.argsort(holders.hp_part, kind="stable")
+    hp_part = holders.hp_part[hp_order].astype(np.int64)
+    hp_gene = holders.hp_gene[hp_order].astype(np.int64)
+    hp_mask = holders.hp_mask[hp_order]
+    for release, rows in rows_of_release:
+        if not len(rows):
+            continue
+        objects = np.asarray([index.get(g, -1) for g in rows["graph_id"].tolist()], dtype=np.int64)
+        labels = np.asarray([find(v) for v in rows["label"].astype(str).tolist()], dtype=np.int64)
+        keys = np.asarray([find(v) for v in rows["key"].astype(str).tolist()], dtype=np.int64)
+        label_db = rows["label_db"].astype(str).to_numpy(dtype=object)
+        key_db = rows["key_db"].astype(str).to_numpy(dtype=object)
+        present = (objects >= 0) & (labels >= 0) & (keys >= 0)
+        bit = bits_of(np.full(int(present.sum()), int(release)), words)
+        objects, labels, keys = objects[present], labels[present], keys[present]
+        label_db, key_db = label_db[present], key_db[present]
+        shown = rows["is_display"].to_numpy(dtype=bool)[present]
+        holds = np.zeros(len(objects), dtype=bool)
+        key_holds = np.zeros(len(objects), dtype=bool)
+        for database in sorted(set(label_db.tolist())):
+            at = np.flatnonzero(label_db == database)
+            holds[at] = (_edge_masks(links, database, labels[at], objects[at]) & bit[at]).any(axis=1)
+        for database in sorted(set(key_db.tolist())):
+            at = np.flatnonzero(key_db == database)
+            key_holds[at] = (_edge_masks(links, database, keys[at], objects[at]) & bit[at]).any(axis=1)
+        # a label that repeats its accession under one name (after filing) is no row of its own: the record alone
+        both = holds & key_holds & ~((labels == keys) & (label_db == key_db))
+        kl_parts.append((labels[both], code_of(label_db[both]), keys[both], code_of(key_db[both]), bit[both]))
+        # the gene version of each attachment at the release (the object itself at the gene level)
+        genes = np.full(int(both.sum()), -1, dtype=np.int64)
+        held_objects = objects[both]
+        gene_level = store.ntype[held_objects] == store.backbone_code
+        genes[gene_level] = held_objects[gene_level]
+        first = np.searchsorted(hp_part, held_objects, side="left")
+        last = np.searchsorted(hp_part, held_objects, side="right")
+        for j in np.flatnonzero(~gene_level).tolist():
+            for h in range(first[j], last[j]):
+                if hp_mask[h, release >> 6] >> np.uint64(release & 63) & np.uint64(1):
+                    genes[j] = hp_gene[h]
+                    break
+        known = genes >= 0
+        carriers.append(
+            (
+                labels[both][known],
+                code_of(label_db[both][known]),
+                keys[both][known],
+                code_of(key_db[both][known]),
+                genes[known],
+                bit[both][known],
+            )
+        )
+        shown_rows = shown & key_holds
+        display.append((keys[shown_rows], code_of(key_db[shown_rows]), objects[shown_rows], bit[shown_rows]))
+
+    def joined(parts: list[tuple], columns: int) -> tuple[list[np.ndarray], np.ndarray]:
+        if not parts:
+            return [np.zeros(0, dtype=np.int64)] * columns, np.zeros((0, words), dtype=np.uint64)
+        return grouped_masks(
+            [np.concatenate([p[i] for p in parts]) for i in range(columns)], np.concatenate([p[-1] for p in parts])
+        )
+
+    (kl_label, kl_label_db, kl_key, kl_db), kl_mask = joined(kl_parts, 4)
+    (c_label, c_label_db, c_key, c_db, c_gene), c_mask = joined(carriers, 5)
+    (d_key, d_db, d_gene), d_mask = joined(display, 3)
+
+    # holders of every key
+    parts: list[tuple] = []
+    for database in key_database_names(links.databases, label_names):
+        src, dst, masks = links.of(database)
+        external = store.ntype[src] == store.external_code
+        src, dst, masks = src[external], dst[external], masks[external]
+        code = database_code.setdefault(database, len(database_code))
+        gene_level = store.ntype[dst] == store.backbone_code
+        parts.append((src[gene_level], np.full(int(gene_level.sum()), code), dst[gene_level], dst[gene_level],
+                      masks[gene_level]))  # fmt: skip
+        part_src, part_dst, part_masks = src[~gene_level], dst[~gene_level], masks[~gene_level]
+        first = np.searchsorted(hp_part, part_dst, side="left")
+        last = np.searchsorted(hp_part, part_dst, side="right")
+        count = last - first
+        rows = np.repeat(np.arange(len(part_src)), count)
+        holder_rows = (
+            np.concatenate([np.arange(a, b) for a, b in zip(first.tolist(), last.tolist()) if b > a])
+            if count.sum()
+            else np.zeros(0, dtype=np.int64)
+        )
+        held = part_masks[rows] & hp_mask[holder_rows]
+        keep = held.any(axis=1)
+        parts.append((part_src[rows][keep], np.full(int(keep.sum()), code), hp_gene[holder_rows][keep],
+                      part_dst[rows][keep], held[keep]))  # fmt: skip
+    (hk_key, hk_db, hk_gene, hk_object), hk_mask = joined(parts, 4)
+    hk_own = _own_releases(store, names, hk_key, hk_db, hk_gene, hk_mask, (d_key, d_db, d_gene, d_mask))
+
+    databases = sorted(database_code)
+    recode = np.zeros(max(len(database_code), 1), dtype=np.int64)
+    for name, old in database_code.items():
+        recode[old] = databases.index(name)
+    kl = _reordered([kl_label, recode[kl_label_db], kl_key, recode[kl_db]], [kl_mask])
+    hk = _reordered([hk_key, recode[hk_db], hk_gene, hk_object], [hk_mask, hk_own])
+    carried = _reordered([c_label, recode[c_label_db], c_key, recode[c_db], c_gene], [c_mask])
+    return RecordKeys(
+        kl[0][0].astype(np.int32),
+        kl[0][1].astype(np.int32),
+        kl[0][2].astype(np.int32),
+        kl[0][3].astype(np.int32),
+        kl[1][0],
+        hk[0][0].astype(np.int32),
+        hk[0][1].astype(np.int32),
+        hk[0][3].astype(np.int32),
+        hk[0][2].astype(np.int32),
+        hk[1][0],
+        hk[1][1],
+        databases,
+        (tuple(carried[0]), carried[1][0]),
+    )
+
+
+def _reordered(keys: list[np.ndarray], masks: list[np.ndarray]) -> tuple[list[np.ndarray], list[np.ndarray]]:
+    """Return rows sorted by their key columns (the first first), with their mask columns in the same order."""
+    if not len(keys[0]):
+        return keys, masks
+    order = np.lexsort(tuple(reversed(keys)))
+    return [k[order] for k in keys], [m[order] for m in masks]
+
+
+def _own_releases(store, names, key, db, gene, mask, display) -> np.ndarray:
+    """Return, per holder row of a key, the releases at which the record is the gene's own (:py:func:`record_keys`)."""
+    words = mask.shape[1] if mask.ndim == 2 else 1
+    own = np.zeros_like(mask)
+    if not len(key):
+        return own
+    non_reference = {node: releases.mask for node, releases in store.non_reference.items()}
+    shown: dict[tuple[int, int, int], int] = {}
+    d_key, d_db, d_gene, d_mask = display
+    for k, d, g, m in zip(d_key.tolist(), d_db.tolist(), d_gene.tolist(), _rows_to_ints(d_mask)):
+        shown[(k, d, g)] = shown.get((k, d, g), 0) | m
+    stable_of: dict[int, str] = {}
+    masks = _rows_to_ints(mask)
+    groups = np.flatnonzero(np.r_[True, (key[1:] != key[:-1]) | (db[1:] != db[:-1])])
+    bounds = np.r_[groups, len(key)]
+    for a, b in zip(bounds[:-1].tolist(), bounds[1:].tolist()):
+        on_reference: dict[str, int] = {}
+        for row in range(a, b):
+            g = int(gene[row])
+            stable = stable_of.get(g)
+            if stable is None:
+                stable = stable_of[g] = ids.split(names[g])[0]
+            on_reference[stable] = on_reference.get(stable, 0) | (masks[row] & ~non_reference.get(g, 0))
+        seen = several = 0
+        for m in on_reference.values():
+            several |= seen & m
+            seen |= m
+        for row in range(a, b):
+            g = int(gene[row])
+            mine = on_reference[stable_of[g]]
+            others = several | (seen & ~mine)
+            value = masks[row] & (~others | shown.get((int(key[row]), int(db[row]), g), 0))
+            for word in range(words):
+                own[row, word] = (value >> (64 * word)) & 0xFFFFFFFFFFFFFFFF
+    return own
+
+
+def _rows_to_ints(rows: np.ndarray) -> list[int]:
+    """Return masks stored as rows of words as Python integers."""
+    if not len(rows):
+        return []
+    value = rows[:, 0].astype(object)
+    for word in range(1, rows.shape[1]):
+        value = value | (rows[:, word].astype(object) << (64 * word))
+    return value.tolist()
+
+
 __all__ = [
     "HistoryGroups",
+    "NodeFinder",
     "PartEvents",
     "PartHolders",
+    "RecordKeys",
     "ServedLinks",
     "bits_of",
     "grouped_masks",
     "history_groups",
     "is_event_edge",
+    "key_database_names",
     "mask_words",
     "masks_of",
     "part_events",
     "part_holders",
     "placed_part_events",
+    "record_keys",
 ]

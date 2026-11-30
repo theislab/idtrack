@@ -3217,6 +3217,93 @@ class DatabaseManager:
         res[db_name] = res[db_name].astype(pd.Series(["a"]).dtype)
         return res
 
+    def create_record_rows(self) -> pd.DataFrame:
+        """Return the label and the accession of every cross reference of the release that gives both, side by side.
+
+        One ``xref`` row names a record of another database by its accession (``dbprimary_acc``) and gives its label
+        (``display_label``), and its synonyms (``external_synonym``) are further labels of the same record. The rows of
+        :py:meth:`create_external_db` split each into a label row and an accession row; here they stay together: one
+        row per (Ensembl id of the manager's form, ``xref`` row, label or synonym). The rows are those of the databases
+        the externals YAML enables and of the databases that continue them (:py:meth:`_selection`), read as
+        :py:meth:`_external_rows` reads them: the same reading of every value (:py:func:`_read_values`), the same rows
+        left out (a value that is no identifier, a label that repeats its accession where Ensembl names the labels like
+        the accessions, a label of :py:data:`DISPLAY_LABEL_ONLY` that is not the gene's display name, an identifier of
+        :py:data:`BIOTYPE_RESTRICTED` on a gene of another biotype), and each side filed under the database it is filed
+        under in the graph (:py:meth:`_filed`). Whether a side is held by a graph (its database selected at the
+        release, its link not left out) is the graph's to say.
+
+        Returns:
+            pandas.DataFrame: ``graph_id`` (the Ensembl id ``<id>.<version>``), ``label``, ``label_db`` (the name of the
+            label rows; a synonym and its database carry :py:data:`ids.SYNONYM_PREFIX`), ``key`` (the accession),
+            ``key_db`` (the database's ``db_name``), ``is_display`` (the row is the gene's display cross reference,
+            ``gene.display_xref_id``; ``False`` on the other forms), without duplicates, in the order of those columns.
+        """
+        prefix = ids.SYNONYM_PREFIX
+        columns = ["graph_id", "label", "label_db", "key", "key_db", "is_display"]
+        filing = self.database_filing()
+        ed, x, ox, _ix = self._cross_reference_tables(self._selection())
+        a = self.get_db(f"idsraw_{self.form}")
+        comb = a.merge(ox, how="inner", left_on=f"{self.form}_id", right_on="ensembl_id", validate="one_to_many")
+        comb = comb.merge(x, how="inner", on="xref_id", validate="many_to_many")
+        comb = comb.merge(ed, how="inner", on="external_db_id", validate="many_to_one")
+        if not len(comb):
+            return pd.DataFrame({c: pd.Series(dtype=bool if c == "is_display" else object) for c in columns})
+        names = pd.Series(self.id_ver_from_df(a[self._identifiers].reset_index(drop=True)), index=a[f"{self.form}_id"])
+        label_kept, kept = self._cross_reference_masks(comb)
+        synonym = comb["display_label"].astype(object).str.startswith(prefix, na=False).to_numpy(dtype=bool)
+        if self.form == ids.BACKBONE_FORM:
+            genes = self._gene_annotation()
+            display = comb["gene_id"].map(dict(zip(genes["gene_id"], genes["display_xref_id"])))
+            shown = (
+                pd.to_numeric(comb["xref_id"], errors="coerce").to_numpy()
+                == pd.to_numeric(display, errors="coerce").to_numpy()
+            )
+        else:
+            shown = np.zeros(len(comb), dtype=bool)
+        rows = pd.DataFrame(
+            {
+                "graph_id": comb[f"{self.form}_id"].map(names).to_numpy(),
+                "label": comb["display_label"].to_numpy(),
+                "label_db": np.where(synonym, prefix, "").astype(object) + comb["label_name"].astype(object).to_numpy(),
+                "key": comb["dbprimary_acc"].to_numpy(),
+                "key_db": comb["db_name"].astype(object).to_numpy(),
+                "is_display": shown & ~synonym,
+            }
+        )[label_kept & kept]
+        rows = rows.dropna(subset=["graph_id", "label", "key", "key_db"])
+        for column in ("label", "key"):
+            rows[column] = _read_values(rows[column].astype(object))
+            bare = rows[column].astype(str).str.removeprefix(prefix)
+            identifier = bare.str.contains(_ALPHANUMERIC, regex=True) & ~(
+                rows[column].astype(str).str.startswith(prefix)
+                & rows[column].astype(str).str.contains(_EVIDENCE_TEXT, regex=False)
+            )
+            rows = rows[identifier.to_numpy(dtype=bool)]
+        rows = rows.reset_index(drop=True)
+        if len(rows) and (filing.renamed or filing.schemes):
+            filed = {}
+            for side in ("label", "key"):
+                frame = pd.DataFrame(
+                    {
+                        "graph_id": rows["graph_id"].astype(str),
+                        "id_db": rows[side].astype(str),
+                        "name_db": rows[f"{side}_db"].astype(str),
+                        "ensembl_identity": np.full(len(rows), np.nan, dtype=np.float16),
+                        "xref_identity": np.full(len(rows), np.nan, dtype=np.float16),
+                        "is_display": rows["is_display"].to_numpy(dtype=bool) if side == "label" else False,
+                        "pair": np.arange(len(rows)),
+                    }
+                )
+                done = self._filed(frame, filing)
+                filed[side] = pd.Series(done["name_db"].astype(object).to_numpy(), index=done["pair"].to_numpy())
+            both = filed["label"].index.intersection(filed["key"].index)
+            rows = rows.iloc[both].assign(
+                label_db=filed["label"].loc[both].to_numpy(), key_db=filed["key"].loc[both].to_numpy()
+            )
+        rows = rows.astype({c: object for c in columns if c != "is_display"}).astype({"is_display": bool})
+        rows = rows.drop_duplicates(ignore_index=True)
+        return rows.sort_values(columns, kind="stable", ignore_index=True)[columns]
+
     def _cross_reference_masks(self, comb: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
         """Return which joined rows give a label row and which give an accession row (see :py:meth:`_external_rows`).
 

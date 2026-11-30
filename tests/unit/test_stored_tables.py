@@ -17,7 +17,7 @@ from idtrack import ids
 from idtrack.build import stored
 from idtrack.build.builder import GraphMaker
 from idtrack.build.database_manager import DatabaseManager
-from tests._real_tables import ORGANISMS, SNAPSHOT, tables_path
+from tests._real_tables import ORGANISMS, SNAPSHOT, _form_of, read_as_typed, tables_path
 
 ORGANISMS_CUT = [o for o in ORGANISMS if tables_path(o).is_file()]
 
@@ -314,3 +314,101 @@ def test_part_holders_against_the_tables(organism, cut):
     assert found == dict(expected)
     rows = list(zip(holders.hp_part.tolist(), holders.hp_gene.tolist(), holders.hp_via.tolist()))
     assert rows == sorted(rows) and len(set(rows)) == len(rows)
+
+
+# ---------------------------------------------------------------------------------------------- 1.4 record keys
+
+
+@pytest.mark.parametrize("organism", ORGANISMS_CUT)
+def test_record_keys_against_the_tables(organism, cut):
+    """A label and its record share an xref row at every release of a ``kl`` row; holders and own as the tables say."""
+    made = cut(organism)
+    world, store, record = made.world, made.store, made.record
+    keys = made.made("record_keys")
+    assert len(keys.kl_label) >= 100 and len(keys.hk_key) >= 1000
+    for column in (keys.kl_label, keys.kl_label_db, keys.kl_key, keys.kl_db, keys.hk_key, keys.hk_db, keys.hk_object,
+                   keys.hk_gene):  # fmt: skip
+        assert column.dtype == np.int32
+    assert keys.kl_mask.dtype == keys.hk_mask.dtype == keys.hk_own.dtype == np.uint64
+    assert not (keys.hk_own & ~keys.hk_mask).any() and keys.hk_mask.any(axis=1).all() and keys.kl_mask.any(axis=1).all()
+    kl = list(zip(keys.kl_label.tolist(), keys.kl_label_db.tolist(), keys.kl_key.tolist(), keys.kl_db.tolist()))
+    assert kl == sorted(kl) and len(set(kl)) == len(kl)
+    hk = list(zip(keys.hk_key.tolist(), keys.hk_db.tolist(), keys.hk_gene.tolist(), keys.hk_object.tolist()))
+    assert hk == sorted(hk) and len(set(hk)) == len(hk)
+    assert keys.databases == sorted(keys.databases)
+
+    # the raw rows of every serving release: (label, accession, database name, label name) read as typed, lower case
+    # the Ensembl names a database is filed from (``RefSeq_dna`` for ``RefSeq_mRNA``; a name on another form)
+    ensembl_names = {db: {name.split(" (on ")[0] for name in held} for db, held in record.database_names.items()}
+    raw_pairs: dict[int, set[tuple[str, str, str]]] = collections.defaultdict(set)
+    for release, assembly in world.backbone.items():
+        if release not in record.externals_settings:
+            continue
+        x = world.ensembl._frame(assembly, release, "xref")
+        ed = world.ensembl._frame(assembly, release, "external_db")
+        db_of = dict(zip(ed["external_db_id"], ed["db_name"]))
+        synonyms = world.ensembl._frame(assembly, release, "external_synonym")
+        labels_of = collections.defaultdict(set)
+        for xref, synonym in zip(synonyms["xref_id"], synonyms["synonym"]):
+            labels_of[xref].add(ids.SYNONYM_PREFIX + str(synonym).strip())
+        for xref, db, accession, label in zip(
+            x["xref_id"], x["external_db_id"], x["dbprimary_acc"], x["display_label"]
+        ):
+            for text in {str(label).strip()} | labels_of[xref]:
+                raw_pairs[release].add((read_as_typed_label(text).lower(), read_as_typed(str(accession).strip()).lower(),
+                                        db_of.get(db, "")))  # fmt: skip
+    # a database's identifier scheme: the form of nearly all its identifiers (rows of another database that have it
+    # are filed under it: Havana's ``OTTHUMG#`` names under Vega's gene ids)
+    scheme_of = {}
+    for name in keys.databases:
+        src, _dst, _m = made.links.of(name)
+        forms = collections.Counter(_form_of(store.names[n]) for n in set(src.tolist()))
+        if forms:
+            form, count = forms.most_common(1)[0]
+            scheme_of[name] = form if count >= 0.99 * sum(forms.values()) else None
+    for (label, _ldb, key, kdb), mask in zip(kl, keys.kl_mask):
+        accession_db = keys.databases[kdb]
+        names_of_db = ensembl_names.get(accession_db, set()) | {accession_db}
+        for release in made.releases(mask):
+            held = {db for lab, acc, db in raw_pairs[release]
+                    if lab == store.names[label].lower() and acc == store.names[key].lower()}  # fmt: skip
+            assert held, (store.names[label], store.names[key], release)
+            assert held & names_of_db or scheme_of.get(accession_db) == _form_of(store.names[key]), (
+                store.names[label], store.names[key], accession_db, release, held
+            )  # fmt: skip
+
+    # holders: each attachment is a link of the store, and the gene holds the object then
+    holders = made.made("part_holders")
+    held_by = collections.defaultdict(int)
+    for p, g, m in zip(holders.hp_part.tolist(), holders.hp_gene.tolist(), holders.hp_mask):
+        held_by[(p, g)] |= sum(int(w) << (64 * i) for i, w in enumerate(m.tolist()))
+    for _key, _db, gene, obj, mask in zip(*zip(*hk), keys.hk_mask):
+        value = sum(int(w) << (64 * i) for i, w in enumerate(mask.tolist()))
+        if gene != obj:
+            assert value & ~held_by[(obj, gene)] == 0
+
+    # own: a display cross reference, or no other stable id on the reference sequence holds the key then
+    non_reference = {release: world.ensembl.non_reference_genes(a, release) for release, a in world.backbone.items()}
+    holders_at = collections.defaultdict(set)
+    for key, db, gene, _obj, mask in zip(*zip(*hk), keys.hk_mask):
+        stable = store.names[gene].split(".")[0]
+        for release in made.releases(mask):
+            if stable not in non_reference[release]:
+                holders_at[(key, db, release)].add(stable)
+    for key, db, gene, _obj, mask, own in zip(*zip(*hk), keys.hk_mask, keys.hk_own):
+        stable = store.names[gene].split(".")[0]
+        owned = set(made.releases(own))
+        for release in made.releases(mask):
+            alone = holders_at[(key, db, release)] <= {stable}
+            if alone:
+                assert release in owned
+            elif release in owned:
+                assert store.ntype_list[_obj] == store.backbone_code  # only a display cross reference of the gene
+
+
+def read_as_typed_label(text: str) -> str:
+    """Return a label or a synonym (with its prefix) read as a typed identifier is read."""
+    prefix = ids.SYNONYM_PREFIX
+    if text.startswith(prefix):
+        return prefix + read_as_typed(text[len(prefix) :])
+    return read_as_typed(text)
