@@ -26,7 +26,10 @@ gives them (a database's accessions by its ``db_name``, its labels by the one na
 :py:func:`idtrack.build.database_manager.label_names_of_databases`, whatever Ensembl's display name at the release); of
 the id history, the
 gene events are kept, and both sides of every kept event must be in the gene list (the script stops and names the
-genes to add otherwise, so the list is always closed under Ensembl's id history); ``mapping_session`` and
+genes to add otherwise, so the list is always closed under Ensembl's id history), and of the transcripts' and
+translations' events those between two different stable ids that are both transcripts or translations of kept genes
+at some assembly and release (the part events of a graph; an event to a part of another gene is left out, as a graph
+leaves out an event to an id it lacks); ``mapping_session`` and
 ``coord_system`` are kept whole; of ``assembly_exception`` the rows of the kept genes' sequence regions (with the
 reference regions they stand for among the kept regions); of Ensembl's chain files the blocks over the kept genes'
 places and those reference regions (``assembly_chain`` entries of the file); of ``external_db`` and the cross
@@ -88,7 +91,7 @@ from idtrack.build.database_manager import (  # noqa: E402
     DatabaseManager,
     label_name,
 )
-from idtrack.errors import EnsemblSchemaError  # noqa: E402
+from idtrack.errors import EnsemblSchemaError, UnknownReleaseError  # noqa: E402
 from tests._real_tables import CHAIN_INFO_TABLE, CHAIN_TABLE, RealTables, read_genes, tables_path  # noqa: E402
 
 SIZE_LIMIT = 600 * 1024  # bytes per table file: the repository's size check for added files (why 600 kB: the docstring)
@@ -133,6 +136,7 @@ class Cutter:
         self._relevant: set[str] | None = None
         self.open_events: set[str] = set()
         self.order: dict[tuple[int, int, str], list] = {}
+        self._parts: set[str] | None = None
 
     # ------------------------------------------------------------------ the complete tables
 
@@ -269,6 +273,33 @@ class Cutter:
         self.keys[where] = number
         return number
 
+    def kept_parts(self, manager: DatabaseManager) -> set[str]:
+        """Return the stable ids of the transcripts and translations of the kept genes at every assembly and release."""
+        if self._parts is None:
+            parts: set[str] = set()
+            base = self.source(manager)
+            for assembly in organisms.assemblies_by_priority(self.organism):
+                try:
+                    at_assembly = base.change_assembly(int(assembly), last_possible_release=True)
+                    releases = at_assembly.available_releases
+                except UnknownReleaseError:  # no core database of the assembly in the window
+                    continue
+                for release in releases:
+                    if not manager.first_release <= int(release) <= self.snapshot:
+                        continue
+                    at = at_assembly.change_release(int(release))
+                    genes = at.get_db("idsraw_gene")
+                    transcripts = at.get_db("idsraw_transcript")
+                    transcripts = transcripts[
+                        transcripts["gene_id"].isin(genes.loc[genes["gene_stable_id"].isin(self.genes), "gene_id"])
+                    ]
+                    translations = at.get_db("idsraw_translation")
+                    translations = translations[translations["transcript_id"].isin(transcripts["transcript_id"])]
+                    parts.update(transcripts["transcript_stable_id"].astype(str))
+                    parts.update(translations["translation_stable_id"].astype(str))
+            self._parts = parts
+        return self._parts
+
     # ------------------------------------------------------------------ the cut
 
     @staticmethod
@@ -282,6 +313,13 @@ class Cutter:
         if table_key in ("mapping_session", "coord_system"):
             return table
         if table_key == "stable_id_event":
+            parts = table[table["type"].isin(["transcript", "translation"])]
+            kept_parts = self.kept_parts(manager)
+            parts = parts[
+                parts["old_stable_id"].isin(kept_parts)
+                & parts["new_stable_id"].isin(kept_parts)
+                & (parts["old_stable_id"] != parts["new_stable_id"])
+            ]
             events = table[table["type"] == "gene"]
             old_in = events["old_stable_id"].isin(self.genes)
             new_in = events["new_stable_id"].isin(self.genes)
@@ -298,11 +336,12 @@ class Cutter:
                 ]
                 window = window[in_window]
                 self.open_events |= (set(window["old_stable_id"]) | set(window["new_stable_id"])) - self.genes
-            return events[
+            genes = events[
                 (old_in | events["old_stable_id"].isna())
                 & (new_in | events["new_stable_id"].isna())
                 & (old_in | new_in)
             ]
+            return pd.concat([genes, parts]).sort_index()
         number = self.keys_of(manager)
         if table_key in OBJECT_TABLES:
             form = OBJECT_TABLES[table_key]

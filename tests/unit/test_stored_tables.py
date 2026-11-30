@@ -40,6 +40,52 @@ class Cut:
         self.store = self.graph._frozen()
         self.number = {name: i for i, name in enumerate(self.store.names)}
         self.history_edges, _report = self.maker.history(self.maker._form_manager(ids.BACKBONE_FORM))
+        self.record = self.graph.record
+        self.words = stored.mask_words(self.record.releases)
+        self.links = stored.ServedLinks(self.store, self.record.serving_assembly, self.words)
+        self.label_names = set(self.record.label_names.values())
+        self._made: dict[str, object] = {}
+
+    def made(self, name: str):
+        """Return one of the tables (made once)."""
+        if name not in self._made:
+            store = self.store
+            if name == "part_events":
+                placed = {form: stored.placed_part_events(self.maker, form) for form in ("transcript", "translation")}
+                types = [store.node_types[c] for c in store.ntype_list]
+                self._made[name] = stored.part_events(placed, store.names, types)
+            elif name == "part_holders":
+                self._made[name] = stored.part_holders(self.links)
+            elif name == "record_keys":
+                rows = [
+                    (release, self.maker._backbone_manager(form, release).create_record_rows())
+                    for form in ids.FORMS
+                    for release in self.record.releases
+                    if release in self.record.externals_settings
+                ]
+                self._made[name] = stored.record_keys(
+                    rows, store, self.links, self.made("part_holders"), self.label_names
+                )
+            elif name == "gene_facts":
+                facts, joined = stored.store_gene_facts(
+                    store, self.graph.repeated_regions, self.graph.exception_regions
+                )
+                self._made["facts"] = (facts, joined)
+                self._made[name] = stored.gene_facts(facts, joined, self.number, self.words)
+            elif name == "meanings":
+                self.made("gene_facts")
+                found = stored.meanings(
+                    store, self.links, self.made("part_holders"), self.made("record_keys"), self.label_names,
+                    self._made["facts"][1],
+                )  # fmt: skip
+                self._made[name] = found
+                self._made["coded"] = stored.key_databases(self.made("record_keys"), found)
+        return self._made[name]
+
+    def releases(self, mask_row: np.ndarray) -> list[int]:
+        """Return the releases of one mask row."""
+        value = sum(int(word) << (64 * i) for i, word in enumerate(mask_row.tolist()))
+        return [r for r in range(value.bit_length()) if value >> r & 1]
 
 
 @pytest.fixture(scope="module")
@@ -139,3 +185,92 @@ def test_history_groups_of_the_cut_graph_against_the_tables(organism, cut):
             forks_seen += 1
             assert named - {old} <= recorded[old]
     assert forks_seen >= 5 and max(groups.hm_size) > 1
+
+
+# ---------------------------------------------------------------------------------------------- 1.2 part events
+
+
+def test_part_events_on_constructed_events():
+    """Only events between two stable ids of nodes of the form are rows; an event placed twice is one row."""
+    names = sorted(["T1.1", "T1.2", "T2.1", "T3.1", "P1.1", "P2.1", "X.1"])
+    types = ["ensembl_translation" if n.startswith("P") else "ensembl_transcript" for n in names]
+    types[names.index("X.1")] = "ensembl_translation"  # an id that another form took over
+    placed = {
+        "transcript": (
+            [
+                ("T1.1", "T2.1", 50, 51, 0.9),
+                ("T1.1", "T3.1", 50, 51, 0.5),
+                ("T1.2", "T2.1", 60, 61, 0.7),
+                ("T1.2", "T2.1", 60, 61, 0.8),  # two sessions placed at one step, two scores: unscored
+                ("T3.1", "X.1", 60, 61, 0.4),  # X is a translation node
+                ("T3.1", "T9.1", 60, 61, 0.4),  # no node
+            ],
+            {"events": 6},
+        ),
+        "translation": ([("P1.1", "P2.1", 70, 71, float("nan"))], {"events": 1}),
+    }
+    events = stored.part_events(placed, names, types)
+    number = {n: i for i, n in enumerate(names)}
+    rows = list(zip(events.pe_old.tolist(), events.pe_old_release.tolist(), events.pe_new.tolist()))
+    assert rows == sorted(
+        [(number["T1.1"], 50, number["T2.1"]), (number["T1.1"], 50, number["T3.1"]),
+         (number["T1.2"], 60, number["T2.1"]), (number["P1.1"], 70, number["P2.1"])]
+    )  # fmt: skip
+    assert events.pe_old.dtype == events.pe_fork.dtype == events.pf_size.dtype == np.int32
+    assert events.pe_score.dtype == np.float64 and events.pe_new_release.tolist() == [71, 51, 51, 61]
+    score = dict(zip(rows, events.pe_score.tolist()))
+    assert score[(number["T1.1"], 50, number["T3.1"])] == 0.5
+    assert np.isnan(score[(number["T1.2"], 60, number["T2.1"])]) and np.isnan(
+        score[(number["P1.1"], 70, number["P2.1"])]
+    )
+    assert events.report["transcript"]["events_between_ids_of_another_form"] == 2
+    assert events.report["transcript"]["events_scored_twice"] == 1
+    # groups: (P1, 70), (T1, 50) of size 2, (T1, 60), by the least node number of the stable id
+    fork = dict(zip(rows, events.pe_fork.tolist()))
+    assert events.pf_size.tolist() == [1, 2, 1]
+    assert fork[(number["T1.1"], 50, number["T2.1"])] == fork[(number["T1.1"], 50, number["T3.1"])] == 1
+    assert events.pm_size.tolist() == [1, 1, 1, 1]
+
+
+@pytest.mark.parametrize("organism", ORGANISMS_CUT)
+def test_part_events_of_the_cut_tables_against_the_tables(organism, cut):
+    """Every event between two part ids that the id tables place is a row, with Ensembl's score, and nothing else."""
+    made = cut(organism)
+    world, store = made.world, made.store
+    events = made.made("part_events")
+    assert len(events.pe_old) >= 20, "the cut tables hold part events"
+    releases = sorted(world.backbone)
+    following = dict(zip(releases, releases[1:]))
+    alive: dict[str, dict[int, set[str]]] = {"transcript": {}, "translation": {}}
+    for release in releases:
+        for form, table in world.ensembl.products(world.backbone[release], release).items():
+            alive[form][release] = {f"{i}.{v}" for i, (v, _gene) in table.items()}
+    raw = world.ensembl._frame(world.backbone[SNAPSHOT], SNAPSHOT, "stable_id_event")
+    sessions = world.ensembl._frame(world.backbone[SNAPSHOT], SNAPSHOT, "mapping_session")
+    recorded = dict(zip(sessions["mapping_session_id"], zip(sessions["old_release"], sessions["new_release"])))
+    expected: dict[tuple[str, int, str], set[float]] = collections.defaultdict(set)
+    for row in raw[raw["type"] != "gene"].itertuples(index=False):
+        old, new = f"{row.old_stable_id}.{int(row.old_version)}", f"{row.new_stable_id}.{int(row.new_version)}"
+        fits = [r for r in releases[:-1] if old in alive[row.type][r] and new in alive[row.type][following[r]]]
+        pair = int(float(recorded[row.mapping_session_id][0]))
+        at = pair if pair in fits else fits[0] if len(fits) == 1 else None
+        if at is not None:
+            expected[(old, at, new)].add(float(row.score) if row.score and row.score == row.score else -1.0)
+    found = {
+        (store.names[a], r, store.names[b]): s
+        for a, r, b, s in zip(events.pe_old.tolist(), events.pe_old_release.tolist(), events.pe_new.tolist(),
+                              events.pe_score.tolist())  # fmt: skip
+    }
+    assert set(found) == set(expected)
+    for key, scores in expected.items():
+        assert np.isnan(found[key]) if len(scores) > 1 or scores == {-1.0} else found[key] == scores.pop()
+    rows = list(zip(events.pe_old.tolist(), events.pe_old_release.tolist(), events.pe_new.tolist()))
+    assert rows == sorted(rows) and len(set(rows)) == len(rows)
+    assert all(following[a] == b for a, b in zip(events.pe_old_release.tolist(), events.pe_new_release.tolist()))
+    assert all(
+        store.ntype_list[a] == store.ntype_list[b] for a, b in zip(events.pe_old.tolist(), events.pe_new.tolist())
+    )
+    forks = collections.defaultdict(set)
+    for old, release, new in found:
+        forks[(old.split(".")[0], release)].add(new.split(".")[0])
+    assert sorted(events.pf_size.tolist()) == sorted(len(v) for v in forks.values())

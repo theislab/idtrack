@@ -1085,18 +1085,7 @@ class GraphMaker:
         table = database_manager.get_db(table_key="idhistory" if session_details else "idhistory_narrow").copy()
         self._table_counts[("idhistory", "tables")] += 1
         self._table_counts[("idhistory", "rows")] += len(table)
-        events, weights, session_columns, version_changes = self._events_and_weights(table, releases, session_details)
-        sessions = _sessions_of(events, alive, session_columns, session_details, table.columns)
-        # A session's version changes (an id at one release, its next version at the next) say where it belongs as
-        # its events between different ids do; they decide a session that nothing else places (`_session_pair`).
-        for row in version_changes.itertuples(index=False):
-            key = tuple(getattr(row, c) for c in session_columns)
-            if key not in sessions:
-                continue
-            old = ids.join(row.old_stable_id, int(row.old_version))
-            new = ids.join(row.new_stable_id, int(row.new_version))
-            if old in alive and new in alive:
-                sessions[key].setdefault("version_votes", Counter())[alive[old] & (alive[new] >> 1)] += 1
+        _events, weights, sessions = self._sessions(table, releases, alive, session_details)
         edges, loop_release, report_sessions, corrections, versions_placed = self._place_sessions(
             sessions, releases, form, timeline, alive
         )
@@ -1143,6 +1132,36 @@ class GraphMaker:
                 name = ids.join(stable_id, version)
                 alive[name] = alive.get(name, 0) | (1 << i)
         return timeline, alive
+
+    def _sessions(
+        self, table: pd.DataFrame, releases: list[int], alive: dict[str, int], session_details: bool
+    ) -> tuple[pd.DataFrame, dict[tuple, float], dict]:
+        """Return the events of an id-history table, the scores of its version changes and its sessions with their votes.
+
+        A session's version changes (an id at one release, its next version at the next) say where it belongs as its
+        events between different ids do; they decide a session that nothing else places (``_session_pair``).
+
+        Args:
+            table: The id-history table of a form (:py:meth:`_events_and_weights` changes it in place).
+            releases: The releases of the graph.
+            alive: Per id with version, the mask of the releases at which the id tables list it.
+            session_details: Whether it is the full table.
+
+        Returns:
+            tuple: The event rows, the weights of the version changes, and the sessions (:py:func:`_sessions_of`) with
+            the votes of their version changes.
+        """
+        events, weights, session_columns, version_changes = self._events_and_weights(table, releases, session_details)
+        sessions = _sessions_of(events, alive, session_columns, session_details, table.columns)
+        for row in version_changes.itertuples(index=False):
+            key = tuple(getattr(row, c) for c in session_columns)
+            if key not in sessions:
+                continue
+            old = ids.join(row.old_stable_id, int(row.old_version))
+            new = ids.join(row.new_stable_id, int(row.new_version))
+            if old in alive and new in alive:
+                sessions[key].setdefault("version_votes", Counter())[alive[old] & (alive[new] >> 1)] += 1
+        return events, weights, sessions
 
     def _events_and_weights(
         self, table: pd.DataFrame, releases: list[int], session_details: bool

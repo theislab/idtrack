@@ -48,6 +48,9 @@ fit several pairs equally without the recorded pair among them, stops the build 
 .. automodule:: idtrack.build.continuity
     :members:
 
+.. automodule:: idtrack.build.stored
+    :members:
+
 .. automodule:: idtrack.build.assembly_chain
     :members:
 

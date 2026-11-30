@@ -5,16 +5,21 @@
 
 """The tables of a graph file that the builder computes beside its nodes and edges.
 
-Each function makes one stored table of the graph file from what the build already holds (Ensembl's tables through
-the managers, the history edges, the packed store): the fork and merge groups of the gene-level events
-(:py:func:`history_groups`). Every table is a tuple of NumPy arrays with the dtypes, shapes and row orders the graph
-layer reads (:py:mod:`idtrack.graph.store`). Node numbers are positions in the graph's sorted node names; a release
-mask is a row of 64-bit words, lowest word first, bit ``r`` set for release ``r``, and every mask of one graph has the
-same number of words (:py:func:`mask_words`).
+Each function makes one stored table of the graph file from what the build holds (Ensembl's tables through the
+managers, the history edges, the packed store): the fork and merge groups of the gene-level events
+(:py:func:`history_groups`) and the transcript- and translation-level events whose stable id changes, with their groups
+(:py:func:`placed_part_events`, :py:func:`part_events`).
+
+Every table is a tuple of NumPy arrays with the dtypes, shapes and row orders the graph layer reads
+(:py:mod:`idtrack.graph.store`). Node numbers are positions in the graph's sorted node names; a release mask is a row of
+64-bit words, lowest word first, bit ``r`` set for release ``r``, and every mask of one graph has the same number of
+words (:py:func:`mask_words`). A link counts at a release on the assembly that serves the release
+(:py:class:`ServedLinks`), as everywhere in IDTrack.
 """
 
 from __future__ import annotations
 
+import bisect
 import math
 from collections.abc import Iterable, Mapping, Sequence
 from typing import NamedTuple
@@ -203,12 +208,172 @@ def history_groups(history_edges: Sequence[tuple], number: Mapping[str, int]) ->
     return HistoryGroups(h_fork, hf_size, h_merge, hm_size)
 
 
+# ---------------------------------------------------------------------------------------------- 1.2 part events
+
+
+class PartEvents(NamedTuple):
+    """The transcript- and translation-level events whose stable id changes (graph format, section 1.2).
+
+    Attributes:
+        pe_old: int32 ``[P]``: node number of the old part version.
+        pe_new: int32 ``[P]``: node number of the new part version (of the same type).
+        pe_old_release: int32 ``[P]``: the last release of the old side.
+        pe_new_release: int32 ``[P]``: the first release of the new side (the next release of the graph).
+        pe_score: float64 ``[P]``: Ensembl's score; ``NaN`` where Ensembl wrote 0 or nothing, or scored the event twice
+            with different scores.
+        pe_fork: int32 ``[P]``: the group of the events that leave one old part stable id at one release step.
+        pf_size: int32 ``[PF]``: distinct new stable ids per fork group.
+        pe_merge: int32 ``[P]``: the group of the events that enter one new part stable id at one release step.
+        pm_size: int32 ``[PM]``: distinct old stable ids per merge group.
+        report: Per form, what the record says of them: the events of Ensembl's table, those placed, kept and left
+            out, and the sessions whose recorded releases were corrected.
+    """
+
+    pe_old: np.ndarray
+    pe_new: np.ndarray
+    pe_old_release: np.ndarray
+    pe_new_release: np.ndarray
+    pe_score: np.ndarray
+    pe_fork: np.ndarray
+    pf_size: np.ndarray
+    pe_merge: np.ndarray
+    pm_size: np.ndarray
+    report: dict
+
+
+def placed_part_events(maker, form: str) -> tuple[list[tuple], dict]:
+    """Return the events of one part form between two different stable ids, placed as the gene history places events.
+
+    The rows of Ensembl's ``stable_id_event`` of the form (:py:meth:`idtrack.build.DatabaseManager.create_id_history`
+    of the form's manager) go through the gene history's own steps: the events and their sessions
+    (:py:meth:`idtrack.build.GraphMaker._sessions`, with the votes of their version changes), each session placed at the
+    pair of consecutive releases its events fit in the id tables of the form, with the same corrections
+    (:py:meth:`idtrack.build.GraphMaker._place_sessions`).
+
+    Args:
+        maker: The graph maker (:py:class:`idtrack.build.GraphMaker`).
+        form: ``"transcript"`` or ``"translation"``.
+
+    Returns:
+        tuple: The placed events ``(old, new, old release, new release, score)`` whose stable ids differ, and the
+        form's report (the events of the table, those placed, moved, contradicting the tables or of ids in no table,
+        the events placed with the version of the release, the corrected sessions).
+
+    Raises:
+        IntegrityError: If the form is not a part form.
+        HistoryValidationError: If a session of the form cannot be placed (as for the gene history).
+    """
+    if form == ids.BACKBONE_FORM or form not in ids.FORMS:
+        raise IntegrityError(f"Part events are of the transcript or translation form, not {form!r}.")
+
+    manager = maker._form_manager(form)
+    releases = maker.graph_releases()
+    timeline, alive = maker._timeline(form, releases)
+    table = manager.get_db("idhistory_narrow").copy()
+    _events, _weights, sessions = maker._sessions(table, releases, alive, False)
+    edges, _loops, report_sessions, corrections, versions_placed = maker._place_sessions(
+        sessions, releases, form, timeline, alive
+    )
+    report = {
+        "events": int(sum(s["events"] for s in report_sessions)),
+        "event_edges": int(sum(s["edges"] for s in report_sessions)),
+        "events_of_ids_in_no_table": int(sum(s["absent"] for s in report_sessions)),
+        "events_moved_to_another_pair": int(sum(s["moved"] for s in report_sessions)),
+        "events_contradicting_tables": int(sum(s["contradicting"] for s in report_sessions)),
+        "events_placed_with_the_version_of_the_release": versions_placed,
+        "corrections": corrections,
+    }
+    return [e for e in edges if ids.split(e[0])[0] != ids.split(e[1])[0]], report
+
+
+def part_events(
+    placed: Mapping[str, tuple[Sequence[tuple], dict]], names: Sequence[str], node_types: Sequence[str]
+) -> PartEvents:
+    """Return the transcript- and translation-level events whose stable id changes, with their groups.
+
+    The events are those of :py:func:`placed_part_events` for each part form. Only events between two different
+    stable ids are stored: whether a part's own id lives on is read from the holders of the part
+    (:py:func:`part_holders`), so its births, retirements, changes of version and events onto itself are not. An event
+    whose two ends are not both nodes of the form's type (an id that another form took over) is left out and counted.
+    An event that two sessions placed at one release step is one row; its score is Ensembl's where both give the same
+    and ``NaN`` where they differ (a pair scored twice is read as unscored, as the scores of the gene history's changes
+    of version are).
+
+    The groups are those of the gene events (:py:func:`history_groups`): a fork group holds the events that leave one
+    old part stable id at one release step, sized by the distinct new stable ids; a merge group those that enter one
+    new part stable id, sized by the distinct old ones. Groups are numbered ascending by the least node number among
+    the versions of the stable id, then the release.
+
+    Args:
+        placed: ``{form: (events, report)}`` of :py:func:`placed_part_events`.
+        names: The graph's node names, sorted (the position is the node number).
+        node_types: The type of every node, by node number.
+
+    Returns:
+        PartEvents: The events, ordered by ``(pe_old, pe_old_release, pe_new)``, with their groups and the report.
+    """
+    number = {name: i for i, name in enumerate(names)}
+    rows: dict[tuple[int, int, int], tuple[int, set[float]]] = {}
+    report: dict[str, dict] = {}
+    for form, (edges, form_report) in placed.items():
+        report[form] = dict(form_report)
+        wanted = ids.ENSEMBL_TYPE[form]
+        other_form = 0
+        kept = len(rows)
+        for old, new, old_release, new_release, score in edges:
+            a, b = number.get(old), number.get(new)
+            if a is None or b is None or node_types[a] != wanted or node_types[b] != wanted:
+                other_form += 1
+                continue
+            entry = rows.setdefault((a, int(old_release), b), (int(new_release), set()))
+            entry[1].add(-1.0 if score != score else float(score))  # NaN as -1.0: one value for "no score"
+        report[form]["events_between_ids_of_another_form"] = other_form
+        report[form]["part_events"] = len(rows) - kept
+    keys = sorted(rows)
+    n = len(keys)
+    pe_old = np.asarray([k[0] for k in keys], dtype=np.int64)
+    pe_old_release = np.asarray([k[1] for k in keys], dtype=np.int64)
+    pe_new = np.asarray([k[2] for k in keys], dtype=np.int64)
+    pe_new_release = np.asarray([rows[k][0] for k in keys], dtype=np.int64)
+    pe_score = np.asarray([min(rows[k][1]) if len(rows[k][1]) == 1 else -1.0 for k in keys], dtype=np.float64)
+    pe_score[pe_score < 0] = np.nan
+    twice = [k for k in keys if len(rows[k][1]) > 1]
+    for form in placed:
+        wanted = ids.ENSEMBL_TYPE[form]
+        report[form]["events_scored_twice"] = sum(1 for k in twice if node_types[k[0]] == wanted)
+    least: dict[str, int] = {}
+    for i in set(pe_old.tolist()) | set(pe_new.tolist()):
+        stable_id = ids.split(names[i])[0]
+        if stable_id not in least:
+            least[stable_id] = bisect.bisect_left(names, ids.versions_prefix(stable_id))
+    old_least = np.asarray([least[ids.split(names[i])[0]] for i in pe_old.tolist()], dtype=np.int64)
+    new_least = np.asarray([least[ids.split(names[i])[0]] for i in pe_new.tolist()], dtype=np.int64)
+    every = np.ones(n, dtype=bool)
+    pe_fork, pf_size = _groups(old_least, pe_old_release, new_least, every)
+    pe_merge, pm_size = _groups(new_least, pe_new_release, old_least, every)
+    return PartEvents(
+        pe_old.astype(np.int32),
+        pe_new.astype(np.int32),
+        pe_old_release.astype(np.int32),
+        pe_new_release.astype(np.int32),
+        pe_score,
+        pe_fork,
+        pf_size,
+        pe_merge,
+        pm_size,
+        report,
+    )
+
+
 __all__ = [
     "HistoryGroups",
+    "PartEvents",
     "bits_of",
     "grouped_masks",
     "history_groups",
     "is_event_edge",
     "mask_words",
     "masks_of",
+    "part_events",
+    "placed_part_events",
 ]
