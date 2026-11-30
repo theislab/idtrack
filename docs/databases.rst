@@ -68,8 +68,8 @@ graph reads each selected database, at every release, as every database of Ensem
   to 20 on transcripts at GRCh37's releases 65, 67, 68 and 70) and 15,962 on genes at release 76, the first of GRCh38:
   the record below lists those releases, and their accessions are read by the same rule;
 * NCBI's gene ids lay on translations up to release 62, Rfam's and miRBase's accessions on transcripts up to 62;
-* the HGNC symbols projected onto pig and macaque genes were ``HGNC_curated_gene`` and ``HGNC_automatic_gene`` up to
-  release 60.
+* the HGNC symbols projected onto the genes of pig, the macaques, marmoset, chimpanzee, gorilla, rabbit and mouse lemur
+  were ``HGNC_curated_gene`` and ``HGNC_automatic_gene`` up to release 60.
 
 An Ensembl database continues a selected one where, between two adjacent releases, at least half of the links (an
 identifier and its gene) of the database that leaves move to the other

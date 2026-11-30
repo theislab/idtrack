@@ -24,12 +24,12 @@ conceptual set for every organism, with the species' own symbol databases:
 A list names a database by what it is; the graph reads it on every form and at every release at which Ensembl has it
 (NCBI's gene ids on translations up to release 62 and on genes from 63, Rfam's and miRBase's accessions on
 transcripts up to 62, MGI's symbols on translations up to 51), and with it every database of Ensembl whose links
-continue it (RefSeq's mRNA accessions under ``RefSeq_dna`` up to release 63, the HGNC projections of pig and macaque
-genes under ``HGNC_curated_gene`` and ``HGNC_automatic_gene`` up to 60), by the continuity of their links
-(:py:meth:`idtrack.DatabaseManager.database_filing`). The species' symbol source is what Ensembl names the genes by
-today. The names Ensembl gave the genes at a release, under whatever database it filed them (UniProt's entry names,
-clone-based names), are in the graph whatever this list says: a gene's display name at a release is a name of the
-gene at that release (:py:meth:`idtrack.DatabaseManager.create_external_db`).
+continue it (RefSeq's mRNA accessions under ``RefSeq_dna`` up to release 63, the HGNC projections of the genes of
+pig, the primates other than human and rabbit under ``HGNC_curated_gene`` and ``HGNC_automatic_gene`` up to 60), by
+the continuity of their links (:py:meth:`idtrack.DatabaseManager.database_filing`). The species' symbol source is
+what Ensembl names the genes by today. The names Ensembl gave the genes at a release, under whatever database it
+filed them (UniProt's entry names, clone-based names), are in the graph whatever this list says: a gene's display
+name at a release is a name of the gene at that release (:py:meth:`idtrack.DatabaseManager.create_external_db`).
 
 Names that an organism's template does not contain are skipped. The tutorial External database configuration
 (``docs/_notebooks/06_prepare_new_external_yaml.ipynb``) shows the same lists as editable dictionaries.

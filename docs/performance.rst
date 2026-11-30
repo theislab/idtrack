@@ -4,9 +4,10 @@
 Time and Memory
 ===============
 
-What building, fetching, loading and converting cost, for the five organisms, snapshot release 115, the window from each
-organism's first release and the shipped externals configurations.
-Other pages give ranges and point here; this table is the one place that holds the numbers.
+What building, fetching, loading and converting cost, for human, mouse, pig and the two macaques, snapshot release 115, the
+window from each organism's first release and the shipped externals configurations; the builds of the other organisms
+are in :ref:`builds-of-the-other-organisms`.
+Other pages give ranges and point here; these tables are the one place that holds the numbers.
 
 .. list-table::
     :header-rows: 1
@@ -120,3 +121,77 @@ loaded graph but do not convert in parallel; a server scales with processes (:re
 The harmonizer (:doc:`harmonization`) converts every feature of every dataset in its constructor: on three test
 datasets of 50 cells that hold every gene of the organism, 35 s (cynomolgus) to 199 s (human), at a peak of 0.8 to
 2.9 GB; merging them (:py:meth:`idtrack.harmonize.HarmonizeFeatures.unify_multiple_anndatas`) 8 to 19 s.
+
+
+.. _builds-of-the-other-organisms:
+
+Builds of the other organisms
+-----------------------------
+
+The graphs of release 115 of the other organisms, with the window from each organism's first release and the shipped
+externals configurations:
+
+.. list-table::
+    :header-rows: 1
+    :widths: 23 11 11 11 11 11 11 11
+
+    * -
+      - Rat
+      - Zebrafish
+      - Marmoset
+      - Chimpanzee
+      - Gorilla
+      - Rabbit
+      - Mouse lemur
+    * - Build (tables on disk)
+      - 29 min
+      - 34 min
+      - 18 min
+      - 23 min
+      - 17 min
+      - 15 min
+      - 12 min
+    * - Peak memory of the build
+      - 2.0 to 2.1 GB
+      - 2.3 GB
+      - 1.5 GB
+      - 1.7 to 1.8 GB
+      - 1.2 to 1.3 GB
+      - 1.0 to 1.2 GB
+      - 1.1 GB
+    * - Build from nothing
+      - 59 min
+      - 66 min
+      - 37 min
+      - 54 min
+      - 36 min
+      - 32 min
+      - 30 min
+    * - Tables on disk
+      - 0.88 GB
+      - 0.95 GB
+      - 0.58 GB
+      - 0.79 GB
+      - 0.63 GB
+      - 0.44 GB
+      - 0.48 GB
+    * - Graph file
+      - 55.0 MB
+      - 56.0 MB
+      - 40.9 MB
+      - 34.6 MB
+      - 22.7 MB
+      - 21.3 MB
+      - 21.9 MB
+
+How each row was measured, with this version on a Linux server, one process each:
+
+* **Build (tables on disk)**: one build from Ensembl's tables already in a local repository (every table the build
+  reads was there; the tables it derives from them were computed again). **Peak memory**: of that build and of the
+  first build from nothing.
+* **Build from nothing**: over HTTPS, the two steps by which these graphs were first made, which together download
+  every table the build reads: the writing of the organism's externals files (``tools/make_externals.py``, which
+  downloads the cross-reference and id tables of every release, and those of release 116), then the first build. A
+  first ``idtrack build`` downloads the same tables but those of 116; the time depends on the network.
+* **Tables on disk**: the table folders of the local repository after these builds (Ensembl's tables and the tables
+  derived from them). **Graph file**: the file of the graph of 115; the second build gave the same content digest.

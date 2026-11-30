@@ -33,8 +33,8 @@ from idtrack.errors import ArgumentTypeError, InvalidArgumentError, MissingValue
 
 #: The longest identifier that is read (after surrounding white space is removed). A bound on the work a string can
 #: cause, not a rule of identifiers: it is set where it is read, before any graph is consulted, so that one string
-#: gets one answer in every graph; the longest name in the graphs of the five organisms of IDTrack's table has about
-#: a hundred characters, and every bound above that gives the same answers.
+#: gets one answer in every graph; the longest name in the graphs of Ensembl 115 of the organisms of IDTrack's table has
+#: 112 characters (mouse, rat and zebrafish), and every bound above that gives the same answers.
 MAX_IDENTIFIER_LENGTH = 1000
 
 #: The largest version of an Ensembl id: Ensembl's core schema stores a version as ``SMALLINT UNSIGNED`` (16 bits).

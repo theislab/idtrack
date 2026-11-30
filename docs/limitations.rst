@@ -80,6 +80,10 @@ apart across the change only by the names of their chromosomes, and how often su
 same chromosome is not known (pig 2,927 bridges at Sscrofa10.2 to 11.1 and 870 at Sscrofa9 to 11.1, rhesus 1,013 and
 1,241, cynomolgus 917, over the gene ids gone at each change). Where a mapping is published, the names of chromosomes
 alone would have put 1.0 to 14.8 % of such bridges elsewhere (above); that is the only measured guide to the size.
+Of the other organisms, Ensembl publishes mappings for rat Rnor_5.0 to Rnor_6.0 and zebrafish Zv9 to GRCz10 to GRCz11
+only; every other change of assembly of rat, zebrafish, marmoset, chimpanzee, gorilla, rabbit and mouse lemur is told
+apart by the names of chromosomes alone, also rabbit's changes of code at 59 to 60 and 72 to 73, which keep one genome
+(:doc:`organisms`), and how often a bridge there lands on another gene is not measured.
 ``inference=False`` turns bridges off; ``result.path.shared_identifiers`` lists each with its rule.
 
 Such a bridge can follow any identifier the old gene carried, also another gene's name: pig ``convert("AKR1C3",
