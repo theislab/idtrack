@@ -93,6 +93,7 @@ Modules
    organisms
    releases
    reading
+   notes
    harmonize
    ids
    graph

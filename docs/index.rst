@@ -48,6 +48,7 @@ Start here
    :hidden:
 
    concepts
+   notes
    reading
    glossary
    limitations

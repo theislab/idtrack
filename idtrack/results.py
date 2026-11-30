@@ -113,14 +113,21 @@ ROUTES: dict[str, str] = {
 CHANGES: dict[str, str] = {
     "unchanged": "The same gene id (versions apart), and a name typed is still a name of it at the target release.",
     "renamed": (
-        "The same gene; the name typed is no longer its name at the target release, and names no other gene there."
+        "The same gene; the name typed is no longer its name at the target release, and the organism's name authority "
+        "gives it to no other gene there."
     ),
     "reassigned": (
         "The string typed names, by the organism's name authority, another gene at the target release than the answer."
     ),
     "replaced": "The answer is another gene id, reached by one chain of links without a split or a merge.",
-    "split": "The entry gene's lineage leads to several genes at the target release (the answer is one of them, or a tie).",
-    "merged": "The answer gene also receives other genes of the release read (a merge of Ensembl's on the path).",
+    "split": (
+        "Ensembl's record (not through an inferred link) leads the entry gene to several genes at the target release "
+        "(the answer is one of them, or a tie)."
+    ),
+    "merged": (
+        "Ensembl's history passes other genes into the answer's lineage (a merge; walking back, the other successors of "
+        "a split)."
+    ),
     "retired": "No gene at the target release (the status is ``unresolved``).",
 }
 
@@ -301,8 +308,8 @@ NOTE_CODES: dict[str, NoteCode] = {
     "merged": NoteCode("fact", "The answer gene also receives other genes of the release read (a merge of Ensembl's)."),
     "split_ranked": NoteCode(
         "fact",
-        "The runner-up leaves the best answer's path where Ensembl's history branches (a split), and Ensembl's scores "
-        "or the candidates' annotation decided between them, not which of them lies where the gene came from.",
+        "The runner-up leaves the best answer's path where Ensembl's history branches (a split): the successors of the "
+        "split are ranked without regard to place, not by which of them lies where the gene came from.",
     ),
     "own_continuation": NoteCode(
         "warning",

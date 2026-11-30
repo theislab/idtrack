@@ -26,7 +26,7 @@ The last command prints:
     query	status	targets	notes
     TP53	converted	ENSMFAG00000038506.2
     BRCA1	converted	ENSMFAG00000043956.2
-    MT-CO1	converted	ENSMFAG00000060073.1
+    MT-CO1	converted	ENSMFAG00000060073.1	renamed
     NOT_A_GENE	not_found		not_in_graph
 
 The cynomolgus graph is the smallest (12 to 14 minutes from nothing); human takes hours (:doc:`performance`).
@@ -144,7 +144,7 @@ symbols, so ``--to-database "VGNC Symbol"`` answers these ``no_target``; UniProt
     query	status	targets	notes
     TP53	converted	TP53
     BRCA1	converted	BRCA1
-    MT-CO1	converted	COX1
+    MT-CO1	converted	COX1	renamed
 
 
 ``idtrack releases``

@@ -1,5 +1,3 @@
-:orphan:
-
 The words of an answer
 ======================
 

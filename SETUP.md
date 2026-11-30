@@ -104,7 +104,7 @@ idtrack convert idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.n
 query	status	targets	notes
 TP53	converted	ENSMFAG00000038506.2
 BRCA1	converted	ENSMFAG00000043956.2
-MT-CO1	converted	ENSMFAG00000060073.1
+MT-CO1	converted	ENSMFAG00000060073.1	renamed
 NOT_A_GENE	not_found		not_in_graph
 ```
 

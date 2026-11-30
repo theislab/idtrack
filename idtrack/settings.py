@@ -29,7 +29,7 @@ from idtrack.errors import ArgumentTypeError, InvalidArgumentError
 #: that changes an answer (with the same graph), so that a store of answers (the result cache of
 #: :py:class:`idtrack.harmonize.HarmonizeFeatures`) is keyed by what decides its content: this number and the graph's
 #: content digest, not the package's version.
-RULES_VERSION = 4
+RULES_VERSION = 5
 
 #: External databases whose entries name a family of genes, by the database's own definition (Rfam, families of RNA).
 #: An accession of such a database says what kind of gene something is, not which gene, so it is never a bridge
