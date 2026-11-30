@@ -796,7 +796,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         """Return ``{stable id: facts}`` and ``{stable id: the ids Ensembl's history joins}`` of every gene.
 
         Read from the graph's table of gene facts one id at a time (kept in a bounded cache); a graph made in memory,
-        which has no such table, makes them from its places and history when first asked (:py:mod:`idtrack.graph.derive`).
+        which has no such table, makes them from its places and history when first asked (``idtrack.graph.derive``).
         """
         store = self._frozen()
         if store.gene_facts is None:
@@ -2397,7 +2397,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         the records of a gene, the labels of a record, the events entering a part, the statements naming a node) and
         the index of places. A file without the tables of the evidence (as the graphs of format 6 have been written)
         is given those its other content gives, the groups of the gene events, the holders of the parts and the facts
-        of the genes (:py:mod:`idtrack.graph.derive`), and empty ones of the rest; that takes longer.
+        of the genes (``idtrack.graph.derive``), and empty ones of the rest; that takes longer.
 
         Args:
             path (str): The graph file.
@@ -2627,7 +2627,7 @@ def _format6_tables(graph: "TheGraph") -> None:
 
     The builder does not write the tables of the evidence yet: a graph it builds, and a file of graph format 6, hold the
     fork and merge groups of the gene events, the holders of the parts and the facts of the genes as the rest of their
-    content gives them (:py:mod:`idtrack.graph.derive`), and no event of a part, record of another database, meaning or
+    content gives them (``idtrack.graph.derive``), and no event of a part, record of another database, meaning or
     authority's statement.
     """
     store = graph._frozen()

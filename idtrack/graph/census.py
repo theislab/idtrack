@@ -1,8 +1,8 @@
 """The census of a graph: for the gene ids its snapshot release no longer lists, which kinds of statement can speak.
 
-Counted over every gene stable id of the graph that is not listed at the snapshot release (:py:meth:`idtrack.TheGraph.
-versions_at`): from the id's last version at its last release, whether each of four kinds of statement finds a gene at
-the snapshot, each by look-ups in the graph's stored tables and nothing else:
+Counted over every gene stable id of the graph that is not listed at the snapshot release
+(:py:meth:`idtrack.TheGraph.versions_at`): from the id's last version at its last release, whether each of four kinds
+of statement finds a gene at the snapshot, each by look-ups in the graph's stored tables and nothing else:
 
 - **record**: an event of Ensembl's gene history leaves the last version at its last release for a version of another
   stable id (:py:meth:`idtrack.TheGraph.gene_events`);

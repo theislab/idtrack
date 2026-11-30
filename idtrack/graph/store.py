@@ -133,7 +133,7 @@ class _Store:
         self.versions: _LinkMarks = _LinkMarks.empty()
         self.displays: _LinkMarks = _LinkMarks.empty()
         # The tables of the graph's evidence. The three that the rest of the content gives are ``None`` in a graph made
-        # in memory until they are first asked for (:py:mod:`idtrack.graph.derive`); the others are empty there.
+        # in memory until they are first asked for (``idtrack.graph.derive``); the others are empty there.
         self.gene_groups: _EventGroups | None = None
         self.part_holders: _PartHolders | None = None
         self.gene_facts: _GeneFacts | None = None

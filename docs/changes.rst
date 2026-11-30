@@ -78,6 +78,25 @@ the row (in 0.1.3 the field ``reason`` held a code only), and a result can hold 
 * **Readings offered beside the answer** (:ref:`reading-offered`): a name that is also another gene's synonym at the
   release read (``MCM2``, ``TAZ``), a date a spreadsheet made of a symbol (``1-Mar``) and a Greek letter (``IL-1β``)
   are reported in ``result.other_readings`` with a note; the answer stays that of the string as read.
+* **The graph's evidence, by look-up** (:py:class:`idtrack.TheGraph`): the events of Ensembl's gene history with
+  their fork and merge groups (:py:meth:`~idtrack.TheGraph.gene_events`), the versions of an id listed at a release
+  (:py:meth:`~idtrack.TheGraph.versions_at`), who holds a transcript or translation at a release and what a gene holds
+  (:py:meth:`~idtrack.TheGraph.holders_of_part`, :py:meth:`~idtrack.TheGraph.parts_of`), the genes at a place, carried
+  by Ensembl's mapping of the assemblies or not (:py:meth:`~idtrack.TheGraph.genes_at_place`,
+  :py:meth:`~idtrack.TheGraph.genes_overlapping`, :py:meth:`~idtrack.TheGraph.place_class`,
+  :py:meth:`~idtrack.TheGraph.assembly_relation`), each a binary search in a sorted table of the graph file, with the
+  values :py:class:`idtrack.graph.Event` and :py:class:`idtrack.graph.Holder`. The look-ups of the events of
+  transcripts and translations, of the records of other databases with their holders and the labels on their rows, of
+  the meanings of a label and of the authorities' statements exist with their tables, which the build leaves empty for
+  now (:py:meth:`~idtrack.TheGraph.part_events`, :py:meth:`~idtrack.TheGraph.keys_of`,
+  :py:meth:`~idtrack.TheGraph.holders_of_key`, :py:meth:`~idtrack.TheGraph.record_of_label`,
+  :py:meth:`~idtrack.TheGraph.meanings`, :py:meth:`~idtrack.TheGraph.authority_links`).
+  :py:func:`idtrack.graph.census.census` counts, for the gene ids the snapshot release no longer lists, where each kind
+  of statement can speak.
+* **The facts of the genes are stored with the graph**: the first question about a copy of a gene no longer computes
+  the facts of every gene of the graph (about 10 s and 0.8 GB in human, 9 s and 0.7 GB in mouse, once per process); each
+  gene's facts are read when it is counted. A graph file built by 0.1.3 is read and gets them when it is loaded, which
+  takes longer (:ref:`known-costs`); building the graph again stores them.
 
 
 0.1.3 (2026-11-30)
