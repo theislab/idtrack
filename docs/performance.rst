@@ -4,9 +4,9 @@
 Time and Memory
 ===============
 
-What building, fetching, loading and converting cost, for human, mouse, pig and the two macaques, snapshot release 115, the
-window from each organism's first release and the shipped externals configurations; the builds of the other organisms
-are in :ref:`builds-of-the-other-organisms`.
+What building, fetching, loading and converting cost, for human, mouse, pig and the two macaques, snapshot release 115,
+the window from each organism's first release and the shipped externals configurations; the other organisms are in
+:ref:`time-and-memory-other-organisms`.
 Other pages give ranges and point here; these tables are the one place that holds the numbers.
 
 .. list-table::
@@ -123,13 +123,13 @@ datasets of 50 cells that hold every gene of the organism, 35 s (cynomolgus) to 
 2.9 GB; merging them (:py:meth:`idtrack.harmonize.HarmonizeFeatures.unify_multiple_anndatas`) 8 to 19 s.
 
 
-.. _builds-of-the-other-organisms:
+.. _time-and-memory-other-organisms:
 
-Builds of the other organisms
------------------------------
+The other organisms
+-------------------
 
-The graphs of release 115 of the other organisms, with the window from each organism's first release and the shipped
-externals configurations:
+What building, loading and converting cost for the other organisms, snapshot release 115, the window from each
+organism's first release and the shipped externals configurations:
 
 .. list-table::
     :header-rows: 1
@@ -149,7 +149,7 @@ externals configurations:
       - 18 min
       - 23 min
       - 17 min
-      - 15 min
+      - 12 min
       - 12 min
     * - Peak memory of the build
       - 2.0 to 2.1 GB
@@ -157,7 +157,7 @@ externals configurations:
       - 1.5 GB
       - 1.7 to 1.8 GB
       - 1.2 to 1.3 GB
-      - 1.0 to 1.2 GB
+      - 0.9 GB
       - 1.1 GB
     * - Build from nothing
       - 59 min
@@ -183,6 +183,46 @@ externals configurations:
       - 22.7 MB
       - 21.3 MB
       - 21.9 MB
+    * - Load of the graph file
+      - 1.14 s
+      - 1.54 s
+      - 0.97 s
+      - 0.74 s
+      - 0.55 s
+      - 0.54 s
+      - 0.71 s
+    * - Resident memory after the load
+      - 0.50 GB
+      - 0.52 GB
+      - 0.37 GB
+      - 0.36 GB
+      - 0.25 GB
+      - 0.24 GB
+      - 0.24 GB
+    * - Single conversions per second
+      - 1,157
+      - 621
+      - 2,063
+      - 2,090
+      - 3,266
+      - 2,585
+      - 2,884
+    * - Per conversion: median / 99th percentile
+      - 0.31 / 8.7 ms
+      - 0.36 / 8.9 ms
+      - 0.28 / 3.5 ms
+      - 0.24 / 2.5 ms
+      - 0.22 / 1.3 ms
+      - 0.26 / 1.7 ms
+      - 0.22 / 1.5 ms
+    * - Slowest conversion
+      - 0.11 s
+      - 0.38 s
+      - 0.03 s
+      - 0.11 s
+      - 0.02 s
+      - 0.03 s
+      - 0.04 s
 
 How each row was measured, with this version on a Linux server, one process each:
 
@@ -195,3 +235,12 @@ How each row was measured, with this version on a Linux server, one process each
   first ``idtrack build`` downloads the same tables but those of 116; the time depends on the network.
 * **Tables on disk**: the table folders of the local repository after these builds (Ensembl's tables and the tables
   derived from them). **Graph file**: the file of the graph of 115; the second build gave the same content digest.
+  Rabbit's build from nothing was measured before its releases 60 to 72 and 73 on became one assembly (the same tables).
+* **Load** and **memory**: :py:meth:`idtrack.API.load` in a new process with the file in the operating system's cache,
+  the lower median of three runs, and the process's resident memory after it.
+* **Conversions**: one call of :py:meth:`idtrack.API.convert` with its defaults per string of a fixed, seeded sample of
+  1,000 distinct identifiers drawn from the graph itself (Ensembl gene, transcript and translation ids with and
+  without version, ids and names of the external databases it holds; synonyms left out), in the process of the load
+  measure, Python 3.13, the lower median of three runs. This sample is not the one of the five organisms above (drawn
+  from the benchmarks' corpus of each, which the other organisms do not have), so the two tables' conversion rows
+  are not comparable with each other.
