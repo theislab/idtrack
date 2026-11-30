@@ -21,3 +21,6 @@ The graph and its file
 
 .. automodule:: idtrack.graph.genes
     :members:
+
+.. automodule:: idtrack.graph.census
+    :members:

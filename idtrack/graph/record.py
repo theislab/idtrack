@@ -87,6 +87,16 @@ class GraphRecord:
         history (dict[str, Any]): The history report of the build (sessions, corrections, the events placed
             otherwise than Ensembl recorded them, the events left out).
         content_digest (str): Digest of the graph's content (nodes, edges, connections, spellings, places, marks).
+        identifier_schemes (dict[str, dict[str, Any]]): Per database of the graph, the forms of its identifiers and the
+            forms that embed an identifier of another database, as measured over the graph's rows: ``{"forms": {form:
+            number of identifiers}, "embeds": [{"form", "prefix", "suffix", "database", "rows", "share"}, ...]}``
+            (:py:func:`idtrack.build.continuity.identifier_form`); empty where the build stated none.
+        sources (tuple[dict[str, Any], ...]): The files of the naming authorities' own records that the graph holds,
+            one entry per file: ``name``, ``address``, ``date``, ``retrieved``, ``bytes``, ``sha256`` and
+            ``filtered_sha256``; empty where the graph holds none.
+        census (dict[str, Any]): For the gene stable ids that the snapshot release no longer lists, which kinds of
+            statement can speak (:py:func:`idtrack.graph.census.census`): ``{"retired": n, "relations": {relation:
+            {"ids": n, "patterns": {pattern: n}}}}``; empty where the build counted none.
     """
 
     organism: str
@@ -119,6 +129,9 @@ class GraphRecord:
     counts: dict[str, int]
     history: dict[str, Any]
     content_digest: str
+    identifier_schemes: dict[str, dict[str, Any]] = dataclasses.field(default_factory=dict)
+    sources: tuple[dict[str, Any], ...] = ()
+    census: dict[str, Any] = dataclasses.field(default_factory=dict)
 
     def identity(self) -> dict[str, Any]:
         """Return the fields that say which graph this is (:py:data:`IDENTITY_FIELDS`), as JSON values."""
@@ -189,9 +202,67 @@ class GraphRecord:
                 counts={_text(k): _integer(v) for k, v in document["counts"].items()},
                 history=dict(document["history"]),
                 content_digest=_text(document["content_digest"]),
+                identifier_schemes=_schemes(document["identifier_schemes"]),
+                sources=tuple(_source(entry) for entry in document["sources"]),
+                census=_census(document["census"]),
             )
         except (AttributeError, TypeError, ValueError) as error:
             raise IntegrityError(f"A graph record holds a value of the wrong type ({error}).") from error
+
+
+def _schemes(value: Any) -> dict[str, dict[str, Any]]:
+    """Read the identifier schemes of a record (:py:attr:`GraphRecord.identifier_schemes`)."""
+    found: dict[str, dict[str, Any]] = {}
+    for database, scheme in dict(value).items():
+        if set(scheme) != {"forms", "embeds"}:
+            raise ValueError(f"the scheme of {database!r} must have the keys forms and embeds")
+        embeds = []
+        for entry in scheme["embeds"]:
+            if set(entry) != {"form", "prefix", "suffix", "database", "rows", "share"}:
+                raise ValueError(f"an embedded form of {database!r} has the keys {sorted(entry)}")
+            share = entry["share"]
+            if isinstance(share, bool) or not isinstance(share, (int, float)):
+                raise TypeError(f"expected a share, got {share!r}")
+            embeds.append(
+                {
+                    "form": _text(entry["form"]),
+                    "prefix": _text(entry["prefix"]),
+                    "suffix": _text(entry["suffix"]),
+                    "database": _text(entry["database"]),
+                    "rows": _integer(entry["rows"]),
+                    "share": float(share),
+                }
+            )
+        found[_text(database)] = {
+            "forms": {_text(f): _integer(n) for f, n in scheme["forms"].items()},
+            "embeds": embeds,
+        }
+    return found
+
+
+def _source(value: Any) -> dict[str, Any]:
+    """Read one source file of a record (:py:attr:`GraphRecord.sources`)."""
+    texts = ("name", "address", "date", "retrieved", "sha256", "filtered_sha256")
+    if set(value) != {*texts, "bytes"}:
+        raise ValueError(f"a source of a record has the keys {sorted(value)}")
+    return {**{key: _text(value[key]) for key in texts}, "bytes": _integer(value["bytes"])}
+
+
+def _census(value: Any) -> dict[str, Any]:
+    """Read the census of a record (:py:attr:`GraphRecord.census`): empty, or the retired ids by relation and pattern."""
+    if not value:
+        return {}
+    if set(value) != {"retired", "relations"}:
+        raise ValueError(f"a census has the keys {sorted(value)}")
+    relations = {}
+    for relation, counted in value["relations"].items():
+        if set(counted) != {"ids", "patterns"}:
+            raise ValueError(f"a census of {relation!r} has the keys {sorted(counted)}")
+        relations[_text(relation)] = {
+            "ids": _integer(counted["ids"]),
+            "patterns": {_text(p): _integer(n) for p, n in counted["patterns"].items()},
+        }
+    return {"retired": _integer(value["retired"]), "relations": relations}
 
 
 def _json(value: Any) -> Any:

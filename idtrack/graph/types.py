@@ -1,8 +1,11 @@
 """Value types of the graph: release sets, cross-reference records, history edges, and the serving line.
 
 :py:class:`ReleaseSet` (a set of Ensembl releases kept as a bit mask), :py:class:`Connection` (which databases link two
-nodes on which assemblies at which releases), :py:class:`HistoryEdge` (one event of Ensembl's id history), and the one
-rule for where a cross-reference counts (:py:func:`served_mask`).
+nodes on which assemblies at which releases), :py:class:`HistoryEdge` (one event of Ensembl's id history as an edge),
+the one rule for where a cross-reference counts (:py:func:`served_mask`), and the values of the graph's look-ups:
+:py:class:`Event` (a stored event of a gene or of a part, with its fork), :py:class:`Holder` (who holds an object at a
+release), :py:class:`RecordKey` (a record of another database), :py:class:`Meaning` (what a label denotes over which
+releases) and :py:class:`AuthorityLink` (a statement of an authority's own records).
 """
 
 from __future__ import annotations
@@ -286,6 +289,92 @@ class HistoryEdge(NamedTuple):
     new_release: Any
     weight: float
     key: int
+
+
+class Event(NamedTuple):
+    """One event of Ensembl's stable-id history as the graph stores it: of a gene, of a transcript or of a translation.
+
+    The fields: ``old``, the earlier id with its version; ``new``, the later id with its version; ``old_release``, the
+    last release of the old side; ``new_release``, the first release of the new side (the release after
+    ``old_release`` among the graph's releases); ``score``, Ensembl's mapping score (``None`` where Ensembl gave none);
+    ``fork``, the event's fork group: every event that leaves one old stable id at one release step
+    (:py:meth:`idtrack.TheGraph.gene_events`, :py:meth:`idtrack.TheGraph.part_events`); ``fork_size``, how many distinct
+    new stable ids the events of the group name (the group is a fork when it names more than one); ``merge``, the
+    event's merge group: every event that enters one new stable id at one release step; ``merge_size``, how many distinct
+    old stable ids its events name (a merge is the fork of a walk to an earlier release).
+    """
+
+    old: str
+    new: str
+    old_release: int
+    new_release: int
+    score: float | None
+    fork: int
+    fork_size: int
+    merge: int
+    merge_size: int
+
+
+class Holder(NamedTuple):
+    """A gene that holds an object at a release: a transcript or a translation, or a record of another database.
+
+    The fields: ``gene``, the gene version that holds the object at the release; ``object``, the object as held (a
+    transcript or translation version, or the node of the record's accession); ``via``, for a translation the
+    transcript version through which the gene holds it, for a record the Ensembl node the cross-reference attaches
+    (the gene itself, or one of its transcripts or translations), else ``None``; ``database``, for a record the database
+    of its accession rows, else ``None``; ``own``, for a record whether it is the gene's own at the release (its display
+    cross-reference of that database, or held by no gene of another stable id on the reference sequence then), else
+    ``False``.
+    """
+
+    gene: str
+    object: str
+    via: str | None
+    database: str | None
+    own: bool
+
+
+class RecordKey(NamedTuple):
+    """One record of another database as Ensembl's cross-references name it: the database and the accession's node.
+
+    The fields: ``database``, the name of the database the accession rows are filed under in the graph (``HGNC``,
+    ``EntrezGene``, ``Uniprot/SWISSPROT`` ...); ``accession``, the node of the accession (``HGNC:11998``, ``7157``).
+    """
+
+    database: str
+    accession: str
+
+
+class Meaning(NamedTuple):
+    """The releases over which a label denotes one entity of the database that issued it.
+
+    The fields: ``number``, the meaning's position among the meanings of the label in its database (by first
+    release); ``database``, the database the label's rows are filed under; ``key``, the record the label denotes in
+    this meaning (``None`` where its rows carry no record the graph holds); ``gene``, for a meaning without a record the
+    gene stable id that carries the label at the meaning's first release, else ``None``; ``releases``, the releases of
+    the meaning.
+    """
+
+    number: int
+    database: str
+    key: RecordKey | None
+    gene: str | None
+    releases: ReleaseSet
+
+
+class AuthorityLink(NamedTuple):
+    """One statement of a naming authority's own records about a node of the graph.
+
+    The fields: ``source``, the authority (``HGNC``, ``NCBI Gene`` ...); ``relation``, a key of
+    :py:data:`idtrack.results.AUTHORITY_RELATIONS`; ``node``, the node at the other end of the statement (``None`` for a
+    statement without one: ``withdrawn``, ``discontinued``, ``deleted``); ``date``, the record's date as ``yyyymmdd``
+    (the date the record states, else the date of the authority's file).
+    """
+
+    source: str
+    relation: str
+    node: str | None
+    date: int
 
 
 def _stable_hash(text: str) -> int:

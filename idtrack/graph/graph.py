@@ -25,16 +25,29 @@ from idtrack.errors import (
     IntegrityError,
     InvalidArgumentError,
     UnknownIdentifierError,
+    UnknownReleaseError,
 )
+from idtrack.graph import derive
 from idtrack.graph import genes as genes_rule
 from idtrack.graph.names import NameResolution
 from idtrack.graph.record import GRAPH_FORMAT_VERSION, GraphRecord
 from idtrack.graph.store import (
     _NAME_SEPARATOR,
+    _AuthorityLinks,
     _connection_or_none,
+    _EventGroups,
+    _FactsOfIds,
+    _GeneFacts,
+    _JoinedOfIds,
+    _KeyHolders,
+    _KeyLabels,
     _LinkMarks,
     _masks_to_words,
+    _Meanings,
+    _PartEvents,
+    _PartHolders,
     _Places,
+    _row_has,
     _Store,
     _to_json,
     _words_to_masks,
@@ -46,14 +59,20 @@ from idtrack.graph.types import (
     _KIND_XREF,
     _NO_RELEASES,
     AssemblyException,
+    AuthorityLink,
     Connection,
+    Event,
     HistoryEdge,
+    Holder,
+    Meaning,
     Place,
+    RecordKey,
     ReleaseSet,
     _assembly_label,
     _is_release,
     serving_line,
 )
+from idtrack.results import AUTHORITY_RELATIONS, PLACE_CLASSES
 from idtrack.settings import GraphSettings, check_graph_settings
 
 #: The steps of name resolution that are tried on names and then on synonyms, in this order.
@@ -189,7 +208,12 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
     arrays, and a small table of distinct connections whose release sets are bit masks. A frozen graph cannot be
     changed, is what :py:meth:`save` writes and :py:meth:`load` reads back in seconds without network access, and
     answers every question per node on demand behind bounded caches, so that nothing derived from the graph can be
-    stale and no table over all nodes is kept in memory.
+    stale. Beside the edges it holds the tables of its evidence, each a set of sorted arrays read by binary search:
+    the fork and merge groups of the gene events, the events of transcripts and translations, who holds each part at
+    each release, the records of other databases with their holders and the labels on their rows, the meanings of a
+    label, the naming authorities' statements, the facts of every gene, and the index of places
+    (:py:meth:`gene_events`, :py:meth:`holders_of_part`, :py:meth:`keys_of`, :py:meth:`record_of_label`,
+    :py:meth:`meanings`, :py:meth:`genes_at_place` ...). No question builds a table over all nodes.
 
     The networkx reading interface (``g.nodes[n]``, ``g.neighbors(n)``, ``g.get_edge_data(u, v)``, ``g[u][v][k]``)
     keeps working on a frozen graph; the accessors of this class (:py:meth:`history_edges`, :py:meth:`xref_edges`,
@@ -753,7 +777,9 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         each id of the set so far, so that the evidence of several frames adds up. A copy that lies only outside the
         reference sequence (:py:meth:`non_reference_releases`) adds no gene. Ids that nothing tells apart are one gene.
         A graph made in memory holds no places: an id lives at the releases of its history (:py:meth:`active_releases`),
-        and ids that live at one release are two genes.
+        and ids that live at one release are two genes. The facts of each id are read from the graph's table of gene
+        facts when the id is counted (kept in a bounded cache); a graph made in memory makes them all at its first
+        count.
 
         Args:
             stable_ids (Collection[str]): Stable gene ids, without version.
@@ -763,75 +789,28 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         Returns:
             int: The number of genes (0 for no id, at least 1 for some).
         """
-        facts, joined = self._global("_genes", self._compute_genes)
+        facts, joined = self._gene_fact_maps()
         return genes_rule.count_genes(stable_ids, facts, joined, release)
 
-    def _compute_genes(self) -> tuple[dict[str, genes_rule.GeneFacts], dict[str, frozenset[str]]]:
-        """Return the facts of every gene by stable id and the stable ids Ensembl's history joins (for count_genes).
+    def _gene_fact_maps(self) -> tuple[Mapping[str, genes_rule.GeneFacts], Mapping[str, Collection[str]]]:
+        """Return ``{stable id: facts}`` and ``{stable id: the ids Ensembl's history joins}`` of every gene.
 
-        A version lives at the releases of its places; a version of which the graph holds no place (a graph made in
-        memory) at the releases of its history.
+        Read from the graph's table of gene facts one id at a time (kept in a bounded cache); a graph made in memory,
+        which has no such table, makes them from its places and history when first asked (:py:mod:`idtrack.graph.derive`).
         """
         store = self._frozen()
-        names = store.names
-        table = store.places
-        per_version: dict[str, list[tuple[int, str, int, int, int, int, str]]] = {}
-        if len(table):
-            masks = _words_to_masks(table.masks)
-            for j, node in enumerate(table.node.tolist()):
-                per_version.setdefault(names[node], []).append(
-                    (
-                        int(table.assembly[j]),
-                        table.regions[int(table.region[j])],
-                        int(table.start[j]),
-                        int(table.end[j]),
-                        int(table.strand[j]),
-                        masks[j],
-                        genes_rule.PLACE_KINDS[int(table.kind[j])],
-                    )
-                )
-        unplaced: set[str] = set()
-        history: set[tuple[str, str]] = set()
-        if store.backbone_code >= 0:  # gene versions, not the history's marks of a birth or a retirement
-            unplaced = {
-                names[int(i)]
-                for i in np.flatnonzero(store.ntype == store.backbone_code).tolist()
-                if ids.is_versioned_name(names[int(i)]) and ids.split(names[int(i)])[1] not in (ids.VOID, ids.RETIRED)
-            } - set(per_version)
-            steps = np.flatnonzero(store.e_kind == _KIND_HISTORY)
-            src, dst = store.e_src[steps], store.e_dst[steps]
-            keep = (store.ntype[src] == store.backbone_code) & (store.ntype[dst] == store.backbone_code) & (src != dst)
-            history = {(names[a], names[b]) for a, b in set(zip(src[keep].tolist(), dst[keep].tolist()))}
-        outside = {names[node]: releases.mask for node, releases in store.non_reference.items()}
-        carried: dict[str, list[tuple[int, str, int, int, int]]] = {}
-        moved = store.carried
-        for j, node in enumerate(moved.node.tolist()):
-            carried.setdefault(names[node], []).append(
-                (
-                    int(moved.assembly[j]),
-                    moved.regions[int(moved.region[j])],
-                    int(moved.start[j]),
-                    int(moved.end[j]),
-                    int(moved.strand[j]),
-                )
+        if store.gene_facts is None:
+            return self._global("_genes", lambda: derive.gene_fact_maps(self))
+        found = self.__dict__.get("_c_fact_maps")
+        if found is None or found[0] is not store.gene_facts:
+            size = self.graph_settings.cache_sizes["summary"]
+            found = (
+                store.gene_facts,
+                _FactsOfIds(store.gene_facts, store, size),
+                _JoinedOfIds(store.gene_facts, store),
             )
-        return genes_rule.facts_by_stable_id(
-            per_version,
-            outside,
-            history,
-            self.repeated_regions,
-            self._history_releases,
-            unplaced,
-            carried,
-            self.exception_regions,
-        )
-
-    def _history_releases(self, name: str) -> int:
-        """Return the releases at which a gene version lives by its history, as a mask (0 where it has no history)."""
-        try:
-            return self.active_releases(name).mask
-        except IntegrityError:  # a node without history edges in a graph made in memory: the graph does not say
-            return 0
+            self.__dict__["_c_fact_maps"] = found
+        return found[1], found[2]
 
     def _gene_masks(self, node: str, databases: frozenset[str] | None = None) -> dict[str, int]:
         """Return ``{gene stable id: releases}`` of the genes a node is linked to (through its databases, if given).
@@ -1622,6 +1601,583 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
                 return True
         return False
 
+    # ------------------------------------------------------------------ the stored evidence
+
+    def _number(self, node: str) -> int:
+        """Return the number of a node.
+
+        Raises:
+            UnknownIdentifierError: If the node is not in the graph.
+        """
+        store = self._frozen()
+        try:
+            return store.index[node]
+        except (KeyError, TypeError):
+            raise self._unknown(node) from None
+
+    def _gene_groups(self) -> _EventGroups:
+        """Return the fork and merge groups of the gene-level events (made when first asked in a graph made in memory)."""
+        store = self._frozen()
+        if store.gene_groups is None:
+            store.gene_groups = derive.gene_groups(self)
+        return store.gene_groups
+
+    def _part_holders(self) -> _PartHolders:
+        """Return the holders of the parts (made when first asked in a graph made in memory)."""
+        store = self._frozen()
+        if store.part_holders is None:
+            store.part_holders = derive.part_holders(self)
+        return store.part_holders
+
+    def _type_code(self, node_type: str) -> int:
+        store = self._frozen()
+        return store.node_types.index(node_type) if node_type in store.node_types else -2
+
+    def gene_events(self, node: str, reverse: bool = False) -> tuple[Event, ...]:
+        """Return the stored events of Ensembl's gene history that leave a gene version (``reverse``: that enter it).
+
+        An event is a history edge between two gene versions whose new side is a release: a step to another stable id,
+        a change of version, or a scored re-mapping of a version to itself (births, retirements and the self-loop of the
+        last release are no events). Each carries its fork group (the events that leave the versions of its old stable
+        id at its release step) and its merge group (those that enter the versions of its new stable id there): a score
+        is compared only inside one group. Cost: the edges of the node.
+
+        Args:
+            node: A gene version.
+            reverse: ``False`` for the events towards later releases, ``True`` for those from earlier ones (read from
+                the new side; ``old`` and ``new`` keep their meaning).
+
+        Returns:
+            tuple[Event, ...]: In the stored order of the edges (by the other end); empty for a node that is no gene.
+
+        Raises:
+            UnknownIdentifierError: If the node is not in the graph.
+        """
+        store = self._frozen()
+        i = self._number(node)
+        groups = self._gene_groups()
+        if reverse:
+            edges = store.in_order[int(store.in_ptr[i]) : int(store.in_ptr[i + 1])].tolist()
+            others = store.e_src
+        else:
+            edges = range(int(store.out_ptr[i]), int(store.out_ptr[i + 1]))
+            others = store.e_dst
+        names = store.names
+        found = []
+        for edge in edges:
+            if store.e_kind[edge] != _KIND_HISTORY:
+                continue
+            ref = int(store.e_ref[edge])
+            fork = int(groups.fork[ref])
+            if fork < 0:
+                continue
+            merge = int(groups.merge[ref])
+            other = names[int(others[edge])]
+            weight = float(store.h_weight[ref])
+            found.append(
+                Event(
+                    other if reverse else node,
+                    node if reverse else other,
+                    int(store.h_old[ref]),
+                    int(store.h_new[ref]),
+                    None if math.isnan(weight) else weight,
+                    fork,
+                    int(groups.fork_size[fork]),
+                    merge,
+                    int(groups.merge_size[merge]),
+                )
+            )
+        return tuple(found)
+
+    def part_events(self, node: str, reverse: bool = False) -> tuple[Event, ...]:
+        """Return the stored events of a transcript or translation version whose stable id changes.
+
+        Ensembl records the events of transcripts and translations as it does those of genes; the graph keeps those
+        between two different stable ids, at their own level (never folded onto genes), each with its fork and merge
+        group. Whether a part's own id lives on is read from its holders (:py:meth:`holders_of_part`). Cost: two
+        binary searches and the events returned.
+
+        Args:
+            node: A transcript or translation version.
+            reverse: ``False`` for the events that leave it, ``True`` for those that enter it.
+
+        Returns:
+            tuple[Event, ...]: Ordered by (old release, new part) forward, (new release, old part) backward.
+
+        Raises:
+            UnknownIdentifierError: If the node is not in the graph.
+        """
+        store = self._frozen()
+        table = store.part_events
+        names = store.names
+        found = []
+        for j in table.rows_of(self._number(node), reverse):
+            score = float(table.score[j])
+            fork, merge = int(table.fork[j]), int(table.merge[j])
+            found.append(
+                Event(
+                    names[int(table.old[j])],
+                    names[int(table.new[j])],
+                    int(table.old_release[j]),
+                    int(table.new_release[j]),
+                    None if math.isnan(score) else score,
+                    fork,
+                    int(table.fork_size[fork]),
+                    merge,
+                    int(table.merge_size[merge]),
+                )
+            )
+        return tuple(found)
+
+    def versions_at(self, stable_id: str, release: int) -> tuple[str, ...]:
+        """Return the versions of a gene, transcript or translation stable id that are listed at a release.
+
+        A gene version is listed where its history says it lives (:py:meth:`is_active`); a transcript or translation
+        version where a gene holds it (:py:meth:`holders_of_part`). Cost: a binary search in the sorted names and the
+        versions of the id.
+
+        Args:
+            stable_id: The stable id, without version.
+            release: The release.
+
+        Returns:
+            tuple[str, ...]: The versions, by name; empty for a string that is no stable id of the graph.
+        """
+        store = self._frozen()
+        gene = self._type_code(ids.ENSEMBL_TYPE[ids.BACKBONE_FORM])
+        found = []
+        holders: _PartHolders | None = None
+        for i in store.versions_of(stable_id):
+            name = store.names[i]
+            if store.ntype_list[i] == gene:
+                if ids.split(name)[1] not in ids.SENTINEL_VERSIONS and self.is_active(name, release):
+                    found.append(name)
+                continue
+            holders = holders or self._part_holders()
+            if any(_row_has(holders.masks, j, release) for j in holders.rows_of_part(i)):
+                found.append(name)
+        return tuple(found)
+
+    def parts_of(self, gene: str, release: int, form: str = "transcript") -> tuple[str, ...]:
+        """Return the transcript (or translation) versions a gene version holds at a release.
+
+        Cost: two binary searches and the parts of the gene.
+
+        Args:
+            gene: A gene version.
+            release: The release.
+            form: ``"transcript"`` or ``"translation"``.
+
+        Returns:
+            tuple[str, ...]: The part versions, by name.
+
+        Raises:
+            UnknownIdentifierError: If the gene is not in the graph.
+            InvalidArgumentError: If *form* is neither.
+        """
+        if form not in ("transcript", "translation"):
+            raise InvalidArgumentError(
+                f"`form` must be 'transcript' or 'translation', got {form!r}.",
+                argument="form",
+                value=form,
+                allowed=("transcript", "translation"),
+            )
+        store = self._frozen()
+        i = self._number(gene)
+        holders = self._part_holders()
+        translations = form == "translation"  # held through a transcript
+        found = {
+            int(holders.part[j])
+            for j in holders.rows_of_gene(i)
+            if (int(holders.via[j]) >= 0) == translations and _row_has(holders.masks, j, release)
+        }
+        return tuple(sorted(store.names[p] for p in found))
+
+    def holders_of_part(self, stable_id: str, release: int) -> tuple[Holder, ...]:
+        """Return the genes that hold a transcript or translation stable id at a release, with the version held.
+
+        A translation is held through its transcript (:py:attr:`Holder.via`). Cost: binary searches in the sorted names
+        and in the holders, and the rows returned.
+
+        Args:
+            stable_id: A transcript or translation stable id, without version.
+            release: The release.
+
+        Returns:
+            tuple[Holder, ...]: Ordered by version held, gene and transcript; empty for a string that is no part's id.
+        """
+        store = self._frozen()
+        holders = self._part_holders()
+        parts = (self._type_code(ids.ENSEMBL_TYPE["transcript"]), self._type_code(ids.ENSEMBL_TYPE["translation"]))
+        names = store.names
+        found = []
+        for i in store.versions_of(stable_id):
+            if store.ntype_list[i] not in parts:
+                continue
+            for j in holders.rows_of_part(i):
+                if _row_has(holders.masks, j, release):
+                    via = int(holders.via[j])
+                    found.append(
+                        Holder(names[int(holders.gene[j])], names[i], names[via] if via >= 0 else None, None, False)
+                    )
+        return tuple(found)
+
+    def _key_code(self, key: RecordKey) -> tuple[int, int] | None:
+        """Return the node and database code of a record, ``None`` where the graph has no such record."""
+        store = self._frozen()
+        node = store.index.get(key.accession) if isinstance(key.accession, str) else None
+        databases = store.key_holders.databases or store.key_labels.databases
+        if node is None or key.database not in databases:
+            return None
+        return node, databases.index(key.database)
+
+    def keys_of(self, gene: str, release: int, *, own: bool = True) -> tuple[RecordKey, ...]:
+        """Return the records of other databases attached to a gene version, or to its parts, at a release.
+
+        Args:
+            gene: A gene version.
+            release: The release.
+            own: Only the records that are the gene's own there (its display cross-reference of that database, or
+                held by no gene of another stable id on the reference sequence then); ``False``: every record it holds.
+
+        Returns:
+            tuple[RecordKey, ...]: Ordered by database and accession.
+
+        Raises:
+            UnknownIdentifierError: If the gene is not in the graph.
+        """
+        store = self._frozen()
+        table = store.key_holders
+        masks = table.own if own else table.masks
+        found = {
+            RecordKey(table.databases[int(table.db[j])], store.names[int(table.key[j])])
+            for j in table.rows_of_gene(self._number(gene))
+            if _row_has(masks, j, release)
+        }
+        return tuple(sorted(found))
+
+    def holders_of_key(self, key: RecordKey, release: int, *, own: bool = False) -> tuple[Holder, ...]:
+        """Return the genes that hold a record of another database at a release, with what it is attached to.
+
+        Args:
+            key: The record.
+            release: The release.
+            own: Only the genes whose own record it is there.
+
+        Returns:
+            tuple[Holder, ...]: Ordered by gene and attached object; :py:attr:`Holder.via` is the attached Ensembl node,
+            :py:attr:`Holder.own` whether the record is the gene's own at the release. Empty for a record the graph
+            does not hold.
+        """
+        found = self._key_code(key)
+        if found is None:
+            return ()
+        store = self._frozen()
+        table = store.key_holders
+        names = store.names
+        result = []
+        for j in table.rows_of_key(*found):
+            mine = _row_has(table.own, j, release)
+            if mine if own else _row_has(table.masks, j, release):
+                result.append(
+                    Holder(names[int(table.gene[j])], key.accession, names[int(table.object[j])], key.database, mine)
+                )
+        return tuple(result)
+
+    def key_releases(self, key: RecordKey, *, own: bool = False) -> ReleaseSet:
+        """Return the releases at which some gene holds a record of another database (``own``: as its own).
+
+        Returns:
+            ReleaseSet: Empty for a record the graph does not hold.
+        """
+        found = self._key_code(key)
+        if found is None:
+            return _NO_RELEASES
+        table = self._frozen().key_holders
+        rows = table.rows_of_key(*found)
+        if not len(rows):
+            return _NO_RELEASES
+        words = np.bitwise_or.reduce((table.own if own else table.masks)[rows.start : rows.stop], axis=0)
+        return ReleaseSet.from_mask(_words_to_masks(words.reshape(1, -1))[0])
+
+    def record_of_label(self, label: str, release: int, database: str | None = None) -> tuple[RecordKey, ...]:
+        """Return the records on a label's own cross-reference rows at a release.
+
+        One cross-reference row of Ensembl holds a label (``display_label``) and an accession (``dbprimary_acc``); the
+        graph keeps the two together, so that a name or a synonym is read as the record its row names.
+
+        Args:
+            label: The label's node (a synonym's node for a synonym).
+            release: The release.
+            database: Only the rows the label is filed under in this database; ``None``: every database.
+
+        Returns:
+            tuple[RecordKey, ...]: Ordered by database and accession; empty for a string that is no label of the graph.
+        """
+        store = self._frozen()
+        node = store.index.get(label) if isinstance(label, str) else None
+        if node is None:
+            return ()
+        table = store.key_labels
+        databases = table.databases
+        found = {
+            RecordKey(databases[int(table.db[j])], store.names[int(table.key[j])])
+            for j in table.rows_of_label(node)
+            if (database is None or databases[int(table.label_db[j])] == database) and _row_has(table.masks, j, release)
+        }
+        return tuple(sorted(found))
+
+    def labels_of_record(self, key: RecordKey, release: int) -> tuple[tuple[str, str], ...]:
+        """Return the labels on a record's own cross-reference rows at a release, each with the database it is filed under.
+
+        Returns:
+            tuple[tuple[str, str], ...]: ``(label node, database)``, ordered; empty for a record the graph does not hold.
+        """
+        store = self._frozen()
+        node = store.index.get(key.accession) if isinstance(key.accession, str) else None
+        table = store.key_labels
+        if node is None or key.database not in table.databases:
+            return ()
+        code = table.databases.index(key.database)
+        found = {
+            (store.names[int(table.label[j])], table.databases[int(table.label_db[j])])
+            for j in table.rows_of_key(node)
+            if int(table.db[j]) == code and _row_has(table.masks, j, release)
+        }
+        return tuple(sorted(found))
+
+    def meanings(self, label: str, database: str | None = None) -> tuple[Meaning, ...]:
+        """Return the meanings of a label: the releases over which it denotes one entity of the database that issued it.
+
+        A label that shares a row with a record has one meaning per record, over every release at which they share one;
+        at releases without a record, the genes that carry it are one entity where Ensembl's gene history joins them or
+        their places are identical.
+
+        Args:
+            label: The label's node.
+            database: Only the meanings of its rows filed under this database; ``None``: every database.
+
+        Returns:
+            tuple[Meaning, ...]: Ordered by database, first release, record and gene; empty for a string that is no label
+            of the graph.
+        """
+        store = self._frozen()
+        node = store.index.get(label) if isinstance(label, str) else None
+        if node is None:
+            return ()
+        table = store.meanings
+        databases = table.databases
+        found = []
+        previous, number = -1, 0
+        for j in table.rows_of_label(node):
+            db = int(table.db[j])
+            number = number + 1 if db == previous else 0
+            previous = db
+            if database is not None and databases[db] != database:
+                continue
+            key, gene = int(table.key[j]), int(table.gene[j])
+            found.append(
+                Meaning(
+                    number,
+                    databases[db],
+                    RecordKey(databases[int(table.key_db[j])], store.names[key]) if key >= 0 else None,
+                    store.names[gene] if gene >= 0 else None,
+                    ReleaseSet.from_mask(_words_to_masks(table.masks[j : j + 1])[0]),
+                )
+            )
+        return tuple(found)
+
+    def genes_at_place(
+        self, assembly: int, region: str, strand: int, start: int, end: int, release: int
+    ) -> tuple[str, ...]:
+        """Return the gene versions listed at a release at exactly this place, on their own assembly or carried onto it.
+
+        Identical means one assembly, sequence region and strand, and the same first and last base; a place of an
+        earlier assembly counts through its places carried onto this one by Ensembl's mapping
+        (:py:meth:`carried_places`), at the releases of the place carried. Cost: binary searches in the place index
+        and the rows returned.
+
+        Args:
+            assembly: The assembly (key of the organism table).
+            region: The sequence region.
+            strand: ``1`` or ``-1``.
+            start: The first base.
+            end: The last base.
+            release: The release at which the gene lies there.
+
+        Returns:
+            tuple[str, ...]: The gene versions, by name.
+        """
+        store = self._frozen()
+        found = store.place_index().identical(assembly, region, strand, start, end, release)
+        return tuple(sorted(store.names[i] for i in found))
+
+    def genes_overlapping(
+        self, assembly: int, region: str, strand: int, start: int, end: int, release: int
+    ) -> tuple[str, ...]:
+        """Return the gene versions listed at a release whose place, own or carried, shares a base with these on the strand.
+
+        Args: as :py:meth:`genes_at_place`.
+
+        Returns:
+            tuple[str, ...]: The gene versions, by name.
+        """
+        store = self._frozen()
+        found = store.place_index().overlapping(assembly, region, strand, start, end, release)
+        return tuple(sorted(store.names[i] for i in found))
+
+    def place_class(self, one: str, release: int, other: str, other_release: int) -> str | None:
+        """Return how near two gene versions lie at their releases: a key of :py:data:`idtrack.results.PLACE_CLASSES`.
+
+        Their places at those releases are compared on one assembly; where their assemblies differ, a place of the
+        earlier one through its places carried onto the later (:py:meth:`carried_places`). Of every pair compared the
+        nearest class counts: ``identical`` (one region and strand, the same first and last base), ``half`` (on one
+        region and strand each covers at least half of the other), ``overlap`` (a shared base on the strand).
+
+        Args:
+            one: A gene version.
+            release: Its release.
+            other: Another gene version.
+            other_release: Its release.
+
+        Returns:
+            str | None: The class; ``None`` where no pair compared shares a base on one strand, or nothing compares
+            them (no place at the release, or two assemblies that no mapping joins).
+
+        Raises:
+            UnknownIdentifierError: If a gene is not in the graph.
+        """
+
+        def at(node: str, at_release: int) -> list[tuple[int, str, int, int, int]]:
+            return [
+                (p.assembly, p.region, p.strand, p.start, p.end) for p in self.places(node) if at_release in p.releases
+            ]
+
+        def carried(node: str, at_release: int) -> list[tuple[int, str, int, int, int]]:
+            return [
+                (p.assembly, p.region, p.strand, p.start, p.end)
+                for p in self.carried_places(node)
+                if at_release in p.releases
+            ]
+
+        mine, theirs = at(one, release), at(other, other_release)
+        pairs = [
+            (a, b)
+            for first, second in (
+                (mine, theirs),
+                (carried(one, release), theirs),
+                (mine, carried(other, other_release)),
+            )
+            for a in first
+            for b in second
+            if a[0] == b[0]
+        ]
+        classes = list(PLACE_CLASSES)
+        best: int | None = None
+        for a, b in pairs:
+            if a[1] != b[1] or a[2] != b[2]:
+                continue
+            shared = min(a[4], b[4]) - max(a[3], b[3]) + 1
+            if shared <= 0:
+                continue
+            if a[3:] == b[3:]:
+                found = 0
+            elif 2 * shared >= a[4] - a[3] + 1 and 2 * shared >= b[4] - b[3] + 1:
+                found = 1
+            else:
+                found = 2
+            best = found if best is None else min(best, found)
+        return None if best is None else classes[best]
+
+    def assembly_relation(self, release: int, other_release: int) -> str:
+        """Return how the assemblies of two releases relate: a key of :py:data:`idtrack.results.ASSEMBLY_RELATIONS`.
+
+        ``same`` where one assembly serves both (:py:attr:`serving_assembly`); ``chain`` where Ensembl publishes a
+        mapping of the earlier one onto the later, directly or through the assembly that follows the earlier one, as the
+        build carries places (:py:attr:`idtrack.graph.GraphRecord.assembly_mappings`); else ``none``. Cost: a dictionary
+        look-up.
+
+        Raises:
+            UnknownReleaseError: If a release is not one of the graph.
+        """
+        serving = self.serving_assembly
+        for value in (release, other_release):
+            if value not in serving:
+                raise UnknownReleaseError(
+                    f"Release {value!r} is not one of the graph ({self.first_release} to {self.snapshot_release}).",
+                    argument="release",
+                    value=value,
+                )
+        earlier, later = serving[min(release, other_release)], serving[max(release, other_release)]
+        if earlier == later:
+            return "same"
+        found = self.__dict__.get("_c_assembly_relations")
+        if found is None:
+            record = self.record
+            mappings = record.assembly_mappings if record is not None else {}
+            found = self.__dict__["_c_assembly_relations"] = _assembly_relations(serving, mappings)
+        return found.get((earlier, later), "none")
+
+    def authority_links(
+        self, node: str, relation: str | None = None, reverse: bool = False
+    ) -> tuple[AuthorityLink, ...]:
+        """Return what the naming authorities' own records state about a node (``reverse``: the statements that name it).
+
+        Args:
+            node: A node of the graph.
+            relation: Only statements of this relation (a key of :py:data:`idtrack.results.AUTHORITY_RELATIONS`).
+            reverse: Read the statements from the node they name.
+
+        Returns:
+            tuple[AuthorityLink, ...]: In stored order; :py:attr:`AuthorityLink.node` is the other end.
+
+        Raises:
+            UnknownIdentifierError: If the node is not in the graph.
+            InvalidArgumentError: If *relation* is not a relation of the authorities' records.
+        """
+        relations = list(AUTHORITY_RELATIONS)
+        if relation is not None and relation not in AUTHORITY_RELATIONS:
+            raise InvalidArgumentError(
+                f"`relation` must be one of {relations}, got {relation!r}.",
+                argument="relation",
+                value=relation,
+                allowed=relations,
+            )
+        store = self._frozen()
+        table = store.authority
+        names = store.names
+        found = []
+        for j in table.rows_of(self._number(node), reverse):
+            name = relations[int(table.relation[j])]
+            if relation is not None and name != relation:
+                continue
+            other = int(table.src[j]) if reverse else int(table.dst[j])
+            found.append(
+                AuthorityLink(
+                    table.sources[int(table.source[j])], name, names[other] if other >= 0 else None, int(table.date[j])
+                )
+            )
+        return tuple(found)
+
+    @property
+    def identifier_schemes(self) -> dict[str, dict]:
+        """The forms of each database's identifiers and the forms that embed another database's identifier.
+
+        :py:attr:`idtrack.graph.GraphRecord.identifier_schemes`; empty for a graph made in memory.
+        """
+        record = self.record
+        return dict(record.identifier_schemes) if record is not None else {}
+
+    @property
+    def census(self) -> dict:
+        """For the gene ids the snapshot release no longer lists, which kinds of statement can speak.
+
+        :py:attr:`idtrack.graph.GraphRecord.census` (counted by :py:func:`idtrack.graph.census.census`); empty for a
+        graph made in memory and for a graph whose record holds none.
+        """
+        record = self.record
+        return dict(record.census) if record is not None else {}
+
     # ------------------------------------------------------------------ inspection helpers
 
     def get_id_list(self, database: str, assembly: int, release: int) -> list[str]:
@@ -1662,10 +2218,12 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         carried onto later assemblies (:py:meth:`carried_places`), Ensembl's assembly exceptions
         (:py:attr:`assembly_exceptions`), the versions of the accessions per link and release and the display names of
         the genes per release with the database each is filed under (:py:meth:`accession_versions`,
-        :py:meth:`display_releases`), and one JSON document with the graph's
-        :py:attr:`record` and the tables computed from the content when it was built (the external ids that several
-        genes share, the label families). It is written to a temporary file in the same folder and renamed, so an interrupted run
-        leaves either the previous file or none, never a part of one.
+        :py:meth:`display_releases`), the tables of the graph's evidence (the members of ``_EVIDENCE_MEMBERS``: the
+        groups of the gene events, the events of the parts, the holders of the parts, the labels with their records,
+        the holders of the records, the meanings, the authorities' statements and the facts of every gene), and one
+        JSON document with the graph's :py:attr:`record` and the tables computed from the content when it was built
+        (the external ids that several genes share, the label families). It is written to a temporary file in the
+        same folder and renamed, so an interrupted run leaves either the previous file or none, never a part of one.
 
         Args:
             path (str): File to write.
@@ -1686,6 +2244,11 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
             )
         _ = self.shared_external_ids
         _ = self.label_families
+        self._gene_groups()
+        self._part_holders()
+        if store.gene_facts is None:
+            store.gene_facts = derive.gene_facts(self)
+        store.check_tables()
         for name in store.names:
             if _NAME_SEPARATOR in name:
                 raise IntegrityError(f"A node name contains a NUL character: {name!r}.")
@@ -1750,6 +2313,9 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
                 "carried_regions": store.carried.regions,
                 "version_databases": store.versions.databases,
                 "display_databases": store.displays.databases,
+                "key_databases": store.key_databases,
+                "authority_sources": store.authority.sources,
+                "facts_regions": store.gene_facts.regions,
                 "assembly_exceptions": [
                     [
                         row.assembly, row.region, row.start, row.end, row.type, row.ref_region, row.ref_start,
@@ -1815,6 +2381,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
             "d_target": store.displays.target,
             "d_database": store.displays.database,
             "d_mask": store.displays.masks,
+            **_evidence_arrays(store),
         }
         with replacing(path) as tmp:
             _write_arrays(tmp, arrays)
@@ -1824,6 +2391,13 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         cls, path: str, expect: Mapping[str, Any] | None = None, graph_settings: GraphSettings | None = None
     ) -> "TheGraph":
         """Read a graph file written by :py:meth:`save`. Needs no network, no table and no build module.
+
+        Every table of the graph's evidence is checked as it is read (its dtypes, its row order, the nodes and codes
+        it names), and the derived indexes are made: the order of each table by its other key (the parts of a gene,
+        the records of a gene, the labels of a record, the events entering a part, the statements naming a node) and
+        the index of places. A file without the tables of the evidence (as the graphs of format 6 have been written)
+        is given those its other content gives, the groups of the gene events, the holders of the parts and the facts
+        of the genes (:py:mod:`idtrack.graph.derive`), and empty ones of the rest; that takes longer.
 
         Args:
             path (str): The graph file.
@@ -1853,6 +2427,11 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
                 f"`{path}` cannot be read as an IDTrack graph file ({type(error).__name__}: {error}). {_REBUILD_HINT}",
                 path,
             ) from error
+        stored = [name for name in _EVIDENCE_MEMBERS if name in arrays]
+        if not stored and isinstance(document, dict) and isinstance(document.get("record"), dict):
+            # A file of graph format 6 as the builder writes it until it writes the tables of the evidence: its record
+            # has none of the fields that the build will state with them (`_format6_tables`).
+            document["record"] = {**_FORMAT6_RECORD_FIELDS, **document["record"]}
         if not isinstance(document, dict) or document.get("format_version") != GRAPH_FORMAT_VERSION:
             found = document.get("format_version") if isinstance(document, dict) else None
             raise GraphMismatchError(
@@ -1959,7 +2538,11 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
                     and int(marks.target.max()) < store.n
                 ):
                     raise ValueError("a version or a display name belongs to no link of the file")
-        except (KeyError, IndexError, TypeError, ValueError) as error:
+            if stored:
+                if len(stored) != len(_EVIDENCE_MEMBERS):
+                    raise KeyError(sorted(set(_EVIDENCE_MEMBERS) - set(stored))[0])
+                _read_evidence(store, arrays, tables)
+        except (KeyError, IndexError, TypeError, ValueError, IntegrityError) as error:
             raise GraphFileError(
                 f"`{path}` does not hold what a graph file of format version {GRAPH_FORMAT_VERSION} holds "
                 f"({type(error).__name__}: {error}). {_REBUILD_HINT}",
@@ -1972,6 +2555,9 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         graph._record = record
         graph.available_forms = list(record.forms)
         graph._install(store)
+        if not stored:
+            _format6_tables(graph)
+        store.place_index()
         return graph
 
     @classmethod
@@ -1981,6 +2567,8 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         graph._record = record
         graph.available_forms = list(record.forms)
         graph._install(store)
+        _format6_tables(graph)
+        store.place_index()
         return graph
 
     def _with_record(self, record: GraphRecord) -> None:
@@ -1989,6 +2577,168 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         rev = self.__dict__.get("rev")
         if rev is not None:
             rev.__dict__["_record"] = record
+
+
+#: The members of a graph file that hold the tables of the graph's evidence, with their dtypes and dimensions.
+_EVIDENCE_MEMBERS: dict[str, tuple[Any, int]] = {
+    **{name: (np.int32, 1) for name in ("h_fork", "hf_size", "h_merge", "hm_size")},
+    **{name: (np.int32, 1) for name in ("pe_old", "pe_new", "pe_old_release", "pe_new_release")},
+    "pe_score": (np.float64, 1),
+    **{name: (np.int32, 1) for name in ("pe_fork", "pf_size", "pe_merge", "pm_size")},
+    **{name: (np.int32, 1) for name in ("hp_part", "hp_gene", "hp_via")},
+    "hp_mask": (np.uint64, 2),
+    **{name: (np.int32, 1) for name in ("kl_label", "kl_label_db", "kl_key", "kl_db")},
+    "kl_mask": (np.uint64, 2),
+    **{name: (np.int32, 1) for name in ("hk_key", "hk_db", "hk_object", "hk_gene")},
+    "hk_mask": (np.uint64, 2),
+    "hk_own": (np.uint64, 2),
+    **{name: (np.int32, 1) for name in ("mn_label", "mn_db", "mn_key", "mn_key_db", "mn_gene")},
+    "mn_mask": (np.uint64, 2),
+    "au_src": (np.int32, 1),
+    "au_dst": (np.int32, 1),
+    "au_source": (np.int16, 1),
+    "au_relation": (np.int8, 1),
+    "au_date": (np.int32, 1),
+    "facts_gene": (np.int32, 1),
+    "facts_alive": (np.uint64, 2),
+    "facts_outside": (np.uint64, 2),
+    "facts_flags": (np.uint8, 1),
+    "facts_seg_gene": (np.int32, 1),
+    "facts_seg_kind": (np.int8, 1),
+    "facts_seg_assembly": (np.int32, 1),
+    "facts_seg_region": (np.int32, 1),
+    "facts_seg_start": (np.int64, 1),
+    "facts_seg_end": (np.int64, 1),
+    "facts_seg_strand": (np.int8, 1),
+    "facts_seg_mask": (np.uint64, 2),
+    "facts_seq_gene": (np.int32, 1),
+    "facts_seq_kind": (np.int8, 1),
+    "facts_seq_name": (np.int32, 1),
+    "facts_join_a": (np.int32, 1),
+    "facts_join_b": (np.int32, 1),
+}
+
+#: The fields of a record that the build states with the tables of the evidence, as a record of graph format 6 lacks them.
+_FORMAT6_RECORD_FIELDS: dict[str, Any] = {"identifier_schemes": {}, "sources": [], "census": {}}
+
+
+def _format6_tables(graph: "TheGraph") -> None:
+    """Give a graph of format 6 the tables of the evidence that its content gives, and empty ones of the rest.
+
+    The builder does not write the tables of the evidence yet: a graph it builds, and a file of graph format 6, hold the
+    fork and merge groups of the gene events, the holders of the parts and the facts of the genes as the rest of their
+    content gives them (:py:mod:`idtrack.graph.derive`), and no event of a part, record of another database, meaning or
+    authority's statement.
+    """
+    store = graph._frozen()
+    store.gene_groups = derive.gene_groups(graph)
+    store.part_holders = derive.part_holders(graph)
+    store.gene_facts = derive.gene_facts(graph)
+    store.check_tables()
+
+
+def _evidence_arrays(store: _Store) -> dict[str, np.ndarray]:
+    """Return the members of a graph file that hold the tables of the graph's evidence (:py:data:`_EVIDENCE_MEMBERS`)."""
+    groups, events, holders = store.gene_groups, store.part_events, store.part_holders
+    labels, keys, meanings, authority, facts = (
+        store.key_labels, store.key_holders, store.meanings, store.authority, store.gene_facts,
+    )  # fmt: skip
+    if groups is None or holders is None or facts is None:
+        raise IntegrityError("A graph is saved with every table of its evidence.")
+    arrays = {
+        "h_fork": groups.fork, "hf_size": groups.fork_size, "h_merge": groups.merge, "hm_size": groups.merge_size,
+        "pe_old": events.old, "pe_new": events.new, "pe_old_release": events.old_release,
+        "pe_new_release": events.new_release, "pe_score": events.score, "pe_fork": events.fork,
+        "pf_size": events.fork_size, "pe_merge": events.merge, "pm_size": events.merge_size,
+        "hp_part": holders.part, "hp_gene": holders.gene, "hp_via": holders.via, "hp_mask": holders.masks,
+        "kl_label": labels.label, "kl_label_db": labels.label_db, "kl_key": labels.key, "kl_db": labels.db,
+        "kl_mask": labels.masks,
+        "hk_key": keys.key, "hk_db": keys.db, "hk_object": keys.object, "hk_gene": keys.gene, "hk_mask": keys.masks,
+        "hk_own": keys.own,
+        "mn_label": meanings.label, "mn_db": meanings.db, "mn_key": meanings.key, "mn_key_db": meanings.key_db,
+        "mn_gene": meanings.gene, "mn_mask": meanings.masks,
+        "au_src": authority.src, "au_dst": authority.dst, "au_source": authority.source,
+        "au_relation": authority.relation, "au_date": authority.date,
+        "facts_gene": facts.gene, "facts_alive": facts.alive, "facts_outside": facts.outside,
+        "facts_flags": facts.flags, "facts_seg_gene": facts.seg_gene, "facts_seg_kind": facts.seg_kind,
+        "facts_seg_assembly": facts.seg_assembly, "facts_seg_region": facts.seg_region,
+        "facts_seg_start": facts.seg_start, "facts_seg_end": facts.seg_end, "facts_seg_strand": facts.seg_strand,
+        "facts_seg_mask": facts.seg_mask, "facts_seq_gene": facts.seq_gene, "facts_seq_kind": facts.seq_kind,
+        "facts_seq_name": facts.seq_name, "facts_join_a": facts.join_a, "facts_join_b": facts.join_b,
+    }  # fmt: skip
+    if set(arrays) != set(_EVIDENCE_MEMBERS):
+        raise IntegrityError("The members of the evidence written differ from those of the format.")
+    return arrays
+
+
+def _read_evidence(store: _Store, arrays: Mapping[str, np.ndarray], tables: Mapping[str, Any]) -> None:
+    """Read the tables of the graph's evidence from the members of a graph file into the store.
+
+    Raises:
+        ValueError: If a member has another dtype or shape than the format's.
+        IntegrityError: If a table is out of order or names what the graph does not have.
+    """
+    for name, (dtype, dimensions) in _EVIDENCE_MEMBERS.items():
+        array = arrays[name]
+        if array.dtype != np.dtype(dtype) or array.ndim != dimensions:
+            raise ValueError(
+                f"`{name}` is {array.dtype} of {array.ndim} dimensions, not {np.dtype(dtype)} of {dimensions}"
+            )
+    a = arrays
+    databases = [str(name) for name in tables["key_databases"]]
+    store.gene_groups = _EventGroups(a["h_fork"], a["hf_size"], a["h_merge"], a["hm_size"])
+    store.part_events = _PartEvents(
+        a["pe_old"], a["pe_new"], a["pe_old_release"], a["pe_new_release"], a["pe_score"], a["pe_fork"], a["pf_size"],
+        a["pe_merge"], a["pm_size"],
+    )  # fmt: skip
+    store.part_holders = _PartHolders(a["hp_part"], a["hp_gene"], a["hp_via"], a["hp_mask"])
+    store.key_labels = _KeyLabels(a["kl_label"], a["kl_label_db"], a["kl_key"], a["kl_db"], a["kl_mask"], databases)
+    store.key_holders = _KeyHolders(
+        a["hk_key"], a["hk_db"], a["hk_object"], a["hk_gene"], a["hk_mask"], a["hk_own"], databases
+    )
+    store.meanings = _Meanings(
+        a["mn_label"], a["mn_db"], a["mn_key"], a["mn_key_db"], a["mn_gene"], a["mn_mask"], databases
+    )
+    store.authority = _AuthorityLinks(
+        a["au_src"], a["au_dst"], a["au_source"], a["au_relation"], a["au_date"],
+        [str(name) for name in tables["authority_sources"]], len(AUTHORITY_RELATIONS),
+    )  # fmt: skip
+    store.gene_facts = _GeneFacts(
+        a["facts_gene"], a["facts_alive"], a["facts_outside"], a["facts_flags"], a["facts_seg_gene"],
+        a["facts_seg_kind"], a["facts_seg_assembly"], a["facts_seg_region"], a["facts_seg_start"], a["facts_seg_end"],
+        a["facts_seg_strand"], a["facts_seg_mask"], a["facts_seq_gene"], a["facts_seq_kind"], a["facts_seq_name"],
+        a["facts_join_a"], a["facts_join_b"], [str(name) for name in tables["facts_regions"]],
+    )  # fmt: skip
+    store.check_tables()
+
+
+def _assembly_relations(
+    serving: Mapping[int, int], mappings: Mapping[str, Mapping[str, Any]]
+) -> dict[tuple[int, int], str]:
+    """Return ``chain`` or ``none`` for every ordered pair of the assemblies that serve releases, the earlier first.
+
+    ``chain`` where Ensembl publishes a mapping of the earlier onto the later, or of the earlier onto the assembly that
+    follows it and from there on (as the build carries places: :py:func:`idtrack.build.builder._carry`).
+    """
+    first: dict[int, int] = {}
+    for release, assembly in serving.items():
+        first[int(assembly)] = min(first.get(int(assembly), int(release)), int(release))
+    order = sorted(first, key=first.__getitem__)
+    chains = {(int(m["from"]), int(m["to"])) for m in mappings.values()}
+
+    def carried(earlier: int, later: int) -> bool:
+        if (earlier, later) in chains:
+            return True
+        following = order[order.index(earlier) + 1 :]
+        if not following or following[0] == later or (earlier, following[0]) not in chains:
+            return False
+        return carried(following[0], later)
+
+    return {
+        (earlier, later): "chain" if carried(earlier, later) else "none"
+        for position, earlier in enumerate(order)
+        for later in order[position + 1 :]
+    }
 
 
 def _globals_of(record: GraphRecord) -> dict[str, Any]:

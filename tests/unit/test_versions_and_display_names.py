@@ -359,8 +359,8 @@ def test_the_builder_and_the_graph_assemble_equal_facts(monkeypatch, tmp_path):
     w.install(monkeypatch)
     built = GraphMaker(w.manager(tmp_path, 111)).construct_graph()
     assert len(seen) == 1
-    facts, joined = built._compute_genes()
-    assert seen[0] == (facts, joined)
+    facts, joined = built._gene_fact_maps()  # read from the graph's table of gene facts
+    assert seen[0] == (dict(facts), dict(joined))
     assert joined["ENSSSCG1"] == frozenset({"ENSSSCG2"}) and facts["ENSSSCG4"].outside_at
 
 
