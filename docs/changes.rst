@@ -64,8 +64,9 @@ Version numbers follow ``pyproject.toml``; the package, its web app (`idtrack-we
     * - ``idtrack.releases.provenance()["disagreements"]``: ``{release, ens_release, archive_list, taken}``
       - ``{release, about, ens_release, archive_list, taken}``, ``about`` ``month`` or ``archive``
 
-**Answers that change:** none; the same identifiers give the same genes. The texts of the notes are sentences about
-the row (in 0.1.3 the field ``reason`` held a code only), and a result can hold more notes and other readings.
+**Answers that change:** none for human, mouse, pig and the macaques; the same identifiers give the same genes, and
+their graphs keep their content digests. The texts of the notes are sentences about the row (in 0.1.3 the field
+``reason`` held a code only), and a result can hold more notes and other readings.
 
 **What is new:**
 
@@ -115,6 +116,23 @@ the row (in 0.1.3 the field ``reason`` held a code only), and a result can hold 
   :py:func:`idtrack.releases.archive_site` the archive site of a release (the shipped table of release dates gains
   each release's site). On the command line: ``idtrack convert --from-release 74-75``, ``--from-release infer``,
   ``--from-year 2014`` and ``idtrack releases --year 2014``.
+* **Seven more organisms** (:doc:`organisms`): rat (``rat``), zebrafish (``zebrafish``), common marmoset
+  (``marmoset``), chimpanzee (``chimpanzee``), gorilla (``gorilla``), rabbit (``rabbit``) and grey mouse lemur
+  (``"mouse lemur"``), each with every assembly Ensembl published for it from release 48, its externals configuration
+  and its symbol databases (RGD's for rat, ZFIN's for zebrafish, VGNC's and HGNC's for the primates and HGNC's for
+  rabbit). Their graphs are built (``idtrack build rat 115``), not fetched: the catalogue lists the released graphs of
+  the five other organisms.
+* **One assembly under several of Ensembl's codes**: an entry of the organism table may list ``Filings``, the releases
+  at which Ensembl filed the assembly under another code or name (rabbit's OryCun2.0 is ``_3`` at 60 to 72 and ``_2``
+  from 73); :py:func:`idtrack.organisms.filings`, :py:func:`~idtrack.organisms.db_suffixes` and
+  :py:func:`~idtrack.organisms.core_db_release`, and :py:func:`~idtrack.organisms.db_suffix` and
+  :py:func:`~idtrack.organisms.assembly_name` take a release.
+* **History**: a mapping session of Ensembl's with no event between two different ids, whose recorded releases are no
+  pair of consecutive releases, is placed by its version changes (rat's session recorded as 109 to 109); the
+  builder's page states how sessions are placed (:doc:`reference/build`).
+* **A release without cross references** (:ref:`limitation-no-cross-references`): Ensembl's tables of marmoset release
+  105 hold none; the build reads them (empty tables are read as such), says that the release has no cross references
+  at Ensembl, and the self-test of external identifiers checks that the graph holds none there.
 
 
 0.1.3 (2026-11-30)

@@ -112,6 +112,9 @@ zebrafish genes, and the MGI symbols it links to rat genes, are not selected (:d
 marmoset release 105, the first release of mCalJac1.pat.X, hold no cross references at all, so a marmoset graph holds
 no symbol or other external identifier at that release (:ref:`limitation-no-cross-references`).
 
+The graphs that ``idtrack fetch`` downloads by name (:doc:`graphs`) are of human, mouse, pig and the two macaques;
+the graph of another organism of this page is built (``idtrack build rat 115``, :doc:`performance` gives its cost).
+
 IDTrack reads Ensembl ids with their versions: an organism whose Ensembl ids carry no versions is not supported (a
 graph build refuses it with an error that says so). The ids of every organism above carry versions at every release
 of its window.
