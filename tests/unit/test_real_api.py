@@ -416,7 +416,7 @@ def test_every_answer_comes_best_first(real_world, organism):
     Asked for every query of the truth file with both strategies: the first pair of all answers is the first pair
     of the best answer, and the genes of the best answer are the first genes of all answers, in the same order.
     The pig id ``ENSSSCG00000042716`` (retired after release 106) was split into two genes with the same mapping
-    score, of which the richer annotated one is the best answer although the other comes first by id.
+    score: the best answer is the tie of both, and every answer lists them first.
     """
     world = real_world(organism)
     api = world.api
@@ -444,12 +444,14 @@ def test_every_answer_comes_best_first(real_world, organism):
     if organism == "sus_scrofa":
         split = dict(from_release=106, to_release=115)
         result = api.convert("ENSSSCG00000042716", explain=True, **split)
-        assert (result.targets("best"), result.tie) == (("ENSSSCG00000062505.1",), False)
-        assert result.targets("all") == ("ENSSSCG00000062505.1", "ENSSSCG00000058225.1")
+        assert (set(result.targets("best")), result.tie) == ({"ENSSSCG00000062505.1", "ENSSSCG00000058225.1"}, True)
+        assert result.targets("all")[:2] == result.targets("best")
         scores = {row.gene: row.events[-1][4] for row in result.evidence if row.kind == "gene_record"}
         assert scores["ENSSSCG00000062505.1"] == scores["ENSSSCG00000058225.1"]
-        # the record's branches score alike; the gene that holds the transcript of the gene read separates them
-        assert result.decided_by == "content" and result.best[0].content == (1, 1)
+        # the record's branches score alike and tie (rule B); the one that holds the transcript of the gene read says so
+        # in its row of content, which decides nothing
+        held = {c.gene: c.content for c in result.candidates}
+        assert result.decided_by == "tie" and held["ENSSSCG00000062505.1"] == (1, 1)
 
 
 SEEDED = r"""

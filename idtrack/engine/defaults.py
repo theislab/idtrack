@@ -50,17 +50,24 @@ HOLDER_AT_TARGET: bool = True
 CONTENT_SEPARATES: bool = False
 
 #: Where a kind names several genes, the nearest place (identical; else each covering at least half of the other; else
-#: any overlap on the strand) separates them, in the relations of :py:data:`PLACE_RELATIONS`. Contest
+#: any overlap on the strand) separates them. No: the rows of nearest place stay on every candidate and count in the
+#: agreement. The contests experiment measured it a separator where places can be compared; an organism held out,
+#: judged against a line written before, failed it, and the rule is withdrawn in every relation. Contest
 #: ``nearest_place_as_separator``.
-NEAREST_PLACE_SEPARATES: bool = True
+NEAREST_PLACE_SEPARATES: bool = False
+
+#: Where a kind names several genes, the keys (the genes among them the most of the gene read's own records of other
+#: databases name) separate them. No, until its contest is run on graphs that hold keys. Contest
+#: ``keys_as_separator`` (not run).
+KEYS_SEPARATE: bool = False
 
 #: The relations of the assemblies in which two places can be compared, and every rule of place holds: one assembly,
-#: or two joined by Ensembl's published mapping (contests ``nearest_place_as_separator`` and ``identical_place``:
-#: with no chain a place cannot speak).
+#: or two joined by Ensembl's published mapping (contest ``identical_place``: with no chain a place cannot speak).
 PLACE_RELATIONS: frozenset[str] = frozenset({"same", "chain"})
 
-#: Where, among the genes a kind names, the content selects one and the nearest place another: ``"tie"`` (both, the
-#: place's gene listed first) or ``"content"`` or ``"place"``. Contest ``content_and_place_differ``.
+#: Where, among the genes a kind names, the content selects one and the nearest place another, while both separate:
+#: ``"tie"`` (both, the place's gene listed first) or ``"content"`` or ``"place"``. Contest
+#: ``content_and_place_differ`` (it cannot arise while neither separates).
 WHERE_CONTENT_AND_PLACE_DIFFER: str = "tie"
 
 #: Where nothing else separates the branches of one fork, the branch of the unique highest score is the answer. No:
@@ -85,6 +92,7 @@ __all__ = [
     "FORK_SCORE_CHOOSES",
     "HOLDER_AT_TARGET",
     "IDENTICAL_PLACE_DECIDES",
+    "KEYS_SEPARATE",
     "NEAREST_PLACE_SEPARATES",
     "PLACE_RELATIONS",
     "SHARED_IDENTIFIER_KIND",

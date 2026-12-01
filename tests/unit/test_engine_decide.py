@@ -70,22 +70,27 @@ def test_rule_b_the_content_does_not_separate_the_record_s_genes(monkeypatch):
     assert genes(builder.track().convert("A.1", from_release=2), best=True) == ["C.1"]
 
 
-def test_rule_b_the_nearest_place_separates_where_the_content_is_silent():
-    """The copy at the old place: B half-covers A's place, C lies apart; no transcript: B, decided by the place.
+def test_rule_b_the_nearest_place_does_not_separate_the_record_s_genes(monkeypatch):
+    """The copy at the old place: B half-covers A's place, C lies apart: a tie of B and C, B's row of place shown.
 
-    Fails where Ensembl's equal scores leave a tie, or where the nearer class names a gene the record did not.
+    The comparison "nearest place as a separator" may let it decide. Fails where the place silently picks a recorded
+    successor, or where the row of nearest place is not on the candidate.
     """
     result = split_at_places().track().convert("A.1", from_release=2)
-    assert (genes(result, best=True), result.decided_by) == (["B.1"], "place")
+    assert (genes(result, best=True), result.decided_by) == (["B.1", "C.1"], "tie")
     nearest = {row.gene: row.place for row in result.evidence if row.kind == "nearest_place"}
     assert nearest == {"B.1": "half"}
+    monkeypatch.setattr(defaults, "NEAREST_PLACE_SEPARATES", True)
+    assert genes(split_at_places().track().convert("A.1", from_release=2), best=True) == ["B.1"]
 
 
 def test_rule_b_content_and_place_naming_two_genes_are_a_tie_the_place_s_gene_first(monkeypatch):
-    """The content names B, the nearest place C: the two tie, C (the place's) listed first.
+    """Where both separate, the content names B, the nearest place C: the two tie, C (the place's) listed first.
 
     Fails where either kind silently wins over the other, or where the tie is listed by id alone.
     """
+    monkeypatch.setattr(defaults, "NEAREST_PLACE_SEPARATES", True)
+    monkeypatch.setattr(defaults, "CONTENT_SEPARATES", True)
     builder = GraphBuilder(ALL)
     builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
     builder.event("A.1", "B.1", 4, 0.5).event("A.1", "C.1", 4, 0.5)
@@ -101,9 +106,11 @@ def test_rule_b_content_and_place_naming_two_genes_are_a_tie_the_place_s_gene_fi
 def test_rule_b_the_nearest_place_separates_only_where_places_can_be_compared(monkeypatch):
     """The relations of the assemblies in which places are compared bound every rule of place.
 
-    With one assembly left out of them, the copy at the old place no longer separates: a tie. Fails where a rule of
-    place holds whatever the relation.
+    With nearest place as a separator, and one assembly left out of the relations, the copy at the old place no
+    longer separates: a tie. Fails where a rule of place holds whatever the relation.
     """
+    monkeypatch.setattr(defaults, "NEAREST_PLACE_SEPARATES", True)
+    assert genes(split_at_places().track().convert("A.1", from_release=2), best=True) == ["B.1"]
     monkeypatch.setattr(defaults, "PLACE_RELATIONS", frozenset({"chain"}))
     result = split_at_places().track().convert("A.1", from_release=2)
     assert (genes(result, best=True), result.decided_by) == (["B.1", "C.1"], "tie")

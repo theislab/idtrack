@@ -7,14 +7,12 @@ the choices of :py:mod:`idtrack.engine.defaults`; it reads no graph.
 - **A, first to speak.** The answer comes from the first kind of statement that names a gene, in the order record,
   content, place (identical only), keys. The record names the gene read's own id where it is listed at the target
   release, else every gene its events reach.
-- **B, separation.** Where that kind names several genes, the nearest place separates them (the genes among them of
-  the nearest class of :py:data:`idtrack.results.PLACE_CLASSES`: identical, else each covering at least half of the
-  other, else any overlap on the strand), wherever the places can be compared
-  (:py:data:`idtrack.engine.defaults.PLACE_RELATIONS`), then the keys (the genes among them the most keys name).
-  The content does not separate (:py:data:`idtrack.engine.defaults.CONTENT_SEPARATES`): where it names one of them it
-  is an evidence row and counts in the agreement. Where the content and the nearest place each select one of them and
-  they differ, the answer is a tie of the two, the place's gene first
-  (:py:data:`idtrack.engine.defaults.WHERE_CONTENT_AND_PLACE_DIFFER`). Where nothing separates, a tie of those genes.
+- **B, a tie of the record's genes.** Where that kind names several genes, the answer is a tie of them. Each carries,
+  as rows of evidence that do not decide, whether it lies at the gene read's nearest place and how many of the gene
+  read's transcripts it holds; Ensembl's score orders the listing and chooses nothing. The nearest place, the content
+  and the keys separate only where :py:data:`idtrack.engine.defaults.NEAREST_PLACE_SEPARATES`,
+  :py:data:`idtrack.engine.defaults.CONTENT_SEPARATES` and :py:data:`idtrack.engine.defaults.KEYS_SEPARATE` say so
+  (none of them in this version).
 - **C, dissent.** A kind below the deciding one that names only other genes changes nothing: the answer is
   ``contested`` and the note names the kind and its genes.
 - **D, three stated exceptions**, each in force only where its constant of :py:mod:`idtrack.engine.defaults` says so,
@@ -210,12 +208,12 @@ def decide(statements: Statements) -> Decision | None:
 def _separate(
     statements: Statements, among: set[str], below: tuple[str, ...]
 ) -> tuple[tuple[str, ...], str, tuple[str, ...]]:
-    """Rule B: separate several genes a kind named by the kinds below it; a tie where none separates.
+    """Rule B: several genes a kind named are a tie; a kind below separates them only where its constant says so.
 
-    The nearest place separates, where the places can be compared; the content selects a gene among them, which
-    separates only where :py:data:`idtrack.engine.defaults.CONTENT_SEPARATES` says so, and where the two select
-    different genes the answer is a tie of the two, the place's gene first; then the keys. Returns the genes, the kind
-    that decided (``"tie"`` where none did) and the genes listed first in a tie.
+    The nearest place (:py:data:`idtrack.engine.defaults.NEAREST_PLACE_SEPARATES`, where the places can be compared),
+    the content (:py:data:`idtrack.engine.defaults.CONTENT_SEPARATES`), where both separate and differ a tie of the two
+    with the place's gene first, then the keys (:py:data:`idtrack.engine.defaults.KEYS_SEPARATE`). Returns the genes,
+    the kind that decided (``"tie"`` where none did) and the genes listed first in a tie.
     """
     by_content = _most(statements.content_votes, among) if "content" in below else ()
     by_place = (
@@ -223,7 +221,7 @@ def _separate(
         if defaults.NEAREST_PLACE_SEPARATES and statements.places_compared and ("place" in below or "content" in below)
         else ()
     )
-    one_content = by_content if len(by_content) == 1 else ()
+    one_content = by_content if len(by_content) == 1 and defaults.CONTENT_SEPARATES else ()
     one_place = by_place if len(by_place) == 1 else ()
     if one_content and one_place and one_content != one_place:
         if defaults.WHERE_CONTENT_AND_PLACE_DIFFER == "content":
@@ -233,9 +231,9 @@ def _separate(
         return tuple(sorted({*one_content, *one_place})), "tie", one_place
     if one_place:
         return one_place, "place", ()
-    if one_content and defaults.CONTENT_SEPARATES:
+    if one_content:
         return one_content, "content", ()
-    by_keys = _most(statements.key_votes, among)
+    by_keys = _most(statements.key_votes, among) if defaults.KEYS_SEPARATE else ()
     if len(by_keys) == 1:
         return by_keys, "keys", ()
     if defaults.FORK_SCORE_CHOOSES:
