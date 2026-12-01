@@ -1615,6 +1615,26 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         except (KeyError, TypeError):
             raise self._unknown(node) from None
 
+    def _release(self, release: int) -> int:
+        """Return a release the look-ups take, refusing one that is not one of the graph's.
+
+        Raises:
+            UnknownReleaseError: If the release is not one of the graph.
+        """
+        if release not in self._releases_of_graph():
+            raise UnknownReleaseError(
+                f"Release {release!r} is not one of the graph ({self.first_release} to {self.snapshot_release}).",
+                argument="release",
+                value=release,
+            )
+        return release
+
+    def _releases_of_graph(self) -> frozenset[int]:
+        found = self.__dict__.get("_c_graph_releases")
+        if found is None:
+            found = self.__dict__["_c_graph_releases"] = frozenset(int(r) for r in self.releases)
+        return found
+
     def _gene_groups(self) -> _EventGroups:
         """Return the fork and merge groups of the gene-level events (made when first asked in a graph made in memory)."""
         store = self._frozen()
@@ -1757,6 +1777,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         Returns:
             tuple[str, ...]: The versions, by name; empty for a string that is no stable id of the graph.
         """
+        self._release(release)
         store = self._frozen()
         gene = self._type_code(ids.ENSEMBL_TYPE[ids.BACKBONE_FORM])
         found = []
@@ -1796,6 +1817,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
                 value=form,
                 allowed=("transcript", "translation"),
             )
+        self._release(release)
         store = self._frozen()
         i = self._number(gene)
         holders = self._part_holders()
@@ -1820,6 +1842,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         Returns:
             tuple[Holder, ...]: Ordered by version held, gene and transcript; empty for a string that is no part's id.
         """
+        self._release(release)
         store = self._frozen()
         holders = self._part_holders()
         parts = (self._type_code(ids.ENSEMBL_TYPE["transcript"]), self._type_code(ids.ENSEMBL_TYPE["translation"]))
@@ -1860,6 +1883,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         Raises:
             UnknownIdentifierError: If the gene is not in the graph.
         """
+        self._release(release)
         store = self._frozen()
         table = store.key_holders
         masks = table.own if own else table.masks
@@ -1883,6 +1907,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
             :py:attr:`Holder.own` whether the record is the gene's own at the release. Empty for a record the graph
             does not hold.
         """
+        self._release(release)
         found = self._key_code(key)
         if found is None:
             return ()
@@ -1928,6 +1953,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         Returns:
             tuple[RecordKey, ...]: Ordered by database and accession; empty for a string that is no label of the graph.
         """
+        self._release(release)
         store = self._frozen()
         node = store.index.get(label) if isinstance(label, str) else None
         if node is None:
@@ -1947,6 +1973,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         Returns:
             tuple[tuple[str, str], ...]: ``(label node, database)``, ordered; empty for a record the graph does not hold.
         """
+        self._release(release)
         store = self._frozen()
         node = store.index.get(key.accession) if isinstance(key.accession, str) else None
         table = store.key_labels
@@ -2022,6 +2049,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         Returns:
             tuple[str, ...]: The gene versions, by name.
         """
+        self._release(release)
         store = self._frozen()
         found = store.place_index().identical(assembly, region, strand, start, end, release)
         return tuple(sorted(store.names[i] for i in found))
@@ -2036,6 +2064,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         Returns:
             tuple[str, ...]: The gene versions, by name.
         """
+        self._release(release)
         store = self._frozen()
         found = store.place_index().overlapping(assembly, region, strand, start, end, release)
         return tuple(sorted(store.names[i] for i in found))
@@ -2061,6 +2090,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
 
         Raises:
             UnknownIdentifierError: If a gene is not in the graph.
+            UnknownReleaseError: If a release is not one of the graph.
         """
 
         def at(node: str, at_release: int) -> list[tuple[int, str, int, int, int]]:
@@ -2075,6 +2105,8 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
                 if at_release in p.releases
             ]
 
+        self._release(release)
+        self._release(other_release)
         mine, theirs = at(one, release), at(other, other_release)
         pairs = [
             (a, b)

@@ -328,6 +328,28 @@ def test_the_class_of_place_between_two_genes(graph):
     assert graph.place_class("A.1", 6, "B.1", 6) is None
 
 
+def test_a_release_that_is_not_the_graphs_is_refused(graph):
+    """Every look-up that takes a release refuses one the graph does not hold: absence is never read from a mistake."""
+    from idtrack.errors import UnknownReleaseError
+
+    calls = [
+        lambda r: graph.versions_at("T1", r),
+        lambda r: graph.parts_of("A.1", r),
+        lambda r: graph.holders_of_part("T2", r),
+        lambda r: graph.keys_of("A.1", r),
+        lambda r: graph.holders_of_key(RecordKey("HGNC", "NOSUCH"), r),
+        lambda r: graph.record_of_label("NOSUCH", r),
+        lambda r: graph.labels_of_record(RecordKey("HGNC", "NOSUCH"), r),
+        lambda r: graph.genes_at_place(38, "1", 1, 5000, 6000, r),
+        lambda r: graph.genes_overlapping(38, "1", 1, 5000, 6000, r),
+        lambda r: graph.place_class("A.1", r, "B.1", 5),
+        lambda r: graph.assembly_relation(r, 5),
+    ]
+    for call in calls:
+        with pytest.raises(UnknownReleaseError):
+            call(999)
+
+
 def test_the_place_index_follows_the_tables_it_was_made_of(graph):
     """An index made of other tables is made again (a graph made in memory may be given its places after it froze)."""
     store = graph._frozen()

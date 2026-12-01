@@ -99,7 +99,8 @@ their graphs keep their content digests. The texts of the notes are sentences ab
   :py:meth:`~idtrack.TheGraph.holders_of_key`, :py:meth:`~idtrack.TheGraph.record_of_label`,
   :py:meth:`~idtrack.TheGraph.meanings`, :py:meth:`~idtrack.TheGraph.authority_links`).
   :py:func:`idtrack.graph.census.census` counts, for the gene ids the snapshot release no longer lists, where each kind
-  of statement can speak.
+  of statement can speak. A look-up that takes a release refuses one that is not the graph's
+  (:py:class:`idtrack.errors.UnknownReleaseError`).
 * **The facts of the genes are stored with the graph**: the first question about a copy of a gene no longer computes
   the facts of every gene of the graph (about 10 s and 0.8 GB in human, 9 s and 0.7 GB in mouse, once per process); each
   gene's facts are read when it is counted. A graph file built by 0.1.3 is read and gets them when it is loaded, which
