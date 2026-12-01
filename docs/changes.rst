@@ -12,7 +12,8 @@ Version numbers follow ``pyproject.toml``; the package, its web app (`idtrack-we
 0.2.0 (not yet released)
 ------------------------
 
-**What you must do:** rename what your code calls, as the table says; nothing is kept under its old name.
+**What you must do:** rename what your code calls, as the table says; nothing is kept under its old name. Build your
+graphs again: a graph file of 0.1.3 (graph format 6) is not read.
 
 .. list-table::
     :header-rows: 1
@@ -92,19 +93,21 @@ their graphs keep their content digests. The texts of the notes are sentences ab
   by Ensembl's mapping of the assemblies or not (:py:meth:`~idtrack.TheGraph.genes_at_place`,
   :py:meth:`~idtrack.TheGraph.genes_overlapping`, :py:meth:`~idtrack.TheGraph.place_class`,
   :py:meth:`~idtrack.TheGraph.assembly_relation`), each a binary search in a sorted table of the graph file, with the
-  values :py:class:`idtrack.graph.Event` and :py:class:`idtrack.graph.Holder`. The look-ups of the events of
-  transcripts and translations, of the records of other databases with their holders and the labels on their rows, of
-  the meanings of a label and of the authorities' statements exist with their tables, which the build leaves empty for
-  now (:py:meth:`~idtrack.TheGraph.part_events`, :py:meth:`~idtrack.TheGraph.keys_of`,
-  :py:meth:`~idtrack.TheGraph.holders_of_key`, :py:meth:`~idtrack.TheGraph.record_of_label`,
-  :py:meth:`~idtrack.TheGraph.meanings`, :py:meth:`~idtrack.TheGraph.authority_links`).
+  values :py:class:`idtrack.graph.Event` and :py:class:`idtrack.graph.Holder`; the events of transcripts and
+  translations whose stable id changes, at their own level (:py:meth:`~idtrack.TheGraph.part_events`); the records of
+  other databases with the genes that hold them, whether each is the gene's own, and the label on each record's row
+  (:py:meth:`~idtrack.TheGraph.keys_of`, :py:meth:`~idtrack.TheGraph.holders_of_key`,
+  :py:meth:`~idtrack.TheGraph.record_of_label`); the meanings of a label over the releases
+  (:py:meth:`~idtrack.TheGraph.meanings`); the authorities' statements (:py:meth:`~idtrack.TheGraph.authority_links`;
+  their table is empty in this version). The build writes these tables (:py:mod:`idtrack.build.stored`): a record is
+  one key whatever its spelling, as the build measures from Ensembl's rows, and the graph's record states how every
+  database spells its identifiers (:py:attr:`idtrack.graph.GraphRecord.identifier_schemes`).
   :py:func:`idtrack.graph.census.census` counts, for the gene ids the snapshot release no longer lists, where each kind
-  of statement can speak. A look-up that takes a release refuses one that is not the graph's
-  (:py:class:`idtrack.errors.UnknownReleaseError`).
+  of statement can speak; the graph's record holds the count (:py:attr:`idtrack.graph.GraphRecord.census`). A look-up
+  that takes a release refuses one that is not the graph's (:py:class:`idtrack.errors.UnknownReleaseError`).
 * **The facts of the genes are stored with the graph**: the first question about a copy of a gene no longer computes
   the facts of every gene of the graph (about 10 s and 0.8 GB in human, 9 s and 0.7 GB in mouse, once per process); each
-  gene's facts are read when it is counted. A graph file built by 0.1.3 is read and gets them when it is loaded, which
-  takes longer (:ref:`known-costs`); building the graph again stores them.
+  gene's facts are read when it is counted.
 * **Reading the files people have** (:doc:`dating`): :py:func:`idtrack.read_gene_list` reads a 10x feature file or
   matrix folder (with counts), a 10x ``.h5``, an AnnData ``var``, a GEO series matrix, a GMT file, a table or a plain
   list, without a graph, and says which column holds what; rows of another 10x feature type are kept apart.

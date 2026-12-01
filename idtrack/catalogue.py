@@ -330,7 +330,9 @@ def computed_digest(path: str) -> str:
     from idtrack.build.builder import _content_digest
     from idtrack.graph.graph import TheGraph
 
-    return _content_digest(TheGraph.load(path)._frozen())
+    graph = TheGraph.load(path)
+    record = graph.record
+    return _content_digest(graph._frozen(), record.identifier_schemes if record is not None else {})
 
 
 def _recorded(path: str) -> str | None:

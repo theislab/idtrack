@@ -476,7 +476,7 @@ def _verify(args: argparse.Namespace) -> int:
     api = API.load(catalogue.resolve(args.graph, args.repository))
     record = api.graph.record
     print(f"format and record: ok ({record.organism}, releases {record.first_release} to {record.snapshot_release})")
-    computed = _content_digest(api.graph._store)
+    computed = _content_digest(api.graph._store, record.identifier_schemes)
     holds = computed == record.content_digest
     if holds:
         print(f"content digest: ok ({computed})")

@@ -507,16 +507,6 @@ Known costs
 Measured with this version on the graphs of Ensembl 115, on a Linux server (the lower median of three runs, each in a
 new process); :doc:`performance` gives the build, load, memory and conversion times of each organism.
 
-A graph file built by IDTrack 0.1.3 makes the tables of its evidence when it is loaded
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-A graph file of this version holds the facts of every gene that the rule of a gene reads (where it lies and when it
-lives), who holds each transcript and translation at each release and the groups of Ensembl's events, and a question
-reads them gene by gene. A file built by 0.1.3 holds none of them; loading it makes them from the rest of its content:
-human 21.4 s instead of 5.3 s, at a peak of 2.8 GB; mouse 16.1 s instead of 3.2 s; pig 6.0 s instead of 1.1 s; the
-macaques 4.5 s and 2.7 s instead of 0.9 s and 0.6 s. The answers are the same. Build the graph again
-(``API.build(..., rebuild=True)``) to store them.
-
 A name that is the display name of very many genes takes seconds on every call
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

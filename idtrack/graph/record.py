@@ -19,7 +19,7 @@ from idtrack.errors import IntegrityError
 #: Version of the graph file layout and of the build rules behind it. It is raised whenever a graph built by an
 #: earlier version of the code must not be loaded any more (a change of the file layout, of what an edge means, of
 #: how names are chosen or of how the history is validated). There is no reader of an earlier version.
-GRAPH_FORMAT_VERSION = 6
+GRAPH_FORMAT_VERSION = 7
 
 #: The fields of a record that say which graph a file holds (what a caller asks for when it loads a file by name).
 IDENTITY_FIELDS = (
@@ -134,9 +134,9 @@ class GraphRecord:
     counts: dict[str, int]
     history: dict[str, Any]
     content_digest: str
-    identifier_schemes: dict[str, dict[str, Any]] = dataclasses.field(default_factory=dict)
-    sources: tuple[dict[str, Any], ...] = ()
-    census: dict[str, Any] = dataclasses.field(default_factory=dict)
+    identifier_schemes: dict[str, dict[str, Any]]
+    sources: tuple[dict[str, Any], ...]
+    census: dict[str, Any]
 
     def identity(self) -> dict[str, Any]:
         """Return the fields that say which graph this is (:py:data:`IDENTITY_FIELDS`), as JSON values."""

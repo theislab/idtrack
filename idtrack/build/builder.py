@@ -23,6 +23,7 @@ import pandas as pd
 
 from idtrack import ids, organisms
 from idtrack._version import build_version, package_commit
+from idtrack.build import stored
 from idtrack.build.assembly_chain import AssemblyChain
 from idtrack.build.database_manager import DatabaseManager, entries_of_several_genes
 from idtrack.errors import (
@@ -32,10 +33,23 @@ from idtrack.errors import (
     InvalidArgumentError,
     UnknownReleaseError,
 )
-from idtrack.graph import Connection, GraphRecord, ReleaseSet, TheGraph, files, serving_line
+from idtrack.graph import Connection, GraphRecord, ReleaseSet, TheGraph, census, files, serving_line
 from idtrack.graph.genes import SCAFFOLD, Exceptions, Repeats, count_genes, facts_by_stable_id
-from idtrack.graph.store import _LinkMarks, _Places, _Store
+from idtrack.graph.store import (
+    _AuthorityLinks,
+    _EventGroups,
+    _GeneFacts,
+    _KeyHolders,
+    _KeyLabels,
+    _LinkMarks,
+    _Meanings,
+    _PartEvents,
+    _PartHolders,
+    _Places,
+    _Store,
+)
 from idtrack.graph.types import _KIND_HISTORY, _KIND_XREF, AssemblyException
+from idtrack.results import AUTHORITY_RELATIONS
 from idtrack.settings import GraphSettings
 
 
@@ -95,6 +109,7 @@ class GraphMaker:
         self._managers: dict[tuple, DatabaseManager] = {}
         self._ids_cache: dict[tuple, dict[str, Any]] = {}
         self._table_counts: Counter = Counter()
+        self._ids_of_two_forms = 0
 
     # ------------------------------------------------------------------ what the graph covers
 
@@ -258,6 +273,7 @@ class GraphMaker:
         names_of_form = self._collect_ids(forms, releases)
 
         nodes = _Nodes()
+        self._ids_of_two_forms = 0
         history_edges, history_report = self.history(
             self._form_manager(ids.BACKBONE_FORM), session_details=session_details
         )
@@ -334,6 +350,10 @@ class GraphMaker:
             raise IntegrityError(f"Node names that differ only in letter case remain in the graph: {collisions[:5]}.")
 
         releases_per_assembly = self._check_assembly_ranges(connections, releases)
+        ids_of_two_forms = self._ids_of_two_forms
+        evidence = self._evidence(
+            store, history_edges, forms, releases, serving_assembly, externals_releases, label_names
+        )
         counts = {
             "nodes": store.n,
             "history_edges": int(np.count_nonzero(store.e_kind == _KIND_HISTORY)),
@@ -348,6 +368,8 @@ class GraphMaker:
             "accession_versions": len(store.versions),
             "display_names": len(store.displays),
             "links_of_entries_of_several_genes": left_out,
+            "ids_of_two_forms": ids_of_two_forms,
+            **evidence["counts"],
         }
         record = GraphRecord(
             organism=dm.organism,
@@ -383,10 +405,14 @@ class GraphMaker:
                 str(assembly): self._source_tables_fingerprint(assembly) for assembly in sorted(assembly_releases)
             },
             counts=counts,
-            history=history_report,
-            content_digest=_content_digest(store),
+            history={**history_report, "part_events": evidence["part_events"]},
+            content_digest=_content_digest(store, evidence["identifier_schemes"]),
+            identifier_schemes=evidence["identifier_schemes"],
+            sources=(),
+            census={},  # counted on the graph below
         )
         graph = TheGraph._from_store(store, record)
+        self._check_versions_listed(graph, gene_tables, serving_assembly)
         graph.calculate_caches()
         # The databases of the graph, per assembly, and the form each attaches its ids to: facts of the record.
         graph._with_record(
@@ -407,9 +433,134 @@ class GraphMaker:
                     for old, new in renamed.items()
                     if new in graph.available_external_databases and old not in graph.available_external_databases
                 },
+                census=census.census(graph),
             )
         )
         return graph
+
+    def _evidence(
+        self,
+        store: _Store,
+        history_edges: list[tuple],
+        forms: list[str],
+        releases: list[int],
+        serving_assembly: dict[int, int],
+        externals_releases: dict[int, int],
+        label_names: set[str],
+    ) -> dict[str, Any]:
+        """Make the tables of the graph's evidence of a packed store and hand them to it (:py:mod:`idtrack.build.stored`).
+
+        In the order of the graph format: the fork and merge groups of the gene events, the events of the parts, the
+        holders of the parts, the labels with their records and the holders of every record (from the paired rows
+        stored beside the rows of the links, :py:meth:`idtrack.build.DatabaseManager.get_db`), the meanings, the facts
+        of the genes; then the identifier schemes, and the store's check of every table.
+
+        The databases of labels are those whose label rows the graph holds, by the name the database manager gives a
+        database's label rows (:py:meth:`idtrack.build.DatabaseManager.label_names`): a row that carries a label under
+        the name of its database's accessions does not make that database one of labels, whose accessions would then
+        hold no record.
+
+        Returns:
+            dict: ``identifier_schemes`` (the record's field), ``part_events`` (per form, its report for the history),
+            ``counts`` (the rows of each table and the counts of the records).
+        """
+        dm = self.database_manager
+        label_names = {name for name in dm.label_names().values() if name in label_names}
+        words = stored.mask_words(releases)
+        names = store.names
+        types = [store.node_types[c] for c in store.ntype_list]
+        self.log.info("The tables of the graph's evidence are being made.")
+        groups = stored.history_groups(history_edges, store.index)
+        store.gene_groups = _EventGroups(groups.h_fork, groups.hf_size, groups.h_merge, groups.hm_size)
+        part_forms = [form for form in stored.PART_LEVELS if form in forms]
+        placed = {form: stored.placed_part_events(self, form) for form in part_forms}
+        events = stored.part_events(placed, names, types)
+        store.part_events = _PartEvents(
+            events.pe_old, events.pe_new, events.pe_old_release, events.pe_new_release, events.pe_level,
+            events.pe_score, events.pe_fork, events.pf_size, events.pe_merge, events.pm_size,
+        )  # fmt: skip
+        links = stored.ServedLinks(store, serving_assembly, words)
+        holders = stored.part_holders(links)
+        store.part_holders = _PartHolders(holders.hp_part, holders.hp_gene, holders.hp_via, holders.hp_mask)
+        filing = dm.database_filing()
+        rows = (
+            (release, self._backbone_manager(form, release).get_db("external_pairs"))
+            for form in forms
+            for release in releases
+            if release in externals_releases
+        )
+        keys = stored.record_keys(
+            rows, store, links, holders, label_names, (), filing.key_spellings,
+            filing.key_schemes,
+        )  # fmt: skip
+        facts, joined = stored.store_gene_facts(
+            store, organisms.pseudoautosomal_repeats(dm.organism), _exception_regions(store.exceptions)
+        )
+        table = stored.gene_facts(facts, joined, store.index, words)
+        store.gene_facts = _GeneFacts(*table[:-1], table.regions)
+        found = stored.meanings(store, links, holders, keys, label_names, joined)
+        keys, found, databases = stored.key_databases(keys, found)
+        store.key_labels = _KeyLabels(keys.kl_label, keys.kl_label_db, keys.kl_key, keys.kl_db, keys.kl_mask, databases)
+        store.key_holders = _KeyHolders(
+            keys.hk_key, keys.hk_db, keys.hk_object, keys.hk_gene, keys.hk_mask, keys.hk_own, databases
+        )
+        store.meanings = _Meanings(
+            found.mn_label, found.mn_db, found.mn_key, found.mn_key_db, found.mn_gene, found.mn_mask, databases
+        )
+        store.authority = _AuthorityLinks.empty(len(AUTHORITY_RELATIONS))
+        store.check_tables(words)
+        schemes = stored.identifier_schemes(store, links, keys, filing.key_spellings, filing.key_schemes)
+        return {
+            "identifier_schemes": schemes,
+            "part_events": {form: dict(report) for form, report in events.report.items()},
+            "counts": {
+                "part_events": len(store.part_events),
+                "part_holders": len(store.part_holders),
+                "record_keys": len(store.key_labels),
+                "key_holders": len(store.key_holders),
+                "meanings": len(store.meanings),
+                "authority_links": len(store.authority),
+                "groups_joining_several_keys": int(found.report["groups_joining_several_keys"]),
+                **keys.counts,
+            },
+        }
+
+    def _check_versions_listed(
+        self, graph: TheGraph, gene_tables: dict[tuple[int, int], dict[str, Any]], serving_assembly: dict[int, int]
+    ) -> None:
+        """Check that a gene version lives, by the graph's history, exactly at the releases whose table lists it.
+
+        A gene version is listed at a release where the id table of the assembly that serves the release lists it; the
+        graph reads it from Ensembl's history, which the build reconciles with the tables. The two must be equal for
+        every gene version and release of the graph (the first half of the guarantee that a release read is that
+        release's table).
+
+        Raises:
+            BuildError: If a gene version lives, by the history, at other releases than its tables list it; the graph
+                is not written.
+        """
+        listed: dict[str, int] = {}
+        for (assembly, release), table in gene_tables.items():
+            if serving_assembly.get(int(release)) != int(assembly):
+                continue
+            bit = 1 << int(release)
+            for stable_id, version in table.items():
+                name = ids.join(stable_id, version)
+                listed[name] = listed.get(name, 0) | bit
+        store = graph._frozen()
+        graph_mask = sum(1 << int(r) for r in serving_assembly)
+        differ = []
+        for i in np.flatnonzero(store.ntype == store.backbone_code).tolist():
+            name = store.names[i]
+            if not ids.is_versioned_name(name) or ids.split(name)[1] in ids.SENTINEL_VERSIONS:
+                continue
+            if graph.active_releases(name).mask & graph_mask != listed.get(name, 0):
+                differ.append(name)
+        if differ:
+            raise BuildError(
+                f"{len(differ)} gene versions live, by the graph's history, at other releases than their id tables list "
+                f"them (e.g. {differ[:5]}); the graph is not written."
+            )
 
     def _collect_ids(self, forms: list[str], releases: list[int]) -> dict[str, set[str]]:
         """Read the ids of every form at every release, before anything else is done.
@@ -464,6 +615,7 @@ class GraphMaker:
                 )
                 for name in clash:
                     nodes.types[nodes.number[name]] = ids.ENSEMBL_TYPE[form]
+                self._ids_of_two_forms += len(clash)
             for name in sorted(found):
                 nodes.add(name, ids.ENSEMBL_TYPE[form])
         for name in nodes.names:
@@ -2292,17 +2444,44 @@ def _key_and_validate(edges: list[tuple], alive: dict[str, int], position: dict[
     return keyed
 
 
-def _content_digest(store: _Store) -> str:
+def _content_digest(store: _Store, identifier_schemes: dict[str, Any]) -> str:
     """Return a digest of the content of a graph.
 
     It covers the node names and types, the edges, the connections, the spellings of the external ids, the places
     of the genes, the marks of the genes outside the reference sequence, the versions of the accessions per link,
-    the display names of the genes, the places carried onto later assemblies and Ensembl's assembly exceptions.
+    the display names of the genes, the places carried onto later assemblies and Ensembl's assembly exceptions
+    (:py:func:`_format6_parts`); then the tables of the graph's evidence in the order of the graph format: the fork and
+    merge groups of the gene events, the events of the parts, the holders of the parts, the labels with their records,
+    the holders of the records, the meanings with the list of their databases, the identifier schemes (they say which
+    spelling names a record) as JSON text, the authorities' statements and the facts of the genes.
 
     Two builds from the same tables give the same digest, whatever the machine, the Python version or the hash
     seed; any difference in the tables that reaches the graph changes it.
     """
     digest = hashlib.sha256()
+    _format6_parts(digest, store)
+    if store.gene_groups is None or store.part_holders is None or store.gene_facts is None:
+        raise IntegrityError("The digest of a graph covers every table of its evidence.")
+    for table in (store.gene_groups, store.part_events, store.part_holders, store.key_labels, store.key_holders):
+        digest.update(table.digest_bytes())
+    digest.update(store.meanings.digest_bytes())
+    digest.update("\x00".join(store.key_databases).encode("utf-8"))
+    digest.update(json.dumps(identifier_schemes, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+    digest.update(store.authority.digest_bytes())
+    digest.update("\x00".join(store.authority.sources).encode("utf-8"))
+    digest.update(store.gene_facts.digest_bytes())
+    return digest.hexdigest()
+
+
+def _format6_content_digest(store: _Store) -> str:
+    """Return the digest of the parts of a graph's content that graph format 6 held (:py:func:`_format6_parts`)."""
+    digest = hashlib.sha256()
+    _format6_parts(digest, store)
+    return digest.hexdigest()
+
+
+def _format6_parts(digest: Any, store: _Store) -> None:
+    """Feed a digest the parts of a graph's content that graph format 6 held, in their order."""
     digest.update("\x00".join(store.names).encode("utf-8"))
     digest.update(json.dumps(store.node_types).encode("utf-8"))
     for array in (store.ntype, store.e_src, store.e_dst, store.e_key, store.e_kind, store.h_old, store.h_new):
@@ -2333,7 +2512,6 @@ def _content_digest(store: _Store) -> str:
     digest.update(
         json.dumps([[*row[:9], row.releases.mask, [list(c) for c in row.carried]] for row in store.exceptions]).encode()
     )
-    return digest.hexdigest()
 
 
 __all__ = ["GraphMaker"]

@@ -171,7 +171,15 @@ def synthetic_track_tests(tmp_path, monkeypatch) -> GraphChecks:
 
     monkeypatch.setattr(DatabaseManager, "available_releases", property(_available_releases))
     monkeypatch.setattr(DatabaseManager, "download_table", _download_table)
+    get_db = DatabaseManager.get_db
+
+    def _get_db(self: DatabaseManager, table_key: str, *args, **kwargs) -> pd.DataFrame:
+        if table_key == "external_pairs":  # the links above are the cross references: no row pairs a label
+            return pd.DataFrame(columns=["graph_id", "label", "label_db", "key", "key_db", "is_display"])
+        return get_db(self, table_key, *args, **kwargs)
+
     monkeypatch.setattr(DatabaseManager, "create_external_all", _create_external_all)
+    monkeypatch.setattr(DatabaseManager, "get_db", _get_db)
     monkeypatch.setattr(DatabaseManager, "_get_core_db_index", classmethod(lambda cls, **kw: _fake_core_index(**kw)))
 
     dm = DatabaseManager(

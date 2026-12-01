@@ -703,17 +703,15 @@ def test_a_file_whose_table_is_of_another_type_or_incomplete_is_refused(world, t
             TheGraph.load(path)
 
 
-def test_a_file_of_graph_format_6_is_given_the_tables_its_content_gives(world, tmp_path):
-    """A file without the members of the evidence (as the released graphs of format 6) loads with the derived tables."""
+def test_a_file_without_the_tables_of_the_evidence_is_refused(world, tmp_path):
+    """A file without the members of the evidence (a graph of format 6) is no graph file of this format."""
     with np.load(file_of(world), allow_pickle=False) as archive:
         arrays = {name: archive[name] for name in archive.files if name not in _EVIDENCE_MEMBERS}
     path = str(tmp_path / "graph_format6.npz")
     with open(path, "wb") as handle:
         np.savez(handle, **arrays)
-    old = TheGraph.load(path)
-    new = TheGraph.load(file_of(world))
-    for table in ("gene_groups", "part_holders", "gene_facts", "part_events", "key_holders"):
-        assert getattr(old._store, table).digest_bytes() == getattr(new._store, table).digest_bytes(), table
+    with pytest.raises(GraphFileError):
+        TheGraph.load(path)
 
 
 def test_the_census_of_a_real_graph_counts_every_retired_id_once(world):

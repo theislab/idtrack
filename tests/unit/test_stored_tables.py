@@ -18,7 +18,15 @@ from idtrack.build import stored
 from idtrack.build.builder import GraphMaker
 from idtrack.build.database_manager import DatabaseManager
 from idtrack.graph import derive
-from tests._real_tables import ORGANISMS, SNAPSHOT, _form_of, read_as_typed, tables_path
+from tests._real_tables import (
+    FORMAT6_DIGESTS,
+    ORGANISMS,
+    SNAPSHOT,
+    _form_of,
+    linked_store,
+    read_as_typed,
+    tables_path,
+)
 
 ORGANISMS_CUT = [o for o in ORGANISMS if tables_path(o).is_file()]
 
@@ -475,6 +483,7 @@ def test_identifier_schemes_count_forms_and_find_embedded_ids(organism, cut):
     keys, _coded, _names = made._made.get("coded") or (made.made("meanings") and made._made["coded"])
     filing = made.maker.database_manager.database_filing()
     schemes = stored.identifier_schemes(store, made.links, keys, filing.key_spellings, filing.key_schemes)
+    assert schemes == made.record.identifier_schemes
     records = {keys.databases[d] for d in keys.hk_db.tolist()} - set(made.links.databases)
     for database, entry in schemes.items():
         src, _dst, _m = made.links.of(database) if database in made.links.databases else (np.zeros(0, int),) * 3
@@ -488,6 +497,184 @@ def test_identifier_schemes_count_forms_and_find_embedded_ids(organism, cut):
         assert entry["scheme"] == filing.key_schemes.get(database)
     ncbi = [e for e in schemes.get("NCBI gene (formerly Entrezgene)", {}).get("embeds", []) if e["form"] == "LOC#"]
     assert ncbi and ncbi[0]["prefix"] == "LOC" and ncbi[0]["database"] == "EntrezGene" and ncbi[0]["share"] >= 0.99
+
+
+@pytest.mark.parametrize("organism", ORGANISMS_CUT)
+def test_meanings_against_a_second_reading_of_the_rule(organism, cut):
+    """The graph's meanings are those of the rule read a second time, over the graph's own look-ups.
+
+    The attachments of a label come from its links and the read side's holders of the parts; two gene stable ids are
+    one entity when one of the graph's gene events joins them or two of their places (on their assembly or carried)
+    are identical, closed inside the holders of the label at its releases without a record.
+    """
+    made = cut(organism)
+    graph, store = made.graph, made.store
+    keys = made.made("record_keys")
+
+    def value(row) -> int:
+        return sum(int(w) << (64 * i) for i, w in enumerate(row.tolist()))
+
+    def stable(node: int) -> str:
+        return ids.split(store.names[node])[0]
+
+    holders = derive.part_holders(graph)
+    held: dict[int, list[tuple[int, int]]] = collections.defaultdict(list)
+    for part, gene, mask in zip(holders.part.tolist(), holders.gene.tolist(), holders.masks):
+        held[part].append((gene, value(mask)))
+    versions = [i for i in np.flatnonzero(store.ntype == store.backbone_code).tolist()
+                if ids.is_versioned_name(store.names[i])]  # fmt: skip
+    near: dict[str, set[str]] = collections.defaultdict(set)
+    spots: dict[str, set[tuple]] = collections.defaultdict(set)
+    for node in versions:
+        name = store.names[node]
+        for event in graph.gene_events(name):
+            a, b = ids.split(event.old)[0], ids.split(event.new)[0]
+            if a != b:
+                near[a].add(b)
+                near[b].add(a)
+        for place in (*graph.places(name), *graph.carried_places(name)):
+            spots[ids.split(name)[0]].add((place.assembly, place.region, place.strand, place.start, place.end))
+    kl: dict[tuple[int, str], dict[tuple[str, str], int]] = collections.defaultdict(dict)
+    table = store.key_labels
+    for label, ldb, key, kdb, mask in zip(table.label.tolist(), table.label_db.tolist(), table.key.tolist(),
+                                          table.db.tolist(), table.masks):  # fmt: skip
+        kl[(label, table.databases[ldb])][(table.databases[kdb], store.names[key])] = value(mask)
+    carried: dict[tuple[int, str, str], set[tuple[str, str]]] = collections.defaultdict(set)
+    (c_label, c_db, c_key, c_key_db, c_gene), _masks = keys.carriers
+    for label, db, key, key_db, gene in zip(c_label.tolist(), c_db.tolist(), c_key.tolist(), c_key_db.tolist(),
+                                            c_gene.tolist()):  # fmt: skip
+        carried[(label, keys.databases[db], stable(gene))].add((keys.databases[key_db], store.names[key]))
+
+    expected: dict[str, list[tuple]] = collections.defaultdict(list)
+    for database in made.links.databases:
+        if database not in made.label_names and not ids.is_synonym_database(database):
+            continue
+        src, dst, masks = made.links.of(database)
+        attached: dict[int, dict[str, int]] = collections.defaultdict(lambda: collections.defaultdict(int))
+        for label, target, mask in zip(src.tolist(), dst.tolist(), masks):
+            if store.ntype_list[label] != store.external_code:
+                continue
+            if store.ntype_list[target] == store.backbone_code:
+                attached[label][stable(target)] |= value(mask)
+            else:
+                for gene, releases in held.get(target, ()):
+                    if value(mask) & releases:
+                        attached[label][stable(gene)] |= value(mask) & releases
+        for label, per_stable in attached.items():
+            meaning = dict(kl.get((label, database), {}))
+            with_keys = 0
+            for mask in meaning.values():
+                with_keys |= mask
+            there = {s: m & ~with_keys for s, m in per_stable.items() if m & ~with_keys}
+            seen: set[str] = set()
+            for start in sorted(there):
+                if start in seen:
+                    continue
+                group, queue = set(), [start]
+                while queue:
+                    s = queue.pop()
+                    if s in group:
+                        continue
+                    group.add(s)
+                    queue.extend(o for o in near[s] if o in there)
+                    queue.extend(o for o in there if o not in group and spots[o] & spots[s])
+                seen |= group
+                releases = 0
+                for s in group:
+                    releases |= there[s]
+                records = set().union(*(carried.get((label, database, s), set()) for s in group))
+                for record in records:
+                    meaning[record] = meaning.get(record, 0) | releases
+                if not records:
+                    first = (releases & -releases).bit_length() - 1
+                    gene = min((s for s in group if there[s] >> first & 1), key=lambda s: store.index[s])
+                    expected[store.names[label]].append((database, None, gene, releases))
+            for (key_db, key), mask in meaning.items():
+                expected[store.names[label]].append((database, (key_db, key), None, mask))
+    labels = {store.names[n] for n in store.meanings.label.tolist()} | set(expected)
+    assert len(labels) > 100
+    for label in labels:
+        found = [(m.database, tuple(m.key) if m.key else None, m.gene, m.releases.mask) for m in graph.meanings(label)]
+        assert sorted(found, key=repr) == sorted(expected[label], key=repr), label
+
+
+def _same_table(table, derived, words: int) -> bool:
+    """Whether a stored table equals one the read side derives: column by column, a mask at the graph's width.
+
+    The read side gives a table it derives the width of its own highest release; a graph file gives every mask the
+    width of the graph's highest release.
+    """
+    assert vars(table).keys() == vars(derived).keys()
+    for name, value in vars(table).items():
+        other = vars(derived)[name]
+        if isinstance(value, np.ndarray):
+            if value.dtype == np.uint64 and value.ndim == 2:
+                assert value.shape[1] == words and other.shape[1] <= words
+                other = np.pad(other, ((0, 0), (0, words - other.shape[1])))
+            if value.dtype != other.dtype or not np.array_equal(value, other):
+                return False
+        elif value != other:
+            return False
+    return True
+
+
+@pytest.mark.parametrize("organism", ORGANISMS_CUT)
+def test_the_built_graph_holds_the_tables(organism, cut):
+    """The graph the builder writes holds each table as the stored functions make it and as the read side derives it."""
+    from idtrack.graph import store as tables
+
+    made = cut(organism)
+    graph, store = made.graph, made.store
+    for table, derived in ((store.gene_groups, derive.gene_groups(graph)), (store.part_holders, derive.part_holders(graph)),
+                           (store.gene_facts, derive.gene_facts(graph))):  # fmt: skip
+        assert _same_table(table, derived, made.words)
+    events = made.made("part_events")
+    assert store.part_events.digest_bytes() == tables._PartEvents(
+        events.pe_old, events.pe_new, events.pe_old_release, events.pe_new_release, events.pe_level, events.pe_score,
+        events.pe_fork, events.pf_size, events.pe_merge, events.pm_size,
+    ).digest_bytes()  # fmt: skip
+    made.made("meanings")
+    keys, found, databases = made._made["coded"]
+    assert store.key_databases == databases
+    labels = tables._KeyLabels(keys.kl_label, keys.kl_label_db, keys.kl_key, keys.kl_db, keys.kl_mask, databases)
+    holders = tables._KeyHolders(
+        keys.hk_key, keys.hk_db, keys.hk_object, keys.hk_gene, keys.hk_mask, keys.hk_own, databases
+    )
+    meanings = tables._Meanings(
+        found.mn_label, found.mn_db, found.mn_key, found.mn_key_db, found.mn_gene, found.mn_mask, databases
+    )
+    assert store.key_labels.digest_bytes() == labels.digest_bytes()
+    assert store.key_holders.digest_bytes() == holders.digest_bytes()
+    assert store.meanings.digest_bytes() == meanings.digest_bytes()
+    counts = made.record.counts
+    assert counts["record_keys"] == len(keys.kl_label) and counts["meanings"] == len(found.mn_label)
+    for name, count in keys.counts.items():
+        assert made.record.counts[name] == count
+
+
+@pytest.mark.parametrize("organism", ORGANISMS_CUT)
+def test_every_database_of_accessions_holds_keys_and_none_of_labels(organism, cut):
+    """A database whose accession rows the graph holds as links holds records; the databases of label rows hold none.
+
+    A database is one of labels by the name its label rows are filed under (the database manager's), never because
+    some row carries a label under the name of a database's accessions.
+    """
+    made = cut(organism)
+    store = made.store
+    names = made.maker.database_manager.label_names()
+    held = {store.key_holders.databases[d] for d in store.key_holders.db.tolist()}
+    accessions = set(names) & set(made.links.databases)
+    assert accessions and accessions <= held
+    assert not held & set(names.values())
+
+
+@pytest.mark.parametrize("organism", sorted(FORMAT6_DIGESTS))
+def test_the_content_of_graph_format_6_is_unchanged(organism, cut):
+    """The parts of the graph that format 6 held, without the nodes that only the key tables name, are the same."""
+    from idtrack.build.builder import _format6_content_digest
+
+    made = cut(organism)
+    assert _format6_content_digest(linked_store(made.store)) == FORMAT6_DIGESTS[organism]
 
 
 # ---------------------------------------------------------------------------------------------- 1.10 gene facts

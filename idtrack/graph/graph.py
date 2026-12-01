@@ -2291,10 +2291,6 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
             )
         _ = self.shared_external_ids
         _ = self.label_families
-        self._gene_groups()
-        self._part_holders()
-        if store.gene_facts is None:
-            store.gene_facts = derive.gene_facts(self)
         store.check_tables()
         for name in store.names:
             if _NAME_SEPARATOR in name:
@@ -2442,9 +2438,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         Every table of the graph's evidence is checked as it is read (its dtypes, its row order, the nodes and codes
         it names), and the derived indexes are made: the order of each table by its other key (the parts of a gene,
         the records of a gene, the labels of a record, the events entering a part, the statements naming a node) and
-        the index of places. A file without the tables of the evidence (as the graphs of format 6 have been written)
-        is given those its other content gives, the groups of the gene events, the holders of the parts and the facts
-        of the genes (``idtrack.graph.derive``), and empty ones of the rest; that takes longer.
+        the index of places.
 
         Args:
             path (str): The graph file.
@@ -2474,11 +2468,6 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
                 f"`{path}` cannot be read as an IDTrack graph file ({type(error).__name__}: {error}). {_REBUILD_HINT}",
                 path,
             ) from error
-        stored = [name for name in _EVIDENCE_MEMBERS if name in arrays]
-        if not stored and isinstance(document, dict) and isinstance(document.get("record"), dict):
-            # A file of graph format 6 as the builder writes it until it writes the tables of the evidence: its record
-            # has none of the fields that the build will state with them (`_format6_tables`).
-            document["record"] = {**_FORMAT6_RECORD_FIELDS, **document["record"]}
         if not isinstance(document, dict) or document.get("format_version") != GRAPH_FORMAT_VERSION:
             found = document.get("format_version") if isinstance(document, dict) else None
             raise GraphMismatchError(
@@ -2585,10 +2574,10 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
                     and int(marks.target.max()) < store.n
                 ):
                     raise ValueError("a version or a display name belongs to no link of the file")
-            if stored:
-                if len(stored) != len(_EVIDENCE_MEMBERS):
-                    raise KeyError(sorted(set(_EVIDENCE_MEMBERS) - set(stored))[0])
-                _read_evidence(store, arrays, tables, _mask_words(record))
+            missing = sorted(set(_EVIDENCE_MEMBERS) - set(arrays))
+            if missing:
+                raise KeyError(missing[0])
+            _read_evidence(store, arrays, tables, _mask_words(record))
         except (KeyError, IndexError, TypeError, ValueError, IntegrityError) as error:
             raise GraphFileError(
                 f"`{path}` does not hold what a graph file of format version {GRAPH_FORMAT_VERSION} holds "
@@ -2602,8 +2591,6 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         graph._record = record
         graph.available_forms = list(record.forms)
         graph._install(store)
-        if not stored:
-            _format6_tables(graph)
         store.place_index()
         return graph
 
@@ -2613,8 +2600,10 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         graph = cls()
         graph._record = record
         graph.available_forms = list(record.forms)
+        if store.gene_groups is None or store.part_holders is None or store.gene_facts is None:
+            raise IntegrityError("A built graph holds every table of its evidence.")
+        store.check_tables(_mask_words(record))
         graph._install(store)
-        _format6_tables(graph)
         store.place_index()
         return graph
 
@@ -2665,29 +2654,6 @@ _EVIDENCE_MEMBERS: dict[str, tuple[Any, int]] = {
     "facts_join_a": (np.int32, 1),
     "facts_join_b": (np.int32, 1),
 }
-
-#: The fields of a record that the build states with the tables of the evidence, as a record of graph format 6 lacks them.
-_FORMAT6_RECORD_FIELDS: dict[str, Any] = {"identifier_schemes": {}, "sources": [], "census": {}}
-
-
-def _format6_tables(graph: "TheGraph") -> None:
-    """Give a graph of format 6 the tables of the evidence that its content gives, and empty ones of the rest.
-
-    The builder does not write the tables of the evidence yet: a graph it builds, and a file of graph format 6, hold the
-    fork and merge groups of the gene events, the holders of the parts and the facts of the genes as the rest of their
-    content gives them (``idtrack.graph.derive``), and no event of a part, record of another database, meaning or
-    authority's statement. Every mask has the graph's one width.
-    """
-    store = graph._frozen()
-    store.gene_groups = derive.gene_groups(graph)
-    store.part_holders = derive.part_holders(graph)
-    store.gene_facts = derive.gene_facts(graph)
-    words = _mask_words(graph.record)
-    for table in (store.part_holders, store.gene_facts, store.key_labels, store.key_holders, store.meanings):
-        for name, value in list(vars(table).items()):
-            if isinstance(value, np.ndarray) and value.dtype == np.uint64 and value.ndim == 2 and value.shape[1] < words:
-                setattr(table, name, np.pad(value, ((0, 0), (0, words - value.shape[1]))))
-    store.check_tables(words)
 
 
 def _evidence_arrays(store: _Store, words: int) -> dict[str, np.ndarray]:

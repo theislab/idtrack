@@ -1640,3 +1640,58 @@ class RealWorld:
             for release in sorted(self.backbone)
             if base in self.genes_at(release) and (not version or self.genes_at(release)[base] == int(version))
         ]
+
+
+# --------------------------------------------------------------------------- the content of graph format 6
+
+#: The content digest of each cut graph as the tree before graph format 7 built it (format 6's parts alone): the graph
+#: of format 7 holds these parts unchanged (its nodes that carry no link set aside).
+FORMAT6_DIGESTS = {
+    "sus_scrofa": "04b8cf3433318a0ff8e876f526dd706edd6429a7c9991456652d6d44a057bffb",
+    "homo_sapiens": "9d1acb1f776d886df4e542eb685d30590ecf854fbc7b99a1aaaf0f5a6f870a99",
+}
+
+
+def linked_store(store):
+    """Return a store of a graph's format-6 content without the nodes that carry no edge (the records' own nodes).
+
+    Node numbers are those of the sorted names that remain; edges, places, marks, spellings and the genes outside the
+    reference sequence are renumbered; nothing else of the store is kept.
+    """
+    import numpy as np
+
+    from idtrack.graph.store import _LinkMarks, _Places, _Store
+    from idtrack.graph.types import _KIND_HISTORY
+
+    linked = np.zeros(store.n, dtype=bool)
+    linked[store.e_src] = True
+    linked[store.e_dst] = True
+    keep = np.flatnonzero(linked)
+    new = np.full(store.n, -1, dtype=np.int64)
+    new[keep] = np.arange(len(keep))
+    names = [store.names[i] for i in keep.tolist()]
+    history = store.e_kind == _KIND_HISTORY
+    refs = store.e_ref[history]
+    order = np.argsort(refs, kind="stable")
+    h_src = new[store.e_src[history][order]]
+    h_dst = new[store.e_dst[history][order]]
+    h_key = store.e_key[history][order]
+    xref = ~history
+    made = _Store.from_parts(
+        names, list(store.node_types), store.ntype[keep],
+        (h_src, h_dst, h_key, store.h_old, store.h_new, store.h_weight),
+        (new[store.e_src[xref]], new[store.e_dst[xref]], store.e_ref[xref]), store.connections,
+    )  # fmt: skip
+    made.spellings = {(int(new[i]), int(new[t]), db): v for (i, t, db), v in store.spellings.items()}
+    made.non_reference = {int(new[i]): r for i, r in store.non_reference.items()}
+    for name in ("places", "carried"):
+        table = getattr(store, name)
+        setattr(made, name, _Places(new[table.node], table.assembly, table.region, table.start, table.end,
+                                    table.strand, table.masks, table.regions, table.kind))  # fmt: skip
+    for name in ("versions", "displays"):
+        marks = getattr(store, name)
+        rows = np.lexsort((marks.value, marks.database, new[marks.target], new[marks.source]))
+        setattr(made, name, _LinkMarks(new[marks.source][rows], new[marks.target][rows], marks.database[rows],
+                                       marks.value[rows], marks.masks[rows], marks.databases))  # fmt: skip
+    made.exceptions = store.exceptions
+    return made

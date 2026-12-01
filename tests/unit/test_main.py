@@ -379,7 +379,7 @@ def test_verify_recomputes_the_content_digest(pig_graph, monkeypatch, capsys) ->
 
     import idtrack.build.builder
 
-    monkeypatch.setattr(idtrack.build.builder, "_content_digest", lambda store: "0" * 64)
+    monkeypatch.setattr(idtrack.build.builder, "_content_digest", lambda store, schemes: "0" * 64)
     assert idtrack_main.main(["verify", pig_graph]) == 1
     out = capsys.readouterr().out
     assert "content digest: DIFFERS" in out and out.endswith("NOT verified\n")

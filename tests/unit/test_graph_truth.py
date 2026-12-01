@@ -272,12 +272,20 @@ class World:
         def create_external_all(self, all_external=False, **kwargs):
             return world.external_rows(self)
 
+        get_db = DatabaseManager.get_db
+
+        def paired_rows(self, table_key, *args, **kwargs):
+            if table_key == "external_pairs":  # the world's links are its cross references: no row pairs a label
+                return pd.DataFrame(columns=["graph_id", "label", "label_db", "key", "key_db", "is_display"])
+            return get_db(self, table_key, *args, **kwargs)
+
         monkeypatch.setattr(
             DatabaseManager, "_get_core_db_index", classmethod(lambda cls, **kw: world.core_index(**kw))
         )
         monkeypatch.setattr(DatabaseManager, "available_releases", property(available_releases))
         monkeypatch.setattr(DatabaseManager, "download_table", download_table)
         monkeypatch.setattr(DatabaseManager, "create_external_all", create_external_all)
+        monkeypatch.setattr(DatabaseManager, "get_db", paired_rows)
 
     def manager(self, repository, primary, first=None, last=None):
         """Return a manager at the newest release of the primary assembly."""

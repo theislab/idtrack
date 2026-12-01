@@ -44,11 +44,11 @@ Other pages give ranges and point here; these tables are the one place that hold
       - 110.4 MB
       - 171.9 MB
     * - Fetch from a mirror folder
-      - 7.2 s
-      - 5.6 s
-      - 4.1 s
-      - 18.2 s
-      - 24.3 s
+      - 2.4 s
+      - 2.1 s
+      - 1.6 s
+      - 5.8 s
+      - 8.7 s
     * - Load of the graph file
       - 1.08 s
       - 0.92 s
@@ -95,10 +95,8 @@ How each row was measured, with this version on a Linux server:
 * **Fetch**: ``idtrack fetch <organism> --from <folder>`` into an empty repository, the folder and the repository on a
   networked file system: the copy of the file, the load of the graph and the computation of its content digest (the
   check that accepts it), the median of three runs of the time the command reports. A download from the release's
-  assets adds the transfer of the file's size, which depends on the network. The files of the catalogue are those of
-  0.1.3, which hold no tables of the evidence: loading them makes the tables (:ref:`known-costs`), and the check peaks
-  at 2.8 GB of memory for human. Files that hold the tables, as this version builds them, fetch in 2.4, 2.1, 1.6, 5.8
-  and 8.7 s (human at a peak of 1.9 GB).
+  assets adds the transfer of the file's size, which depends on the network. The check alone peaks at 1.9 GB of
+  memory for human.
 * **Load** and **memory**: :py:meth:`idtrack.API.load` in a new process with the file in the operating system's cache,
   the lower median of three runs, and the process's resident memory after it. The load reads the graph's tables of
   evidence with it and makes their indexes (:py:class:`idtrack.TheGraph`); nothing graph-wide is computed later. ``import idtrack`` adds about 0.5 s (up
