@@ -191,10 +191,11 @@ def test_history_groups_of_the_cut_graph_against_the_tables(organism, cut):
 
 
 def test_part_events_on_constructed_events():
-    """Only events between two stable ids of nodes of the form are rows; an event placed twice is one row."""
-    names = sorted(["T1.1", "T1.2", "T2.1", "T3.1", "P1.1", "P2.1", "X.1"])
+    """Events between two stable ids of part nodes are rows at their level; an event placed twice is one row."""
+    names = sorted(["T1.1", "T1.2", "T2.1", "T3.1", "P1.1", "P2.1", "X.1", "G.1"])
     types = ["ensembl_translation" if n.startswith("P") else "ensembl_transcript" for n in names]
-    types[names.index("X.1")] = "ensembl_translation"  # an id that another form took over
+    types[names.index("X.1")] = "ensembl_translation"  # an id that Ensembl also gave to a translation: one node
+    types[names.index("G.1")] = "ensembl_gene"
     placed = {
         "transcript": (
             [
@@ -202,34 +203,41 @@ def test_part_events_on_constructed_events():
                 ("T1.1", "T3.1", 50, 51, 0.5),
                 ("T1.2", "T2.1", 60, 61, 0.7),
                 ("T1.2", "T2.1", 60, 61, 0.8),  # two sessions placed at one step, two scores: unscored
-                ("T3.1", "X.1", 60, 61, 0.4),  # X is a translation node
+                ("T3.1", "X.1", 60, 61, 0.4),  # a transcript event to a node of the translation type: its level
                 ("T3.1", "T9.1", 60, 61, 0.4),  # no node
+                ("T3.1", "G.1", 60, 61, 0.4),  # a gene node: no part
             ],
-            {"events": 6},
+            {"events": 7},
         ),
-        "translation": ([("P1.1", "P2.1", 70, 71, float("nan"))], {"events": 1}),
+        "translation": ([("P1.1", "P2.1", 70, 71, float("nan")), ("X.1", "P2.1", 70, 71, 0.6)], {"events": 2}),
     }
     events = stored.part_events(placed, names, types)
     number = {n: i for i, n in enumerate(names)}
-    rows = list(zip(events.pe_old.tolist(), events.pe_old_release.tolist(), events.pe_new.tolist()))
+    rows = list(
+        zip(events.pe_old.tolist(), events.pe_old_release.tolist(), events.pe_new.tolist(), events.pe_level.tolist())
+    )
     assert rows == sorted(
-        [(number["T1.1"], 50, number["T2.1"]), (number["T1.1"], 50, number["T3.1"]),
-         (number["T1.2"], 60, number["T2.1"]), (number["P1.1"], 70, number["P2.1"])]
+        [(number["T1.1"], 50, number["T2.1"], 0), (number["T1.1"], 50, number["T3.1"], 0),
+         (number["T1.2"], 60, number["T2.1"], 0), (number["T3.1"], 60, number["X.1"], 0),
+         (number["P1.1"], 70, number["P2.1"], 1), (number["X.1"], 70, number["P2.1"], 1)]
     )  # fmt: skip
     assert events.pe_old.dtype == events.pe_fork.dtype == events.pf_size.dtype == np.int32
-    assert events.pe_score.dtype == np.float64 and events.pe_new_release.tolist() == [71, 51, 51, 61]
-    score = dict(zip(rows, events.pe_score.tolist()))
+    assert events.pe_level.dtype == np.int8 and events.pe_score.dtype == np.float64
+    score = dict(zip([r[:3] for r in rows], events.pe_score.tolist()))
     assert score[(number["T1.1"], 50, number["T3.1"])] == 0.5
     assert np.isnan(score[(number["T1.2"], 60, number["T2.1"])]) and np.isnan(
         score[(number["P1.1"], 70, number["P2.1"])]
     )
-    assert events.report["transcript"]["events_between_ids_of_another_form"] == 2
+    assert events.report["transcript"]["events_of_ids_that_are_no_part"] == 2
     assert events.report["transcript"]["events_scored_twice"] == 1
-    # groups: (P1, 70), (T1, 50) of size 2, (T1, 60), by the least node number of the stable id
-    fork = dict(zip(rows, events.pe_fork.tolist()))
-    assert events.pf_size.tolist() == [1, 2, 1]
-    assert fork[(number["T1.1"], 50, number["T2.1"])] == fork[(number["T1.1"], 50, number["T3.1"])] == 1
-    assert events.pm_size.tolist() == [1, 1, 1, 1]
+    # groups inside one level, by (level, stable id by name, release): transcript (T1, 50) of size 2, (T1, 60),
+    # (T3, 60); translation (P1, 70), (X, 70)
+    fork = dict(zip([r[:3] for r in rows], events.pe_fork.tolist()))
+    assert events.pf_size.tolist() == [2, 1, 1, 1, 1]
+    assert fork[(number["T1.1"], 50, number["T2.1"])] == fork[(number["T1.1"], 50, number["T3.1"])] == 0
+    assert fork[(number["X.1"], 70, number["P2.1"])] == 4
+    # merges: transcript (T2, 51) of T1, (T2, 61) of T1, (T3, 51), (X, 61); translation (P2, 71) of P1 and X
+    assert events.pm_size.tolist() == [1, 1, 1, 1, 2]
 
 
 @pytest.mark.parametrize("organism", ORGANISMS_CUT)
@@ -267,12 +275,10 @@ def test_part_events_of_the_cut_tables_against_the_tables(organism, cut):
     rows = list(zip(events.pe_old.tolist(), events.pe_old_release.tolist(), events.pe_new.tolist()))
     assert rows == sorted(rows) and len(set(rows)) == len(rows)
     assert all(following[a] == b for a, b in zip(events.pe_old_release.tolist(), events.pe_new_release.tolist()))
-    assert all(
-        store.ntype_list[a] == store.ntype_list[b] for a, b in zip(events.pe_old.tolist(), events.pe_new.tolist())
-    )
+    levels = dict(zip(rows, events.pe_level.tolist()))
     forks = collections.defaultdict(set)
-    for old, release, new in found:
-        forks[(old.split(".")[0], release)].add(new.split(".")[0])
+    for (a, release, b), level in levels.items():
+        forks[(level, store.names[a].split(".")[0], release)].add(store.names[b].split(".")[0])
     assert sorted(events.pf_size.tolist()) == sorted(len(v) for v in forks.values())
 
 

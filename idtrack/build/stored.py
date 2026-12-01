@@ -25,7 +25,6 @@ words (:py:func:`mask_words`). A link counts at a release on the assembly that s
 
 from __future__ import annotations
 
-import bisect
 import math
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import NamedTuple
@@ -158,17 +157,30 @@ def is_event_edge(old: str, new: str, new_release: float) -> bool:
     return all(ids.is_versioned_name(name) and ids.split(name)[1] not in ids.SENTINEL_VERSIONS for name in (old, new))
 
 
-def _groups(key_node: np.ndarray, release: np.ndarray, other: np.ndarray, event: np.ndarray) -> tuple:
-    """Number the groups of ``(key node, release)`` ascending and count the distinct ``other`` of each."""
-    group = np.full(len(key_node), -1, dtype=np.int32)
+def _groups(keys: Sequence[np.ndarray], other: np.ndarray, event: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Number the groups of equal ``keys`` (the first the most significant) ascending; count the distinct ``other``."""
+    group = np.full(len(other), -1, dtype=np.int32)
     if not event.any():
         return group, np.zeros(0, dtype=np.int32)
-    keys = (key_node[event].astype(np.int64) << 16) | release[event].astype(np.int64)
-    distinct, inverse = np.unique(keys, return_inverse=True)
-    group[event] = inverse.astype(np.int32)
-    pairs = np.unique((inverse.astype(np.int64) << 32) | other[event].astype(np.int64))
-    size = np.bincount((pairs >> 32).astype(np.int64), minlength=len(distinct)).astype(np.int32)
+    columns = [np.asarray(k, dtype=np.int64)[event] for k in keys]
+    order = np.lexsort(tuple(reversed(columns)))
+    change = np.zeros(len(order), dtype=bool)
+    change[0] = True
+    for column in columns:
+        ordered = column[order]
+        change[1:] |= ordered[1:] != ordered[:-1]
+    numbers = np.empty(len(order), dtype=np.int64)
+    numbers[order] = np.cumsum(change) - 1
+    group[event] = numbers.astype(np.int32)
+    pairs = np.unique((numbers << 32) | np.asarray(other, dtype=np.int64)[event])
+    size = np.bincount((pairs >> 32).astype(np.int64), minlength=int(change.sum())).astype(np.int32)
     return group, size
+
+
+def _name_ranks(stable_ids: Sequence[str]) -> np.ndarray:
+    """Return the rank of every stable id among the distinct ones, in the order of their names."""
+    order = {s: i for i, s in enumerate(sorted(set(stable_ids)))}
+    return np.asarray([order[s] for s in stable_ids], dtype=np.int64).reshape(len(stable_ids))
 
 
 def history_groups(history_edges: Sequence[tuple], number: Mapping[str, int]) -> HistoryGroups:
@@ -178,8 +190,8 @@ def history_groups(history_edges: Sequence[tuple], number: Mapping[str, int]) ->
     ``old_release``); its size is the number of distinct new stable ids they name, the old id itself counted where the
     group holds its event onto itself or its change of version. A merge group holds the event edges that enter the
     versions of one new stable id at one release step, sized by the distinct old stable ids. A group of size above 1 is
-    a fork (a merge); a merge is the fork of a walk to an earlier release. Groups are numbered ascending by the node
-    number of the stable id's base gene node, then the release.
+    a fork (a merge); a merge is the fork of a walk to an earlier release. Groups are numbered ascending by the stable
+    id (by its name), then the release.
 
     Args:
         history_edges: The keyed history edges of :py:meth:`idtrack.build.GraphMaker.history` in the order of the
@@ -194,8 +206,8 @@ def history_groups(history_edges: Sequence[tuple], number: Mapping[str, int]) ->
     """
     n = len(history_edges)
     event = np.zeros(n, dtype=bool)
-    old_base = np.zeros(n, dtype=np.int64)
-    new_base = np.zeros(n, dtype=np.int64)
+    old_ids = [""] * n
+    new_ids = [""] * n
     old_release = np.zeros(n, dtype=np.int64)
     new_release = np.zeros(n, dtype=np.int64)
     for row, edge in enumerate(history_edges):
@@ -203,19 +215,23 @@ def history_groups(history_edges: Sequence[tuple], number: Mapping[str, int]) ->
         if not is_event_edge(old, new, new_at):
             continue
         event[row] = True
-        for name, column in ((old, old_base), (new, new_base)):
-            stable_id = ids.split(name)[0]
-            found = number.get(stable_id)
-            if found is None:
+        old_ids[row], new_ids[row] = ids.split(old)[0], ids.split(new)[0]
+        for stable_id in (old_ids[row], new_ids[row]):
+            if stable_id not in number:
                 raise IntegrityError(f"The gene {stable_id!r} of the history edge {old} → {new} has no base gene node.")
-            column[row] = found
         old_release[row], new_release[row] = int(old_at), int(new_at)
-    h_fork, hf_size = _groups(old_base, old_release, new_base, event)
-    h_merge, hm_size = _groups(new_base, new_release, old_base, event)
+    ranks = _name_ranks(old_ids + new_ids)
+    old_rank, new_rank = ranks[:n], ranks[n:]
+    h_fork, hf_size = _groups([old_rank, old_release], new_rank, event)
+    h_merge, hm_size = _groups([new_rank, new_release], old_rank, event)
     return HistoryGroups(h_fork, hf_size, h_merge, hm_size)
 
 
 # ---------------------------------------------------------------------------------------------- 1.2 part events
+
+
+#: The levels of the part events, by their code in ``pe_level``: the form of the rows of Ensembl's ``stable_id_event``.
+PART_LEVELS: tuple[str, ...] = ("transcript", "translation")
 
 
 class PartEvents(NamedTuple):
@@ -226,6 +242,8 @@ class PartEvents(NamedTuple):
         pe_new: int32 ``[P]``: node number of the new part version (of the same type).
         pe_old_release: int32 ``[P]``: the last release of the old side.
         pe_new_release: int32 ``[P]``: the first release of the new side (the next release of the graph).
+        pe_level: int8 ``[P]``: the level of the event, the form of Ensembl's rows: 0 transcript, 1 translation
+            (:py:data:`PART_LEVELS`).
         pe_score: float64 ``[P]``: Ensembl's score; ``NaN`` where Ensembl wrote 0 or nothing, or scored the event twice
             with different scores.
         pe_fork: int32 ``[P]``: the group of the events that leave one old part stable id at one release step.
@@ -240,6 +258,7 @@ class PartEvents(NamedTuple):
     pe_new: np.ndarray
     pe_old_release: np.ndarray
     pe_new_release: np.ndarray
+    pe_level: np.ndarray
     pe_score: np.ndarray
     pe_fork: np.ndarray
     pf_size: np.ndarray
@@ -300,16 +319,17 @@ def part_events(
 
     The events are those of :py:func:`placed_part_events` for each part form. Only events between two different
     stable ids are stored: whether a part's own id lives on is read from the holders of the part
-    (:py:func:`part_holders`), so its births, retirements, changes of version and events onto itself are not. An event
-    whose two ends are not both nodes of the form's type (an id that another form took over) is left out and counted.
-    An event that two sessions placed at one release step is one row; its score is Ensembl's where both give the same
-    and ``NaN`` where they differ (a pair scored twice is read as unscored, as the scores of the gene history's changes
-    of version are).
+    (:py:func:`part_holders`), so its births, retirements, changes of version and events onto itself are not. The level
+    of an event is the form of Ensembl's rows (``pe_level``), a fact of the row: an id that Ensembl gave to a transcript
+    at some releases and to a translation at others is one node, of either type. An event whose two ends are not both
+    transcript or translation nodes is left out and counted. An event that two sessions placed at one release step is
+    one row per level; its score is Ensembl's where both give the same and ``NaN`` where they differ (a pair scored twice
+    is read as unscored, as the scores of the gene history's changes of version are).
 
-    The groups are those of the gene events (:py:func:`history_groups`): a fork group holds the events that leave one
-    old part stable id at one release step, sized by the distinct new stable ids; a merge group those that enter one
-    new part stable id, sized by the distinct old ones. Groups are numbered ascending by the least node number among
-    the versions of the stable id, then the release.
+    The groups are those of the gene events (:py:func:`history_groups`), inside one level: a fork group holds the events
+    of one level that leave one old part stable id at one release step, sized by the distinct new stable ids; a merge
+    group those that enter one new part stable id, sized by the distinct old ones. Groups are numbered ascending by the
+    level, the stable id (by its name), then the release.
 
     Args:
         placed: ``{form: (events, report)}`` of :py:func:`placed_part_events`.
@@ -317,52 +337,52 @@ def part_events(
         node_types: The type of every node, by node number.
 
     Returns:
-        PartEvents: The events, ordered by ``(pe_old, pe_old_release, pe_new)``, with their groups and the report.
+        PartEvents: The events, ordered by ``(pe_old, pe_old_release, pe_new, pe_level)``, with their groups and the
+        report.
     """
     number = {name: i for i, name in enumerate(names)}
-    rows: dict[tuple[int, int, int], tuple[int, set[float]]] = {}
+    part_types = {ids.ENSEMBL_TYPE["transcript"], ids.ENSEMBL_TYPE["translation"]}
+    rows: dict[tuple[int, int, int, int], tuple[int, set[float]]] = {}
     report: dict[str, dict] = {}
     for form, (edges, form_report) in placed.items():
         report[form] = dict(form_report)
-        wanted = ids.ENSEMBL_TYPE[form]
-        other_form = 0
+        level = PART_LEVELS.index(form)
+        absent = 0
         kept = len(rows)
         for old, new, old_release, new_release, score in edges:
             a, b = number.get(old), number.get(new)
-            if a is None or b is None or node_types[a] != wanted or node_types[b] != wanted:
-                other_form += 1
+            if a is None or b is None or node_types[a] not in part_types or node_types[b] not in part_types:
+                absent += 1
                 continue
-            entry = rows.setdefault((a, int(old_release), b), (int(new_release), set()))
+            entry = rows.setdefault((a, int(old_release), b, level), (int(new_release), set()))
             entry[1].add(-1.0 if score != score else float(score))  # NaN as -1.0: one value for "no score"
-        report[form]["events_between_ids_of_another_form"] = other_form
+        report[form]["events_of_ids_that_are_no_part"] = absent
         report[form]["part_events"] = len(rows) - kept
     keys = sorted(rows)
     n = len(keys)
-    pe_old = np.asarray([k[0] for k in keys], dtype=np.int64)
-    pe_old_release = np.asarray([k[1] for k in keys], dtype=np.int64)
-    pe_new = np.asarray([k[2] for k in keys], dtype=np.int64)
-    pe_new_release = np.asarray([rows[k][0] for k in keys], dtype=np.int64)
+    pe_old = np.asarray([k[0] for k in keys], dtype=np.int64).reshape(n)
+    pe_old_release = np.asarray([k[1] for k in keys], dtype=np.int64).reshape(n)
+    pe_new = np.asarray([k[2] for k in keys], dtype=np.int64).reshape(n)
+    pe_level = np.asarray([k[3] for k in keys], dtype=np.int64).reshape(n)
+    pe_new_release = np.asarray([rows[k][0] for k in keys], dtype=np.int64).reshape(n)
     pe_score = np.asarray([min(rows[k][1]) if len(rows[k][1]) == 1 else -1.0 for k in keys], dtype=np.float64)
+    pe_score = pe_score.reshape(n)
     pe_score[pe_score < 0] = np.nan
-    twice = [k for k in keys if len(rows[k][1]) > 1]
     for form in placed:
-        wanted = ids.ENSEMBL_TYPE[form]
-        report[form]["events_scored_twice"] = sum(1 for k in twice if node_types[k[0]] == wanted)
-    least: dict[str, int] = {}
-    for i in set(pe_old.tolist()) | set(pe_new.tolist()):
-        stable_id = ids.split(names[i])[0]
-        if stable_id not in least:
-            least[stable_id] = bisect.bisect_left(names, ids.versions_prefix(stable_id))
-    old_least = np.asarray([least[ids.split(names[i])[0]] for i in pe_old.tolist()], dtype=np.int64)
-    new_least = np.asarray([least[ids.split(names[i])[0]] for i in pe_new.tolist()], dtype=np.int64)
+        level = PART_LEVELS.index(form)
+        report[form]["events_scored_twice"] = sum(1 for k in keys if k[3] == level and len(rows[k][1]) > 1)
+    stable = [ids.split(names[i])[0] for i in pe_old.tolist()] + [ids.split(names[i])[0] for i in pe_new.tolist()]
+    ranks = _name_ranks(stable)
+    old_rank, new_rank = ranks[:n], ranks[n:]
     every = np.ones(n, dtype=bool)
-    pe_fork, pf_size = _groups(old_least, pe_old_release, new_least, every)
-    pe_merge, pm_size = _groups(new_least, pe_new_release, old_least, every)
+    pe_fork, pf_size = _groups([pe_level, old_rank, pe_old_release], new_rank, every)
+    pe_merge, pm_size = _groups([pe_level, new_rank, pe_new_release], old_rank, every)
     return PartEvents(
         pe_old.astype(np.int32),
         pe_new.astype(np.int32),
         pe_old_release.astype(np.int32),
         pe_new_release.astype(np.int32),
+        pe_level.astype(np.int8),
         pe_score,
         pe_fork,
         pf_size,

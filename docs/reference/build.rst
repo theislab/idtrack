@@ -19,7 +19,8 @@ release and its next version at the next; rat's session named releases 109 to 11
 only births, re-mappings of ids onto themselves and one version change). A session whose events fit no pair, or
 fit several pairs equally without the recorded pair among them, stops the build with
 :py:class:`idtrack.errors.HistoryValidationError`: the history cannot then be reconciled with the id tables
-(:py:meth:`idtrack.build.GraphMaker.history`).
+(:py:meth:`idtrack.build.GraphMaker.history`). The events of transcripts and translations whose stable id changes are
+placed by the same rule, each form from its own id tables (:py:func:`idtrack.build.stored.placed_part_events`).
 
 .. automodule:: idtrack.build
 
