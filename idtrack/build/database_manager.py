@@ -2520,10 +2520,39 @@ class DatabaseManager:
                 f"filter_mode must be 'all', 'relevant', 'database', or 'relevant-database', got {filter_mode!r}."
             )
         relevant = filter_mode in ("relevant", "relevant-database")
+        if relevant:
+            return self._relevant_and_pairs(counts=filter_mode == "relevant-database")[0]
+        return self._links_of_tables(filter_mode, self._cross_reference_tables(None), [], None)
+
+    def _relevant_and_pairs(self, counts: bool = False) -> tuple[pd.DataFrame, pd.DataFrame]:
+        """Return the rows of the selected databases' links and the paired rows of the key databases, from one read.
+
+        The raw cross-reference tables are read once, restricted to the databases of the selection and to those whose
+        accessions are records keys (:py:meth:`key_database_names`); the rows of the links are made from the tables
+        restricted to the selection alone, exactly as :py:meth:`create_external_db` makes them, and the paired rows
+        (:py:meth:`_record_rows`) from the whole read.
+
+        Args:
+            counts: Return the rows of the links counted per database (``relevant-database``) in place of the rows.
+
+        Returns:
+            tuple: The rows of the links (or their counts) and the paired rows.
+        """
+        selection = self._selection()
+        filing = self.database_filing()
+        tables = self._cross_reference_tables(sorted(set(selection) | set(self.key_database_names())))
+        links = self._links_of_tables(
+            "relevant-database" if counts else "relevant", self._restricted(tables, selection), selection, filing
+        )
+        return links, self._record_rows(tables, filing)
+
+    def _links_of_tables(
+        self, filter_mode: str, tables: tuple, selection: list[str], filing: continuity.Filing | None
+    ) -> pd.DataFrame:
+        """Return the rows of the links (or their counts) of :py:meth:`create_external_db` from read tables."""
+        relevant = filter_mode in ("relevant", "relevant-database")
         isin_list: list[str] = list(self.external_inst.give_list_for_case(give_type="db")) if relevant else []
-        filing = self.database_filing() if relevant else None
-        selection = self._selection() if relevant else []
-        ed, x, ox, ix = self._cross_reference_tables(selection if relevant else None)
+        ed, x, ox, ix = tables
         res = self._external_rows(ed, x, ox, ix)
         if relevant:
             if self.external_inst.settings_release() == int(self.release):
@@ -2560,7 +2589,7 @@ class DatabaseManager:
 
         Returns:
             pandas.DataFrame: ``name``, ``form`` (the Ensembl form the identifier is attached to), ``identifier``,
-            ``gene`` (the gene's stable id).
+            ``gene`` (the gene's stable id), ``label`` (on an accession's row, the row's label; empty on a label's row).
         """
         m = {"save_after_calculation": self.store_raw_always}
         ed = self._numeric_key(self._external_databases_named(), "external_db_id", "external_db")
@@ -2592,7 +2621,13 @@ class DatabaseManager:
         joined = ox.merge(x, on="xref_id").merge(ed[["external_db_id", "db_name", "label_name"]], on="external_db_id")
         parts = [
             pd.DataFrame(
-                {"name": joined[name], "form": joined["form"], "identifier": joined[value], "gene": joined["gene"]}
+                {
+                    "name": joined[name],
+                    "form": joined["form"],
+                    "identifier": joined[value],
+                    "gene": joined["gene"],
+                    "label": joined["display_label"] if name == "db_name" else None,
+                }
             )
             for name, value in (("db_name", "dbprimary_acc"), ("label_name", "display_label"))
         ]
@@ -2617,6 +2652,7 @@ class DatabaseManager:
             idtrack.build.continuity.Filing: The names and where they go.
         """
         selected = self.external_inst.selected_units()
+        keys = self.key_database_names()
         snapshot = None if np.isinf(self.snapshot_release) else int(self.snapshot_release)
         key = (
             self.organism,
@@ -2624,13 +2660,26 @@ class DatabaseManager:
             snapshot,
             os.path.realpath(self.local_repository),
             tuple(sorted(selected)),
+            tuple(sorted(keys)),
         )
         found = DatabaseManager._filing_cache.get(key)
         if found is None:
-            found = DatabaseManager._filing_cache[key] = self._stored_filing(selected)
+            found = DatabaseManager._filing_cache[key] = self._stored_filing(selected, keys)
         return found
 
-    def _stored_filing(self, selected: set[tuple[str, str]]) -> continuity.Filing:
+    def key_database_names(self) -> set[str]:
+        """Return the databases (``db_name``) whose accessions are records keys: the accession rows the selection holds.
+
+        Every database whose accession rows the externals YAML selects holds keys (the own bit, not a list, says which
+        records speak); a label's database (the name of its label rows) holds none.
+
+        Returns:
+            set[str]: The names.
+        """
+        names = self.label_names()
+        return {name for _form, name in self.external_inst.selected_units() if name in names}
+
+    def _stored_filing(self, selected: set[tuple[str, str]], keys: set[str] | None = None) -> continuity.Filing:
         """Return the filing from the repository's stored tables, computing and storing it where none is stored.
 
         Stored with the tables of the window's last release (on the assembly that serves it, whichever manager asks),
@@ -2639,9 +2688,11 @@ class DatabaseManager:
         """
         last = max(int(r) for r in self.available_releases_all_assemblies if int(r) <= self.snapshot_release)
         manager = self.change_form(ids.BACKBONE_FORM)._serving_manager(last)
-        digest = hashlib.sha256(json.dumps(sorted(selected)).encode("utf-8")).hexdigest()[:16]
+        keys = set() if keys is None else keys
+        digest = hashlib.sha256(json.dumps([sorted(selected), sorted(keys)]).encode("utf-8")).hexdigest()[:16]
         params: dict[str, Any] = {
             "selection": sorted(f"{f}:{n}" for f, n in selected),
+            "keys": sorted(keys),
             "first_release": int(self.first_release),
             "snapshot": None if np.isinf(self.snapshot_release) else int(self.snapshot_release),
             "labels": self._label_names_digest(),
@@ -2659,7 +2710,7 @@ class DatabaseManager:
         )
         if decided is not None and links is not None:
             return continuity.Filing.from_tables(decided, links)
-        found = self._compute_filing(selected)
+        found = self._compute_filing(selected, keys)
         decided, links = found.to_tables()
         if os.access(self.local_repository, os.W_OK):
             manager._store(
@@ -2668,7 +2719,7 @@ class DatabaseManager:
             manager._store(links_path, links, manager._table_params(f"databasefiling-links__sel={digest}", **params))
         return found
 
-    def _compute_filing(self, selected: set[tuple[str, str]]) -> continuity.Filing:
+    def _compute_filing(self, selected: set[tuple[str, str]], keys: set[str]) -> continuity.Filing:
         """Compute the filing (:py:meth:`database_filing`) from the links of every release of the window."""
         names = self.label_names()
         database_of: dict[str, set[str]] = {name: {name} for name in names}
@@ -2684,6 +2735,7 @@ class DatabaseManager:
             releases,
             selected,
             database_of,
+            key_names=sorted(keys),
         )
 
     def _selection(self) -> list[str]:
@@ -2930,6 +2982,22 @@ class DatabaseManager:
         es = es.drop(columns=["display_label"]).rename(columns={"synonym": "display_label"})
         es["display_label"] = prefix + es["display_label"].str.strip()
         x = pd.concat([x, es], ignore_index=True)
+        return ed, x, ox, ix
+
+    @staticmethod
+    def _restricted(tables: tuple, selection: list[str]) -> tuple:
+        """Return read cross-reference tables restricted to a selection, as :py:meth:`_cross_reference_tables` makes them.
+
+        Restricting a read of a larger selection gives the tables a read of the smaller one gives, row for row and in
+        their order (every step keeps the order of the rows it keeps).
+        """
+        prefix = ids.SYNONYM_PREFIX
+        ed, x, ox, ix = tables
+        bare = {n[len(prefix) :] if n.startswith(prefix) else n for n in selection}
+        ed = ed[ed["db_name"].isin(bare) | ed["label_name"].isin(bare)]
+        x = x[x["external_db_id"].isin(ed["external_db_id"])].reset_index(drop=True)
+        ox = ox[ox["xref_id"].isin(x["xref_id"])]
+        ix = ix[ix["object_xref_id"].isin(ox["object_xref_id"])]
         return ed, x, ox, ix
 
     def _external_db(self) -> pd.DataFrame:
@@ -3217,20 +3285,25 @@ class DatabaseManager:
         res[db_name] = res[db_name].astype(pd.Series(["a"]).dtype)
         return res
 
-    def create_record_rows(self) -> pd.DataFrame:
+    def _record_rows(self, tables: tuple, filing: continuity.Filing) -> pd.DataFrame:
         """Return the label and the accession of every cross reference of the release that gives both, side by side.
 
         One ``xref`` row names a record of another database by its accession (``dbprimary_acc``) and gives its label
         (``display_label``), and its synonyms (``external_synonym``) are further labels of the same record. The rows of
         :py:meth:`create_external_db` split each into a label row and an accession row; here they stay together: one
-        row per (Ensembl id of the manager's form, ``xref`` row, label or synonym). The rows are those of the databases
-        the externals YAML enables and of the databases that continue them (:py:meth:`_selection`), read as
+        row per (Ensembl id of the manager's form, ``xref`` row, label or synonym). The rows are those of the read tables
+        (the databases of the selection and those whose accessions are records keys), read as
         :py:meth:`_external_rows` reads them: the same reading of every value (:py:func:`_read_values`), the same rows
         left out (a value that is no identifier, a label that repeats its accession where Ensembl names the labels like
         the accessions, a label of :py:data:`DISPLAY_LABEL_ONLY` that is not the gene's display name, an identifier of
         :py:data:`BIOTYPE_RESTRICTED` on a gene of another biotype), and each side filed under the database it is filed
         under in the graph (:py:meth:`_filed`). Whether a side is held by a graph (its database selected at the
-        release, its link not left out) is the graph's to say.
+        release, its link not left out) is the graph's to say. Made with the rows of the links from one read
+        (:py:meth:`_relevant_and_pairs`) and stored beside them (:py:meth:`get_db`, ``external_pairs``).
+
+        Args:
+            tables: The read cross-reference tables (:py:meth:`_cross_reference_tables`).
+            filing: :py:meth:`database_filing`.
 
         Returns:
             pandas.DataFrame: ``graph_id`` (the Ensembl id ``<id>.<version>``), ``label``, ``label_db`` (the name of the
@@ -3240,8 +3313,7 @@ class DatabaseManager:
         """
         prefix = ids.SYNONYM_PREFIX
         columns = ["graph_id", "label", "label_db", "key", "key_db", "is_display"]
-        filing = self.database_filing()
-        ed, x, ox, _ix = self._cross_reference_tables(self._selection())
+        ed, x, ox, _ix = tables
         a = self.get_db(f"idsraw_{self.form}")
         comb = a.merge(ox, how="inner", left_on=f"{self.form}_id", right_on="ensembl_id", validate="one_to_many")
         comb = comb.merge(x, how="inner", on="xref_id", validate="many_to_many")
@@ -3766,19 +3838,45 @@ class DatabaseManager:
                 labels=self._label_names_digest(),
             )
 
-        if main_ind == "external" and param1_ind in ("relevant", "relevant-database"):
+        if main_ind == "external" and param1_ind in ("relevant", "relevant-database", "pairs"):
             selection = self._selection()
+            keys = sorted(self.key_database_names())
             digest = hashlib.sha256(json.dumps(selection).encode("utf-8")).hexdigest()[:16]
-            name = f"external-relevant_{self.form}__dbs={digest}"
-            rows = cached(
-                name,
-                lambda: self.create_external_db(filter_mode="relevant"),
-                databases=selection,
-                rules=EXTERNAL_RULES_VERSION,
-                labels=self._label_names_digest(),
-                filing=self.database_filing().digest(),
+            pairs_digest = hashlib.sha256(json.dumps([selection, keys]).encode("utf-8")).hexdigest()[:16]
+            common = {
+                "rules": EXTERNAL_RULES_VERSION,
+                "labels": self._label_names_digest(),
+                "filing": self.database_filing().digest(),
+            }
+            rows_name, pairs_name = (
+                f"external-relevant_{self.form}__dbs={digest}",
+                f"external-pairs_{self.form}__dbs={pairs_digest}",
             )
-            return rows if param1_ind == "relevant" else self._count_databases(rows)
+            rows_params = self._table_params(rows_name, databases=selection, **common)
+            pairs_params = self._table_params(pairs_name, databases=selection, keys=keys, **common)
+            wanted = pairs_name if param1_ind == "pairs" else rows_name
+            stored = (
+                None
+                if create_even_if_exist
+                else hs.load_table(
+                    self.table_path(wanted), pairs_params if param1_ind == "pairs" else rows_params, logger=self.log
+                )
+            )
+            if stored is None:
+                # one read gives both tables; a stored table of the rows is kept as it is
+                rows, pairs = self._relevant_and_pairs()
+                if save_after_calculation:
+                    rows, pairs = rows.reset_index(drop=True), pairs.reset_index(drop=True)
+                    if (
+                        create_even_if_exist
+                        or hs.load_table(self.table_path(rows_name), rows_params, logger=self.log) is None
+                    ):
+                        self._store(self.table_path(rows_name), rows, rows_params)
+                    self._store(self.table_path(pairs_name), pairs, pairs_params)
+                stored = pairs if param1_ind == "pairs" else rows
+            if param1_ind == "relevant-database":
+                return self._count_databases(stored)
+            return stored
 
         if main_ind == "idhistory" and param1_ind in (None, "narrow"):
             name = f"idhistory{'-narrow' if param1_ind else ''}_{self.form}"

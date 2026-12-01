@@ -17,6 +17,7 @@ from idtrack import ids
 from idtrack.build import stored
 from idtrack.build.builder import GraphMaker
 from idtrack.build.database_manager import DatabaseManager
+from idtrack.graph import derive
 from tests._real_tables import ORGANISMS, SNAPSHOT, _form_of, read_as_typed, tables_path
 
 ORGANISMS_CUT = [o for o in ORGANISMS if tables_path(o).is_file()]
@@ -58,14 +59,17 @@ class Cut:
                 self._made[name] = stored.part_holders(self.links)
             elif name == "record_keys":
                 rows = [
-                    (release, self.maker._backbone_manager(form, release).create_record_rows())
+                    (release, self.maker._backbone_manager(form, release).get_db("external_pairs"))
                     for form in ids.FORMS
                     for release in self.record.releases
                     if release in self.record.externals_settings
                 ]
+                dm = self.maker.database_manager
+                filing = dm.database_filing()
                 self._made[name] = stored.record_keys(
-                    rows, store, self.links, self.made("part_holders"), self.label_names
-                )
+                    rows, store, self.links, self.made("part_holders"), self.label_names, (),
+                    filing.key_spellings, filing.key_schemes,
+                )  # fmt: skip
             elif name == "gene_facts":
                 facts, joined = stored.store_gene_facts(
                     store, self.graph.repeated_regions, self.graph.exception_regions
@@ -469,13 +473,19 @@ def test_identifier_schemes_count_forms_and_find_embedded_ids(organism, cut):
     made = cut(organism)
     store = made.store
     keys, _coded, _names = made._made.get("coded") or (made.made("meanings") and made._made["coded"])
-    schemes = stored.identifier_schemes(store, made.links, keys)
+    filing = made.maker.database_manager.database_filing()
+    schemes = stored.identifier_schemes(store, made.links, keys, filing.key_spellings, filing.key_schemes)
+    records = {keys.databases[d] for d in keys.hk_db.tolist()} - set(made.links.databases)
     for database, entry in schemes.items():
-        src, _dst, _m = made.links.of(database)
+        src, _dst, _m = made.links.of(database) if database in made.links.databases else (np.zeros(0, int),) * 3
         nodes = {s for s in src.tolist() if store.ntype_list[s] == store.external_code}
+        if database in records:
+            nodes |= {k for k, d in zip(keys.hk_key.tolist(), keys.hk_db.tolist()) if keys.databases[d] == database}
         expected = collections.Counter(continuity.identifier_form(store.names[n].removeprefix(ids.SYNONYM_PREFIX))
                                        for n in nodes)  # fmt: skip
         assert entry["forms"] == dict(sorted(expected.items()))
+        assert entry["spellings"] == [stored._spelling_entry(e) for e in filing.key_spellings.get(database, ())]
+        assert entry["scheme"] == filing.key_schemes.get(database)
     ncbi = [e for e in schemes.get("NCBI gene (formerly Entrezgene)", {}).get("embeds", []) if e["form"] == "LOC#"]
     assert ncbi and ncbi[0]["prefix"] == "LOC" and ncbi[0]["database"] == "EntrezGene" and ncbi[0]["share"] >= 0.99
 
@@ -525,7 +535,7 @@ def test_gene_facts_read_back_are_the_graphs_own(organism, cut):
             {a: tuple(sorted(s)) for a, s in carried.items()}, {a: tuple(sorted(s)) for a, s in regions.items()},
             frozenset(n for k, n in names if k == 1) if flags & 4 else None,
         )  # fmt: skip
-    facts, joined = made.graph._compute_genes()
+    facts, joined = derive.gene_fact_maps(made.graph)
     assert decoded == facts
     pairs = {tuple(sorted((store.names[table.facts_gene[a]], store.names[table.facts_gene[b]])))
              for a, b in zip(table.facts_join_a.tolist(), table.facts_join_b.tolist())}  # fmt: skip

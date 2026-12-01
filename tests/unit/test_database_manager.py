@@ -332,6 +332,7 @@ def test_external_db_all_and_filter_modes(synthetic_dm):
                 lambda give_type: ["UniProt", "EntrezGene", f"{ids.SYNONYM_PREFIX}UniProt"]
             ),
             "settings_release": staticmethod(lambda: 100),  # the YAML lists the manager's release
+            "selected_units": staticmethod(lambda: {("gene", "UniProt"), ("gene", "EntrezGene")}),
         },
     )()
 
