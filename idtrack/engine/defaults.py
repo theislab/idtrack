@@ -34,8 +34,8 @@ FIRST_EXCEPTION_RELATIONS: frozenset[str] = frozenset({"same"})
 CONTENT_HOLDER_APART_VOTES: bool = False
 
 #: Content against a retired record, where the id read is no longer listed, the record names one gene and the
-#: transcripts of the gene read strictly more another. ``"record"``: the record's gene stands, contested, the other a candidate
-#: (the note ``record_contradicted``); ``"tie"``; ``"content"``. Contest ``content_against_retired_record``.
+#: transcripts of the gene read strictly more another. ``"record"``: the record's gene stands, contested, the other a
+#: candidate (the note ``record_contradicted``); ``"tie"``; ``"content"``. Contest ``content_against_retired_record``.
 CONTENT_AGAINST_RETIRED_RECORD: str = "record"
 
 #: The second exception, where the content and a second origin (the place, or the keys) name one gene and the record
