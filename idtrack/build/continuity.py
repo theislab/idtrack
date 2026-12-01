@@ -49,6 +49,19 @@ the identifier is attached to: a transcript's or a translation's gene):
    ``OTTMUSG#``), of another Ensembl database, and whose link that database holds at some release, is that database's
    identifier: MGI gave the Havana ids of mouse genes without a symbol as their symbols at releases 48 to 53.
 
+The same pass reads how the databases whose accessions are records keys spell them (:py:func:`key_spellings`):
+
+4. Two forms of one database's accessions are spellings of one scheme where, at two adjacent releases at which the
+   database's leading form changes, the links of the older form that leave (an accession with a gene stable id, held at
+   the older release and not, as written, at the newer) arrive under one fixed **affix** (a string added or dropped at
+   one end, found from the rows): the affixed accession is, at the newer release, on the same gene stable id or on a row
+   with the same label; and those that do are at least :py:data:`CONTINUITY_SHARE` of the links of the older form that
+   leave and of the links of the newer form that arrive. The accession is then one record in both spellings, named by
+   the spelling of the latest release (:py:func:`canonical_spelling`); boundaries chain.
+5. A database has an **accession scheme** where one form, its spellings taken as one, is the form of at least
+   :py:data:`SCHEME_SHARE` of the distinct accessions that differ from their label: a row whose accession repeats its
+   label and is not of the scheme holds a label in the accession's column and names no record.
+
 The result is recorded in the graph (:py:attr:`idtrack.graph.GraphRecord.database_names`: per selected database, the
 names of Ensembl it holds, with their releases).
 """
@@ -59,7 +72,9 @@ import dataclasses
 import hashlib
 import json
 import re
+from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -72,7 +87,7 @@ CONTINUITY_SHARE = 0.5
 
 #: Version of the rule of this module; a stored filing (:py:meth:`idtrack.DatabaseManager.database_filing`) of another
 #: version is computed again.
-FILING_RULES_VERSION = 5
+FILING_RULES_VERSION = 6
 
 #: The least share of a selected database's identifiers that have one form for that form to be its identifier scheme
 #: (rule 3 of :py:mod:`idtrack.build.continuity`).
@@ -211,6 +226,8 @@ class Filing:
     schemes: dict[str, str] = dataclasses.field(default_factory=dict)
     scheme_links: dict[str, dict[tuple[int, int], tuple[int, int]]] = dataclasses.field(default_factory=dict)
     evidence: list[tuple] = dataclasses.field(default_factory=list)
+    key_spellings: dict[str, list[dict]] = dataclasses.field(default_factory=dict)
+    key_schemes: dict[str, str | None] = dataclasses.field(default_factory=dict)
 
     def to_tables(self) -> tuple[pd.DataFrame, pd.DataFrame]:
         """Return the filing as two tables (to store it): what it decides, and the links of the identifier schemes."""
@@ -224,6 +241,12 @@ class Filing:
         rows += [("database", name, "", database, -1) for name, found in self.databases.items() for database in found]
         rows += [("evidence", str(e[0]), json.dumps(list(e[1:])), "", -1) for e in self.evidence]
         rows += [("run", unit, str(a), str(b), -1) for unit, found in self.runs.items() for a, b in found]
+        rows += [
+            ("spelling", name, json.dumps(entry, sort_keys=True), "", -1)
+            for name, found in self.key_spellings.items()
+            for entry in found
+        ]
+        rows += [("key_scheme", name, form or "", "", -1) for name, form in self.key_schemes.items()]
         decided = pd.DataFrame(rows, columns=["kind", "name", "form", "target", "release"]).astype(
             {"release": np.int64}
         )
@@ -255,6 +278,10 @@ class Filing:
                 filing.evidence.append((str(name), *json.loads(str(form))))
             elif kind == "run":
                 filing.runs[str(name)] = (*filing.runs.get(str(name), ()), (int(form), int(target)))
+            elif kind == "spelling":
+                filing.key_spellings.setdefault(str(name), []).append(json.loads(str(form)))
+            elif kind == "key_scheme":
+                filing.key_schemes[str(name)] = str(form) or None
         filing.releases = {name: tuple(sorted(found)) for name, found in releases.items()}
         filing.databases = {name: frozenset(found) for name, found in databases.items()}
         for name, group in links.groupby("name", sort=False):
@@ -365,8 +392,12 @@ def database_filing(
     database_of: Mapping[str, Collection[str]],
     share: float = CONTINUITY_SHARE,
     scheme_share: float = SCHEME_SHARE,
+    key_names: Collection[str] = (),
 ) -> Filing:
     """Read from Ensembl's links which database names each selected database holds (rules 2 and 3 of the module).
+
+    In the same pass, how the databases whose accessions are records keys spell them (rules 4 and 5,
+    :py:func:`key_spellings`).
 
     Args:
         links_of: The rows ``name``, ``form``, ``identifier``, ``gene`` of every cross reference of a release, every
@@ -378,6 +409,8 @@ def database_filing(
             the selection does not hold is: :py:func:`unit_of_form`).
         share: :py:data:`CONTINUITY_SHARE`.
         scheme_share: :py:data:`SCHEME_SHARE`.
+        key_names: The databases (``db_name``) whose accessions are records keys; the rows of ``links_of`` carry the
+            label of each accession's row in a column ``label``.
 
     Returns:
         Filing: The names and where they go.
@@ -393,8 +426,11 @@ def database_filing(
     spans: dict[str, dict[tuple[int, int], list[int]]] = {name: {} for name in names}
     previous: pd.DataFrame | None = None
     previous_release: int | None = None
+    spelling = _SpellingReader(sorted(set(key_names)), share, scheme_share)
     for release in releases:
-        current = release_links(links_of(int(release)))
+        raw = links_of(int(release))
+        spelling.read(int(release), raw)
+        current = release_links(raw)
         pairs = list(zip(current["eform"].tolist(), current["name"].tolist()))
         unit_of_pair = {
             (f, n): (
@@ -497,6 +533,7 @@ def database_filing(
                 bucket = per_form.setdefault((candidate, form), {})
                 bucket[target] = bucket.get(target, 0) + count
     filing.releases = {unit.removeprefix(SELECTED): tuple(sorted(found)) for unit, found in seen.items()}
+    filing.key_spellings, filing.key_schemes = spelling.result()
 
     # rule 3: identifier schemes of the selected databases
     for name, held in spans.items():
@@ -524,8 +561,171 @@ def database_filing(
     return filing
 
 
+def _affix_apply(value: str, side: str, how: str, affix: str) -> str | None:
+    """Return a value with an affix added or dropped at one end; ``None`` where a dropped affix is not there."""
+    if how == "added":
+        return affix + value if side == "prefix" else value + affix
+    if side == "prefix":
+        return value[len(affix) :] if value.startswith(affix) else None
+    return value[: -len(affix)] if value.endswith(affix) else None
+
+
+def spelling_boundary(
+    database: str, older: pd.DataFrame, newer: pd.DataFrame, older_release: int, newer_release: int, share: float
+) -> dict:
+    """Measure the spelling rule (rule 4) at one boundary where a database's leading form of accession changes.
+
+    Args:
+        database: The database (``db_name``).
+        older: Its accession rows at the older release: ``identifier``, ``gene`` (stable id), ``label``.
+        newer: The same at the newer release.
+        older_release: The older release.
+        newer_release: The newer release.
+        share: The least share (:py:data:`CONTINUITY_SHARE`).
+
+    Returns:
+        dict: ``form`` and ``canonical_form`` (the leading forms of the two sides), ``affix``, ``side`` (``prefix``,
+        ``suffix``), ``how`` (``added``, ``dropped``), ``older``, ``newer``, ``links_leaving`` (links of the older form
+        held at the older release and not, as written, at the newer), ``links_arriving`` (of the newer form, the
+        reverse), ``links_moved`` (leaving links whose affixed accession is, at the newer release, on the same gene or
+        on a row with the same label: ``moved_by_gene``, ``moved_by_label``), the two shares and ``joined``.
+    """
+    old_forms = Counter(identifier_form(v) for v in set(older["identifier"]))
+    new_forms = Counter(identifier_form(v) for v in set(newer["identifier"]))
+    form = max(sorted(old_forms), key=old_forms.__getitem__)
+    later = max(sorted(new_forms), key=new_forms.__getitem__)
+    held_old = set(zip(older["identifier"], older["gene"]))
+    held_new = set(zip(newer["identifier"], newer["gene"]))
+    leaving = {(v, g) for v, g in held_old - held_new if identifier_form(v) == form}
+    arriving = {(v, g) for v, g in held_new - held_old if identifier_form(v) == later}
+    entry: dict[str, Any] = {
+        "database": database, "form": form, "canonical_form": later, "older": int(older_release),
+        "newer": int(newer_release), "links_leaving": len(leaving), "links_arriving": len(arriving), "affix": None,
+        "side": None, "how": None, "links_moved": 0, "moved_by_gene": 0, "moved_by_label": 0, "share": 0.0,
+        "share_arriving": 0.0, "joined": False,
+    }  # fmt: skip
+    by_gene: dict[str, list[str]] = {}
+    for v, g in arriving:
+        by_gene.setdefault(g, []).append(v)
+    affixes: Counter = Counter()
+    for v, g in leaving:
+        for w in by_gene.get(g, ()):
+            if len(w) > len(v) and w.endswith(v):
+                affixes[("prefix", "added", w[: -len(v)])] += 1
+            elif len(w) > len(v) and w.startswith(v):
+                affixes[("suffix", "added", w[len(v) :])] += 1
+            elif len(v) > len(w) and v.endswith(w):
+                affixes[("prefix", "dropped", v[: -len(w)])] += 1
+            elif len(v) > len(w) and v.startswith(w):
+                affixes[("suffix", "dropped", v[len(w) :])] += 1
+    if not affixes:
+        return entry
+    (side, how, affix), _count = max(sorted(affixes.items()), key=lambda item: item[1])
+    labels_new = set(zip(newer["identifier"], newer["label"]))
+    labels_of: dict[tuple[str, str], set[str]] = {}
+    for v, g, label in zip(older["identifier"], older["gene"], older["label"]):
+        labels_of.setdefault((v, g), set()).add(label)
+    by_g, by_l = set(), set()
+    for v, g in leaving:
+        w = _affix_apply(v, side, how, affix)
+        if w is None:
+            continue
+        if (w, g) in arriving:
+            by_g.add((v, g))
+        if any((w, label) in labels_new for label in labels_of.get((v, g), ())):
+            by_l.add((v, g))
+    moved = by_g | by_l
+    reached = {_affix_apply(v, side, how, affix) for v, _g in moved}
+    arrived = sum(1 for w, _g in arriving if w in reached)
+    share_leaving = len(moved) / len(leaving) if leaving else 0.0
+    share_arriving = arrived / len(arriving) if arriving else 0.0
+    entry.update(
+        affix=affix, side=side, how=how, links_moved=len(moved), moved_by_gene=len(by_g), moved_by_label=len(by_l),
+        share=round(share_leaving, 6), share_arriving=round(share_arriving, 6),
+        joined=bool(leaving and arriving and share_leaving >= share and share_arriving >= share),
+    )  # fmt: skip
+    return entry
+
+
+def canonical_spelling(value: str, spellings: Sequence[Mapping[str, Any]]) -> str:
+    """Return an accession in the spelling of the latest release of its scheme (rule 4).
+
+    Args:
+        value: The accession as written.
+        spellings: The database's measured boundaries (:py:func:`key_spellings`), in the order of their releases.
+
+    Returns:
+        str: The accession with the affix of every joined boundary after its form applied, in the order of the releases.
+    """
+    for entry in spellings:
+        if entry["joined"] and identifier_form(value) == entry["form"]:
+            found = _affix_apply(value, entry["side"], entry["how"], entry["affix"])
+            if found is not None:
+                value = found
+    return value
+
+
+class _SpellingReader:
+    """Reads, release after release, how the key databases spell their accessions (rules 4 and 5)."""
+
+    def __init__(self, databases: Sequence[str], share: float, scheme_share: float):
+        self.databases = list(databases)
+        self.share = share
+        self.scheme_share = scheme_share
+        self.previous: dict[str, tuple[int, pd.DataFrame]] = {}
+        self.spellings: dict[str, list[dict]] = {name: [] for name in self.databases}
+        self.differing: dict[str, set[str]] = {name: set() for name in self.databases}
+
+    def read(self, release: int, rows: pd.DataFrame) -> None:
+        """Read the accession rows of the key databases at one release."""
+        if not self.databases:
+            return
+        rows = rows[rows["name"].isin(self.databases)]
+        rows = rows.dropna(subset=["identifier", "gene"])
+        frame = pd.DataFrame(
+            {
+                "name": rows["name"].astype(str).to_numpy(dtype=object),
+                "identifier": rows["identifier"].astype(str).str.strip().to_numpy(dtype=object),
+                "gene": rows["gene"].astype(str).to_numpy(dtype=object),
+                "label": rows["label"]
+                .astype(object)
+                .where(rows["label"].notna(), "")
+                .astype(str)
+                .str.strip()
+                .to_numpy(dtype=object),
+            }
+        )
+        frame = frame[frame["identifier"] != ""]
+        for name, part in frame.groupby("name", sort=True):
+            part = part.drop_duplicates(["identifier", "gene", "label"])
+            self.differing[str(name)].update(part.loc[part["identifier"] != part["label"], "identifier"].tolist())
+            before = self.previous.get(str(name))
+            if before is not None:
+                old_forms = Counter(identifier_form(v) for v in set(before[1]["identifier"]))
+                new_forms = Counter(identifier_form(v) for v in set(part["identifier"]))
+                if max(sorted(old_forms), key=old_forms.__getitem__) != max(
+                    sorted(new_forms), key=new_forms.__getitem__
+                ):
+                    self.spellings[str(name)].append(
+                        spelling_boundary(str(name), before[1], part, before[0], release, self.share)
+                    )
+            self.previous[str(name)] = (release, part)
+
+    def result(self) -> tuple[dict[str, list[dict]], dict[str, str | None]]:
+        """Return the boundaries measured per database and each database's accession scheme (or ``None``)."""
+        schemes: dict[str, str | None] = {}
+        for name in self.databases:
+            forms = Counter(identifier_form(canonical_spelling(v, self.spellings[name])) for v in self.differing[name])
+            total = sum(forms.values())
+            lead = max(sorted(forms), key=forms.__getitem__) if forms else None
+            schemes[name] = lead if lead is not None and forms[lead] >= self.scheme_share * total else None
+        return {k: v for k, v in self.spellings.items() if v}, schemes
+
+
 __all__ = [
     "FILING_RULES_VERSION",
+    "canonical_spelling",
+    "spelling_boundary",
     "SELECTED",
     "unit_of_form",
     "CONTINUITY_SHARE",

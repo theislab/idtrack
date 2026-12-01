@@ -531,3 +531,89 @@ def test_gene_facts_read_back_are_the_graphs_own(organism, cut):
              for a, b in zip(table.facts_join_a.tolist(), table.facts_join_b.tolist())}  # fmt: skip
     assert pairs == {tuple(sorted((a, b))) for a, others in joined.items() for b in others}
     assert all(a < b for a, b in zip(table.facts_join_a.tolist(), table.facts_join_b.tolist()))
+
+
+# ---------------------------------------------------------------------------------------------- spellings of a record
+
+
+def _links(rows):
+    """Accession rows of one release as the filing reads them: name, form, identifier, gene, label."""
+    import pandas as pd
+
+    return pd.DataFrame(
+        [(name, "gene", identifier, gene, label) for name, identifier, gene, label in rows],
+        columns=["name", "form", "identifier", "gene", "label"],
+    )
+
+
+def test_a_scheme_that_gains_an_affix_is_one_record_in_both_spellings():
+    """The links that leave the bare spelling arrive under one prefix on the same gene or label: the forms are joined."""
+    from idtrack.build import continuity
+
+    older = [("C", str(n), f"G{n}", f"S{n}") for n in range(1, 21)]
+    newer = [("C", f"C:{n}", f"G{n}", f"S{n}") for n in range(1, 20)] + [("C", "C:99", "G99", "S99")]
+    frames = {75: _links(older), 76: _links(newer), 77: _links(newer)}
+    filing = continuity.database_filing(
+        lambda r: frames[r], [75, 76, 77], {("gene", "C")}, {"C": ["C"]}, key_names=["C"]
+    )
+    (entry,) = filing.key_spellings["C"]
+    assert (entry["form"], entry["canonical_form"], entry["affix"], entry["side"], entry["how"]) == (
+        "#",
+        "C:#",
+        "C:",
+        "prefix",
+        "added",
+    )
+    assert (
+        entry["links_leaving"] == 20
+        and entry["links_arriving"] == 20
+        and entry["links_moved"] == 19
+        and entry["joined"]
+    )
+    assert continuity.canonical_spelling("7", filing.key_spellings["C"]) == "C:7"
+    assert continuity.canonical_spelling("C:7", filing.key_spellings["C"]) == "C:7"
+    assert filing.key_schemes["C"] == "C:#"  # the two spellings taken as one form
+
+
+def test_a_boundary_below_the_share_joins_nothing():
+    """Where too few links move under the affix, the spellings stay two keys and the boundary is listed unjoined."""
+    from idtrack.build import continuity
+
+    older = [("C", str(n), f"G{n}", f"S{n}") for n in range(1, 21)]
+    newer = [("C", f"C:{n}", f"G{n}", f"S{n}") for n in range(1, 5)] + [
+        ("C", f"C:{n}", f"H{n}", f"T{n}") for n in range(50, 70)
+    ]
+    frames = {75: _links(older), 76: _links(newer)}
+    filing = continuity.database_filing(lambda r: frames[r], [75, 76], {("gene", "C")}, {"C": ["C"]}, key_names=["C"])
+    (entry,) = filing.key_spellings["C"]
+    assert entry["affix"] == "C:" and not entry["joined"] and entry["share"] < continuity.CONTINUITY_SHARE
+    assert continuity.canonical_spelling("7", filing.key_spellings["C"]) == "7"
+
+
+def test_labels_in_the_accession_column_are_no_scheme_of_their_own():
+    """A release whose accessions repeat the labels changes the leading form; no affix relates it, nothing joins."""
+    from idtrack.build import continuity
+
+    records = [("C", f"C:{n}", f"G{n}", f"SYM{n}") for n in range(1, 30)]
+    symbols = [("C", f"SYM{n}", f"G{n}", f"SYM{n}") for n in range(1, 30)]
+    frames = {98: _links(records), 99: _links(symbols), 100: _links(records)}
+    filing = continuity.database_filing(
+        lambda r: frames[r], [98, 99, 100], {("gene", "C")}, {"C": ["C"]}, key_names=["C"]
+    )
+    assert [e["joined"] for e in filing.key_spellings["C"]] == [False, False]
+    assert all(e["affix"] is None for e in filing.key_spellings["C"])
+    assert filing.key_schemes["C"] == "C:#"  # measured over the accessions that differ from their label
+
+
+def test_the_spellings_are_stored_with_the_filing():
+    """The boundaries and schemes measured travel with the stored filing and stay out of its digest."""
+    from idtrack.build import continuity
+
+    older = [("C", str(n), f"G{n}", f"S{n}") for n in range(1, 21)]
+    newer = [("C", f"C:{n}", f"G{n}", f"S{n}") for n in range(1, 21)]
+    frames = {75: _links(older), 76: _links(newer)}
+    filing = continuity.database_filing(lambda r: frames[r], [75, 76], {("gene", "C")}, {"C": ["C"]}, key_names=["C"])
+    again = continuity.Filing.from_tables(*filing.to_tables())
+    assert again.key_spellings == filing.key_spellings and again.key_schemes == filing.key_schemes
+    without = continuity.database_filing(lambda r: frames[r], [75, 76], {("gene", "C")}, {"C": ["C"]})
+    assert without.digest() == filing.digest() and not without.key_spellings
