@@ -65,7 +65,7 @@ idtrack graphs
 
 `--from <folder or address>` fetches from a mirror instead (a copy on a cluster without internet access); the digest still decides.
 
-A graph is also built from Ensembl's tables of every release and then loaded from its file. With the environment of section 1 active, in its folder (the smallest organism first, 12 to 14 minutes):
+A graph is also built from Ensembl's tables of every release and then loaded from its file. With the environment of section 1 active, in its folder (the smallest organism first: about 13 minutes once its tables are downloaded, docs/performance.rst):
 
 ```bash
 export IDTRACK_ENSEMBL_ACCESS=https

@@ -316,7 +316,7 @@ def repository(path: str | None = None) -> str:
 def computed_digest(path: str) -> str:
     """Return the content digest computed from a graph file's content (not the digest its record states).
 
-    Loads the graph (seconds; human: about 6 s and 1.7 GB of memory) and digests its content as the build does.
+    Loads the graph (seconds; human: about 7 s and 2.0 GB of memory) and digests its content as the build does.
 
     Args:
         path: A graph file of the format this version reads.

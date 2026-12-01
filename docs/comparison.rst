@@ -797,8 +797,8 @@ When another tool is the better choice
 * **The current release.** The web services answer at Ensembl's current release (116 when they were asked) and at
   today's state of the authorities; a graph of IDTrack answers up to its snapshot release (115 here) until a graph of a
   later release is built.
-* **No graph to build.** A service or an annotation package answers at once; IDTrack needs its graph, which takes 8
-  minutes (cynomolgus) to about 2.5 hours (human) to build once (:doc:`performance`).
+* **No graph to build.** A service or an annotation package answers at once; IDTrack needs its graph, which takes 13
+  minutes (cynomolgus) to about 3.5 hours (human) to build once from Ensembl's tables (:doc:`performance`).
 * **Other databases and attributes.** BioMart, MyGene.info, g:Profiler and UniProt's ID mapping reach databases and
   attributes that a graph's selection of databases does not hold (:doc:`databases`); IDTrack converts only between the
   databases its graph holds.

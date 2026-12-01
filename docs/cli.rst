@@ -37,7 +37,7 @@ The last command prints the provenance of the table, then one row per identifier
 Every command that takes a graph takes its **name**: a file, an organism (``human``, ``cynomolgus``),
 ``<organism>@<release>`` or the start of its content digest, resolved in the repository (``-r``; else the
 environment variable ``IDTRACK_REPOSITORY``; else ``idtrack_cache``) without the network (:doc:`graphs`). The
-cynomolgus graph is the smallest (22.5 MB); human is 155.6 MB (:doc:`performance`).
+smallest graphs take about 27 MB (rabbit, mouse lemur, cynomolgus); human takes 204.7 MB (:doc:`performance`).
 
 
 ``idtrack fetch``

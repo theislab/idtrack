@@ -19,24 +19,30 @@ Other pages give ranges and point here; these tables are the one place that hold
       - Cynomolgus
       - Mouse
       - Human
-    * - Build (tables on disk)
-      - 13 to 27 min
-      - 14 to 23 min
-      - 8 to 11 min
-      - 40 min to 1 h 46
-      - 2 h 16 to 3 h 30
-    * - Peak memory of the build
-      - 1.8 to 3.4 GB
-      - 1.7 to 3.3 GB
-      - 1.1 to 1.7 GB
-      - 4.6 to 10.4 GB
-      - 6.8 to 16.0 GB
+    * - First build (Ensembl's tables on disk)
+      - 32 min
+      - 33 min
+      - 13 min
+      - 1 h 46
+      - 3 h 30
+    * - Build with the derived tables stored
+      - 9 min
+      - 11 min
+      - 3 min
+      - 31 min
+      - 52 min
+    * - Peak memory of the build: first / with the derived tables stored
+      - 3.4 / 3.3 GB
+      - 3.3 / 3.2 GB
+      - 1.7 / 1.7 GB
+      - 10.4 / 10.0 GB
+      - 16.0 / 15.3 GB
     * - Tables on disk
-      - at most 1.1 GB
-      - at most 1.3 GB
-      - 0.24 GB
-      - at most 3.2 GB
-      - at most 9.1 GB
+      - 1.17 GB
+      - 1.33 GB
+      - 0.41 GB
+      - 3.23 GB
+      - 9.69 GB
     * - Graph file
       - 51.5 MB
       - 43.1 MB
@@ -82,16 +88,17 @@ Other pages give ranges and point here; these tables are the one place that hold
 
 How each row was measured, with this version on a Linux server:
 
-* **Build** and **peak memory**: builds of each graph from Ensembl's tables already in the local repository, one
-  process each, on two machines; the range is theirs (a build that also computes the derived tables of every release
-  takes the longer time). A first build also downloads the tables, which depends on the network: the cynomolgus graph
-  took 12 to 14 minutes from nothing over HTTPS, the human graph about 3.5 hours plus the download. Run a long
-  build where it may run for hours (a batch job, ``nohup``); an interrupted build starts again from the tables already
-  downloaded.
-* **Tables on disk**: a cynomolgus repository built from nothing holds 0.24 GB; for the others, the table folders of
-  those builds, which also hold tables of other selections of databases, so these are upper bounds.
-* **Graph file**: the files of the graphs of 115. Sizes vary a little from build to build (the cynomolgus graph file
-  has been 22.5 to 24.1 MB).
+* **Build** and **peak memory**: two builds of each graph, one process each on two cores. The **first build** finds
+  Ensembl's tables it reads in the local repository and computes every table derived from them: among them the cross
+  references of every release, read once into the rows of the links and the paired rows of a label and its record, and
+  the filing of the databases. The **build with the derived tables stored** finds those tables as the first build left
+  them and makes the graph and the tables of its evidence. A first build also downloads the tables it reads, which
+  depends on the network. Run a long build where it may run for hours (a batch job, ``nohup``); an interrupted build
+  starts again from the tables already downloaded or derived.
+* **Tables on disk**: the table folders of the local repository after the first build: Ensembl's tables the build
+  reads and the tables derived from them.
+* **Graph file**: the files of the graphs of 115. Two builds give files whose sizes differ by a few bytes (the
+  record holds the build's date) and the same content digest.
 * **Fetch**: ``idtrack fetch <organism> --from <folder>`` into an empty repository, the folder and the repository on a
   networked file system: the copy of the file, the load of the graph and the computation of its content digest (the
   check that accepts it), the median of three runs of the time the command reports. A download from the release's
@@ -141,30 +148,38 @@ organism's first release and the shipped externals configurations:
       - Gorilla
       - Rabbit
       - Mouse lemur
-    * - Build (tables on disk)
-      - 29 to 43 min
-      - 33 to 48 min
-      - 17 to 19 min
-      - 28 to 40 min
-      - 18 to 26 min
-      - 12 to 15 min
-      - 14 to 16 min
-    * - Peak memory of the build
-      - 4.9 GB
-      - 5.8 GB
-      - 2.8 GB
-      - 3.7 GB
-      - 2.4 GB
-      - 1.9 GB
-      - 2.1 GB
+    * - First build (Ensembl's tables on disk)
+      - 43 min
+      - 48 min
+      - 18 min
+      - 40 min
+      - 26 min
+      - 20 min
+      - 21 min
+    * - Build with the derived tables stored
+      - 11 min
+      - 12 min
+      - 9 min
+      - 9 min
+      - 7 min
+      - 6 min
+      - 8 min
+    * - Peak memory of the build: first / with the derived tables stored
+      - 4.9 / 4.7 GB
+      - 5.8 / 5.7 GB
+      - 2.8 / 2.8 GB
+      - 3.7 / 3.5 GB
+      - 2.4 / 2.2 GB
+      - 1.9 / 1.9 GB
+      - 2.1 / 2.1 GB
     * - Tables on disk
-      - 0.88 GB
+      - 1.08 GB
+      - 1.21 GB
+      - 0.69 GB
       - 0.95 GB
-      - 0.58 GB
-      - 0.79 GB
-      - 0.63 GB
-      - 0.44 GB
-      - 0.48 GB
+      - 0.71 GB
+      - 0.51 GB
+      - 0.56 GB
     * - Graph file
       - 71.0 MB
       - 74.0 MB
@@ -216,12 +231,11 @@ organism's first release and the shipped externals configurations:
 
 How each row was measured, with this version on a Linux server, one process each:
 
-* **Build (tables on disk)**: builds from Ensembl's tables already in a local repository (every table the build
-  reads was there; the tables it derives from them were computed again), on two machines; the range is theirs.
-  **Peak memory**: the largest of the builds, a process of the build alone. A first build also downloads the tables it reads,
-  which depends on the network: over HTTPS, that took 18 to 32 minutes for these organisms.
-* **Tables on disk**: the table folders of the local repository after a build (Ensembl's tables and the tables
-  derived from them). **Graph file**: the file of the graph of 115; every build gave the same content digest.
+* **Build** and **peak memory**: the first build and the build with the derived tables stored, as for the five
+  organisms above.
+* **Tables on disk**: the table folders of the local repository after the first build (Ensembl's tables the build
+  reads and the tables derived from them). **Graph file**: the file of the graph of 115; both builds gave the same
+  content digest.
 * **Load** and **memory**: :py:meth:`idtrack.API.load` in a new process with the file in the operating system's cache,
   the lower median of three runs, and the process's resident memory after it.
 * **Conversions**: one call of :py:meth:`idtrack.API.convert` with its defaults per string of a fixed, seeded sample of
