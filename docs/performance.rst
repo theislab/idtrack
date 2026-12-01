@@ -68,23 +68,23 @@ Other pages give ranges and point here; these tables are the one place that hold
       - 1.30 GB
       - 1.99 GB
     * - Single conversions per second
-      - 598
-      - 236
-      - 235
-      - 346
-      - 860
+      - 689
+      - 800
+      - 902
+      - 483
+      - 372
     * - Per conversion: median / 99th percentile
-      - 0.63 / 8.1 ms
-      - 0.52 / 6.3 ms
-      - 0.55 / 3.9 ms
-      - 0.66 / 30.1 ms
-      - 0.65 / 5.7 ms
+      - 1.40 / 3.9 ms
+      - 1.22 / 2.9 ms
+      - 0.99 / 1.8 ms
+      - 1.69 / 5.0 ms
+      - 2.17 / 8.0 ms
     * - Slowest conversion
-      - 4.5 s
-      - 25.9 s
-      - 22.7 s
-      - 0.74 s
-      - 0.51 s
+      - 0.03 s
+      - 0.06 s
+      - 0.82 s
+      - 0.36 s
+      - 2.51 s
 
 How each row was measured, with this version on a Linux server:
 
@@ -109,13 +109,22 @@ How each row was measured, with this version on a Linux server:
   evidence with it and makes their indexes (:py:class:`idtrack.TheGraph`); nothing graph-wide is computed later. ``import idtrack`` adds about 0.5 s (up
   to 16 s on a cold network file system); the first load of a file on a machine reads it from disk and takes longer.
   Loading needs no network and no table.
-* **Conversions**: one call of :py:meth:`idtrack.API.convert` per distinct identifier of a fixed, seeded sample of
-  7,468 to 8,051 strings per organism (gene, transcript and translation ids with and without version, symbols and
-  other external ids of every release of the window, converted to a release of the graph and partly to an external
-  database), Python 3.13, 4 cores, the lower median of three runs. The slowest calls of pig and the macaques are the
-  case of :ref:`known-costs` of a name displayed for thousands of genes, avoidable as that section says; those of mouse
-  and human take less than a second. :py:meth:`idtrack.API.convert_many` converts each distinct string of a batch
-  once.
+* **Conversions**: one call of :py:meth:`idtrack.API.convert` per string of a fixed, seeded sample of 8,000 distinct
+  strings per organism (up to 2,000 each of gene, transcript and translation ids, with or without version, and of
+  names and other external ids, each read at a seeded release of its life and converted to the snapshot, one in four
+  to an external database), Python 3.13, 4 cores, the run of the median rate of three. A name that Ensembl displays for
+  thousands of genes takes seconds (:ref:`known-costs`). :py:meth:`idtrack.API.convert_many` converts each distinct
+  string of a batch once.
+
+What deciding an answer costs. Every conversion reads, for each gene read, all four kinds of statement at the target
+release (the record, the content, the place, the keys) and keeps their rows of evidence, so that ``result.agreement``,
+the class and :py:meth:`idtrack.API.verify_evidence` rest on all of them; an answer that only followed Ensembl's history
+would cost about half. The same samples converted by the engine that chose among a split's branches by the product of
+Ensembl's scores, without rows of evidence, ran at 1,180 (pig), 1,313 (rhesus), 1,611 (cynomolgus), 850 (mouse) and 786
+(human) conversions per second. A list of 30,000 human identifiers (20,000 gene ids and 10,000 symbols, the default
+call) takes 62.7 s (31.7 s with that engine) at a peak of 2.7 GB; of the time of a conversion, reading the content
+takes about a third (carrying each transcript to the target release and reading its holder there), walking the record
+about a tenth, the notes about a seventh, and the identical place, the nearest places and the parts a few percent.
 
 Each conversion has a budget (:py:class:`idtrack.settings.SearchSettings`: 200,000 search states and 30 s by default;
 ``API.load(path, search=SearchSettings(...))`` sets other defaults for an API, and ``budget_states=`` /
