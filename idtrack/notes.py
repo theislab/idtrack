@@ -1664,9 +1664,10 @@ def _record_stands(row: _Row) -> list[Note]:
     if r.read_at_given is None or len(named) != 1 or r.decided_by not in ("record", "tie"):
         return []
     (kept,) = named
+    read_genes = {c.entry_gene for c in row.bests}
     held: dict[str, int] = {}
     for e in _voting(row):
-        if _statement_of(e.kind) == "content":
+        if _statement_of(e.kind) == "content" and e.entry_gene in read_genes:
             held[e.gene] = held.get(e.gene, 0) + len(e.objects)
     top = max(held.values(), default=0)
     more = [gene for gene, n in held.items() if gene != kept and n == top and n > held.get(kept, 0)]
@@ -1847,40 +1848,61 @@ def _decided_by_content(row: _Row) -> list[Note]:
     return notes
 
 
+def _answered_below(row: _Row, statement: str) -> list[tuple[str, list[str], list[EvidenceRow]]]:
+    """Per gene read of the best answer whose record and content name no gene, the answer's genes one kind names.
+
+    ``(gene read, genes, rows)`` where the voting rows of that kind of statement about the gene read name genes of the
+    answer: what the place or the keys answer once the record and the transcripts are silent.
+    """
+    found = []
+    for entry in dict.fromkeys(c.entry_gene for c in row.bests):
+        mine = [e for e in _voting(row) if e.entry_gene == entry]
+        if any(_statement_of(e.kind) in ("record", "content") for e in mine):
+            continue
+        rows = [e for e in mine if _statement_of(e.kind) == statement and e.kind != "nearest_place"]
+        genes = [
+            g for g in dict.fromkeys(c.gene for c in row.bests if c.entry_gene == entry) if g in {e.gene for e in rows}
+        ]
+        if genes:
+            found.append((entry, genes, rows))
+    return found
+
+
 def _decided_by_place(row: _Row) -> list[Note]:
-    """Record and content are silent; the gene at the identical place is the answer (IDTrack's inference)."""
-    r = row.result
-    if r.decided_by != "place" or not row.bests or _record_voting(row):
-        return []  # where the record named several genes, the place only separated them (fork_separated says so)
-    read = list(dict.fromkeys(c.entry_gene for c in row.bests))
+    """Record and content are silent; the gene at the identical place answers (IDTrack's inference), per gene read."""
     return [
         _note(
             "same_coordinates",
-            f"Ensembl's record of {_list(read)} and of its transcripts ends; {row.labels(row.genes)} lies at exactly "
-            "the same place (IDTrack's inference)",
-            genes=[*read, *row.genes],
+            f"Ensembl's record of {entry} and of its transcripts ends; {row.labels(genes)} "
+            f"{'lies' if len(genes) == 1 else 'lie'} at exactly the same place (IDTrack's inference)",
+            genes=[entry, *genes],
         )
+        for entry, genes, _ in _answered_below(row, "place")
     ]
 
 
 def _decided_by_keys(row: _Row) -> list[Note]:
-    """Record, content and place are silent; the gene that holds the records of other databases is the answer."""
-    r = row.result
-    if r.decided_by != "keys" or not row.bests:
-        return []
-    keys = list(
-        dict.fromkeys(o for e in _voting(row) if e.gene in row.genes and e.kind == "record_key" for o in e.objects)
-    )
-    return [
-        _note(
-            "record_key",
-            f"Ensembl's record of the gene read and of its transcripts ends and no gene lies at its place; "
-            f"{row.labels(row.genes)} holds as its own the records that were the gene's own"
-            + (f" ({_some(keys)})" if keys else "")
-            + " (IDTrack's inference)",
-            genes=row.genes,
+    """Record, content and place are silent; the gene that holds the records of other databases answers, per gene read."""
+    notes = []
+    for entry, genes, rows in _answered_below(row, "keys"):
+        if any(
+            _statement_of(e.kind) == "place" and e.kind != "nearest_place" and e.entry_gene == entry
+            for e in _voting(row)
+        ):
+            continue
+        keys = list(dict.fromkeys(o for e in rows if e.gene in genes for o in e.objects))
+        notes.append(
+            _note(
+                "record_key",
+                f"Ensembl's record of {entry} and of its transcripts ends and no gene lies at its place; "
+                f"{row.labels(genes)} {'holds' if len(genes) == 1 else 'hold'} as {'its' if len(genes) == 1 else 'their'} "
+                "own the records that were the gene's own"
+                + (f" ({_some(keys)})" if keys else "")
+                + " (IDTrack's inference)",
+                genes=genes,
+            )
         )
-    ]
+    return notes
 
 
 def _old_place(row: _Row) -> list[Note]:
