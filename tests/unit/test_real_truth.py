@@ -122,6 +122,10 @@ def test_conversion_returns_the_ids_that_ensembl_gives(real_world, organism, que
     else:
         # the identifier is known, and Ensembl gives it no counterpart (in the database asked for)
         assert (result.status in ("not_found", "unknown_version")) is False and result.graph_id is not None
+        if result.record_answer == () and result.decided_by in ("content", "place", "keys"):
+            # Ensembl's gene record names nothing, as the truth says; a kind of statement below it answers
+            assert result.status in ("converted", "tie", "no_target") and result.genes
+            return
         assert (result.status == "unresolved") is not result.no_target
         if result.status == "unresolved":
             assert (targets, [[c.gene, c.target] for c in result.view(query["strategy"])], result.final_database) == (
