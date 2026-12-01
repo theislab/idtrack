@@ -190,3 +190,27 @@ def test_db_list_is_sorted(tmp_path):
     _write(path, {"sus_scrofa": {"gene": {n: _entry("110") for n in ["Z", "A", "M"]}}})
     assert ExternalDatabases("sus_scrofa", 110, "gene", str(tmp_path), 111).give_list_for_case("db") == ["A", "M", "Z"]
     assert organisms.ORGANISM_TABLE["sus_scrofa"]  # the table is the one the checks use
+
+
+def test_a_database_of_the_records_class_is_selected_apart_from_the_identifiers(tmp_path):
+    """``Class: records`` selects a database as records of the genes, never as a database of links; no other class."""
+    path = tmp_path / "sus_scrofa_externals_modified.yml"
+    _write(path, {"sus_scrofa": {"gene": {"EntrezGene": _entry("110"), "HGNC": {**_entry("110"), "Class": "records"}}}})
+    e = ExternalDatabases("sus_scrofa", 110, "gene", str(tmp_path), 111)
+    assert e.give_list_for_case("db") == ["EntrezGene"]
+    assert e.selected_names() == {"EntrezGene"} and e.selected_units() == {("gene", "EntrezGene")}
+    assert e.record_names() == {"HGNC"}
+    _write(path, {"sus_scrofa": {"gene": {"HGNC": {**_entry("110"), "Class": "links"}}}})
+    with pytest.raises(ExternalsError, match="`Class` must be one of"):
+        load_externals_yaml(str(path), shipped=False)
+
+
+@pytest.mark.parametrize("organism", sorted(organisms.supported_organisms()))
+def test_the_shipped_records_are_the_organisms(organism, tmp_path):
+    """A shipped file selects as records the databases of the organism's records that its template has."""
+    from idtrack.build.default_externals import DEFAULT_RECORDS
+
+    e = ExternalDatabases(organism, 115, "gene", str(tmp_path), organisms.primary_assembly(organism, 115))
+    named = {db for databases in DEFAULT_RECORDS.get(organism, {}).values() for db in databases}
+    assert e.record_names() and e.record_names() <= named
+    assert not e.record_names() & e.selected_names()

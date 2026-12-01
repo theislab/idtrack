@@ -40,13 +40,26 @@ organism, with the species' own symbol databases:
       - Havana translations, RefSeq peptides (``RefSeq_peptide``, ``RefSeq_peptide_predicted``), UniProt
         (``Uniprot/SWISSPROT``, ``Uniprot/SPTREMBL``)
 
-Not selected in any shipped configuration: RNAcentral, the name authorities' own ids (``HGNC:11998``, ``MGI:98834``,
-``VGNC:...``, RGD's numbers, ZFIN's ``ZDB-GENE-...``), UniProt's secondary accessions, entry names and isoforms, and
-most databases of other kinds (ArrayExpress, Reactome, ...); nor the symbols of another species that Ensembl attaches to
+**Records.** An entry of the configuration may carry ``Class: records`` (:py:data:`idtrack.build.externals.CLASSES`;
+an entry without a class is of the class ``identifier``). The accessions of a database selected as records are
+nodes of the graph and rows of its key tables (who holds the record at each release, whether it is the gene's own:
+:py:meth:`idtrack.TheGraph.holders_of_key`, :py:meth:`idtrack.TheGraph.keys_of`), and never links: no conversion reads
+or follows them, so a string that only such a database writes is not found, as before (:ref:`reading`). The shipped
+configurations select as records the symbol committees' own record ids, the accessions of the rows whose labels are
+the species' symbols (``HGNC``, ``MGI``, ``VGNC``, ``RGD``, ``ZFIN_ID``: ``HGNC:11998``, ``MGI:98834``,
+``ZDB-GENE-...``), and UniProt's isoform accessions (``Uniprot_isoform``: ``P04637-2``), each where the organism's
+template has them (:py:data:`idtrack.build.default_externals.DEFAULT_RECORDS`). A record is one key whatever its
+spelling: where a database changed how it writes its accessions (HGNC's ids are bare numbers up to release 75 and
+carry ``HGNC:`` from 76), the build measures from Ensembl's rows which forms are spellings of one scheme and names
+each record by the spelling of the latest release; the graph's record states what it found per database
+(:py:attr:`idtrack.graph.GraphRecord.identifier_schemes`, ``spellings`` and ``scheme``).
+
+Not selected in any shipped configuration: RNAcentral, UniProt's secondary accessions and entry names, and most
+databases of other kinds (ArrayExpress, Reactome, ...); nor the symbols of another species that Ensembl attaches to
 some genes (HGNC symbols on mouse, rat and zebrafish genes, MGI symbols on rat genes). An identifier of a database the
-graph does not hold is not found, never another gene (:ref:`limitation-databases`). Whatever the selection, the graph
-holds every gene's **display name** at every release (Ensembl's own name of the gene there, :ref:`concept-ranking`),
-under whatever database Ensembl filed it.
+graph does not hold, or holds as records only, is not found, never another gene (:ref:`limitation-databases`).
+Whatever the selection, the graph holds every gene's **display name** at every release (Ensembl's own name of the gene
+there, :ref:`concept-ranking`), under whatever database Ensembl filed it.
 
 A graph records the selection it was built with (:py:class:`idtrack.graph.GraphRecord`), and a graph file under the
 expected name that was built with another selection is refused by :py:meth:`idtrack.API.build` with
@@ -169,7 +182,7 @@ Changing the selection
 
 A file ``<organism>_externals_modified.yml`` in the local repository replaces the shipped selection for every graph
 built in that repository; a graph built so records it and is refused under another. A selection is changed by
-setting ``Include`` of entries of the template, by hand or with
+setting ``Include`` (and ``Class``) of entries of the template, by hand or with
 :py:func:`idtrack.build.default_externals.apply_allowlist`, and written with
 :py:func:`idtrack.build.externals.write_externals_yaml`. :doc:`_notebooks/06_prepare_new_external_yaml` walks through
 it for each organism; :doc:`_notebooks/07_advanced_topics` keeps several selections (profiles) in their own local

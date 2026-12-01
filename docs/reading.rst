@@ -108,6 +108,8 @@ An external node of the graph that carries no link (the key of a record that onl
 name) is no identifier to a reading of a string: not by its exact name, not in another letter case or with separators folded, not
 as a candidate of a string, and not in the dating of a list. A string that is also an identifier of a link (the same
 string written by a database the graph holds as links) is read as that identifier.
+The graph holds a symbol committee's own ids and UniProt's isoforms as records of the genes
+(:ref:`selected-databases`): each is such a node, so ``HGNC:11998`` and ``P04637-2`` are not found, as above.
 
 
 .. _reading-matching:

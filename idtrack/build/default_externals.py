@@ -8,8 +8,9 @@
 A shipped ``<organism>_externals_modified.yml`` is the organism's template (made by
 :py:meth:`idtrack.DatabaseManager.create_database_content` and
 :py:meth:`idtrack.ExternalDatabases.create_template_yaml` over every release and form) with
-``Include: true`` set for the ``(form, database, assembly)`` entries of the organism's allowlist below, by
-:py:func:`apply_allowlist`. Nothing else differs between template and modified file. The lists follow one
+``Include: true`` set for the ``(form, database, assembly)`` entries of the organism's allowlist below and of its
+records, whose databases are marked ``Class: records``, by :py:func:`apply_allowlist`. Nothing else differs between
+template and modified file. The lists follow one
 conceptual set for every organism, with the species' own symbol databases:
 
 * **gene**: clone-based, Havana and Vega names, RFAM with its labels (``RFAM label``, the names of the genes whose
@@ -20,6 +21,12 @@ conceptual set for every organism, with the species' own symbol databases:
 * **translation**: Havana translations, RefSeq peptides (curated and predicted) and UniProt (Swiss-Prot, TrEMBL);
 * **every form**: NCBI's gene ids (``EntrezGene``) with their labels (``NCBI gene (formerly Entrezgene)``) and
   synonyms (:py:data:`NCBI_GENE`).
+
+Beside them, the organism's **records** (:py:data:`DEFAULT_RECORDS`, entries of the class ``records``,
+:py:data:`idtrack.build.externals.CLASSES`): the symbol committees' own record ids, the accessions of the rows whose
+labels are the species' symbols (``HGNC``, ``MGI``, ``VGNC``, ``RGD``, ``ZFIN_ID``), on the gene form, and UniProt's
+isoform accessions (``Uniprot_isoform``) on the translation form. Their accessions are nodes of the graph and rows of
+its key tables, never links: no reading of an identifier follows them.
 
 A list names a database by what it is; the graph reads it on every form and at every release at which Ensembl has it
 (NCBI's gene ids on translations up to release 62 and on genes from 63, Rfam's and miRBase's accessions on
@@ -494,15 +501,46 @@ DEFAULT_EXTERNALS: dict[str, Allowlist] = {
 }
 
 
+def _records(assemblies: Sequence[int], committees: Sequence[str]) -> Allowlist:
+    """Build the records of an organism: the committees' record ids on genes, UniProt's isoforms on translations."""
+    return {"gene": {db: list(assemblies) for db in committees}, "translation": {"Uniprot_isoform": list(assemblies)}}
+
+
+#: The databases each organism's shipped YAML selects as records (``Class: records``), by organism name: ``{form:
+#: {database: [assembly keys]}}``, applied with the allowlist (:py:func:`apply_allowlist`).
+DEFAULT_RECORDS: dict[str, Allowlist] = {
+    "homo_sapiens": _records([36, 37, 38], ["HGNC"]),
+    "mus_musculus": _records([37, 38, 39], ["MGI"]),
+    "sus_scrofa": _records([9, 102, 111], ["HGNC", "VGNC"]),
+    "macaca_mulatta": _records([1, 801, 10], ["HGNC", "VGNC"]),
+    "macaca_fascicularis": _records([5, 6], ["HGNC", "VGNC"]),
+    "rattus_norvegicus": _records([34, 5, 6, 72, 1], ["RGD"]),
+    "danio_rerio": _records([7, 8, 9, 10, 11], ["ZFIN_ID"]),
+    "callithrix_jacchus": _records([3, 321, 275486, 1], ["HGNC", "VGNC"]),
+    "pan_troglodytes": _records([21, 214, 3], ["HGNC", "VGNC"]),
+    "gorilla_gorilla": _records([1, 3, 31, 4], ["HGNC"]),
+    "oryctolagus_cuniculus": _records([1, 257, 2], ["HGNC"]),
+    "microcebus_murinus": _records([1, 20, 3], ["HGNC", "VGNC"]),
+}
+
+
 def apply_allowlist(
-    template: Mapping[str, Any], organism: str, allowlist: Mapping[str, Mapping[str, Sequence[int]]]
+    template: Mapping[str, Any],
+    organism: str,
+    allowlist: Mapping[str, Mapping[str, Sequence[int]]],
+    records: Mapping[str, Mapping[str, Sequence[int]]] | None = None,
 ) -> tuple[dict[str, Any], int, list[tuple[str, str]]]:
     """Return a copy of an externals template with ``Include: true`` for the allowlisted entries.
+
+    The entries of ``records`` are switched on as well, and their databases marked ``Class: records``
+    (:py:data:`idtrack.build.externals.CLASSES`).
 
     Args:
         template: Parsed ``<organism>_externals_template.yml`` (``{organism: {form: {database: {...}}}}``).
         organism: Organism whose section is edited.
         allowlist: ``{form: {database: [assembly keys]}}`` (e.g. ``DEFAULT_EXTERNALS[organism]``).
+        records: The same of the databases selected as records; ``None``, the organism's
+            (:py:data:`DEFAULT_RECORDS`, none for an organism it does not list); ``{}``, none.
 
     Returns:
         tuple[dict, int, list[tuple[str, str]]]: The modified copy, the number of ``(form, database, assembly)``
@@ -515,15 +553,21 @@ def apply_allowlist(
     section = modified[organism]
     enabled = 0
     absent: list[tuple[str, str]] = []
-    for form, databases in allowlist.items():
-        for db_name, assemblies in databases.items():
-            entry = (section.get(form) or {}).get(db_name)
-            if entry is None:
-                absent.append((form, db_name))
-                continue
-            for assembly in assemblies:
-                item = entry["Assembly"].get(str(assembly))
-                if item is not None:
-                    item["Include"] = True
-                    enabled += 1
+    if records is None:
+        records = DEFAULT_RECORDS.get(organism, {})
+    lists = [(allowlist, False), (records, True)]
+    for found, as_records in lists:
+        for form, databases in found.items():
+            for db_name, assemblies in databases.items():
+                entry = (section.get(form) or {}).get(db_name)
+                if entry is None:
+                    absent.append((form, db_name))
+                    continue
+                if as_records:
+                    entry["Class"] = "records"
+                for assembly in assemblies:
+                    item = entry["Assembly"].get(str(assembly))
+                    if item is not None:
+                        item["Include"] = True
+                        enabled += 1
     return modified, enabled, absent

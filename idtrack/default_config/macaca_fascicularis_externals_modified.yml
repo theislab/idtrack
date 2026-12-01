@@ -12,10 +12,11 @@ macaca_fascicularis:
             Assembly:
                 "5":
                     Ensembl release: 91,92,93,94,95,96,97,98,99,100,101,102
-                    Include: false
+                    Include: true
                 "6":
                     Ensembl release: 103,104,105,106,107,108,109,110,111,112,113,114,115,116
-                    Include: false
+                    Include: true
+            Class: records
         HGNC Symbol:
             Assembly:
                 "5":
@@ -68,10 +69,11 @@ macaca_fascicularis:
             Assembly:
                 "5":
                     Ensembl release: 101,102
-                    Include: false
+                    Include: true
                 "6":
                     Ensembl release: 103,104,105,106,107,108,109,110,111,112,113,114,115,116
-                    Include: false
+                    Include: true
+            Class: records
         VGNC Symbol:
             Assembly:
                 "5":
@@ -429,7 +431,8 @@ macaca_fascicularis:
             Assembly:
                 "6":
                     Ensembl release: 103,104,105,106,107,108,109,110,111,112,113,114,115,116
-                    Include: false
+                    Include: true
+            Class: records
         protein_id:
             Assembly:
                 "5":

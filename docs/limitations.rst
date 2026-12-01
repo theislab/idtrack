@@ -406,10 +406,11 @@ Databases the graph does not hold
 
 **Identifiers of databases that the graph does not hold answer nothing.** A graph holds the databases that its
 externals configuration selects (``idtrack/default_config/<organism>_externals_modified.yml``;
-:py:meth:`idtrack.API.external_databases` lists them), and the shipped configurations do not select RNAcentral, the
-name authorities' own ids (HGNC, MGI and VGNC ids), UniProt's secondary accessions and entry names (but the entry
-names that early releases display as genes' names) or UniProt's isoforms. Such an identifier is not found, never
-another gene, unless the same string is an identifier of a database the graph holds: human ``Q15086`` (a secondary
+:py:meth:`idtrack.API.external_databases` lists them), and the shipped configurations do not select RNAcentral,
+UniProt's secondary accessions and entry names (but the entry names that early releases display as genes' names); the
+name authorities' own ids (HGNC, MGI, VGNC, RGD and ZFIN ids) and UniProt's isoforms are held as records of the genes
+(:ref:`selected-databases`), which no conversion reads. Such an identifier is not found, never another gene, unless the
+same string is an identifier of a database the graph holds: human ``Q15086`` (a secondary
 accession of TP53's P04637), ``URS0000761A87`` (RNAcentral's id of a MALAT1 transcript) and ``P53_HUMAN``, mouse
 ``MGI:98834`` (Trp53) and pig ``VGNC:100174`` are not found. Ask by the primary accession, the symbol or the
 Ensembl id; to read another database of Ensembl, build a graph whose configuration selects it

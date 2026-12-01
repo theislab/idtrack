@@ -11,6 +11,7 @@ import logging
 import os
 import shutil
 import threading
+from collections.abc import Mapping
 from typing import Any
 
 import numpy as np
@@ -43,12 +44,29 @@ def _assembly_window(organism: str, assembly: int) -> tuple[int, int | None]:
     return max(int(first), floor), (None if last is None else int(last))
 
 
+#: The classes of a selected database (``Class`` of an entry of the externals YAML): ``identifier``, whose rows are
+#: nodes and cross-reference links of the graph that every reading of an identifier follows; ``records``, whose
+#: accessions are records of the genes: nodes and rows of the graph's key tables, and no link.
+CLASSES: dict[str, str] = {
+    "identifier": "Its rows are nodes and cross-reference links of the graph.",
+    "records": "Its accessions are records of the genes: nodes and rows of the key tables, and no link.",
+}
+
+
+def class_of(entry: Mapping[str, Any]) -> str:
+    """Return the class of a database entry of an externals YAML: its ``Class``, ``identifier`` where it states none."""
+    return entry.get("Class", "identifier")
+
+
 def validate_externals_yaml(data: Any, path: str, shipped: bool) -> dict:
     """Check a parsed externals YAML against the organism table and return the usable part.
 
-    Every entry must have a boolean ``Include`` (a quoted ``"false"`` would otherwise count as enabled) and a list of
-    integer releases. For an organism of the organism table, every assembly key must be one of the organism's keys
-    and every release must lie in that assembly's release window (``ReleaseRange`` clipped to release 48). A file
+    A database entry may state its ``Class`` (:py:data:`CLASSES`): ``records`` for a database whose accessions are
+    records of the genes (nodes and rows of the key tables, no link); an entry without one is of the class
+    ``identifier`` (its rows are nodes and links of the graph). Every assembly entry must have a boolean ``Include`` (a
+    quoted ``"false"`` would otherwise count as enabled) and a list of integer releases. For an organism of the organism
+    table, every assembly key must be one of the organism's keys and every release must lie in that assembly's release
+    window (``ReleaseRange`` clipped to release 48). A file
     shipped with IDTrack must satisfy all of this (anything else is an error); in a user file, entries of unknown
     assemblies and releases outside an assembly's window are reported in one warning and left out, because nothing
     can be built from them.
@@ -62,8 +80,9 @@ def validate_externals_yaml(data: Any, path: str, shipped: bool) -> dict:
         dict: *data* without the entries left out (a new object; *data* is not changed).
 
     Raises:
-        ValueError: If the layout is wrong, an ``Include`` is not a boolean, a release is not an integer, or (for a
-            shipped file) an entry names an unknown assembly or a release outside its window.
+        ValueError: If the layout is wrong, a ``Class`` is not one of :py:data:`CLASSES`, an ``Include`` is not a
+            boolean, a release is not an integer, or (for a shipped file) an entry names an unknown assembly or a release
+            outside its window.
     """
     if data is None:
         return {}
@@ -80,6 +99,11 @@ def validate_externals_yaml(data: Any, path: str, shipped: bool) -> dict:
                 where = f"{organism}/{form}/{db_name}"
                 if not isinstance(entry, dict) or not isinstance(entry.get("Assembly"), dict):
                     raise ExternalsError(f"The externals YAML {path!r}: entry {where} has no `Assembly` mapping.")
+                if class_of(entry) not in CLASSES:
+                    raise ExternalsError(
+                        f"The externals YAML {path!r}: entry {where} has the class {entry.get('Class')!r}; `Class` must "
+                        f"be one of {list(CLASSES)}."
+                    )
                 out_asm: dict = {}
                 for asm, item in entry["Assembly"].items():
                     if not isinstance(item, dict) or "Include" not in item or "Ensembl release" not in item:
@@ -352,7 +376,9 @@ class ExternalDatabases:
 
         **Editing guidelines**
 
-        * Set ``Include`` to *true* for every assembly of the databases you need.
+        * Set ``Include`` to *true* for every assembly of the databases you need, and add ``Class: records`` to a
+          database whose accessions the graph is to hold as records of the genes and not as links
+          (:py:data:`CLASSES`).
         * Save the edited file with ``_modified`` appended to the base name so that
           downstream routines load the customised version.
 
@@ -735,24 +761,43 @@ class ExternalDatabases:
         return report
 
     def selected_names(self) -> set[str]:
-        """Return the database names the YAML enables for the organism anywhere: any form, assembly or release."""
+        """Return the database names the YAML enables as identifiers for the organism anywhere.
+
+        Any form, assembly or release; the databases of the class ``records`` are :py:meth:`record_names`.
+        """
         content = self._modified_yaml_view().get(self.organism) or {}
         return {
             str(db_name)
             for databases in content.values()
             for db_name, entry in (databases or {}).items()
-            if any(item.get("Include") for item in (entry.get("Assembly") or {}).values())
+            if class_of(entry) == "identifier"
+            and any(item.get("Include") for item in (entry.get("Assembly") or {}).values())
         }
 
     def selected_units(self) -> set[tuple[str, str]]:
-        """Return the ``(form, name)`` pairs the YAML enables for the organism anywhere (a synonym's by its entry's name)."""
+        """Return the ``(form, name)`` pairs the YAML enables as identifiers anywhere (a synonym's by its entry's name)."""
         prefix = "synonym_id::"
         content = self._modified_yaml_view().get(self.organism) or {}
         return {
             (str(form), str(db_name)[len(prefix) :] if str(db_name).startswith(prefix) else str(db_name))
             for form, databases in content.items()
             for db_name, entry in (databases or {}).items()
-            if any(item.get("Include") for item in (entry.get("Assembly") or {}).values())
+            if class_of(entry) == "identifier"
+            and any(item.get("Include") for item in (entry.get("Assembly") or {}).values())
+        }
+
+    def record_names(self) -> set[str]:
+        """Return the database names the YAML enables as records (class ``records``) anywhere.
+
+        Any form, assembly or release. Their accessions are nodes and rows of the graph's key tables, and no link.
+        """
+        content = self._modified_yaml_view().get(self.organism) or {}
+        return {
+            str(db_name)
+            for databases in content.values()
+            for db_name, entry in (databases or {}).items()
+            if class_of(entry) == "records"
+            and any(item.get("Include") for item in (entry.get("Assembly") or {}).values())
         }
 
     def give_list_for_case(self, give_type: str) -> list:
@@ -771,13 +816,13 @@ class ExternalDatabases:
             give_type (str): Kind of list to return.  Accepted values are
 
                 - ``"db"``
-                  external-database **names** (``str``) whose
-                  ``Include`` flag is ``true`` for the current organism, form,
+                  external-database **names** (``str``) of the class ``identifier``
+                  whose ``Include`` flag is ``true`` for the current organism, form,
                   assembly and Ensembl release.
 
                 - ``"assembly"``
                   genome-assembly **codes** (``int``) for which the YAML enables
-                  *at least one* external database (``Include: true``) at the
+                  *at least one* external database of the class ``identifier`` (``Include: true``) at the
                   current Ensembl release, restricted to the assemblies whose release window (organism table) holds
                   that release.
 
@@ -803,6 +848,8 @@ class ExternalDatabases:
 
         result = set()
         for db_name in the_dict:
+            if class_of(the_dict[db_name]) != "identifier":
+                continue  # a database of records gives no link
             for asm in the_dict[db_name]["Assembly"]:
                 item = the_dict[db_name]["Assembly"][asm]
                 releases = {int(r) for r in str(item["Ensembl release"]).split(",")}

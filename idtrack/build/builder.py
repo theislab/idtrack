@@ -317,6 +317,7 @@ class GraphMaker:
         )
         renamed = dm.renamed_label_names()  # read before the tables are fingerprinted (it reads `external_db`)
         self._add_base_id_edges(nodes, edges, gene_tables, primary)
+        unlinked, record_nodes = self._add_record_nodes(nodes, unlinked, forms, releases, externals_releases)
 
         # One node per external identifier, whatever its letter case; the canonical spelling is its name.
         merge_into, spellings_by_number = self._merge_spellings(
@@ -369,6 +370,7 @@ class GraphMaker:
             "display_names": len(store.displays),
             "links_of_entries_of_several_genes": left_out,
             "ids_of_two_forms": ids_of_two_forms,
+            "record_nodes": record_nodes,
             **evidence["counts"],
         }
         record = GraphRecord(
@@ -438,6 +440,61 @@ class GraphMaker:
         )
         return graph
 
+    def _add_record_nodes(
+        self,
+        nodes: "_Nodes",
+        unlinked: set[int],
+        forms: list[str],
+        releases: list[int],
+        externals_releases: dict[int, int],
+    ) -> tuple[set[int], int]:
+        """Add the nodes of the records of the records class: their keys, which carry no link.
+
+        Every accession of a database of the records class that a paired row attaches to an object of the graph is a
+        node, named by the canonical spelling of its database's scheme (:py:func:`idtrack.build.stored.record_nodes`).
+        A string that is an external node already, in some letter case, stays that one node (one node per string,
+        whoever names it), and is kept where the links of one gene only left it without a link.
+
+        Args:
+            nodes: The nodes so far.
+            unlinked: The external nodes left without a link.
+            forms: The forms of the graph.
+            releases: The releases of the graph.
+            externals_releases: The releases whose externals settings exist, with the release of the settings.
+
+        Returns:
+            tuple[set[int], int]: The external nodes still left without a link (no record's key among them), and the
+            number of nodes added.
+        """
+        dm = self.database_manager
+        records = dm.record_database_names()
+        if not records:
+            return unlinked, 0
+        filing = dm.database_filing()
+        rows = (
+            (release, self._backbone_manager(form, release).get_db("external_pairs"))
+            for form in forms
+            for release in releases
+            if release in externals_releases
+        )
+        names = stored.record_nodes(rows, records, nodes.number, filing.key_spellings, filing.key_schemes)
+        external: dict[str, list[int]] = {}
+        for i, (name, node_type) in enumerate(zip(nodes.names, nodes.types)):
+            if node_type == ids.EXTERNAL:
+                external.setdefault(name.lower(), []).append(i)
+        kept: set[int] = set()
+        added = 0
+        for name in names:
+            same = external.get(name.lower())
+            if same:  # a node already; one that the links of one gene only left without a link is kept, once
+                if all(i in unlinked for i in same):
+                    kept.add(next((i for i in same if nodes.names[i] == name), same[0]))
+                continue
+            nodes.add(name, ids.EXTERNAL)
+            added += 1
+        self.log.info(f"The records of the records class add {added} nodes, which carry no link.")
+        return set(unlinked) - kept, added
+
     def _evidence(
         self,
         store: _Store,
@@ -490,7 +547,7 @@ class GraphMaker:
             if release in externals_releases
         )
         keys = stored.record_keys(
-            rows, store, links, holders, label_names, (), filing.key_spellings,
+            rows, store, links, holders, label_names, dm.record_database_names(), filing.key_spellings,
             filing.key_schemes,
         )  # fmt: skip
         facts, joined = stored.store_gene_facts(

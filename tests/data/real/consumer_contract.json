@@ -2778,7 +2778,7 @@
 115
 ]
 },
-"content_digest":"56397197824f6bc5b3daad7e1fe9304fbc45974144f3894829e3883a428b9e81",
+"content_digest":"20fa8903519757dfafe931cdcbc7d92587ab13aa7d811d8bfa0014a4ec019888",
 "external_databases":{
 "36":[
 "CCDS",
@@ -8340,7 +8340,7 @@
 66
 ]
 },
-"content_digest":"bdc1bbe373c130688d5ba6c40e80d96830927744ab98b124087c836e904e54ad",
+"content_digest":"36b9eb92e7643060d29189bba0d5ef7980497ca89bce1b34ef7df64f29a6baee",
 "external_databases":{
 "102":[
 "Clone_based_ensembl_gene",

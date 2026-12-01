@@ -38,13 +38,21 @@ def cut_repository(monkeypatch, tmp_path):
     return str(repository)
 
 
-def _entries(path: str | Path, organism: str, enabled: bool) -> dict[tuple[str, str, str], list[int]]:
-    """Return ``{(form, database, assembly): releases up to the snapshot}`` of an externals file (enabled only)."""
+def _entries(
+    path: str | Path, organism: str, enabled: bool, records: bool = False
+) -> dict[tuple[str, str, str], list[int]]:
+    """Return ``{(form, database, assembly): releases up to the snapshot}`` of an externals file (enabled only).
+
+    The entries of one class: those of the class ``identifier`` (the graph's links), or with *records* those of the
+    class ``records``.
+    """
     with open(path, encoding="utf-8") as handle:
         forms = yaml.safe_load(handle)[organism]
     entries = {}
     for form, databases in (forms or {}).items():
         for database, entry in (databases or {}).items():
+            if enabled and (entry.get("Class", "identifier") == "records") != records:
+                continue
             for assembly, item in entry["Assembly"].items():
                 if item["Include"] or not enabled:
                     releases = [int(r) for r in str(item["Ensembl release"]).split(",") if int(r) <= SNAPSHOT]
@@ -56,15 +64,18 @@ def _entries(path: str | Path, organism: str, enabled: bool) -> dict[tuple[str, 
 def test_make_externals_enables_on_the_cut_tables_what_the_shipped_file_enables(cut_repository, tmp_path):
     """From the cut tables, the modified file enables the shipped entries at the same releases (up to the snapshot).
 
-    The cut tables keep the cross references of every database the shipped selection enables, at every assembly and
-    release (the test build stops otherwise), and few others: so the enabled entries are equal, and the template is a
-    part of the shipped template.
+    The cut tables keep the cross references of every database the shipped selection enables as links, at every
+    assembly and release (the test build stops otherwise), and few others: so the enabled entries of links are equal,
+    those of records are the shipped ones that the cut tables hold, and the template is a part of the shipped template.
     """
     tool = load_tool("make_externals")
     paths = tool.make(ORGANISM, cut_repository, str(tmp_path / "out"), SNAPSHOT, SNAPSHOT)
     shipped = {kind: tool.SHIPPED / tool.file_name(ORGANISM, kind) for kind in tool.KINDS}
     made = _entries(paths["modified"], ORGANISM, enabled=True)
     assert made and made == _entries(shipped["modified"], ORGANISM, enabled=True)
+    made_records = _entries(paths["modified"], ORGANISM, enabled=True, records=True)
+    shipped_records = _entries(shipped["modified"], ORGANISM, enabled=True, records=True)
+    assert made_records and all(shipped_records.get(key) == releases for key, releases in made_records.items())
     template, shipped_template = (
         _entries(p, ORGANISM, enabled=False) for p in (paths["template"], shipped["template"])
     )

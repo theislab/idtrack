@@ -169,7 +169,9 @@ from it. Every organism but human, mouse and pig was added this way. The recipe,
    (``DatabaseManager.create_database_content()`` and ``ExternalDatabases.create_template_yaml()`` of
    :py:mod:`idtrack.build`; see :doc:`databases` and :doc:`_notebooks/06_prepare_new_external_yaml`) and put it in
    ``idtrack/default_config/`` as ``<organism>_externals_template.yml``. Add the organism's allowlist to
-   ``DEFAULT_EXTERNALS`` in ``idtrack/build/default_externals.py`` (and to tutorial 6, :doc:`_notebooks/06_prepare_new_external_yaml`), then write the shipped
+   ``DEFAULT_EXTERNALS`` in ``idtrack/build/default_externals.py`` (and to tutorial 6, :doc:`_notebooks/06_prepare_new_external_yaml`), and
+   the databases the graph holds as records of its genes (its symbol committee's record ids, UniProt's isoforms) to
+   ``DEFAULT_RECORDS``, which ``apply_allowlist`` applies with the allowlist; then write the shipped
    selection, ``<organism>_externals_modified.yml``, from the template, from the root of the repository:
 
    .. code-block:: python

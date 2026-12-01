@@ -755,5 +755,6 @@ def test_the_records_nodes_of_a_real_graph_are_no_identifiers(world):
     graph = world.api.graph
     store = graph._frozen()
     alone = [store.names[i] for i in range(store.n) if not store.is_identifier(i)]
+    assert alone, "the records of the records class give nodes without links"
     for name in alone:
         assert graph.resolve_name(name) == (None, None) and graph.resolve_name(name.lower()) == (None, None), name

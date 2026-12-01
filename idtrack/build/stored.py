@@ -611,6 +611,57 @@ def key_database_names(databases: Iterable[str], label_names: Collection[str]) -
     return sorted(d for d in databases if d not in labels and not d.startswith(ids.SYNONYM_PREFIX) and d not in ensembl)
 
 
+def record_nodes(
+    rows_of_release: Iterable[tuple[int, object]],
+    records: Collection[str],
+    objects: Collection[str],
+    spellings: Mapping[str, Sequence[Mapping]] | None = None,
+    schemes: Mapping[str, str | None] | None = None,
+) -> list[str]:
+    """Return the names of the nodes that the records of the records class need: their keys, in canonical spelling.
+
+    A database of the records class gives the graph no link, so its accessions are nodes only by this: every accession
+    of its paired rows that attaches to an object of the graph, named by the canonical spelling of its database's scheme
+    (:py:func:`idtrack.build.continuity.canonical_spelling`); a row whose accession repeats its label and is not of the
+    database's scheme holds a label in the accession's column and names no record (:py:func:`record_keys`).
+
+    Args:
+        rows_of_release: ``(release, paired rows)`` of every form and release, each on the assembly that serves the
+            release (:py:meth:`idtrack.DatabaseManager.get_db`, ``external_pairs``).
+        records: The databases of the records class.
+        objects: The names of the graph's Ensembl nodes.
+        spellings: Per key database, its measured boundaries.
+        schemes: Per key database, its accession scheme or ``None``.
+
+    Returns:
+        list[str]: The names, sorted, each once.
+    """
+    from idtrack.build.continuity import canonical_spelling, identifier_form
+
+    records = set(records)
+    spellings = spellings or {}
+    schemes = schemes or {}
+    found: set[str] = set()
+    if not records:
+        return []
+    for _release, rows in rows_of_release:
+        if not len(rows):
+            continue
+        mine = rows[rows["key_db"].astype(str).isin(records)]
+        for graph_id, label, key, database in zip(
+            mine["graph_id"].tolist(), mine["label"].astype(str).tolist(), mine["key"].astype(str).tolist(),
+            mine["key_db"].astype(str).tolist(),
+        ):  # fmt: skip
+            if graph_id not in objects:
+                continue
+            canonical = canonical_spelling(key, spellings.get(database, ()))
+            scheme = schemes.get(database)
+            if key == label and scheme is not None and identifier_form(canonical) != scheme:
+                continue
+            found.add(canonical)
+    return sorted(found)
+
+
 def record_keys(
     rows_of_release: Iterable[tuple[int, object]],
     store,

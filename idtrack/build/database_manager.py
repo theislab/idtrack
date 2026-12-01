@@ -2670,14 +2670,23 @@ class DatabaseManager:
     def key_database_names(self) -> set[str]:
         """Return the databases (``db_name``) whose accessions are records keys: the accession rows the selection holds.
 
-        Every database whose accession rows the externals YAML selects holds keys (the own bit, not a list, says which
-        records speak); a label's database (the name of its label rows) holds none.
+        Every database whose accession rows the externals YAML selects holds keys, as an identifier or as records (the
+        own bit, not a list, says which records speak); a label's database (the name of its label rows) holds none.
 
         Returns:
             set[str]: The names.
         """
         names = self.label_names()
-        return {name for _form, name in self.external_inst.selected_units() if name in names}
+        identifiers = {name for _form, name in self.external_inst.selected_units() if name in names}
+        return identifiers | self.record_database_names()
+
+    def record_database_names(self) -> set[str]:
+        """Return the databases the externals YAML selects as records (class ``records``): nodes and key rows, no link.
+
+        Returns:
+            set[str]: The names.
+        """
+        return self.external_inst.record_names()
 
     def _stored_filing(self, selected: set[tuple[str, str]], keys: set[str] | None = None) -> continuity.Filing:
         """Return the filing from the repository's stored tables, computing and storing it where none is stored.

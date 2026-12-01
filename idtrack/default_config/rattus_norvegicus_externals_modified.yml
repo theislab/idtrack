@@ -217,16 +217,17 @@ rattus_norvegicus:
             Assembly:
                 "1":
                     Ensembl release: 114,115,116
-                    Include: false
+                    Include: true
                 "5":
                     Ensembl release: 77,78,79
-                    Include: false
+                    Include: true
                 "6":
                     Ensembl release: 80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104
-                    Include: false
+                    Include: true
                 "72":
                     Ensembl release: 105,106,107,108,109,110,111,112,113
-                    Include: false
+                    Include: true
+            Class: records
         RGD Symbol:
             Assembly:
                 "1":
@@ -1672,10 +1673,11 @@ rattus_norvegicus:
             Assembly:
                 "1":
                     Ensembl release: 114,115,116
-                    Include: false
+                    Include: true
                 "72":
                     Ensembl release: 105,106,107,108,109,110,111,112,113
-                    Include: false
+                    Include: true
+            Class: records
         Vega translation:
             Assembly:
                 "5":

@@ -376,9 +376,11 @@ class Ensembl:
             path = Path(idtrack.__file__).parent / "default_config" / f"{self.tables.organism}_externals_modified.yml"
             with open(path, encoding="utf-8") as handle:
                 content = yaml.safe_load(handle)[self.tables.organism]
-            self._selection = {}  # {(form, name, assembly): releases} of the entries the YAML enables
+            self._selection = {}  # {(form, name, assembly): releases} of the entries the YAML enables as links
             for the_form, per_form in content.items():
                 for name, entry in per_form.items():
+                    if entry.get("Class", "identifier") != "identifier":
+                        continue  # a database of records: rows of the key tables, no link
                     for key, per_assembly in entry["Assembly"].items():
                         if per_assembly["Include"]:
                             releases = {int(r) for r in str(per_assembly["Ensembl release"]).split(",")}

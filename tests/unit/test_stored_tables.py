@@ -75,7 +75,7 @@ class Cut:
                 dm = self.maker.database_manager
                 filing = dm.database_filing()
                 self._made[name] = stored.record_keys(
-                    rows, store, self.links, self.made("part_holders"), self.label_names, (),
+                    rows, store, self.links, self.made("part_holders"), self.label_names, dm.record_database_names(),
                     filing.key_spellings, filing.key_schemes,
                 )  # fmt: skip
             elif name == "gene_facts":
@@ -358,6 +358,22 @@ def test_record_keys_against_the_tables(organism, cut):
     # the raw rows of every serving release: (label, accession, database name, label name) read as typed, lower case
     # the Ensembl names a database is filed from (``RefSeq_dna`` for ``RefSeq_mRNA``; a name on another form)
     ensembl_names = {db: {name.split(" (on ")[0] for name in held} for db, held in record.database_names.items()}
+    # a record is named by the spelling of the latest release of its database's scheme: the affix of every joined
+    # boundary of the record's ``spellings`` applied to an accession of the boundary's earlier form
+    joined = {db: [e for e in entry["spellings"] if e["joined"]] for db, entry in record.identifier_schemes.items()}
+
+    def respelt(accession: str, database: str) -> str:
+        for entry in joined.get(database, ()):
+            if _form_of(accession) != entry["form"]:
+                continue
+            affix = entry["affix"]
+            for candidate in (affix + accession, accession + affix, accession.removeprefix(affix),
+                              accession.removesuffix(affix)):  # fmt: skip
+                if candidate != accession and _form_of(candidate) == entry["canonical_form"]:
+                    accession = candidate
+                    break
+        return accession
+
     raw_pairs: dict[int, set[tuple[str, str, str]]] = collections.defaultdict(set)
     for release, assembly in world.backbone.items():
         if release not in record.externals_settings:
@@ -372,9 +388,9 @@ def test_record_keys_against_the_tables(organism, cut):
         for xref, db, accession, label in zip(
             x["xref_id"], x["external_db_id"], x["dbprimary_acc"], x["display_label"]
         ):
+            named = respelt(read_as_typed(str(accession).strip()), db_of.get(db, ""))
             for text in {str(label).strip()} | labels_of[xref]:
-                raw_pairs[release].add((read_as_typed_label(text).lower(), read_as_typed(str(accession).strip()).lower(),
-                                        db_of.get(db, "")))  # fmt: skip
+                raw_pairs[release].add((read_as_typed_label(text).lower(), named.lower(), db_of.get(db, "")))
     # a database's identifier scheme: the form of nearly all its identifiers (rows of another database that have it
     # are filed under it: Havana's ``OTTHUMG#`` names under Vega's gene ids)
     scheme_of = {}
@@ -408,11 +424,14 @@ def test_record_keys_against_the_tables(organism, cut):
     # own: a display cross reference, or no other stable id on the reference sequence holds the key then
     non_reference = {release: world.ensembl.non_reference_genes(a, release) for release, a in world.backbone.items()}
     holders_at = collections.defaultdict(set)
-    for key, db, gene, _obj, mask in zip(*zip(*hk), keys.hk_mask):
+    on_the_gene = collections.defaultdict(set)  # the releases of a gene's own row of a key (a display is one)
+    for key, db, gene, obj, mask in zip(*zip(*hk), keys.hk_mask):
         stable = store.names[gene].split(".")[0]
         for release in made.releases(mask):
             if stable not in non_reference[release]:
                 holders_at[(key, db, release)].add(stable)
+            if store.ntype_list[obj] == store.backbone_code:
+                on_the_gene[(key, db, gene)].add(release)
     for key, db, gene, _obj, mask, own in zip(*zip(*hk), keys.hk_mask, keys.hk_own):
         stable = store.names[gene].split(".")[0]
         owned = set(made.releases(own))
@@ -420,8 +439,8 @@ def test_record_keys_against_the_tables(organism, cut):
             alone = holders_at[(key, db, release)] <= {stable}
             if alone:
                 assert release in owned
-            elif release in owned:
-                assert store.ntype_list[_obj] == store.backbone_code  # only a display cross reference of the gene
+            elif release in owned:  # only by a display cross reference of the gene: a row on the gene itself
+                assert release in on_the_gene[(key, db, gene)]
 
 
 def read_as_typed_label(text: str) -> str:
@@ -666,6 +685,24 @@ def test_every_database_of_accessions_holds_keys_and_none_of_labels(organism, cu
     accessions = set(names) & set(made.links.databases)
     assert accessions and accessions <= held
     assert not held & set(names.values())
+
+
+@pytest.mark.parametrize("organism", ORGANISMS_CUT)
+def test_a_database_of_the_records_class_holds_keys_and_gives_no_link(organism, cut):
+    """The records of the records class are keys with their holders, on nodes of their own, and no link of the graph."""
+    made = cut(organism)
+    store, graph = made.store, made.graph
+    records = made.maker.database_manager.record_database_names()
+    table = store.key_holders
+    held = collections.Counter(table.databases[d] for d in table.db.tolist())
+    assert records and any(held[d] for d in records)
+    assert not records & set(graph.available_external_databases)
+    keys = {table.key[i] for i in range(len(table.key)) if table.databases[table.db[i]] in records}
+    assert made.record.counts["record_nodes"] > 0
+    linked = np.zeros(store.n, dtype=bool)
+    linked[store.e_src] = True
+    linked[store.e_dst] = True
+    assert sum(not linked[k] for k in keys) >= made.record.counts["record_nodes"]
 
 
 @pytest.mark.parametrize("organism", sorted(FORMAT6_DIGESTS))
