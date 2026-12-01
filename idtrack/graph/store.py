@@ -108,6 +108,7 @@ class _Store:
         self.external_code = node_types.index(ids.EXTERNAL) if ids.EXTERNAL in node_types else -1
         self.type_has_version = [_has_id_and_version(t) for t in node_types]
 
+        self._identifiers: np.ndarray | None = None
         self.lower_hash: np.ndarray | None = None
         self.lower_idx: np.ndarray | None = None
         self.separator_hash: np.ndarray | None = None
@@ -626,6 +627,24 @@ class _Store:
         if latest == text:
             spelt |= ~elsewhere
         return mask & spelt
+
+    def identifiers(self) -> np.ndarray:
+        """Return, per node, whether it is an identifier of the graph: an Ensembl id or a linked external id (made once).
+
+        An external identifier is one of the graph through its links. An external node that carries no link (the key of
+        a record that only the tables of the graph's evidence name) is no node of the graph's network and no identifier
+        to any reading of a string: name resolution, its listings, the dating and the self-tests read the graph's
+        links. The tables of the evidence name it by its number.
+        """
+        found = self._identifiers
+        if found is None:
+            linked = (np.diff(self.out_ptr) > 0) | (np.diff(self.in_ptr) > 0)
+            found = self._identifiers = linked | (self.ntype != self.external_code)
+        return found
+
+    def is_identifier(self, number: int) -> bool:
+        """Whether a node is an identifier of the graph (:py:meth:`identifiers`)."""
+        return bool(self.identifiers()[number])
 
     def lower_candidates(self, lower: str) -> list[int]:
         if self.lower_hash is None:

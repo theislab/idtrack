@@ -185,6 +185,9 @@ class TestResolveName:
         graph = TheGraph()
         graph.add_node("ENSG00000141510", **{ids.NODE_TYPE_KEY: "ensembl_gene"})
         graph.add_node("TP53", **{ids.NODE_TYPE_KEY: "external"})
+        graph.add_edge(
+            "TP53", "ENSG00000141510", **{ids.CONNECTION_KEY: {"HGNC Symbol": {38: {100, 110}}}}
+        )  # an id: a link
         graph.graph["genome_assembly"] = 38
         graph.graph["confident_for_release"] = [100, 110]
 

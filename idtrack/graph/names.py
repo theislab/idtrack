@@ -86,6 +86,21 @@ def _in_one_case(text: str) -> bool:
     return text.upper() != text.lower() and text in (text.upper(), text.lower())
 
 
+def _named(store: _Store, name: str) -> int | None:
+    """Return the node a string names exactly, ``None`` where none does or the node is no identifier of the graph.
+
+    An external node that carries no link (the key of a record that only the tables of the graph's evidence name) is no
+    identifier to a reading of a string (:py:meth:`idtrack.graph.store._Store.identifiers`).
+    """
+    number = store.index.get(name)
+    return number if number is not None and store.is_identifier(number) else None
+
+
+def _readable(store: _Store, numbers: Iterable[int]) -> list[int]:
+    """Return the nodes, in their order, that are identifiers of the graph: those a reading of a string can mean."""
+    return [number for number in numbers if store.is_identifier(number)]
+
+
 def _version_written_so(identifier: str, node: str) -> bool:
     """Tell whether a string that the step ``"separator"`` reads as an Ensembl id writes its version as Ensembl does.
 
@@ -781,7 +796,7 @@ class NameResolution:
                 # Nearly every external identifier is written in one way by every database at every release
                 # and is then exactly its name too; the others are known, and for them the spelling of the
                 # release the identifier is read at decides (`_written_so`).
-                exact = store.index.get(query)
+                exact = _named(store, query)
                 if exact is not None and kinds[exact] != external:
                     return _settled(((names[exact], f"{prefix}{step}"),), aside)
                 if exact is not None and exact not in self._c_respelled:
@@ -893,7 +908,7 @@ class NameResolution:
             return []
         query = f"{ids.SYNONYM_PREFIX}{identifier}"
         if step == "exact":
-            exact = store.index.get(query)
+            exact = _named(store, query)
             numbers: Iterable[int] = () if exact is None else (exact,)
         else:
             numbers = self._matches(store, query, step)
@@ -937,7 +952,7 @@ class NameResolution:
         line = self._c_line
         if line is None:
             line = self._c_line = self.serving_line
-        for number in store.lower_candidates(identifier.lower()):
+        for number in _readable(store, store.lower_candidates(identifier.lower())):
             if store.ntype_list[number] != store.external_code:
                 continue
             name = store.names[number]
@@ -1612,7 +1627,7 @@ class NameResolution:
         if line is None:
             line = self._c_line = self.serving_line
         written = []
-        for number in (exact,) if exact is not None else store.lower_candidates(query.lower()):
+        for number in (exact,) if exact is not None else _readable(store, store.lower_candidates(query.lower())):
             if number not in respelled:
                 continue  # written in one way, and that is not `query` (the caller looked the name up)
             name = store.names[number]
@@ -1663,7 +1678,7 @@ class NameResolution:
         store = self._frozen()
         found: list[int] = []
         for query in (identifier, f"{ids.SYNONYM_PREFIX}{identifier}"):
-            exact = store.index.get(query)
+            exact = _named(store, query)
             if exact is not None:
                 found.append(exact)
             for step in _RESOLVE_STEPS[1:]:
@@ -1684,17 +1699,17 @@ class NameResolution:
         """
         lower = query.lower()
         if step == "case":
-            return store.lower_candidates(lower)
+            return _readable(store, store.lower_candidates(lower))
         if step == "separator":
             if any(separator in query for separator in _SEPARATORS):
-                return store.separator_candidates(lower.translate(_FOLD_SEPARATORS))
+                return _readable(store, store.separator_candidates(lower.translate(_FOLD_SEPARATORS)))
             return []
         suffix = _VERSION_SUFFIX.match(query)  # the step "version"
         if suffix and suffix.group(2) == ids.ID_VERSION_DELIMITER:
             core = suffix.group(1)
-            found = store.index.get(core)
+            found = _named(store, core)
             if found is None:
-                candidates = store.lower_candidates(core.lower())
+                candidates = _readable(store, store.lower_candidates(core.lower()))
                 found = candidates[0] if candidates else None
             if found is not None and store.node_type(found) == ids.EXTERNAL and self._is_accession(store, found):
                 return [found]

@@ -103,7 +103,12 @@ def _stable_id(name: str) -> str:
 
 
 class _NodeMap(Mapping):
-    """The node dictionary of a frozen graph: ``{name: attributes}``, computed per node."""
+    """The node dictionary of a frozen graph: ``{name: attributes}``, computed per node.
+
+    Its nodes are those of the graph's network: the Ensembl ids and the external ids that carry a link; an external node
+    that carries no link (the key of a record that only the tables of the graph's evidence name,
+    :py:meth:`idtrack.graph.store._Store.identifiers`) is none of them.
+    """
 
     def __init__(self, store: _Store, attributes):
         self._store = store
@@ -114,15 +119,17 @@ class _NodeMap(Mapping):
 
     def __contains__(self, name) -> bool:
         try:
-            return name in self._store.index
+            number = self._store.index.get(name)
         except TypeError:
             return False
+        return number is not None and self._store.is_identifier(number)
 
     def __iter__(self) -> Iterator[str]:
-        return iter(self._store.names)
+        names = self._store.names
+        return (names[i] for i in np.flatnonzero(self._store.identifiers()).tolist())
 
     def __len__(self) -> int:
-        return self._store.n
+        return int(np.count_nonzero(self._store.identifiers()))
 
 
 class _AdjacencyMap(Mapping):
@@ -137,15 +144,17 @@ class _AdjacencyMap(Mapping):
 
     def __contains__(self, name) -> bool:
         try:
-            return name in self._store.index
+            number = self._store.index.get(name)
         except TypeError:
             return False
+        return number is not None and self._store.is_identifier(number)
 
     def __iter__(self) -> Iterator[str]:
-        return iter(self._store.names)
+        names = self._store.names
+        return (names[i] for i in np.flatnonzero(self._store.identifiers()).tolist())
 
     def __len__(self) -> int:
-        return self._store.n
+        return int(np.count_nonzero(self._store.identifiers()))
 
 
 # A member of the graph file is deflated when that makes it at most this fraction of its size; arrays of hashes barely

@@ -1241,6 +1241,14 @@ def test_synonym_is_found_and_reported_as_such():
     g = TheGraph(assembly=38, confident_for_release=[100])
     g.add_node(f"{ids.SYNONYM_PREFIX}CBF-A", **{ids.NODE_TYPE_KEY: ids.EXTERNAL})
     g.add_node("NFYA", **{ids.NODE_TYPE_KEY: ids.EXTERNAL})
+    g.add_node("ENSG1.1", **{ids.NODE_TYPE_KEY: ids.ENSEMBL_TYPE["gene"]})
+    # the two are identifiers of the graph: each carries a link (a node that carries none is no identifier)
+    g.add_edge(
+        f"{ids.SYNONYM_PREFIX}CBF-A",
+        "ENSG1.1",
+        **{ids.CONNECTION_KEY: {f"{ids.SYNONYM_PREFIX}HGNC Symbol": {38: {100}}}},
+    )
+    g.add_edge("NFYA", "ENSG1.1", **{ids.CONNECTION_KEY: {"HGNC Symbol": {38: {100}}}})
 
     assert g.resolve_name("CBF-A") == (f"{ids.SYNONYM_PREFIX}CBF-A", "synonym:exact")
     assert g.resolve_name("cbf_a") == (f"{ids.SYNONYM_PREFIX}CBF-A", "synonym:separator")
@@ -1436,6 +1444,8 @@ def test_release_of_a_name_must_be_an_integer():
     """A release that is not an integer is refused, not read as "no release"."""
     g = TheGraph(assembly=38, confident_for_release=[100])
     g.add_node("A", **{ids.NODE_TYPE_KEY: ids.EXTERNAL})
+    g.add_node("ENSG1.1", **{ids.NODE_TYPE_KEY: ids.ENSEMBL_TYPE["gene"]})
+    g.add_edge("A", "ENSG1.1", **{ids.CONNECTION_KEY: {"HGNC Symbol": {38: {100}}}})  # an external id: a link
 
     for bad in (1.5, "100", True):
         with pytest.raises(ArgumentTypeError, match="`from_release` must be an integer Ensembl release"):

@@ -104,6 +104,11 @@ digits after an Ensembl id is as often a tool's suffix for a repeated name as a 
 letter (``IL-1β``) and a date a spreadsheet made of a symbol (``1-Mar``) are not read as the answer either; their
 readings are offered beside it (:ref:`reading-offered`).
 
+An external node of the graph that carries no link (the key of a record that only the tables of the graph's evidence
+name) is no identifier to a reading of a string: not by its exact name, not in another letter case or with separators folded, not
+as a candidate of a string, and not in the dating of a list. A string that is also an identifier of a link (the same
+string written by a database the graph holds as links) is read as that identifier.
+
 
 .. _reading-matching:
 

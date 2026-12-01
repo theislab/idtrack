@@ -392,6 +392,27 @@ def test_the_record_states_each_databases_spellings_and_scheme():
             _schemes({"C": broken})
 
 
+def test_a_node_that_carries_no_link_is_no_identifier():
+    """A record's key that only the key tables name is read as no identifier; a key that is also a link's is that id.
+
+    ``HGNC:9`` is a node of the graph that carries no link (as the records of the records class are); ``HGNC:1`` is a
+    record whose string is also an identifier of a link. Fails if a reading of a string sees a node without links: by
+    its exact name, without letter case, with separators folded, in the listing of a string's candidates.
+    """
+    w = _Writer()
+    w.gene("A", [(1, 1, 9)]).xref("HGNC:1", "A.1", "HGNC", list(range(1, 10)))
+    w.graph.add_node("HGNC:9", node_type=ids.EXTERNAL)
+    w.graph.add_node("HGNC_8", node_type=ids.EXTERNAL)
+    graph = w.graph.freeze()
+    store = graph._frozen()
+    assert "HGNC:9" in store.index and not store.is_identifier(store.index["HGNC:9"])
+    for text in ("HGNC:9", "hgnc:9", "HGNC-8", "HGNC.8"):
+        assert graph.resolve_name(text) == (None, None) and not graph.readings(text).taken, text
+        assert graph.name_candidates(text) == (), text
+    assert graph.resolve_name("HGNC:1") == ("HGNC:1", "exact") and graph.resolve_name("hgnc:1") == ("HGNC:1", "case")
+    assert graph.name_candidates("HGNC:1") == ("HGNC:1",)
+
+
 # ----------------------------------------------------------------------------- the order and types of the tables
 
 
@@ -727,3 +748,12 @@ def test_the_census_of_a_real_graph_counts_every_retired_id_once(world):
     every = {ids.split(name)[0] for name in versions}
     assert counted["retired"] == len(every - listed) == sum(r["ids"] for r in counted["relations"].values())
     assert all(sum(r["patterns"].values()) == r["ids"] for r in counted["relations"].values())
+
+
+def test_the_records_nodes_of_a_real_graph_are_no_identifiers(world):
+    """Every external node of the cut graph that carries no link is read as nothing, in its spelling and in lower case."""
+    graph = world.api.graph
+    store = graph._frozen()
+    alone = [store.names[i] for i in range(store.n) if not store.is_identifier(i)]
+    for name in alone:
+        assert graph.resolve_name(name) == (None, None) and graph.resolve_name(name.lower()) == (None, None), name

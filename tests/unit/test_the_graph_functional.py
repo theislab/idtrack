@@ -194,6 +194,9 @@ class TestResolveNameFunctional:
         graph.add_node("ENSG00000141510.15", **{ids.NODE_TYPE_KEY: ids.ENSEMBL_TYPE["gene"]})
         graph.add_node("ENSG00000141510", **{ids.NODE_TYPE_KEY: ids.BASE_ENSEMBL_TYPE["gene"]})
         graph.add_node("P04637", **{ids.NODE_TYPE_KEY: ids.EXTERNAL})
+        # an external id is one of the graph through its links
+        graph.add_edge("TP53", "ENSG00000141510.15", **{ids.CONNECTION_KEY: {"HGNC Symbol": {38: {100, 110}}}})
+        graph.add_edge("P04637", "ENSG00000141510.15", **{ids.CONNECTION_KEY: {"Uniprot/SWISSPROT": {38: {100, 110}}}})
 
         return graph
 
