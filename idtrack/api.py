@@ -41,6 +41,7 @@ from idtrack.graph.types import served_mask
 from idtrack.reading import Reading, read_identifier
 from idtrack.releases import ReleaseRange, release_date
 from idtrack.results import (
+    DECIDED_BY,
     STATUS_NOTE_CODES,
     AssemblyDescription,
     Candidate,
@@ -1134,8 +1135,8 @@ class API:
             change=None,
             notes=tuple(Note.of(code) for code in status_codes),
             tie=hit.tie if hit is not None else False,
-            # The ranking's own criterion is no word of a result; the kinds of statement are stated by the engine.
-            decided_by=None,
+            # The ranking's own criterion is no word of a result; a kind of statement is, where the engine states one.
+            decided_by=hit.decided_by if hit is not None and hit.decided_by in DECIDED_BY else None,
             # what Ensembl's gene record alone names from the genes read (None where no gene was read)
             record_answer=conversion.record_answer if conversion is not None else None,
             agreement=None,

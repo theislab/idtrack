@@ -121,13 +121,36 @@ step, and the explained path lists the step among ``result.path.refused`` with `
 the two sides of such a step are two genes, which no bridge joins either.
 
 
+.. _concept-content:
+
+The content of a gene
+---------------------
+
+A gene is a bundle of transcripts, each with a stable id of its own that Ensembl keeps while it keeps the
+transcript's model. Every transcript the gene read holds at the release read is **carried** to the target release by
+its own record: by its own stable id where that id is listed at the target release, else by its own recorded events
+(the transcript-level events whose stable id changes, followed until they reach ids listed there); a transcript that
+neither carries is stood for by its translation, carried the same way, never counted beside it. The gene that holds
+it **at the target release** is read, never the first gene met on the way: a transcript that sat under a host gene
+for some releases and then under a gene of its own arrives at that gene. Each transcript votes once, for the gene that
+holds the one id its record leads to; where its record leads to several ids (a fork in a part's record) or that id
+has several holders, every gene reached is a candidate and the transcript votes for none. The **content** names the
+gene or genes with the most votes (``Candidate.content`` gives the share, ``(7, 8)``: 7 of the 8 transcripts the gene
+read had); no threshold, no weight. Both directions read the same way.
+
+Where Ensembl's gene record names no gene at the target release for any gene read, the content answers
+(``result.decided_by == "content"``, or ``"tie"`` where it names several genes): human
+``convert("ENSG00000199004", from_release=84)``, a microRNA gene whose last release is 84 and whose one transcript
+VMP1, its host gene, held at 85 to 87 and ENSG00000284190 holds from 88, answers ENSG00000284190 (1 of 1), not VMP1. Content is Ensembl's own record at the level of the transcript, so ``inference=False`` reads it too.
+
+
 .. _concept-bridges:
 
 Bridges and their checks
 ------------------------
 
-Where Ensembl's history leads to no gene at the target release (a gene retired without a successor), the search may
-pass from that gene to another through an identifier the two genes carried one after the other: a **bridge**
+Where Ensembl's history leads to no gene at the target release (a gene retired without a successor) and neither do
+the transcripts of the genes read (above), the search may pass from that gene to another through an identifier the two genes carried one after the other: a **bridge**
 (the explained path shows each as two steps of the kind ``shared_identifier``; :py:attr:`idtrack.settings.SearchSettings.bridge_limit`, 2 by default, bounds them
 per path; ``inference=False`` turns them off). No record of Ensembl states a bridge: it is IDTrack's inference that
 one gene became the other, so it is taken only where the identifier is evidence of that:

@@ -1,0 +1,218 @@
+"""The statement of content: the genes of a target release that hold the transcripts a gene had at the release read.
+
+A gene is a bundle of transcripts, each with a stable id of its own that Ensembl keeps while it keeps the transcript's
+model. For a gene version read at one release and a target release, later or earlier, every transcript the gene holds
+at the release read (:py:meth:`idtrack.TheGraph.parts_of`) is **carried** to the target release by its own record and
+the gene that holds it **there** is read (:py:meth:`idtrack.TheGraph.holders_of_part`), never the first gene met on the
+way: a transcript that sat under a host for some releases and then under a gene of its own arrives at that gene.
+
+**Carried.** A transcript is carried by its own stable id where that id is listed at the target release
+(:py:meth:`idtrack.TheGraph.versions_at`); else by its own recorded events (:py:meth:`idtrack.TheGraph.part_events`,
+the events whose stable id changes: towards a later target those that leave it, towards an earlier one those that enter
+it, read from their new side), followed until they reach ids listed at the target release. A transcript that neither
+carries is stood for by its translation, carried the same way: a translation is never counted beside its transcript.
+
+**One transcript, one vote.** A transcript votes for the gene that holds, at the target release, the one id its record
+leads to. Where its record leads to several ids listed there (a fork in a part's record, or events at several releases
+that end apart), or the one id is held by several genes, every gene reached is a candidate and the transcript votes for
+none. The statement names the gene or genes with the most votes; the counts are shown ("7 of 8": the votes, of the
+transcripts the gene read had). No threshold and no weight.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+from idtrack import ids
+from idtrack.results import EvidenceRow
+
+if TYPE_CHECKING:
+    from idtrack.graph.graph import TheGraph
+    from idtrack.graph.types import Event
+
+#: The kinds of a row of content, per (form, kept): carried by its own id, or by its own recorded events.
+_KINDS = {
+    ("transcript", True): "kept_transcript",
+    ("transcript", False): "transcript_record",
+    ("translation", True): "kept_translation",
+    ("translation", False): "translation_record",
+}
+
+
+@dataclass(frozen=True)
+class Content:
+    """What the content of one gene read says at a target release.
+
+    Attributes:
+        gene: The gene read (``<id>.<version>``).
+        read_release: The release at which it was read.
+        target: The target release.
+        transcripts: The number of transcripts the gene read holds at the release read.
+        rows: The rows of evidence, ordered by gene named, kind, then the voting rows first.
+        votes: Per gene of the target release, the transcripts that vote for it.
+    """
+
+    gene: str
+    read_release: int
+    target: int
+    transcripts: int
+    rows: tuple[EvidenceRow, ...]
+    votes: dict[str, int]
+
+    @property
+    def named(self) -> tuple[str, ...]:
+        """The genes with the most votes, ascending; empty where no transcript votes."""
+        if not self.votes:
+            return ()
+        most = max(self.votes.values())
+        return tuple(sorted(gene for gene, count in self.votes.items() if count == most))
+
+
+@dataclass(frozen=True)
+class _Branch:
+    """One id listed at the target release that a part's record leads to, with the events on the way."""
+
+    stable_id: str
+    events: tuple[Event, ...]
+
+
+class _Carrier:
+    """Carries the parts of one conversion's genes to a target release, each id's record read once."""
+
+    def __init__(self, graph: TheGraph, target: int, spend: Callable[[int], None] | None) -> None:
+        self.graph = graph
+        self.target = target
+        self.spend = spend
+        self._memo: dict[tuple[str, int], tuple[_Branch, ...]] = {}
+
+    def carry(self, stable_id: str, release: int) -> tuple[_Branch, ...]:
+        """Return the ids listed at the target release that a part's stable id read at a release leads to.
+
+        Args:
+            stable_id: A transcript or translation stable id, listed at ``release``.
+            release: The release from which it is carried.
+
+        Returns:
+            tuple[_Branch, ...]: Each id reached with the events that carried it, ordered by id; ``(stable_id, ())``
+            where its own id is listed at the target release; empty where its record reaches nothing there.
+        """
+        key = (stable_id, release)
+        found = self._memo.get(key)
+        if found is not None:
+            return found
+        if self.spend is not None:
+            self.spend(1)
+        graph, target = self.graph, self.target
+        self._memo[key] = ()  # a record that returns to an id already on the way adds nothing
+        if graph.versions_at(stable_id, target):
+            found = (_Branch(stable_id, ()),)
+        else:
+            reverse = release > target
+            branches: dict[tuple[str, tuple[Event, ...]], _Branch] = {}
+            for version in graph.versions_of(stable_id):
+                for event in graph.part_events(version, reverse=reverse):
+                    if reverse:
+                        if not (target < event.new_release <= release):
+                            continue
+                        following, at = ids.split(event.old)[0], event.old_release
+                    else:
+                        if not (release <= event.old_release < target):
+                            continue
+                        following, at = ids.split(event.new)[0], event.new_release
+                    for branch in self.carry(following, at):
+                        events = (event, *branch.events) if not reverse else (*branch.events, event)
+                        branches.setdefault((branch.stable_id, events), _Branch(branch.stable_id, events))
+            found = tuple(branches[key] for key in sorted(branches, key=lambda k: (k[0], _events_key(k[1]))))
+        self._memo[key] = found
+        return found
+
+
+def _events_key(events: tuple[Event, ...]) -> tuple:
+    return tuple((event.old_release, event.old, event.new) for event in events)
+
+
+def _event_row(event: Event, reverse: bool) -> tuple[str, str, int, int, float | None, int | None]:
+    """An event as a row of evidence writes it: ids, releases, score, and its group where it names several ids."""
+    group, size = (event.merge, event.merge_size) if reverse else (event.fork, event.fork_size)
+    return (event.old, event.new, event.old_release, event.new_release, event.score, group if size > 1 else None)
+
+
+def content(
+    graph: TheGraph,
+    gene: str,
+    read_release: int,
+    target: int,
+    spend: Callable[[int], None] | None = None,
+) -> Content:
+    """Read the content of a gene read at a release at a target release.
+
+    Args:
+        graph: The graph.
+        gene: A gene version, active at ``read_release``.
+        read_release: The release at which it was read.
+        target: The target release (later, earlier or the same).
+        spend: Counts each id carried against the budget of the conversion; ``None``: no budget.
+
+    Returns:
+        Content: The rows, the votes and the genes named.
+    """
+    reverse = read_release > target
+    carrier = _Carrier(graph, target, spend)
+    transcripts = graph.parts_of(gene, read_release, "transcript")
+    translations_of: dict[str, list[str]] = {}
+    for translation in graph.parts_of(gene, read_release, "translation"):
+        for holder in graph.holders_of_part(ids.split(translation)[0], read_release):
+            if holder.gene == gene and holder.object == translation and holder.via is not None:
+                translations_of.setdefault(holder.via, []).append(translation)
+
+    # per (kind, gene named, votes): the objects and the events
+    grouped: dict[tuple[str, str, bool], tuple[set[str], set[tuple]]] = {}
+    votes: dict[str, int] = {}
+    for transcript in transcripts:
+        stable = ids.split(transcript)[0]
+        form, carried_as, branches = "transcript", stable, carrier.carry(stable, read_release)
+        if not branches:
+            for translation in sorted(translations_of.get(transcript, ())):
+                translation_id = ids.split(translation)[0]
+                found = carrier.carry(translation_id, read_release)
+                if found:
+                    form, carried_as, branches = "translation", translation_id, found
+                    break
+        holders: list[tuple[_Branch, str]] = []
+        for branch in branches:
+            for holder in graph.holders_of_part(branch.stable_id, target):
+                if (holder.via is None) == (form == "transcript"):
+                    holders.append((branch, holder.gene))
+        genes_reached = {held for _, held in holders}
+        voting = len({branch.stable_id for branch, _ in holders}) == 1 and len(genes_reached) == 1
+        for branch, held in holders:
+            kind = _KINDS[(form, branch.stable_id == carried_as)]
+            objects, events = grouped.setdefault((kind, held, voting), (set(), set()))
+            objects.add(carried_as)
+            events.update(_event_row(event, reverse) for event in branch.events)
+        if voting:
+            (held,) = genes_reached
+            votes[held] = votes.get(held, 0) + 1
+
+    order = list(_KINDS.values())
+    rows = tuple(
+        EvidenceRow(
+            kind=kind,
+            entry_gene=gene,
+            gene=held,
+            objects=tuple(sorted(objects)),
+            events=tuple(sorted(events, key=lambda e: (e[2], e[0], e[1]))),
+            read_release=read_release,
+            held_release=target,
+            votes=voting,
+        )
+        for (kind, held, voting), (objects, events) in sorted(
+            grouped.items(), key=lambda item: (item[0][1], order.index(item[0][0]), not item[0][2])
+        )
+    )
+    return Content(gene, read_release, target, len(transcripts), rows, votes)
+
+
+__all__ = ["Content", "content"]

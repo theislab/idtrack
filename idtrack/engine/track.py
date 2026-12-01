@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple, SupportsIndex
 
 from idtrack import _arguments, ids, organisms
-from idtrack.engine import ranking, record
+from idtrack.engine import content, ranking, record
 from idtrack.engine.explain import PathBuilder
 from idtrack.errors import (
     InactiveAtReleaseError,
@@ -738,9 +738,12 @@ class Track:
        the history that the query can reach, and every call has a budget. A step between a gene of the mitochondrial
        genome and a gene of a nuclear sequence is no lineage and is not followed (the explained path
        lists it among the refused steps).
-    4. **Bridges.** Only when the history leads to no gene at the target release, the search may pass from a gene to
-       another gene that carried the same external id (or the same transcript) at the same time or later (the gap in
-       releases is reported), at most :py:attr:`idtrack.settings.SearchSettings.bridge_limit` times, and it uses as few
+    4. **Content.** Where the history of every gene read leads to no gene at the target release, the genes that hold
+       the transcripts of the genes read there answer (:py:mod:`idtrack.engine.content`: each transcript carried by
+       its own stable id, else by its own recorded events; the genes with the most transcripts).
+    5. **Bridges.** Only when neither the history nor the content leads to a gene at the target release, the search
+       may pass from a gene to another gene that carried the same external id (or the same transcript) at the same
+       time or later (the gap in releases is reported), at most :py:attr:`idtrack.settings.SearchSettings.bridge_limit` times, and it uses as few
        bridges as possible. A bridge is taken only where it is evidence that one gene became the other: never
        through a synonym; where the two genes lie on the reference sequence of one assembly, only when their places
        overlap there; from or to a copy outside the reference sequence, only through an id both carried at one
@@ -748,11 +751,11 @@ class Track:
        release gave the id to both
        (:py:data:`idtrack.results.SHARED_IDENTIFIER_RULES`). The explained path lists every bridge considered with
        the rule that took or refused it (:py:class:`idtrack.results.SharedIdentifierCheck`).
-    5. **Copies beside the reference sequence.** Genes on alternative loci and assembly patches, and LRG records,
+    6. **Copies beside the reference sequence.** Genes on alternative loci and assembly patches, and LRG records,
        leave the answer when a gene of the reference sequence was reached too; they are reported apart.
-    6. **Final conversion.** Each gene found is reported as itself or converted to the ids of ``to_database``
+    7. **Final conversion.** Each gene found is reported as itself or converted to the ids of ``to_database``
        that are attached to it at the target release.
-    7. **Ranking.** Every (gene, target) pair is ranked, best first, and the best answer is marked; it is several
+    8. **Ranking.** Every (gene, target) pair is ranked, best first, and the best answer is marked; it is several
        pairs when the identifier stands for several genes equally (a tie). :py:mod:`idtrack.engine.ranking` holds the
        rules.
 
@@ -1980,7 +1983,10 @@ class Track:
         for ids of external databases.
 
         Search: from the genes the identifier stands for, Ensembl's stable-id history is followed to the target
-        release. Only when that leads to no gene, and ``inference`` allows it, the search passes through an
+        release. Where that leads to no gene from any of them, the genes that hold their transcripts at the target
+        release answer (the content: :py:mod:`idtrack.engine.content`; ``inference`` does not turn it off: it is
+        Ensembl's record of the transcripts). Only when that leads to no gene either, and ``inference`` allows it,
+        the search passes through an
         external id or transcript that two genes carried at the same time or one after the other, with as few such
         bridges as possible (:py:meth:`Conversion.shared_identifiers`: 0 is history only). A bridge is taken only
         where it is evidence that one gene became the other (never through a synonym; on one assembly only between
@@ -2210,15 +2216,20 @@ class Track:
             suffix = ids.NUMBERED_SUFFIX.match(identifier)
             typed = suffix.group(1) if suffix is not None else identifier
         display = {gene: self.graph.display_rank(node, gene, start, typed) if external else 2 for gene, _ in entries}
-        found = self._search_paths(memory, entries, start, target, inference)
         walks = self._record_walks(memory, search, node, [gene for gene, _ in entries], start, target)
         record_answer = tuple(sorted({gene for walk in walks.values() for gene in walk.genes}))
+        # Rule A: the record speaks first; where it is silent for every gene read, the content; then the last kind.
+        held = self._by_content(search, node, entries, start, target) if not record_answer else None
+        found = held[0] if held else self._search_paths(memory, entries, start, target, inference)
         if not found:
             explained = self._explained_nothing(memory, start, target, explain)
             return self._nothing(
                 node, start, given is None, target, "no_path_to_target", explain, explained, record_answer
             )
-        preferred = self._preferred(memory, search, node, found, walks, target)
+        if held:
+            preferred = dict.fromkeys(found, True)
+        else:
+            preferred = self._preferred(memory, search, node, found, walks, target)
 
         found, own, alternative_locus_genes = self._without_copies(node, versions, found, target)
         entry_of = {gene: record["entry_gene"] for gene, record in found.items()}
@@ -2318,6 +2329,7 @@ class Track:
                 annotation=None if gene not in counts else tuple(counts[gene]),
                 path=path,
                 final_path=final_path,
+                content=held[1].get(gene) if held else None,
             )
             key = (gene, reported)
             compared = (int(record["external_jump"]), int(record["external_gap"]))
@@ -2338,7 +2350,7 @@ class Track:
             final_database=final_name,
             candidates=tuple(candidates),
             tie=len(best) > 1,
-            decided_by=decided,
+            decided_by=("tie" if len({pair.gene for pair in best}) > 1 else "content") if held else decided,
             alternative_locus_genes=tuple(alternative_locus_genes),
             no_target=no_target,
             no_target_genes=tuple(without_target),
@@ -2347,6 +2359,49 @@ class Track:
             ranked=tuple(ranked),
             record_answer=record_answer,
         )
+
+    def _by_content(
+        self, settings: SearchSettings, node: str, entries: list, start: int, target: int
+    ) -> tuple[dict[str, dict], dict[str, tuple[int, int]]] | None:
+        """Answer by the content where Ensembl's gene record is silent for every gene read (rule A's second kind).
+
+        Each gene read names the genes of the target release that hold the most of its transcripts of the release read
+        (:py:func:`idtrack.engine.content.content`); the genes read whose content names a gene give the answer.
+
+        Args:
+            settings: The budget of the conversion (the content's carrying has a budget of its own, as large).
+            node: The query node.
+            entries: ``(gene read, entry steps)`` pairs.
+            start: The release read.
+            target: The target release.
+
+        Returns:
+            tuple | None: The genes found, with the records the ranking reads (no link through a shared identifier, no
+            history step), and per gene its count of votes and of the gene read's transcripts; ``None`` where the
+            content of every gene read is silent.
+        """
+        budget = _Search(self._reader, node, settings)
+        found: dict[str, dict] = {}
+        counts: dict[str, tuple[int, int]] = {}
+        for gene_read, steps in entries:
+            said = content.content(self.graph, gene_read, start, target, budget.spend)
+            for gene in said.named:
+                if gene in found:
+                    found[gene]["entry_genes"] = tuple(sorted({*found[gene]["entry_genes"], gene_read}))
+                    continue
+                found[gene] = {
+                    "entry_gene": gene_read,
+                    "entry_genes": (gene_read,),
+                    "external_jump": 0,
+                    "external_gap": 0,
+                    "external_step": len(steps),
+                    "unscored_steps": 0,
+                    "score": 1.0,
+                    "ensembl_step": 0,
+                    "the_path": tuple(steps),
+                }
+                counts[gene] = (said.votes[gene], said.transcripts)
+        return (found, counts) if found else None
 
     def _record_walks(
         self,

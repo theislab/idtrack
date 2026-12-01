@@ -711,19 +711,37 @@ class TestBridgeRules:
         }
 
     def test_a_shared_transcript_is_judged_as_an_id(self):
-        """A transcript of A (1-4) belongs to B (5-9) later: a bridge where the places overlap, none where they do not.
+        """A transcript of A (1-4) belongs to B (5-6) later, which Ensembl replaces by C (7-9): a bridge where the
+        places of A and B overlap, none where they do not.
 
-        Fails if a shared transcript escapes the place test.
+        The transcript is listed at no release of C, so the content is silent and the link through the shared
+        transcript is the last kind asked. Fails if a shared transcript escapes the place test.
         """
-        for b_region, expected in (("1", ["B.1"]), ("3", [])):
+        for b_region, expected in (("1", ["C.1"]), ("3", [])):
+            builder = GraphBuilder(range(1, 10))
+            builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 6)]).gene("C", [(1, 7, 9)]).event("B.1", "C.1", 6, 0.9)
+            builder.place("A.1", "1", 100, 200, 1, range(1, 5)).place("B.1", b_region, 120, 220, 1, range(5, 7))
+            builder.transcript("AT.1", "A.1", range(1, 5)).transcript("AT.1", "B.1", range(5, 7))
+            result = builder.track().convert("A.1", to_release=9, explain=True)
+            assert genes(result) == expected, b_region
+            rule = "same_place" if expected else "places_apart"
+            assert checks(result) == {("A.1", "B.1"): (rule, bool(expected), (("AT.1", rule),))}
+
+    def test_a_transcript_listed_at_the_target_answers_by_content_wherever_it_lies(self):
+        """A transcript of A (1-4) that B (5-9) holds at the target release answers B, its place apart or not.
+
+        The content is Ensembl's record of the transcript, read where the gene record is silent; no place is asked.
+        Fails where the link through the shared transcript, with its test of place, is asked first.
+        """
+        for b_region in ("1", "3"):
             builder = GraphBuilder(range(1, 10))
             builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)])
             builder.place("A.1", "1", 100, 200, 1, range(1, 5)).place("B.1", b_region, 120, 220, 1, range(5, 10))
             builder.transcript("AT.1", "A.1", range(1, 5)).transcript("AT.1", "B.1", range(5, 10))
             result = builder.track().convert("A.1", to_release=9, explain=True)
-            assert genes(result) == expected, b_region
-            rule = "same_place" if expected else "places_apart"
-            assert checks(result) == {("A.1", "B.1"): (rule, bool(expected), (("AT.1", rule),))}
+            assert genes(result) == ["B.1"], b_region
+            assert result.decided_by == "content"
+            assert checks(result) == {}
 
     def test_the_rules_and_relations_have_texts(self):
         """Every rule and every relation of places has a text for the explained path (the web app's path view)."""
