@@ -118,11 +118,11 @@ def grouped_masks(keys: Sequence[np.ndarray], masks: np.ndarray) -> tuple[list[n
     return [c[starts] for c in columns], np.bitwise_or.reduceat(sorted_masks, starts, axis=0)
 
 
-# ---------------------------------------------------------------------------------------------- 1.1 history groups
+# ---------------------------------------------------------------------------------------------- history groups
 
 
 class HistoryGroups(NamedTuple):
-    """The fork and merge groups of the gene-level events (graph format, section 1.1).
+    """The fork and merge groups of the gene-level events: a table of the graph file.
 
     The fields:
 
@@ -229,7 +229,7 @@ def history_groups(history_edges: Sequence[tuple], number: Mapping[str, int]) ->
     return HistoryGroups(h_fork, hf_size, h_merge, hm_size)
 
 
-# ---------------------------------------------------------------------------------------------- 1.2 part events
+# ---------------------------------------------------------------------------------------------- part events
 
 
 #: The levels of the part events, by their code in ``pe_level``: the form of the rows of Ensembl's ``stable_id_event``.
@@ -237,7 +237,7 @@ PART_LEVELS: tuple[str, ...] = ("transcript", "translation")
 
 
 class PartEvents(NamedTuple):
-    """The transcript- and translation-level events whose stable id changes (graph format, section 1.2).
+    """The transcript- and translation-level events whose stable id changes: a table of the graph file.
 
     The fields:
 
@@ -457,11 +457,11 @@ class ServedLinks:
         )
 
 
-# ---------------------------------------------------------------------------------------------- 1.3 part holders
+# ---------------------------------------------------------------------------------------------- part holders
 
 
 class PartHolders(NamedTuple):
-    """The holders of a part: membership resolved to the gene and the release (graph format, section 1.3).
+    """The holders of a part, its membership resolved to the gene and the release: a table of the graph file.
 
     The fields:
 
@@ -514,11 +514,11 @@ def part_holders(links: ServedLinks) -> PartHolders:
     return PartHolders(part.astype(np.int32), gene.astype(np.int32), via.astype(np.int32), masks)
 
 
-# ---------------------------------------------------------------------------------------------- 1.4 record keys
+# ---------------------------------------------------------------------------------------------- record keys
 
 
 class RecordKeys(NamedTuple):
-    """Record keys: the label and the record of one row, and the holders of a key (graph format, section 1.4).
+    """The record keys, the label and the record of one row, and the holders of a key: two tables of the graph file.
 
     Database codes are positions in ``databases`` until :py:func:`key_databases` puts the codes of every table of keys
     in one list (``tables.key_databases``).
@@ -984,11 +984,11 @@ def _rows_to_ints(rows: np.ndarray) -> list[int]:
     return value.tolist()
 
 
-# ---------------------------------------------------------------------------------------------- 1.5 meanings
+# ---------------------------------------------------------------------------------------------- meanings
 
 
 class Meanings(NamedTuple):
-    """Per label, the releases over which it denotes one entity of its issuer (graph format, section 1.5).
+    """Per label, the releases over which it denotes one entity of its issuer: a table of the graph file.
 
     The fields:
 
@@ -1244,7 +1244,7 @@ def key_databases(keys: RecordKeys, found: Meanings) -> tuple[RecordKeys, Meanin
     return keys, found, names
 
 
-# ---------------------------------------------------------------------------------------------- 1.7 identifier schemes
+# ---------------------------------------------------------------------------------------------- identifier schemes
 
 
 def _spelling_entry(entry: Mapping) -> dict:
@@ -1397,11 +1397,11 @@ def identifier_schemes(
     return dict(sorted(result.items()))
 
 
-# ---------------------------------------------------------------------------------------------- 1.10 gene facts
+# ---------------------------------------------------------------------------------------------- gene facts
 
 
 class GeneFactsTable(NamedTuple):
-    """The facts of every gene stable id that the one rule of a gene compares (graph format, section 1.10).
+    """The facts of every gene stable id that the one rule of a gene compares: a table of the graph file.
 
     One row per gene stable id (:py:class:`idtrack.graph.genes.GeneFacts`, every version together), its places as
     segment rows, the names of its whole sequences, and the pairs of ids that Ensembl's history joins.

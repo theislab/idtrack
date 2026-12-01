@@ -133,7 +133,7 @@ def test_masks_are_rows_of_words_lowest_first():
     assert masks.tolist() == stored.masks_of([1 << 61, 1 << 60 | 1 << 70], 2).tolist()
 
 
-# ---------------------------------------------------------------------------------------------- 1.1 history groups
+# ---------------------------------------------------------------------------------------------- history groups
 
 
 def test_history_groups_on_a_constructed_history():
@@ -200,7 +200,7 @@ def test_history_groups_of_the_cut_graph_against_the_tables(organism, cut):
     assert forks_seen >= 5 and max(groups.hm_size) > 1
 
 
-# ---------------------------------------------------------------------------------------------- 1.2 part events
+# ---------------------------------------------------------------------------------------------- part events
 
 
 def test_part_events_on_constructed_events():
@@ -295,7 +295,7 @@ def test_part_events_of_the_cut_tables_against_the_tables(organism, cut):
     assert sorted(events.pf_size.tolist()) == sorted(len(v) for v in forks.values())
 
 
-# ---------------------------------------------------------------------------------------------- 1.3 part holders
+# ---------------------------------------------------------------------------------------------- part holders
 
 
 @pytest.mark.parametrize("organism", ORGANISMS_CUT)
@@ -335,7 +335,7 @@ def test_part_holders_against_the_tables(organism, cut):
     assert rows == sorted(rows) and len(set(rows)) == len(rows)
 
 
-# ---------------------------------------------------------------------------------------------- 1.4 record keys
+# ---------------------------------------------------------------------------------------------- record keys
 
 
 @pytest.mark.parametrize("organism", ORGANISMS_CUT)
@@ -452,7 +452,7 @@ def read_as_typed_label(text: str) -> str:
     return read_as_typed(text)
 
 
-# ---------------------------------------------------------------------------------------------- 1.5 meanings, 1.7 schemes
+# ---------------------------------------------------------------------------------------------- meanings, identifier schemes
 
 
 @pytest.mark.parametrize("organism", ORGANISMS_CUT)
@@ -715,7 +715,7 @@ def test_the_content_of_graph_format_6_is_unchanged(organism, cut):
     assert _format6_content_digest(linked_store(made.store)) == FORMAT6_DIGESTS[organism]
 
 
-# ---------------------------------------------------------------------------------------------- 1.10 gene facts
+# ---------------------------------------------------------------------------------------------- gene facts
 
 
 @pytest.mark.parametrize("organism", ORGANISMS_CUT)
