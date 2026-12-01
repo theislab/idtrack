@@ -89,7 +89,8 @@ def graph() -> TheGraph:
     store = graph._frozen()
     n = store.index
     store.part_events = _PartEvents.of(
-        [(n["T1.1"], n["T2.1"], 4, 5, 0.8), (n["T1.1"], n["T3.1"], 4, 5, 0.2)], ranks(graph, ["T1.1", "T2.1", "T3.1"])
+        [(n["T1.1"], n["T2.1"], 4, 5, 0, 0.8), (n["T1.1"], n["T3.1"], 4, 5, 0, 0.2)],
+        ranks(graph, ["T1.1", "T2.1", "T3.1"]),
     )
     databases = ["Clone_based_ensembl_gene", "HGNC", "HGNC Symbol"]
     store.key_holders = _KeyHolders.of(
@@ -210,6 +211,9 @@ def test_a_part_whose_id_changes_has_its_events_and_its_new_holder(graph):
     (back,) = graph.part_events("T2.1", reverse=True)
     assert (back.old, back.new, back.merge_size) == ("T1.1", "T2.1", 1)
     assert graph.part_events("T9.1") == ()
+    assert (
+        graph.part_events("T1.1", form="transcript") == forward and graph.part_events("T1.1", form="translation") == ()
+    )
     assert graph.holders_of_part("T2", 6) == (Holder("B.1", "T2.1", None, None, False),)
     assert graph.holders_of_part("T1", 6) == () and graph.versions_at("T1", 4) == ("T1.1",)
     assert graph.versions_at("T1", 5) == () and graph.versions_at("NOSUCH", 5) == ()
@@ -369,8 +373,9 @@ def test_assembly_relation_of_two_releases(graph):
         lambda: _EventGroups(np.array([0, 2, -1]), np.array([1, 1, 1]), np.array([0, 1, -1]), np.array([1, 1])),
         lambda: _EventGroups(np.array([0, -1]), np.array([1]), np.array([-1, 0]), np.array([1])),
         lambda: _PartEvents(
-            *(np.array([1, 1]),) * 2, np.array([4, 4]), np.array([5, 5]), np.zeros(2), *(np.array([0, 0]), np.array([1])) * 2
-        ),
+            *(np.array([1, 1]),) * 2, np.array([4, 4]), np.array([5, 5]), np.zeros(2, np.int8), np.zeros(2),
+            *(np.array([0, 0]), np.array([1])) * 2,
+        ),  # fmt: skip
         lambda: _AuthorityLinks(
             np.array([2, 1]), np.array([-1, -1]), np.array([0, 0]), np.array([0, 0]), np.array([1, 1]), ["HGNC"], 3
         ),
@@ -409,6 +414,21 @@ def test_check_tables_refuses_a_node_of_another_type(graph):
         store.part_holders = _PartHolders.of({(n["T1.1"], n["T2.1"], -1): 2})
         with pytest.raises(IntegrityError, match="another type"):
             store.check_tables()
+    finally:
+        store.part_holders = good
+
+
+def test_check_tables_refuses_a_table_of_another_width(graph):
+    """Every mask of a graph's evidence has the graph's one width; a table of another is refused at load."""
+    store = graph._frozen()
+    good = store.part_holders
+    try:
+        words = good.masks.shape[1]
+        store.check_tables(words)
+        store.part_holders = _PartHolders(good.part, good.gene, good.via, np.pad(good.masks, ((0, 0), (0, 1))))
+        store.check_tables()
+        with pytest.raises(IntegrityError, match="words"):
+            store.check_tables(words)
     finally:
         store.part_holders = good
 
@@ -585,9 +605,9 @@ def test_a_file_saved_and_loaded_holds_every_table_as_it_was(world, tmp_path):
     databases = ["EntrezGene", "HGNC", "HGNC Symbol"]
     store.part_events = _PartEvents.of(
         [
-            (parts[0], parts[1], 80, 81, 0.5),
-            (parts[0], parts[2], 80, 81, float("nan")),
-            (parts[3], parts[1], 90, 91, 1.0),
+            (parts[0], parts[1], 80, 81, 0, 0.5),
+            (parts[0], parts[2], 80, 81, 0, float("nan")),
+            (parts[3], parts[1], 90, 91, 0, 1.0),
         ],
         ranks(graph, [names[p] for p in parts[:4]]),
     )

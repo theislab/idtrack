@@ -166,12 +166,24 @@ class _Store:
             found = self._place_index = _PlaceIndex(self.places, self.carried)
         return found
 
-    def check_tables(self) -> None:
+    def check_tables(self, words: int | None = None) -> None:
         """Check that the tables of the graph's evidence name nodes of the graph of the types their columns hold.
 
+        Args:
+            words: The number of 64-bit words of every release mask of the tables (one per graph: the snapshot release
+                ``// 64 + 1``); ``None`` checks no width (a graph made in memory).
+
         Raises:
-            IntegrityError: If a row names a node the graph does not have or a node of another type.
+            IntegrityError: If a row names a node the graph does not have or a node of another type, or a table's masks
+                are of another width.
         """
+        if words is not None:
+            for what, masks in self._evidence_masks():
+                if masks.shape[1] != words:
+                    raise IntegrityError(
+                        f"The releases of {what} are rows of {masks.shape[1]} words; every table of the graph's "
+                        f"evidence has {words}."
+                    )
         types = self.node_types
 
         def code(node_type: str) -> int:
@@ -197,8 +209,6 @@ class _Store:
         events = self.part_events
         of_type(events.old, [transcript, translation], "A part event")
         of_type(events.new, [transcript, translation], "A part event")
-        if len(events) and not np.array_equal(self.ntype[events.old], self.ntype[events.new]):
-            raise IntegrityError("A part event joins two parts of one kind.")
         if self.part_holders is not None:
             holders = self.part_holders
             of_type(holders.part, [transcript, translation], "A holder of a part")
@@ -220,6 +230,22 @@ class _Store:
         if self.gene_facts is not None:
             of_type(self.gene_facts.gene, [base], "The facts of a gene")
         _ = self.key_databases
+
+    def _evidence_masks(self) -> list[tuple[str, np.ndarray]]:
+        """Return the release masks of the tables of the graph's evidence, each with what it is."""
+        found = []
+        if self.part_holders is not None:
+            found.append(("the holders of the parts", self.part_holders.masks))
+        found += [
+            ("the labels of the records", self.key_labels.masks),
+            ("the holders of the records", self.key_holders.masks),
+            ("the records that are a gene's own", self.key_holders.own),
+            ("the meanings", self.meanings.masks),
+        ]
+        if self.gene_facts is not None:
+            facts = self.gene_facts
+            found += [("the facts of the genes", m) for m in (facts.alive, facts.outside, facts.seg_mask)]
+        return found
 
     # ------------------------------------------------------------------ construction
 
@@ -838,7 +864,7 @@ def _mask_rows(masks: Any, rows: int, what: str) -> np.ndarray:
     if not array.size:
         if rows:
             raise IntegrityError(f"{what} must have one row per row of its table.")
-        return np.zeros((0, 1), dtype=np.uint64)
+        return np.zeros((0, array.shape[1] if array.ndim == 2 and array.shape[1] else 1), dtype=np.uint64)
     if array.ndim != 2 or array.shape[0] != rows or array.shape[1] < 1:
         raise IntegrityError(f"{what} must have one row of words per row of its table, got the shape {array.shape}.")
     if array.dtype != np.uint64:
@@ -887,7 +913,7 @@ def _ascending(columns: list[np.ndarray], strict: bool) -> bool:
         return True
     undecided = np.ones(len(columns[0]) - 1, dtype=bool)
     for column in columns:
-        values = column.astype(np.int64, copy=False)
+        values = column if column.dtype == np.uint64 else column.astype(np.int64, copy=False)
         later, earlier = values[1:], values[:-1]
         if np.any(later[undecided] < earlier[undecided]):
             return False
@@ -1018,12 +1044,14 @@ class _EventGroups:
 class _PartEvents:
     """The events of transcripts and translations whose stable id changes, at their own level (``pe_*``).
 
-    A row is one event between two versions of parts of one kind (two transcripts, or two translations) whose stable
-    ids differ: ``old``, ``new`` (node numbers), ``old_release`` (the last release of the old side), ``new_release`` (the
-    first release of the new side), ``score`` (Ensembl's score; NaN where it gave none), ``fork`` and ``merge`` (the
-    groups of the events that leave one old stable id, and enter one new stable id, at one release step, numbered
-    ascending with (the stable id, the release)) with ``fork_size`` and ``merge_size`` (the distinct new, and old, stable
-    ids of each group). Rows are ordered by ``(old, old_release, new)``, each event once; the order by ``(new,
+    A row is one event between two part versions whose stable ids differ: ``old``, ``new`` (node numbers),
+    ``old_release`` (the last release of the old side), ``new_release`` (the first release of the new side), ``level``
+    (``0`` an event of transcripts, ``1`` of translations: the form of Ensembl's rows, a fact of the row, since an id
+    that Ensembl gave to a transcript at some releases and to a translation at others is one node), ``score``
+    (Ensembl's score; NaN where it gave none), ``fork`` and ``merge`` (the groups of the events of one level that leave
+    one old stable id, and enter one new stable id, at one release step, numbered ascending with (the level, the stable
+    id by its name, the release)) with ``fork_size`` and ``merge_size`` (the distinct new, and old, stable ids of each
+    group). Rows are ordered by ``(old, old_release, new, level)``, each event once per level; the order by ``(new,
     new_release, old)`` is derived here for the walk to an earlier release.
     """
 
@@ -1033,6 +1061,7 @@ class _PartEvents:
         new: np.ndarray,
         old_release: np.ndarray,
         new_release: np.ndarray,
+        level: np.ndarray,
         score: np.ndarray,
         fork: np.ndarray,
         fork_size: np.ndarray,
@@ -1043,55 +1072,61 @@ class _PartEvents:
         self.new = _column(new, np.int32, "The new part of an event")
         self.old_release = _column(old_release, np.int32, "The old release of a part event")
         self.new_release = _column(new_release, np.int32, "The new release of a part event")
+        self.level = _column(level, np.int8, "The level of a part event")
         self.score = _column(score, np.float64, "The score of a part event")
         self.fork = _column(fork, np.int32, "The fork group of a part event")
         self.fork_size = _column(fork_size, np.int32, "The size of a fork group of part events")
         self.merge = _column(merge, np.int32, "The merge group of a part event")
         self.merge_size = _column(merge_size, np.int32, "The size of a merge group of part events")
         rows = len(self.old)
-        if not all(
-            len(c) == rows for c in (self.new, self.old_release, self.new_release, self.score, self.fork, self.merge)
-        ):
+        columns = (self.new, self.old_release, self.new_release, self.level, self.score, self.fork, self.merge)
+        if not all(len(c) == rows for c in columns):
             raise IntegrityError("The columns of the part events must have one row per event.")
-        if not _ascending([self.old, self.old_release, self.new], strict=True):
-            raise IntegrityError("The part events must be ordered by old part, old release and new part, each once.")
+        if not _ascending([self.old, self.old_release, self.new, self.level], strict=True):
+            raise IntegrityError(
+                "The part events must be ordered by old part, old release, new part and level, each once."
+            )
+        if rows and (int(self.level.min()) < 0 or int(self.level.max()) > 1):
+            raise IntegrityError("A part event is of transcripts (0) or of translations (1).")
         if rows and (np.any(self.new_release <= self.old_release) or np.any(self.old == self.new)):
             raise IntegrityError("A part event joins two parts from one release to a later one.")
         if rows and (int(self.fork.min()) < 0 or int(self.merge.min()) < 0):
             raise IntegrityError("Every part event is in a fork group and a merge group.")
         _check_groups(self.fork, self.fork_size, "fork")
         _check_groups(self.merge, self.merge_size, "merge")
-        self.by_new = np.lexsort((self.old, self.new_release, self.new)).astype(np.int32)
+        self.by_new = np.lexsort((self.level, self.old, self.new_release, self.new)).astype(np.int32)
         self.new_sorted = self.new[self.by_new]
 
     @classmethod
     def empty(cls) -> _PartEvents:
         """Return the table of a graph that holds no part event."""
         nothing = np.zeros(0, dtype=np.int32)
-        return cls(nothing, nothing, nothing, nothing, np.zeros(0), nothing, nothing, nothing, nothing)
+        return cls(nothing, nothing, nothing, nothing, nothing, np.zeros(0), nothing, nothing, nothing, nothing)
 
     @classmethod
-    def of(cls, events: Iterable[tuple[int, int, int, int, float]], stable_key: Mapping[int, int]) -> _PartEvents:
-        """Make the table from ``(old, new, old release, new release, score)`` rows of node numbers.
+    def of(cls, events: Iterable[tuple[int, int, int, int, int, float]], stable_key: Mapping[int, int]) -> _PartEvents:
+        """Make the table from ``(old, new, old release, new release, level, score)`` rows of node numbers.
 
         Args:
-            events: The events; ``score`` NaN where Ensembl gave none.
+            events: The events; ``level`` 0 for transcripts and 1 for translations, ``score`` NaN where Ensembl gave
+                none.
             stable_key: Per node number of a part, a number that orders the stable ids as their names.
 
         Returns:
             _PartEvents: The table, with its groups made by the rule of the class.
         """
-        rows = sorted({(int(o), int(r), int(n)): (int(q), float(s)) for o, n, r, q, s in events}.items())
+        rows = sorted({(int(o), int(r), int(n), int(v)): (int(q), float(s)) for o, n, r, q, v, s in events}.items())
         old = np.asarray([k[0] for k, _ in rows], dtype=np.int64)
         new = np.asarray([k[2] for k, _ in rows], dtype=np.int64)
         old_release = np.asarray([k[1] for k, _ in rows], dtype=np.int64)
+        level = np.asarray([k[3] for k, _ in rows], dtype=np.int64)
         new_release = np.asarray([v[0] for _, v in rows], dtype=np.int64)
         score = np.asarray([v[1] for _, v in rows], dtype=np.float64)
         old_key = np.asarray([stable_key[int(i)] for i in old], dtype=np.int64)
         new_key = np.asarray([stable_key[int(i)] for i in new], dtype=np.int64)
-        fork, fork_size = _grouped([old_key, old_release], new_key)
-        merge, merge_size = _grouped([new_key, new_release], old_key)
-        return cls(old, new, old_release, new_release, score, fork, fork_size, merge, merge_size)
+        fork, fork_size = _grouped([level, old_key, old_release], new_key)
+        merge, merge_size = _grouped([level, new_key, new_release], old_key)
+        return cls(old, new, old_release, new_release, level, score, fork, fork_size, merge, merge_size)
 
     def __len__(self) -> int:
         return len(self.old)
@@ -1106,7 +1141,14 @@ class _PartEvents:
 
     def digest_bytes(self) -> bytes:
         """Return the content of the table as bytes, for a graph's content digest (a missing score as ``-1``)."""
-        parts = [self.old, self.new, self.old_release, self.new_release, np.nan_to_num(self.score, nan=-1.0)]
+        parts = [
+            self.old,
+            self.new,
+            self.old_release,
+            self.new_release,
+            self.level,
+            np.nan_to_num(self.score, nan=-1.0),
+        ]
         parts += [self.fork, self.fork_size, self.merge, self.merge_size]
         return b"".join(np.ascontiguousarray(a).tobytes() for a in parts)
 
@@ -1518,7 +1560,8 @@ class _GeneFacts:
     (``alive``) and lies outside the reference sequence (``outside``), and ``flags`` (bit 0: the graph holds a place of
     it; bit 1: its places on the reference sequence all lie on whole sequences, named in the sequence rows of kind 0;
     bit 2: the regions its copies stand for all lie on whole sequences, named in the sequence rows of kind 1). Its places
-    are rows ``seg_*`` (ordered by gene, kind, assembly, region, start, end, strand): kind 0 a place on the reference
+    are rows ``seg_*`` (ordered by gene, kind, assembly, region, start, end, strand, then the releases read as one number,
+    each row once: one place at the releases of two versions is two rows): kind 0 a place on the reference
     sequence with the releases it is there (``spans``), kind 1 a place carried onto a later assembly (``carried``), kind
     2 a region of the reference sequence a copy stands for (``regions``, strand 0); regions and sequence names are codes
     into the table's ``regions``. ``join_a``, ``join_b`` are the pairs of rows of two ids that Ensembl's history joins
@@ -1573,9 +1616,11 @@ class _GeneFacts:
         columns = (self.seg_kind, self.seg_assembly, self.seg_region, self.seg_start, self.seg_end, self.seg_strand)
         if not all(len(c) == segments for c in columns):
             raise IntegrityError("The columns of the places of the facts must have one row per place.")
-        if not _ascending([self.seg_gene, *columns], strict=False):
+        masks = [self.seg_mask[:, word] for word in range(self.seg_mask.shape[1] - 1, -1, -1)]
+        if not _ascending([self.seg_gene, *columns, *masks], strict=True):
             raise IntegrityError(
-                "The places of the facts must be ordered by gene, kind, assembly, region, start, end and strand."
+                "The places of the facts must be ordered by gene, kind, assembly, region, start, end, strand and "
+                "releases, each once."
             )
         if segments:
             if int(self.seg_gene.min()) < 0 or int(self.seg_gene.max()) >= rows:

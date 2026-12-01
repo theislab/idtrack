@@ -1689,29 +1689,43 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
             )
         return tuple(found)
 
-    def part_events(self, node: str, reverse: bool = False) -> tuple[Event, ...]:
+    def part_events(self, node: str, reverse: bool = False, form: str | None = None) -> tuple[Event, ...]:
         """Return the stored events of a transcript or translation version whose stable id changes.
 
         Ensembl records the events of transcripts and translations as it does those of genes; the graph keeps those
         between two different stable ids, at their own level (never folded onto genes), each with its fork and merge
-        group. Whether a part's own id lives on is read from its holders (:py:meth:`holders_of_part`). Cost: two
-        binary searches and the events returned.
+        group made inside its level. The level is the form of Ensembl's rows, a fact of the event: an id that Ensembl
+        gave to a transcript at some releases and to a translation at others is one node. Whether a part's own id lives
+        on is read from its holders (:py:meth:`holders_of_part`). Cost: two binary searches and the events returned.
 
         Args:
             node: A transcript or translation version.
             reverse: ``False`` for the events that leave it, ``True`` for those that enter it.
+            form: ``"transcript"`` or ``"translation"``: only the events of that level; ``None``: both.
 
         Returns:
-            tuple[Event, ...]: Ordered by (old release, new part) forward, (new release, old part) backward.
+            tuple[Event, ...]: Ordered by (old release, new part, level) forward, (new release, old part, level)
+            backward.
 
         Raises:
             UnknownIdentifierError: If the node is not in the graph.
+            InvalidArgumentError: If *form* is neither.
         """
+        levels = ("transcript", "translation")
+        if form is not None and form not in levels:
+            raise InvalidArgumentError(
+                f"`form` must be 'transcript', 'translation' or None, got {form!r}.",
+                argument="form",
+                value=form,
+                allowed=levels,
+            )
         store = self._frozen()
         table = store.part_events
         names = store.names
         found = []
         for j in table.rows_of(self._number(node), reverse):
+            if form is not None and int(table.level[j]) != levels.index(form):
+                continue
             score = float(table.score[j])
             fork, merge = int(table.fork[j]), int(table.merge[j])
             found.append(
@@ -2381,7 +2395,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
             "d_target": store.displays.target,
             "d_database": store.displays.database,
             "d_mask": store.displays.masks,
-            **_evidence_arrays(store),
+            **_evidence_arrays(store, _mask_words(record)),
         }
         with replacing(path) as tmp:
             _write_arrays(tmp, arrays)
@@ -2541,7 +2555,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
             if stored:
                 if len(stored) != len(_EVIDENCE_MEMBERS):
                     raise KeyError(sorted(set(_EVIDENCE_MEMBERS) - set(stored))[0])
-                _read_evidence(store, arrays, tables)
+                _read_evidence(store, arrays, tables, _mask_words(record))
         except (KeyError, IndexError, TypeError, ValueError, IntegrityError) as error:
             raise GraphFileError(
                 f"`{path}` does not hold what a graph file of format version {GRAPH_FORMAT_VERSION} holds "
@@ -2583,6 +2597,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
 _EVIDENCE_MEMBERS: dict[str, tuple[Any, int]] = {
     **{name: (np.int32, 1) for name in ("h_fork", "hf_size", "h_merge", "hm_size")},
     **{name: (np.int32, 1) for name in ("pe_old", "pe_new", "pe_old_release", "pe_new_release")},
+    "pe_level": (np.int8, 1),
     "pe_score": (np.float64, 1),
     **{name: (np.int32, 1) for name in ("pe_fork", "pf_size", "pe_merge", "pm_size")},
     **{name: (np.int32, 1) for name in ("hp_part", "hp_gene", "hp_via")},
@@ -2628,17 +2643,25 @@ def _format6_tables(graph: "TheGraph") -> None:
     The builder does not write the tables of the evidence yet: a graph it builds, and a file of graph format 6, hold the
     fork and merge groups of the gene events, the holders of the parts and the facts of the genes as the rest of their
     content gives them (``idtrack.graph.derive``), and no event of a part, record of another database, meaning or
-    authority's statement.
+    authority's statement. Every mask has the graph's one width.
     """
     store = graph._frozen()
     store.gene_groups = derive.gene_groups(graph)
     store.part_holders = derive.part_holders(graph)
     store.gene_facts = derive.gene_facts(graph)
-    store.check_tables()
+    words = _mask_words(graph.record)
+    for table in (store.part_holders, store.gene_facts, store.key_labels, store.key_holders, store.meanings):
+        for name, value in list(vars(table).items()):
+            if isinstance(value, np.ndarray) and value.dtype == np.uint64 and value.ndim == 2 and value.shape[1] < words:
+                setattr(table, name, np.pad(value, ((0, 0), (0, words - value.shape[1]))))
+    store.check_tables(words)
 
 
-def _evidence_arrays(store: _Store) -> dict[str, np.ndarray]:
-    """Return the members of a graph file that hold the tables of the graph's evidence (:py:data:`_EVIDENCE_MEMBERS`)."""
+def _evidence_arrays(store: _Store, words: int) -> dict[str, np.ndarray]:
+    """Return the members of a graph file that hold the tables of the graph's evidence (:py:data:`_EVIDENCE_MEMBERS`).
+
+    Every release mask is written in the graph's one width (:py:func:`_mask_words`), a table without rows too.
+    """
     groups, events, holders = store.gene_groups, store.part_events, store.part_holders
     labels, keys, meanings, authority, facts = (
         store.key_labels, store.key_holders, store.meanings, store.authority, store.gene_facts,
@@ -2648,7 +2671,8 @@ def _evidence_arrays(store: _Store) -> dict[str, np.ndarray]:
     arrays = {
         "h_fork": groups.fork, "hf_size": groups.fork_size, "h_merge": groups.merge, "hm_size": groups.merge_size,
         "pe_old": events.old, "pe_new": events.new, "pe_old_release": events.old_release,
-        "pe_new_release": events.new_release, "pe_score": events.score, "pe_fork": events.fork,
+        "pe_new_release": events.new_release, "pe_level": events.level, "pe_score": events.score,
+        "pe_fork": events.fork,
         "pf_size": events.fork_size, "pe_merge": events.merge, "pm_size": events.merge_size,
         "hp_part": holders.part, "hp_gene": holders.gene, "hp_via": holders.via, "hp_mask": holders.masks,
         "kl_label": labels.label, "kl_label_db": labels.label_db, "kl_key": labels.key, "kl_db": labels.db,
@@ -2668,15 +2692,36 @@ def _evidence_arrays(store: _Store) -> dict[str, np.ndarray]:
     }  # fmt: skip
     if set(arrays) != set(_EVIDENCE_MEMBERS):
         raise IntegrityError("The members of the evidence written differ from those of the format.")
+    for name, (_dtype, dimensions) in _EVIDENCE_MEMBERS.items():
+        if dimensions == 2:
+            masks = arrays[name]
+            if masks.shape[1] > words and bool(np.any(masks[:, words:])):
+                raise IntegrityError(f"`{name}` holds a release after the graph's last.")
+            widened = np.zeros((len(masks), words), dtype=np.uint64)
+            width = min(words, masks.shape[1])
+            widened[:, :width] = masks[:, :width]
+            arrays[name] = widened
     return arrays
 
 
-def _read_evidence(store: _Store, arrays: Mapping[str, np.ndarray], tables: Mapping[str, Any]) -> None:
+def _mask_words(record: GraphRecord) -> int:
+    """Return the number of 64-bit words of every release mask of a graph's evidence: one per graph."""
+    return int(record.snapshot_release) // 64 + 1
+
+
+def _read_evidence(store: _Store, arrays: Mapping[str, np.ndarray], tables: Mapping[str, Any], words: int) -> None:
     """Read the tables of the graph's evidence from the members of a graph file into the store.
+
+    Args:
+        store: The store being read.
+        arrays: The members of the file.
+        tables: The text tables of the file's document.
+        words: The number of 64-bit words of every release mask of the tables (:py:func:`_mask_words`).
 
     Raises:
         ValueError: If a member has another dtype or shape than the format's.
-        IntegrityError: If a table is out of order or names what the graph does not have.
+        IntegrityError: If a table is out of order, names what the graph does not have, or its masks are of another
+            width than the graph's.
     """
     for name, (dtype, dimensions) in _EVIDENCE_MEMBERS.items():
         array = arrays[name]
@@ -2688,8 +2733,8 @@ def _read_evidence(store: _Store, arrays: Mapping[str, np.ndarray], tables: Mapp
     databases = [str(name) for name in tables["key_databases"]]
     store.gene_groups = _EventGroups(a["h_fork"], a["hf_size"], a["h_merge"], a["hm_size"])
     store.part_events = _PartEvents(
-        a["pe_old"], a["pe_new"], a["pe_old_release"], a["pe_new_release"], a["pe_score"], a["pe_fork"], a["pf_size"],
-        a["pe_merge"], a["pm_size"],
+        a["pe_old"], a["pe_new"], a["pe_old_release"], a["pe_new_release"], a["pe_level"], a["pe_score"], a["pe_fork"],
+        a["pf_size"], a["pe_merge"], a["pm_size"],
     )  # fmt: skip
     store.part_holders = _PartHolders(a["hp_part"], a["hp_gene"], a["hp_via"], a["hp_mask"])
     store.key_labels = _KeyLabels(a["kl_label"], a["kl_label_db"], a["kl_key"], a["kl_db"], a["kl_mask"], databases)
@@ -2709,7 +2754,7 @@ def _read_evidence(store: _Store, arrays: Mapping[str, np.ndarray], tables: Mapp
         a["facts_seg_strand"], a["facts_seg_mask"], a["facts_seq_gene"], a["facts_seq_kind"], a["facts_seq_name"],
         a["facts_join_a"], a["facts_join_b"], [str(name) for name in tables["facts_regions"]],
     )  # fmt: skip
-    store.check_tables()
+    store.check_tables(words)
 
 
 def _assembly_relations(
