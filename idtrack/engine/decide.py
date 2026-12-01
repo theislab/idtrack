@@ -21,8 +21,9 @@ the choices of :py:mod:`idtrack.engine.defaults`; it reads no graph.
   and each always visible. The first: the id read is listed at the target, a release was given, and one other gene
   holds strictly more of its transcripts of the release read: within one assembly a tie of the id and that gene, the
   id first (:py:data:`idtrack.engine.defaults.FIRST_EXCEPTION`), elsewhere the id stands; the note
-  ``id_kept_content_moved`` always. Where the record's one gene is another id, it stands, and the note
-  ``record_contradicted`` says what the content names (within one assembly, a release given). The second: the content
+  ``id_kept_content_moved`` always. Where the record's one gene is another id, it stands
+  (:py:data:`idtrack.engine.defaults.CONTENT_AGAINST_RETIRED_RECORD`), and the note ``record_contradicted`` says what
+  the content names (within one assembly, a release given). The second: the content
   and a second origin against the record. Another gene at the old identical place is listed beside the record's gene
   (``gene_at_old_place``), and the third exception: that gene, named by the keys too, the content silent, against the
   record.
@@ -274,8 +275,13 @@ def _against_record(
                     return (kept, moved), "tie", (kept,)
                 if defaults.FIRST_EXCEPTION == "content":
                     return (moved,), "content", ()
-        elif statements.assembly_relation == "same":
-            notes.append(("record_contradicted", (moved, kept)))
+        else:
+            if statements.assembly_relation == "same":
+                notes.append(("record_contradicted", (moved, kept)))
+            if defaults.CONTENT_AGAINST_RETIRED_RECORD == "tie":
+                return (kept, moved), "tie", (kept,)
+            if defaults.CONTENT_AGAINST_RETIRED_RECORD == "content":
+                return (moved,), "content", ()
     content = named["content"]
     if len(content) == 1 and content[0] != kept:
         second = next((s for s in ("place", "keys") if content[0] in named[s]), None)

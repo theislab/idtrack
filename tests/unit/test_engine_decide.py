@@ -322,3 +322,22 @@ def test_a_candidate_that_never_votes_sets_no_copy_of_the_answer_apart():
     builder.place("R.1", "1", 1100, 1600, 1, range(5, 10)).outside("P.1", range(5, 10))
     result = builder.track().convert("A.1", from_release=2, to_release=9)
     assert genes(result, best=True) == ["P.1"] and list(result.alternative_locus_genes) == []
+
+
+def test_content_against_a_retired_record_leaves_the_record_s_gene_standing(monkeypatch):
+    """A is retired, its record names B; its transcripts went to C: B stands, contested, with ``record_contradicted``.
+
+    The contest "content against a retired record" may make it a tie or the content's gene. Fails where the
+    transcripts override the record's one gene by default.
+    """
+    builder = GraphBuilder(ALL)
+    builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)]).event("A.1", "B.1", 4, 0.9)
+    builder.transcript("T1.1", "A.1", EARLY).transcript("T1.1", "C.1", LATE)
+    result = builder.track().convert("A.1", from_release=2)
+    assert (genes(result, best=True), result.decided_by, result.agreement) == (["B.1"], "record", "contested")
+    assert any(code == "record_contradicted" for code, _ in result.rules)
+    monkeypatch.setattr(defaults, "CONTENT_AGAINST_RETIRED_RECORD", "tie")
+    tied = builder.track().convert("A.1", from_release=2)
+    assert [c.gene for c in tied.candidates if c.best] == ["B.1", "C.1"] and tied.decided_by == "tie"
+    monkeypatch.setattr(defaults, "CONTENT_AGAINST_RETIRED_RECORD", "content")
+    assert genes(builder.track().convert("A.1", from_release=2), best=True) == ["C.1"]
