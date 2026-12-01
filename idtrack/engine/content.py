@@ -224,6 +224,7 @@ def content(
     # per (kind, gene named, votes): the objects and the events
     grouped: dict[tuple[str, str, bool], tuple[set[str], set[tuple]]] = {}
     votes: dict[str, int] = {}
+    apart: dict[str, bool] = {}  # per holder: across the two genomes from the gene read
     for transcript in transcripts:
         stable = ids.split(transcript)[0]
         form, carried_as, branches = "transcript", stable, carrier.carry(stable, read_release)
@@ -243,7 +244,10 @@ def content(
             for holder in graph.holders_of_part(branch.stable_id, target):
                 if (holder.via is None) == (form == "transcript"):
                     holders.append((branch, holder.gene))
-        across = {held for _, held in holders if _across(graph, gene, read_release, held, target)}
+        for _, held in holders:
+            if held not in apart:
+                apart[held] = _across(graph, gene, read_release, held, target)
+        across = {held for _, held in holders if apart[held]}
         lineage = [(branch, held) for branch, held in holders if held not in across]
         genes_reached = {held for _, held in lineage}
         voting = len({branch.stable_id for branch, _ in lineage}) == 1 and len(genes_reached) == 1
