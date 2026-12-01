@@ -1636,5 +1636,6 @@ __all__ = [
     "place_keys",
     "placed_part_events",
     "record_keys",
+    "record_nodes",
     "store_gene_facts",
 ]
