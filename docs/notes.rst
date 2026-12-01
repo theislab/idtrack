@@ -381,9 +381,8 @@ How the answer was decided
 ~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 These notes read the kinds of statement that decided an answer (``result.decided_by``, ``result.record_answer``,
-``result.agreement`` with its origins, and the rows of ``result.evidence``: :doc:`glossary`). This version's engine does
-not yet state those fields, so no conversion gives these notes; each sentence is given with its values in angle
-brackets.
+``result.agreement`` with its origins, and the rows of ``result.evidence``: :doc:`glossary`). Each sentence is given
+with its values in angle brackets.
 
 .. list-table::
     :header-rows: 1
@@ -408,6 +407,12 @@ brackets.
       - the record names one gene, the transcripts (alone within one assembly, or with a second origin) another
       - Ensembl's gene record names <gene>, and <kind> name <gene>: the answer is that gene, and the record's own
         answer is shown beside it (record_answer).
+    * - ``mitochondrial_genome``
+      - warning
+      - the record names a gene only across the mitochondrial genome and a nuclear sequence
+      - Ensembl's gene record names <gene> only across the mitochondrial genome and a nuclear sequence (Ensembl gave
+        the id of a gene of one to a gene of the other): it counts for nothing and stays in the record's own answer
+        (record_answer); the answer is <gene> (or: no other statement gives an answer).
     * - ``fork_separated``
       - fact
       - the first kind to speak names several genes, a kind below names one of them

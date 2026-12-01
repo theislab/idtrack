@@ -26,6 +26,7 @@ DEPARTURES = {
     "same_coordinates",
     "record_key",
     "record_contradicted",
+    "mitochondrial_genome",
     "id_kept_content_moved",
     "shared_identifier",
 }
@@ -34,7 +35,7 @@ DEPARTURES = {
 def spread(world, n: int = 3) -> list[int]:
     """A seeded spread of the releases of a graph."""
     releases = sorted(world.backbone)
-    return sorted(random.Random(115).sample(releases, min(n, len(releases))))
+    return sorted(random.Random(115).sample(releases, min(n, len(releases))))  # noqa: S311
 
 
 @pytest.mark.parametrize("organism", AVAILABLE)
@@ -66,8 +67,8 @@ def record_walk(world, gene: str, release: int) -> set[str]:
 def test_g2_the_record_s_answer_is_the_walk_of_ensembl_s_gene_history(real_world, organism):
     """G2: ``record_answer`` names exactly the gene ids an independent walk of the history table reaches.
 
-    Exhaustive over the gene ids the snapshot no longer lists, read at their last release (the steps that join the
-    mitochondrial genome and a nuclear sequence are no lineage for the engine: an id with such a step is left out).
+    Exhaustive over the gene ids the snapshot no longer lists, read at their last release, with no exception: a step
+    between the mitochondrial genome and a nuclear sequence counts for nothing in the decision, never in the record.
     """
     world = real_world(organism)
     living = set(world.genes_at(SNAPSHOT))
@@ -79,9 +80,7 @@ def test_g2_the_record_s_answer_is_the_walk_of_ensembl_s_gene_history(real_world
     for gene, (release, version) in sorted(last.items()):
         if gene in living or gene.startswith("LRG_"):
             continue
-        result = world.api.convert(f"{gene}.{version}", from_release=release, to_release=SNAPSHOT, explain=True)
-        if any(step.reason == "mitochondrial_genome" for step in result.path.refused):
-            continue
+        result = world.api.convert(f"{gene}.{version}", from_release=release, to_release=SNAPSHOT)
         got = {ids.split(g)[0] for g in result.record_answer or ()}
         expected = record_walk(world, gene, release)
         if got != expected:
@@ -95,7 +94,8 @@ def test_g3_g7_g8_g11_rows_are_found_again_and_say_what_an_answer_rests_on(real_
 
     G3: with ``inference=False`` every row is a row of Ensembl's tables (the record or the content). G7: every row is
     found again in the stored tables (:py:func:`idtrack.engine.evidence.verify`). G8: an answer that departs from the
-    record's answer says on what it rests in a note. G11: the class is computed again from the rows.
+    record's answer (a gene outside it, or none of its genes where it names some) says on what it rests in a note.
+    G11: the class is computed again from the rows.
     """
     world = real_world(organism)
     api = world.api
@@ -110,9 +110,10 @@ def test_g3_g7_g8_g11_rows_are_found_again_and_say_what_an_answer_rests_on(real_
                     problems = list(evidence.verify(api.graph, result))
                     if not inference and any(row.kind not in RECORD_KINDS for row in result.evidence):
                         problems.append("a row of inference without inference")
-                    departs = set(result.genes) - set(result.record_answer or ())
+                    record = set(result.record_answer or ())
+                    departs = set(result.genes) - record or (record and not set(result.genes) & record)
                     if departs and not DEPARTURES & set(result.note_codes()):
-                        problems.append(f"departs from the record without a note: {sorted(departs)}")
+                        problems.append(f"departs from the record without a note: {sorted(result.genes)}")
                     if problems:
                         wrong.append((gene, release, target, inference, problems[:2]))
     assert not wrong, wrong[:5]
@@ -126,7 +127,7 @@ def test_g4_an_answer_is_the_same_alone_and_in_any_batch(real_world, organism):
     release = spread(world)[0]
     queries = sorted(world.genes_at(release))[:120]
     alone = {q: api.convert(q, from_release=release) for q in queries}
-    rng = random.Random(4)
+    rng = random.Random(4)  # noqa: S311 - a seeded draw of test cases, not a secret
     for _ in range(3):
         batch = rng.sample(queries, len(queries) // 2)
         for query, result in zip(batch, api.convert_many(batch, from_release=release)):
@@ -156,7 +157,7 @@ def test_g9_a_split_read_backward_is_the_merge(real_world, organism):
 
 def generated(seed: int) -> tuple[GraphBuilder, list[str]]:
     """A small graph from a seed: retired genes with events, transcripts that move, places, the genes read."""
-    rng = random.Random(seed)
+    rng = random.Random(seed)  # noqa: S311 - a seeded draw of test cases, not a secret
     builder = GraphBuilder(range(1, 10))
     early = [f"E{i}" for i in range(4)]
     late = [f"L{i}" for i in range(5)]
@@ -182,8 +183,11 @@ def generated(seed: int) -> tuple[GraphBuilder, list[str]]:
 
 @pytest.mark.parametrize("seed", range(40))
 def test_g6_a_lower_kind_never_changes_an_answer_decided_above_it(seed):
-    """G6: removing every place (a kind below the record and the content) changes no answer the record or the content
-    decided; adding a transcript the answer's gene holds changes no answer the content decided."""
+    """G6: a lower kind never changes an answer decided above it.
+
+    Removing every place (a kind below the record and the content) changes no answer the record or the content
+    decided; adding a transcript the answer's gene holds changes no answer the content decided.
+    """
     builder, early = generated(seed)
     track = builder.track()
     before = {name: track.convert(f"{name}.1", from_release=2, to_release=9) for name in early}

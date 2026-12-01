@@ -16,6 +16,7 @@ from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
 
 from idtrack import ids
+from idtrack.graph import genes
 from idtrack.results import EVIDENCE_KINDS, ORIGINS, EvidenceRow, class_of, route_of
 
 if TYPE_CHECKING:
@@ -140,6 +141,13 @@ def _chained(events: tuple, start: str, end: str, reverse: bool) -> bool:
     return at == end
 
 
+def _apart(graph: TheGraph, entry: str, read: int, gene: str, held: int) -> bool:
+    """Tell whether a gene read and a gene named lie one on the mitochondrial genome, one on a nuclear sequence."""
+    if read <= held:
+        return genes.joins_mitochondrial_and_nuclear(graph, entry, read, gene, held)
+    return genes.joins_mitochondrial_and_nuclear(graph, gene, held, entry, read)
+
+
 def _check_row(graph: TheGraph, row: EvidenceRow) -> str | None:
     """Find one row of evidence again in the graph's stored tables; ``None`` where it is found, else what is not."""
     read, held, entry = row.read_release, row.held_release, row.entry_gene
@@ -150,11 +158,24 @@ def _check_row(graph: TheGraph, row: EvidenceRow) -> str | None:
     reverse = read > held
     if row.kind == "same_id":
         listed = graph.versions_at(ids.split(entry)[0], held)
-        return None if row.gene in listed else "the gene is no version of the id read listed at the target"
+        if row.gene not in listed:
+            return "the gene is no version of the id read listed at the target"
+        if row.votes and _apart(graph, entry, read, row.gene, held):
+            return "it votes across the mitochondrial genome and a nuclear sequence"
+        return None
     if row.kind == "gene_record":
         if not all(_event_found(graph, event, part=False) for event in row.events):
             return "an event is no stored event of the gene history"
-        return None if _chained(row.events, entry, row.gene, reverse) else "the events do not lead to the gene"
+        if not _chained(row.events, entry, row.gene, reverse):
+            return "the events do not lead to the gene"
+        crossing = any(genes.joins_mitochondrial_and_nuclear(graph, e[0], e[2], e[1], e[3]) for e in row.events)
+        if row.votes == crossing:
+            return (
+                "it votes across the mitochondrial genome and a nuclear sequence"
+                if crossing
+                else ("it does not vote, and no step joins the mitochondrial genome and a nuclear sequence")
+            )
+        return None
     if row.kind in ("kept_transcript", "transcript_record", "kept_translation", "translation_record"):
         form = "transcript" if "transcript" in row.kind else "translation"
         parts = {ids.split(part)[0] for part in graph.parts_of(entry, read, form)}
@@ -162,6 +183,8 @@ def _check_row(graph: TheGraph, row: EvidenceRow) -> str | None:
             return f"an object is no {form} the gene read holds at the release read"
         if not all(_event_found(graph, event, part=True) for event in row.events):
             return "an event is no stored event of a part"
+        if row.votes and _apart(graph, entry, read, row.gene, held):
+            return "it votes across the mitochondrial genome and a nuclear sequence"
         if row.kind.startswith("kept_"):
             for part in row.objects:
                 if row.gene not in {h.gene for h in graph.holders_of_part(part, held)}:
@@ -186,8 +209,10 @@ def verify(graph: TheGraph, result: ConversionResult) -> tuple[str, ...]:
     Each row is checked by the look-ups of its kind (:py:class:`idtrack.TheGraph`), not by the engine: the gene read
     is listed at the release read; ``same_id``: the gene is a version of the id read listed at the target release;
     ``gene_record``: each event is a stored event of Ensembl's gene history with its score and group, and the events
-    lead from the gene read to the gene one after the other; the kinds of content: each object is a part the gene read
-    holds at the release read, held by the gene at the target release by its own id, or reached by stored part events;
+    lead from the gene read to the gene one after the other, and the row does not vote exactly where one of them joins
+    the mitochondrial genome and a nuclear sequence (a ``same_id`` or a row of content that votes never joins the two);
+    the kinds of content: each object is a part the gene read holds at the release read, held by the gene at the target
+    release by its own id, or reached by stored part events;
     the kinds of place: the class of place of the two genes; ``record_key``: each record is the gene read's own at the
     release read. The agreement and the fork are computed again from the rows (:py:func:`named_by_rows`,
     :py:func:`agreement`, :py:func:`forked`) and the class from them (:py:func:`idtrack.results.class_of`).

@@ -7,8 +7,12 @@ release. It is the one walk of the engine: the other statements are look-ups.
 **The walk.** From a gene version at a release it either stands at the target release (the version is active there
 without another event: it is reached) or takes an event of :py:meth:`idtrack.TheGraph.gene_events` that leaves it
 inside its active range before the target release (towards an earlier target, an event that enters it, read from its
-new side: one code path for both directions). A step between a gene of the mitochondrial genome and a gene of a
-nuclear sequence is no lineage and is not taken (:py:func:`idtrack.graph.genes.joins_mitochondrial_and_nuclear`).
+new side: one code path for both directions). The walk takes every event: what the record names is what Ensembl's
+gene-level events alone give. A step between a gene of the mitochondrial genome and a gene of a nuclear sequence
+(:py:func:`idtrack.graph.genes.joins_mitochondrial_and_nuclear`: Ensembl gave the id of one to the other) is walked and
+marked: a gene the record reaches only through such a step, or a version of the gene read's own id on the other side of
+such a step, is named and does not count for the decision (:py:attr:`RecordWalk.across`), and the comparison of forks
+leaves such steps out.
 
 **Forks.** A fork is the set of events of one old stable id at one release step that name more than one new id
 (:py:attr:`idtrack.graph.Event.fork`); walking to an earlier release, a merge is the fork (:py:attr:`Event.merge`).
@@ -47,13 +51,17 @@ class RecordWalk:
         target: The target release.
         genes: Every gene version of the target release the record names, ascending: those the walk reaches, and the
             versions of the gene read's own stable id listed at the target release.
-        listed: The versions of the gene read's own stable id that are listed at the target release (on the same side
-            of a stable id Ensembl reused across the mitochondrial genome and a nuclear sequence).
+        listed: The versions of the gene read's own stable id that are listed at the target release.
         preferred: The genes of :py:attr:`genes` that are reached through the highest-scored branch of every fork on
-            their way (the own versions listed are preferred: no event is compared to reach them).
+            their way, without a step between the mitochondrial genome and a nuclear sequence (the own versions listed
+            on the gene read's side are preferred: no event is compared to reach them).
         walks: Per gene of :py:attr:`genes`, one walk to it: the fewest events, then the least sequence of the new
             release and new id of its events, in the order the walk takes them; empty for a version listed without an
-            event.
+            event. A walk without a step between the mitochondrial genome and a nuclear sequence is taken where there
+            is one.
+        across: The genes of :py:attr:`genes` that the record names only across the mitochondrial genome and a nuclear
+            sequence: reached only through such a step, or a version of the gene read's own id on the other side of
+            one (where a stable id was reused, ``same_gene`` of :py:func:`walk` tells the sides apart).
     """
 
     gene: str
@@ -63,6 +71,7 @@ class RecordWalk:
     listed: tuple[str, ...]
     preferred: frozenset[str]
     walks: dict[str, tuple[Event, ...]]
+    across: frozenset[str] = frozenset()
 
 
 def _range_at(graph: TheGraph, version: str, release: int) -> tuple[float, float] | None:
@@ -103,6 +112,7 @@ def walk(
     """
     reverse = read_release > target
     edges: dict[State, list[tuple[Event, State]]] = {}
+    crossing: set[tuple[Event, State]] = set()
     arrivals: dict[State, str] = {}
     pending: list[State] = [(gene, read_release)]
     seen: set[State] = set()
@@ -131,23 +141,27 @@ def walk(
                     continue
                 entered = (event.old, event.old_release)
             if genes.joins_mitochondrial_and_nuclear(graph, event.old, event.old_release, event.new, event.new_release):
-                continue  # no lineage between the mitochondrial genome and a nuclear sequence
+                crossing.add((event, entered))  # walked, and no lineage for the decision
             found.append((event, entered))
             pending.append(entered)
         if found:
             edges[state] = found
 
-    live = _live_states(edges, set(arrivals))
-    kept = _kept_by_forks(edges, live, reverse)
-    preferred = _reached(edges, kept, (gene, read_release), arrivals)
+    start: State = (gene, read_release)
+    lineage = edges
+    if crossing:
+        lineage = {state: [step for step in found if step not in crossing] for state, found in edges.items()}
+    live = _live_states(lineage, set(arrivals))
+    kept = _kept_by_forks(lineage, live, reverse)
+    preferred = _reached(lineage, kept, start, arrivals)
 
     stable_id = graph.base_id(gene)
-    listed = tuple(
-        version
-        for version in graph.versions_at(stable_id, target)
-        if same_gene is None or version == gene or same_gene(gene, version)
-    )
-    walks = _shortest_walks(edges, (gene, read_release), arrivals)
+    listed = graph.versions_at(stable_id, target)
+    own_side = {version for version in listed if same_gene is None or version == gene or same_gene(gene, version)}
+    walks = _shortest_walks(edges, start, arrivals)
+    clean = walks if lineage is edges else _shortest_walks(lineage, start, arrivals)
+    walks = {**walks, **clean}
+    across = {named for named in (*walks, *listed) if named not in clean and named not in own_side}
     for version in listed:
         walks.setdefault(version, ())
     return RecordWalk(
@@ -155,9 +169,10 @@ def walk(
         read_release=read_release,
         target=target,
         genes=tuple(sorted(set(walks))),
-        listed=listed,
-        preferred=frozenset(preferred) | frozenset(listed),
+        listed=tuple(listed),
+        preferred=frozenset(preferred) | frozenset(own_side),
         walks=walks,
+        across=frozenset(across),
     )
 
 
@@ -243,7 +258,9 @@ def _shortest_walks(
         frontier = sorted(following)
     walks: dict[str, tuple[Event, ...]] = {}
     for state, version in arrivals.items():
-        found = best[state]
+        found = best.get(state)
+        if found is None:
+            continue  # not reached from the start by these steps
         held = walks.get(version)
         if held is None or (len(found), _walk_key(found)) < (len(held), _walk_key(held)):
             walks[version] = found

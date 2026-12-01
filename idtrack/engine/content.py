@@ -15,8 +15,11 @@ carries is stood for by its translation, carried the same way: a translation is 
 **One transcript, one vote.** A transcript votes for the gene that holds, at the target release, the one id its record
 leads to. Where its record leads to several ids listed there (a fork in a part's record, or events at several releases
 that end apart), or the one id is held by several genes, every gene reached is a candidate and the transcript votes for
-none. The statement names the gene or genes with the most votes; the counts are shown ("7 of 8": the votes, of the
-transcripts the gene read had). No threshold and no weight.
+none. A holder that lies on the mitochondrial genome where the gene read lies on a nuclear sequence, or the reverse
+(:py:func:`idtrack.graph.genes.joins_mitochondrial_and_nuclear`: Ensembl gave the id of one to the other), is a
+candidate and gets no vote, as the record's step between them counts for nothing. The statement names the gene or genes
+with the most votes; the counts are shown ("7 of 8": the votes, of the transcripts the gene read had). No threshold and
+no weight.
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ from typing import TYPE_CHECKING
 
 from idtrack import ids
 from idtrack.engine import record
+from idtrack.graph import genes
 from idtrack.results import EvidenceRow
 
 if TYPE_CHECKING:
@@ -172,9 +176,17 @@ def _first_holder(
             }
         )
         if found:
-            reached = {g for held in found for g in record.walk(graph, held, release, target, spend).genes}
+            walked = [record.walk(graph, held, release, target, spend) for held in found]
+            reached = {g for w in walked for g in w.genes if g not in w.across}
             return tuple(sorted(reached))
     return None
+
+
+def _across(graph: TheGraph, gene: str, read_release: int, held: str, target: int) -> bool:
+    """Tell whether a gene read and a holder at the target lie one on the mitochondrial genome, one on a nuclear one."""
+    if read_release <= target:
+        return genes.joins_mitochondrial_and_nuclear(graph, gene, read_release, held, target)
+    return genes.joins_mitochondrial_and_nuclear(graph, held, target, gene, read_release)
 
 
 def content(
@@ -231,11 +243,13 @@ def content(
             for holder in graph.holders_of_part(branch.stable_id, target):
                 if (holder.via is None) == (form == "transcript"):
                     holders.append((branch, holder.gene))
-        genes_reached = {held for _, held in holders}
-        voting = len({branch.stable_id for branch, _ in holders}) == 1 and len(genes_reached) == 1
+        across = {held for _, held in holders if _across(graph, gene, read_release, held, target)}
+        lineage = [(branch, held) for branch, held in holders if held not in across]
+        genes_reached = {held for _, held in lineage}
+        voting = len({branch.stable_id for branch, _ in lineage}) == 1 and len(genes_reached) == 1
         for branch, held in holders:
             kind = _KINDS[(form, branch.stable_id == carried_as)]
-            objects, events = grouped.setdefault((kind, held, voting), (set(), set()))
+            objects, events = grouped.setdefault((kind, held, voting and held not in across), (set(), set()))
             objects.add(carried_as)
             events.update(_event_row(event, reverse) for event in branch.events)
         if voting:

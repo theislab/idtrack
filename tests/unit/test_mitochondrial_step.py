@@ -1,4 +1,4 @@
-"""Decisions 91 and 100 on graphs written by hand: the mitochondrial genome against a nuclear sequence.
+"""On graphs written by hand: the mitochondrial genome against a nuclear sequence.
 
 A history step between a gene of the mitochondrial genome and a gene of a nuclear sequence, and the two genes that
 share a stable id across such a step.
@@ -9,6 +9,8 @@ the plausible wrong version it fails under.
 
 from __future__ import annotations
 
+from idtrack import API
+from idtrack.engine import evidence, record
 from idtrack.engine.track import _Search
 from idtrack.graph.genes import CHROMOSOME, MITOCHONDRIAL, SCAFFOLD
 from idtrack.graph.store import _Places
@@ -196,3 +198,55 @@ def test_an_id_without_such_a_step_is_one_gene_over_all_its_versions():
     search = _Search(track._reader, "P.1", track.search)
     assert search.sides("P") == {} and search.relation("P.1", "Q.1") == "places_apart"
     assert search.sides("R") == {"R.1": frozenset({"R.1"}), "R.2": frozenset({"R.2"})}
+
+
+# ------------------------------------------------------------- the record names; the decision counts it for nothing
+
+
+def test_the_record_names_the_gene_across_the_step_and_it_counts_for_nothing():
+    """M.1 (mitochondrial) -> M.2 (chromosome 8): the record's answer is M.2, its row does not vote, a note says so.
+
+    The record is what Ensembl's gene-level events alone give, every step taken; the refusal is the decision's. Fails if
+    the record leaves the step out (``record_answer`` empty), or if the row votes (M.2 answered).
+    """
+    api = API(handoff().graph)
+    result = api.convert("M.1", from_release=2, to_release=9)
+    assert result.status == "unresolved" and result.record_answer == ("M.2",)
+    assert [(r.kind, r.gene, r.votes) for r in result.evidence] == [("same_id", "M.2", False)]
+    assert "mitochondrial_genome" in result.note_codes()
+    assert evidence.verify(api.graph, result) == ()
+    back = api.convert("M.2", from_release=9, to_release=2)
+    assert back.record_answer == ("M.1",) and back.genes == () and "mitochondrial_genome" in back.note_codes()
+
+
+def test_a_gene_reached_only_across_the_step_is_named_and_does_not_vote():
+    """A gene reached only across the two genomes is in the record's answer, and its row does not vote.
+
+    X.1 (mitochondrial at 37) -> Y.1 (chromosome 8 at 38), an event between two stable ids: the walk names Y.1 and
+    marks it across the two genomes; Z.1 (mitochondrial on both) is reached by a second branch and is the answer.
+
+    Fails if the walk drops Y.1 (the record not pure), or if Y.1 votes beside Z.1 (a tie).
+    """
+    builder = GraphBuilder(ALL, assembly_of={r: (37 if r <= 4 else 38) for r in ALL})
+    builder.gene("X", [(1, 1, 4)]).gene("Y", [(1, 5, 9)]).gene("Z", [(1, 5, 9)])
+    builder.event("X.1", "Y.1", 4, 0.9).event("X.1", "Z.1", 4, 0.4)
+    track = builder.track()
+    store = builder.graph._frozen()
+    index = store.index
+    store.places = _Places.of(
+        {
+            (index["X.1"], 37, "MT", 100, 900, 1, MITOCHONDRIAL): mask(EARLY),
+            (index["Y.1"], 38, "8", 5000, 5800, 1, CHROMOSOME): mask(LATE),
+            (index["Z.1"], 38, "MT", 100, 900, 1, MITOCHONDRIAL): mask(LATE),
+        }
+    )
+    store.non_reference = {}
+    store.globals.clear()
+    walked = record.walk(track.graph, "X.1", 2, 9)
+    assert walked.genes == ("Y.1", "Z.1") and walked.across == frozenset({"Y.1"})
+    assert walked.preferred == frozenset({"Z.1"})
+    api = API(track.graph)
+    result = api.convert("X.1", from_release=2, to_release=9)
+    assert result.genes == ("Z.1",) and result.record_answer == ("Y.1", "Z.1")
+    assert {(r.gene, r.votes) for r in result.evidence if r.kind == "gene_record"} == {("Y.1", False), ("Z.1", True)}
+    assert "mitochondrial_genome" in result.note_codes() and evidence.verify(api.graph, result) == ()

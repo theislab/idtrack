@@ -1330,8 +1330,13 @@ class Track(SharedIdentifierSearch):
         explain: bool,
         path: ExplainedPath | None = None,
         record_answer: tuple[str, ...] | None = None,
+        rows: tuple[EvidenceRow, ...] = (),
     ) -> Conversion:
-        """Return the conversion of an identifier that leads to no candidate (``record_answer``: of the genes read)."""
+        """Return the conversion of an identifier that leads to no answer.
+
+        ``record_answer`` is the record's of the genes read, and ``rows`` the rows of evidence that name a gene and do
+        not vote (a gene the record reaches only across the mitochondrial genome and a nuclear sequence).
+        """
         if explain and path is None:
             path = ExplainedPath(nodes=(), steps=())
         return Conversion(
@@ -1350,6 +1355,7 @@ class Track(SharedIdentifierSearch):
             reason=reason,
             path=path if explain else None,
             record_answer=record_answer,
+            evidence=rows,
         )
 
     def convert(
@@ -1624,14 +1630,21 @@ class Track(SharedIdentifierSearch):
                 shared_found, _, alternative_locus_genes = self._without_copies(node, versions, shared_found, target)
             if not shared_found:
                 explained = self._explained_nothing(memory, start, target, explain)
-                return self._nothing(
-                    node, start, given is None, target, "no_path_to_target", explain, explained, record_answer
+                kind_order = list(EVIDENCE_KINDS)
+                silent = tuple(
+                    sorted(
+                        dict.fromkeys(row for gene in sorted(stated) for row in stated[gene].rows),
+                        key=lambda r: (r.gene, r.entry_gene or "", kind_order.index(r.kind), not r.votes),
+                    )
                 )
-            read_through = sorted({e for r in shared_found.values() for e in r["entry_genes"]})
-            ranked_read = sorted(read_through, key=lambda gene: ((display[gene], -support[gene]), gene))
+                return self._nothing(
+                    node, start, given is None, target, "no_path_to_target", explain, explained, record_answer, silent
+                )
+            shared_read = sorted({e for r in shared_found.values() for e in r["entry_genes"]})
+            ranked_read = sorted(shared_read, key=lambda gene: ((display[gene], -support[gene]), gene))
             lead = (display[ranked_read[0]], -support[ranked_read[0]])
-            chosen = [g for g in ranked_read if (display[g], -support[g]) == lead]
-            best_genes = sorted(g for g, r in shared_found.items() if set(r["entry_genes"]) & set(chosen))
+            leading = [g for g in ranked_read if (display[g], -support[g]) == lead]
+            best_genes = sorted(g for g, r in shared_found.items() if set(r["entry_genes"]) & set(leading))
             decided = "shared_identifier" if len(best_genes) == 1 else "tie"
             first, rules = "shared_identifier", ()
 
@@ -1803,7 +1816,7 @@ class Track(SharedIdentifierSearch):
                 events=tuple(_event_row(event, reverse) for event in walk.walks[named]),
                 read_release=start,
                 held_release=target,
-                votes=True,
+                votes=named not in walk.across,
             )
             for named in walk.genes
         )

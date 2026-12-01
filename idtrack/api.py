@@ -1144,7 +1144,7 @@ class API:
             no_target=hit.no_target if hit is not None else False,
             no_target_genes=hit.no_target_genes if hit is not None else (),
             other_readings=tuple(others),
-            evidence=hit.evidence if hit is not None else (),
+            evidence=hit.evidence if hit is not None else (conversion.evidence if conversion is not None else ()),
             error=None,
             path=(conversion.path if conversion is not None and conversion.path is not None else _NO_PATH),
         )

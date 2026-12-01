@@ -88,7 +88,9 @@ the macaques keep their content digests. The texts of the notes are sentences ab
   ``result.record_answer`` (what Ensembl's gene record alone gives, beside every answer), ``result.agreement`` with
   the origins for and against, and ``result.evidence``, rows a program can check against the graph: the record's
   events with their scores and forks, the transcripts each gene holds at the target release (``Candidate.content``:
-  ``(7, 8)``), the identical and the nearest place, the records of other databases.
+  ``(7, 8)``), the identical and the nearest place, the records of other databases. A gene the record reaches only
+  across the mitochondrial genome and a nuclear sequence stays in ``record_answer`` and in the rows, which do not vote
+  (the note ``mitochondrial_genome``).
 * **One vocabulary for every output** (:doc:`glossary`): the tables of :py:mod:`idtrack.results` give every word
   with its meaning: :py:data:`idtrack.results.STATUSES`, :py:data:`idtrack.results.ROUTES` (what an answer rests on),
   :py:data:`idtrack.results.CHANGES` (what became of the identifier), :py:data:`idtrack.results.NOTE_CODES` with

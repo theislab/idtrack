@@ -109,14 +109,19 @@ fork, never multiplied along a path, and orders the genes of a tie, the branch o
 its score and, where it is one, its fork.
 
 The genes of the target release that Ensembl's gene-level events reach from the genes read, and the gene's own id
-where it is listed there, are the **record's answer** (``result.record_answer``), stated beside every answer where a
-gene was read (empty where the record reaches no gene), whatever decided the answer.
+where it is listed there, are the **record's answer** (``result.record_answer``): what Ensembl's gene record alone
+gives, every event taken. It is stated beside every answer where a gene was read (empty where the record reaches no
+gene), whatever decided the answer.
 
-One kind of step is not followed: a step between a gene of the mitochondrial genome and a gene of a nuclear
-sequence is no lineage (at three assembly changes Ensembl gave the ids of mitochondrial genes to nuclear genes:
-rhesus ``MT-ND1`` of release 97 led to an unnamed gene of chromosome 8). The id then has no successor across that
-step, and the explained path lists the step among ``result.path.refused`` with ``reason == "mitochondrial_genome"``;
-the two sides of such a step are two genes, which no bridge joins either.
+One kind of step counts for nothing in the decision: a step between a gene of the mitochondrial genome and a gene of a
+nuclear sequence is no lineage (at three assembly changes Ensembl gave the ids of mitochondrial genes to nuclear genes:
+rhesus ``MT-ND1`` of release 97 led to an unnamed gene of chromosome 8). A gene the record reaches only across such a
+step, or a version of the id read on the other side of it, stays in the record's answer and in the rows of evidence,
+whose ``votes`` is ``False``, and the note ``mitochondrial_genome`` says so; a transcript held across the two genomes
+gives no vote either. The two sides of such a step are two genes, which no bridge joins (the explained path lists
+such a bridge among ``result.path.refused`` with ``reason == "mitochondrial_genome"``). Human ENSG00000198744 read at
+55, on a chromosome, was at 53 a gene of the mitochondrial genome: ``convert("ENSG00000198744", from_release=55,
+to_release=53)`` has ``record_answer == ("ENSG00000198744.2",)`` and no answer.
 
 
 .. _concept-content:

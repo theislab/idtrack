@@ -95,7 +95,7 @@ class Statements:
         if statement == "record":
             # the gene read's own id, where it is listed at the target release, is the record's answer; the branches
             # that left it are candidates of the record, and only the content standing against it (rule D) departs
-            own = {row.gene for row in self.record if row.kind == "same_id"}
+            own = {row.gene for row in self.record if row.kind == "same_id" and row.votes}
             return tuple(sorted(own or {row.gene for row in self.record if row.votes}))
         if statement == "content":
             return _most(self.content_votes)
@@ -159,7 +159,7 @@ def decide(statements: Statements) -> Decision | None:
         Decision | None: The decision.
     """
     if statements.read_release == statements.target:
-        own = tuple(sorted({row.gene for row in statements.record if row.kind == "same_id"}))
+        own = tuple(sorted({row.gene for row in statements.record if row.kind == "same_id" and row.votes}))
         if own:
             return Decision(own, "same_release", "record", ())
     named = {statement: statements.named(statement) for statement in ORDER}

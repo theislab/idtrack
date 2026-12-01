@@ -88,6 +88,8 @@ def keys(
         for holder in sorted({h.gene for h in graph.holders_of_key(key, nearest, own=True)}):
             walked = record.walk(graph, holder, nearest, target, spend, same_gene)
             for reached in walked.genes:
+                if reached in walked.across:
+                    continue  # no lineage between the mitochondrial genome and a nuclear sequence
                 events = {_event_row(event, reverse) for event in walked.walks[reached]}
                 named.setdefault(reached, {})[text] = (nearest, events)
     rows = []
