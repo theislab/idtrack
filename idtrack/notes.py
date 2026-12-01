@@ -1608,8 +1608,11 @@ def _voting(row: _Row) -> list[EvidenceRow]:
 
 
 def _named_by(row: _Row, statement: str) -> list[str]:
-    """The genes the voting rows of one kind of statement name, in the order of the rows."""
-    return list(dict.fromkeys(e.gene for e in _voting(row) if _statement_of(e.kind) == statement))
+    """The genes the voting rows of one kind of statement name about the genes read the best answer rests on."""
+    read = {c.entry_gene for c in row.bests}
+    return list(
+        dict.fromkeys(e.gene for e in _voting(row) if _statement_of(e.kind) == statement and e.entry_gene in read)
+    )
 
 
 def _contested(row: _Row) -> list[Note]:
