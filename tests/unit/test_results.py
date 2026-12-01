@@ -222,7 +222,7 @@ class TestVocabulary:
         """``decided_by`` has one word per kind of statement, one for the release's own table and one for a tie."""
         assert list(DECIDED_BY) == ["same_release", *STATEMENTS, "tie"]
         assert list(AGREEMENTS) == ["corroborated", "single", "contested"]
-        assert list(PLACE_CLASSES) == ["identical", "half", "overlap"]
+        assert list(PLACE_CLASSES) == ["identical", "half", "overlap", "apart"]
         assert list(ASSEMBLY_RELATIONS) == ["same", "chain", "none"]
         assert list(WRITERS) == ["annotation", "authority", "infer"]
 

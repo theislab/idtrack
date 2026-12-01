@@ -320,11 +320,11 @@ def test_identical_and_carried_places(graph):
 
 
 def test_the_class_of_place_between_two_genes(graph):
-    """Identical through the chain, half, overlap, and nothing on the other strand or where a gene has no place."""
+    """Identical through the chain, half, overlap; apart on the other strand; nothing where a gene has no place."""
     assert graph.place_class("A.1", 4, "B.1", 5) == "identical"
     assert graph.place_class("A.1", 4, "C.1", 5) == "half"
     assert graph.place_class("A.1", 3, "D.1", 3) == "overlap"
-    assert graph.place_class("B.1", 6, "G.1", 6) is None
+    assert graph.place_class("B.1", 6, "G.1", 6) == "apart"
     assert graph.place_class("A.1", 6, "B.1", 6) is None
 
 

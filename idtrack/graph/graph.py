@@ -2046,7 +2046,8 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         Their places at those releases are compared on one assembly; where their assemblies differ, a place of the
         earlier one through its places carried onto the later (:py:meth:`carried_places`). Of every pair compared the
         nearest class counts: ``identical`` (one region and strand, the same first and last base), ``half`` (on one
-        region and strand each covers at least half of the other), ``overlap`` (a shared base on the strand).
+        region and strand each covers at least half of the other), ``overlap`` (a shared base on the strand), ``apart``
+        (compared, and no pair shares a base on one strand of one region).
 
         Args:
             one: A gene version.
@@ -2055,8 +2056,8 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
             other_release: Its release.
 
         Returns:
-            str | None: The class; ``None`` where no pair compared shares a base on one strand, or nothing compares
-            them (no place at the release, or two assemblies that no mapping joins).
+            str | None: The class; ``None`` only where nothing compares them (a gene without a place at its release,
+            or two assemblies that no mapping joins).
 
         Raises:
             UnknownIdentifierError: If a gene is not in the graph.
@@ -2087,7 +2088,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
             if a[0] == b[0]
         ]
         classes = list(PLACE_CLASSES)
-        best: int | None = None
+        best: int | None = classes.index("apart") if pairs else None
         for a, b in pairs:
             if a[1] != b[1] or a[2] != b[2]:
                 continue
