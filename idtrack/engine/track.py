@@ -1857,6 +1857,8 @@ class Track(SharedIdentifierSearch):
     ) -> tuple[dict[str, decide.Statements], list[str]]:
         """Take the copies outside the reference sequence out of statements that name a gene of the reference sequence.
 
+        A statement names the genes of its voting rows; the copies taken out lose every row.
+
         The graph's mark says which genes these are (:py:meth:`idtrack.graph.TheGraph.is_non_reference` at the target
         release); the Y copy of a pseudoautosomal gene beside its gene on X likewise. The queried gene id's own versions
         at the target release are never taken out: an id that exists at the target release is its own answer.
@@ -1864,7 +1866,9 @@ class Track(SharedIdentifierSearch):
         Returns:
             tuple: The statements without the copies' rows, and the copies taken out, ascending.
         """
-        named = {row.gene for said in stated.values() for row in said.rows}
+        # the genes the statements name (their voting rows): a candidate that never votes (a part, a place that is not
+        # identical, a gene across the two genomes) makes no copy of the answer a copy beside a gene of the reference
+        named = {row.gene for said in stated.values() for row in said.rows if row.votes}
         found, _, copies = self._without_copies(node, versions, {gene: {} for gene in named}, target)
         if not copies:
             return stated, copies

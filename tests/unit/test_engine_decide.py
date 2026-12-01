@@ -271,3 +271,17 @@ def test_rule_f_a_gene_that_only_overlaps_is_a_candidate_and_never_the_answer():
     assert [(r.kind, r.votes, r.place) for r in result.evidence_of("C.1")] == [("part", False, "overlap")]
     plain = api.convert("A.1", from_release=2, to_release=9, inference=False)
     assert "C.1" not in [c.gene for c in plain.candidates]
+
+
+def test_a_candidate_that_never_votes_sets_no_copy_of_the_answer_apart():
+    """The record names P, a copy outside the reference sequence; R only overlaps A's place on the reference sequence.
+
+    A copy is set apart beside a gene of the reference sequence that a statement names; R is named by no statement (its
+    row ``part`` does not vote), so P stays the answer. Fails if a candidate that never votes counts as a gene named.
+    """
+    builder = GraphBuilder(ALL)
+    builder.gene("A", [(1, 1, 4)]).gene("P", [(1, 5, 9)]).gene("R", [(1, 5, 9)]).event("A.1", "P.1", 4, 0.9)
+    builder.place("A.1", "1", 1000, 1500, 1, range(1, 5)).place("P.1", "PATCH_1", 1000, 1500, 1, range(5, 10))
+    builder.place("R.1", "1", 1100, 1600, 1, range(5, 10)).outside("P.1", range(5, 10))
+    result = builder.track().convert("A.1", from_release=2, to_release=9)
+    assert genes(result, best=True) == ["P.1"] and list(result.alternative_locus_genes) == []
