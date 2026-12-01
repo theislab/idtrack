@@ -271,9 +271,11 @@ The rules, in this order (:py:mod:`idtrack.engine.decide`):
       - Ensembl's score orders the genes of a tie (the branch of the higher score at each fork first) and chooses
         nothing.
     * - F, parts
-      - A gene of the target release that only overlaps or contains the place of the gene read, and that no other
-        kind names, is a candidate with a row ``part`` that does not vote (with inference): never the answer by that
-        fact.
+      - Where the record, the content and the identical place name no gene, a gene of the target release that covers
+        at least half of the gene read's place, and whose place the gene read covers at least half of, is a candidate
+        with a row ``part`` that does not vote (with inference): never the answer by that fact. Beside an answer of a
+        statement no part is listed, nor a gene that shares only a few bases (a host, a neighbour on the strand):
+        there the nearest class among the genes named is the evidence.
     * - G, identity
       - Asked for the release read, the answer is that release's own table (``decided_by == "same_release"``).
     * - H, direction

@@ -1675,7 +1675,7 @@ class Track(SharedIdentifierSearch):
         )
         entry_of: dict[str, str] = {}
         for gene in ranked_read if spoken else leading:
-            for row in stated[gene].rows if spoken else ():
+            for row in stated[gene].rows:
                 entry_of.setdefault(row.gene, gene)
         for gene, found_record in shared_found.items():
             entry_of.setdefault(gene, found_record["entry_gene"])
@@ -1831,8 +1831,10 @@ class Track(SharedIdentifierSearch):
             keyed = keys.keys(graph, gene, start, target, budget.spend, memory.same_gene)
         named_any = {row.gene for row in (*record_rows, *said.rows, *same, *keyed.rows)}
         near = place.nearest(graph, gene, start, target, named_any) if inference else ()
-        # rule G: asked for the release read, the answer is that release's table, and no part is a candidate
-        apart = place.parts(graph, gene, start, target, named_any) if inference and start != target else ()
+        # rule F: a gene that only overlaps is listed where the place is asked as the deciding kind (the record, the
+        # content and the identical place name no gene), never at the release read (rule G)
+        silent = not any(row.votes for row in (*record_rows, *same)) and not said.votes
+        apart = place.parts(graph, gene, start, target, named_any) if inference and start != target and silent else ()
         return decide.Statements(
             gene=gene,
             read_release=start,

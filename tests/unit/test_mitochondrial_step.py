@@ -162,10 +162,12 @@ def test_the_mitochondrial_gene_of_the_new_assembly_is_reached_by_its_name():
     """
     track = reused()
     forward = track.convert("R.1", from_release=2, to_release=9, explain=True)
-    assert genes(forward) == ["T.1"] and bridge_rules(forward)[("R.1", "T.1")] == {"ND1": "never_shared"}
+    assert genes(forward, best=True) == ["T.1"] and bridge_rules(forward)[("R.1", "T.1")] == {"ND1": "never_shared"}
+    # R.2, the id's own version on the nuclear side, is named by the record and listed with a row that does not vote
+    assert [(r.gene, r.votes) for r in forward.evidence if r.kind == "same_id"] == [("R.2", False)]
     assert [(s.source, s.target, s.reason) for s in forward.path.refused] == [("R.1", "R.2", "mitochondrial_genome")]
     back = track.convert("T.1", from_release=9, to_release=2, explain=True)
-    assert genes(back) == ["R.1"] and bridge_rules(back)[("T.1", "R.1")] == {"ND1": "never_shared"}
+    assert genes(back, best=True) == ["R.1"] and bridge_rules(back)[("T.1", "R.1")] == {"ND1": "never_shared"}
 
 
 def test_a_bridge_between_the_two_genes_of_a_reused_id_is_refused():
@@ -177,12 +179,12 @@ def test_a_bridge_between_the_two_genes_of_a_reused_id_is_refused():
     """
     track = reused()
     forward = track.convert("C.1", from_release=2, to_release=9, explain=True)
-    assert genes(forward) == ["M.1"]
+    assert genes(forward, best=True) == ["M.1"]
     rules = bridge_rules(forward)
     assert rules[("C.1", "C.2")] == {"ND4": "mitochondrial_genome"} and rules[("C.1", "M.1")] == {"ND4": "never_shared"}
     assert "mitochondrial genome" in SHARED_IDENTIFIER_RULES["mitochondrial_genome"]
     back = track.convert("C.2", from_release=9, to_release=2, explain=True)
-    assert "C.1" not in genes(back) and bridge_rules(back)[("C.2", "C.1")] == {"ND4": "mitochondrial_genome"}
+    assert "C.1" not in genes(back, best=True) and bridge_rules(back)[("C.2", "C.1")] == {"ND4": "mitochondrial_genome"}
 
 
 def test_an_id_without_such_a_step_is_one_gene_over_all_its_versions():

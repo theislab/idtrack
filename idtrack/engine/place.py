@@ -100,10 +100,17 @@ def nearest(
     return tuple(rows)
 
 
+#: The class of place of the genes listed as parts: each covering at least half of the other. A gene that shares only
+#: a few bases with the gene read (a host gene, a neighbour on the strand) is no candidate.
+PART_CLASSES: frozenset[str] = frozenset({"half"})
+
+
 def parts(
     graph: TheGraph, gene: str, read_release: int, target: int, beside: Iterable[str] = ()
 ) -> tuple[EvidenceRow, ...]:
-    """Return the genes of the target release that only overlap or contain a gene read's place, as rows ``part``.
+    """Return the genes of the target release that only overlap a gene read's place, as rows ``part``.
+
+    Only the genes of :py:data:`PART_CLASSES` (each covering at least half of the other, not identical) are listed.
 
     Args:
         graph: The graph.
@@ -121,7 +128,7 @@ def parts(
     rows = []
     for other in sorted(overlapping - set(beside)):
         found = graph.place_class(gene, read_release, other, target)
-        if found is None or found == "identical":
+        if found not in PART_CLASSES:
             continue
         rows.append(
             EvidenceRow(
