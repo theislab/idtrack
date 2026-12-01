@@ -328,6 +328,20 @@ def test_the_class_of_place_between_two_genes(graph):
     assert graph.place_class("A.1", 6, "B.1", 6) is None
 
 
+def test_two_places_on_assemblies_that_no_mapping_joins_are_not_compared():
+    """Two genes on two assemblies without a chain between them: nothing compares them (``None``), not ``apart``."""
+    from tests.unit.test_track import GraphBuilder
+
+    builder = GraphBuilder(range(1, 10), assembly_of={r: 37 if r <= 4 else 38 for r in range(1, 10)})
+    builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
+    builder.place("A.1", "1", 100, 200, 1, range(1, 5)).place("B.1", "1", 100, 200, 1, range(5, 10))
+    builder.place("C.1", "1", 5000, 6000, 1, range(5, 10))
+    builder.track()
+    graph = builder.graph
+    assert graph.place_class("A.1", 2, "B.1", 9) is None
+    assert graph.place_class("B.1", 9, "C.1", 9) == "apart"
+
+
 def test_a_release_that_is_not_the_graphs_is_refused(graph):
     """Every look-up that takes a release refuses one the graph does not hold: absence is never read from a mistake."""
     from idtrack.errors import UnknownReleaseError

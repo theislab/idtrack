@@ -82,8 +82,8 @@ def nearest(
     rows = []
     for other in sorted(set(named)):
         found = graph.place_class(gene, read_release, other, target)
-        if found is None:
-            continue
+        if found is None or found == "apart":
+            continue  # nothing compares the places, or they share no base: no row
         rows.append(
             EvidenceRow(
                 kind="nearest_place",
@@ -147,11 +147,11 @@ def parts(
 
 
 def apart(graph: TheGraph, gene: str, read_release: int, other: str, target: int) -> bool:
-    """Tell whether two genes lie apart: their places can be compared and share no base on one strand.
+    """Tell whether two genes lie apart: their places are compared and share no base on one strand.
 
-    The places are compared on one assembly, own or carried (:py:meth:`idtrack.TheGraph.place_class` gives no class);
-    two genes of which one has no place at its release, or whose places lie on assemblies that no mapping joins, are
-    not apart: nothing compares them.
+    The class ``apart`` of :py:meth:`idtrack.TheGraph.place_class`: places on one assembly, own or carried by Ensembl's
+    mapping, of which no pair shares a base; two genes that nothing compares (a gene without a place at its release, two
+    assemblies that no mapping joins) are not apart.
 
     Args:
         graph: The graph.
@@ -163,11 +163,7 @@ def apart(graph: TheGraph, gene: str, read_release: int, other: str, target: int
     Returns:
         bool: ``True`` where the places are compared and share no base.
     """
-    mine = {place[0] for place in _places_at(graph, gene, read_release)}
-    theirs = {place[0] for place in _places_at(graph, other, target)}
-    if not mine & theirs:
-        return False
-    return graph.place_class(gene, read_release, other, target) is None
+    return graph.place_class(gene, read_release, other, target) == "apart"
 
 
 __all__ = ["PART_CLASSES", "apart", "identical", "nearest", "parts"]
