@@ -20,7 +20,7 @@ from idtrack.build.builder import GraphMaker
 from idtrack.build.database_manager import DatabaseManager
 from idtrack.graph import derive
 from tests._real_tables import (
-    FORMAT6_DIGESTS,
+    NETWORK_DIGESTS,
     ORGANISMS,
     SNAPSHOT,
     _form_of,
@@ -706,13 +706,13 @@ def test_a_database_of_the_records_class_holds_keys_and_gives_no_link(organism, 
     assert sum(not linked[k] for k in keys) >= made.record.counts["record_nodes"]
 
 
-@pytest.mark.parametrize("organism", sorted(FORMAT6_DIGESTS))
-def test_the_content_of_graph_format_6_is_unchanged(organism, cut):
-    """The parts of the graph that format 6 held, without the nodes that only the key tables name, are the same."""
-    from idtrack.build.builder import _format6_content_digest
+@pytest.mark.parametrize("organism", sorted(NETWORK_DIGESTS))
+def test_the_network_of_a_cut_graph_has_its_digest(organism, cut):
+    """The network of the cut graph, its nodes without a link set aside, has this digest whatever the evidence holds."""
+    from idtrack.build.builder import _network_digest
 
     made = cut(organism)
-    assert _format6_content_digest(linked_store(made.store)) == FORMAT6_DIGESTS[organism]
+    assert _network_digest(linked_store(made.store)) == NETWORK_DIGESTS[organism]
 
 
 # ---------------------------------------------------------------------------------------------- gene facts

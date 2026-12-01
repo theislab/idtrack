@@ -725,10 +725,10 @@ def test_a_file_whose_table_is_of_another_type_or_incomplete_is_refused(world, t
 
 
 def test_a_file_without_the_tables_of_the_evidence_is_refused(world, tmp_path):
-    """A file without the members of the evidence (a graph of format 6) is no graph file of this format."""
+    """A file without the members of the evidence is no graph file of this format."""
     with np.load(file_of(world), allow_pickle=False) as archive:
         arrays = {name: archive[name] for name in archive.files if name not in _EVIDENCE_MEMBERS}
-    path = str(tmp_path / "graph_format6.npz")
+    path = str(tmp_path / "graph_without_evidence.npz")
     with open(path, "wb") as handle:
         np.savez(handle, **arrays)
     with pytest.raises(GraphFileError):

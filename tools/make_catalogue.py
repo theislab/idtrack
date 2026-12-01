@@ -26,8 +26,8 @@ does not hold is fetched from its addresses: the graphs a release keeps from an 
 entry of a graph format this version does not read (a catalogue not made again after the format changed). It prints
 one line per graph and exits with status 0 when every graph is right, 1 otherwise.
 
-Time: loading and digesting a graph takes seconds (human about 6 s and 1.7 GB of memory); ``check`` adds the copy or
-download of each file (about 350 MB for the five organisms of format 6).
+Time: loading and digesting a graph takes seconds (human about 7 s and 2.0 GB of memory); ``check`` adds the copy or
+download of each file (about 780 MB for the twelve organisms' graphs at Ensembl 115).
 """
 
 from __future__ import annotations

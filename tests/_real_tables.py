@@ -1644,18 +1644,18 @@ class RealWorld:
         ]
 
 
-# --------------------------------------------------------------------------- the content of graph format 6
+# --------------------------------------------------------------------------- the network of the cut graphs
 
-#: The content digest of each cut graph as the tree before graph format 7 built it (format 6's parts alone): the graph
-#: of format 7 holds these parts unchanged (its nodes that carry no link set aside).
-FORMAT6_DIGESTS = {
+#: The digest of the network of each cut graph (its nodes that carry no link set aside), whatever the tables of the
+#: evidence beside it hold.
+NETWORK_DIGESTS = {
     "sus_scrofa": "04b8cf3433318a0ff8e876f526dd706edd6429a7c9991456652d6d44a057bffb",
     "homo_sapiens": "9d1acb1f776d886df4e542eb685d30590ecf854fbc7b99a1aaaf0f5a6f870a99",
 }
 
 
 def linked_store(store):
-    """Return a store of a graph's format-6 content without the nodes that carry no edge (the records' own nodes).
+    """Return a store of a graph's network without the nodes that carry no edge (the records' own nodes).
 
     Node numbers are those of the sorted names that remain; edges, places, marks, spellings and the genes outside the
     reference sequence are renumbered; nothing else of the store is kept.

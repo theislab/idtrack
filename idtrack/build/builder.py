@@ -2504,10 +2504,10 @@ def _key_and_validate(edges: list[tuple], alive: dict[str, int], position: dict[
 def _content_digest(store: _Store, identifier_schemes: dict[str, Any]) -> str:
     """Return a digest of the content of a graph.
 
-    It covers the node names and types, the edges, the connections, the spellings of the external ids, the places
-    of the genes, the marks of the genes outside the reference sequence, the versions of the accessions per link,
-    the display names of the genes, the places carried onto later assemblies and Ensembl's assembly exceptions
-    (:py:func:`_format6_parts`); then the tables of the graph's evidence in the order of the graph format: the fork and
+    It covers the graph's network (:py:func:`_network_parts`): the node names and types, the edges, the connections,
+    the spellings of the external ids, the places of the genes, the marks of the genes outside the reference sequence,
+    the versions of the accessions per link, the display names of the genes, the places carried onto later assemblies
+    and Ensembl's assembly exceptions; then, beside it, the tables of the graph's evidence in their order: the fork and
     merge groups of the gene events, the events of the parts, the holders of the parts, the labels with their records,
     the holders of the records, the meanings with the list of their databases, the identifier schemes (they say which
     spelling names a record) as JSON text, the authorities' statements and the facts of the genes.
@@ -2516,7 +2516,7 @@ def _content_digest(store: _Store, identifier_schemes: dict[str, Any]) -> str:
     seed; any difference in the tables that reaches the graph changes it.
     """
     digest = hashlib.sha256()
-    _format6_parts(digest, store)
+    _network_parts(digest, store)
     if store.gene_groups is None or store.part_holders is None or store.gene_facts is None:
         raise IntegrityError("The digest of a graph covers every table of its evidence.")
     for table in (store.gene_groups, store.part_events, store.part_holders, store.key_labels, store.key_holders):
@@ -2530,15 +2530,20 @@ def _content_digest(store: _Store, identifier_schemes: dict[str, Any]) -> str:
     return digest.hexdigest()
 
 
-def _format6_content_digest(store: _Store) -> str:
-    """Return the digest of the parts of a graph's content that graph format 6 held (:py:func:`_format6_parts`)."""
+def _network_digest(store: _Store) -> str:
+    """Return the digest of a graph's network alone (:py:func:`_network_parts`), without the tables of its evidence."""
     digest = hashlib.sha256()
-    _format6_parts(digest, store)
+    _network_parts(digest, store)
     return digest.hexdigest()
 
 
-def _format6_parts(digest: Any, store: _Store) -> None:
-    """Feed a digest the parts of a graph's content that graph format 6 held, in their order."""
+def _network_parts(digest: Any, store: _Store) -> None:
+    """Feed a digest a graph's network in its order.
+
+    The network is the node names and types, the edges, the connections, the spellings of the external ids, the places
+    of the genes, the marks of the genes outside the reference sequence, the versions of the accessions per link, the
+    display names of the genes, the places carried onto later assemblies and Ensembl's assembly exceptions.
+    """
     digest.update("\x00".join(store.names).encode("utf-8"))
     digest.update(json.dumps(store.node_types).encode("utf-8"))
     for array in (store.ntype, store.e_src, store.e_dst, store.e_key, store.e_kind, store.h_old, store.h_new):
