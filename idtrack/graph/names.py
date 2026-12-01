@@ -435,7 +435,7 @@ class NameResolution:
 
         Ensembl gives every gene at every release one display name, whatever database it came from (an authority's
         symbol, a projection of another organism's, NCBI's, UniProt's): Ensembl's own statement of the gene's name
-        there. It ranks a gene first among the genes that carry a name at one release (:py:mod:`idtrack.engine.ranking`).
+        there. It ranks a gene first among the genes that carry a name at one release (:ref:`concept-ranking`).
 
         Args:
             node (str): An external node.
@@ -477,7 +477,7 @@ class NameResolution:
         return found
 
     def display_rank(self, node: str, gene: str, release: int, typed: str) -> int:
-        """Rank how a typed string is a gene's display name at a release (:py:mod:`idtrack.engine.ranking`).
+        """Rank how a typed string is a gene's display name at a release (:ref:`concept-ranking`).
 
         The display name holds for the spelling typed. Letter case is evidence only where the string has letters of
         both cases: then the gene's display name is the string only where its database spelt it so at the release
