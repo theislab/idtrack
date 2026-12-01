@@ -87,10 +87,15 @@ class GraphRecord:
         history (dict[str, Any]): The history report of the build (sessions, corrections, the events placed
             otherwise than Ensembl recorded them, the events left out).
         content_digest (str): Digest of the graph's content (nodes, edges, connections, spellings, places, marks).
-        identifier_schemes (dict[str, dict[str, Any]]): Per database of the graph, the forms of its identifiers and the
-            forms that embed an identifier of another database, as measured over the graph's rows: ``{"forms": {form:
-            number of identifiers}, "embeds": [{"form", "prefix", "suffix", "database", "rows", "share"}, ...]}``
-            (:py:func:`idtrack.build.continuity.identifier_form`); empty where the build stated none.
+        identifier_schemes (dict[str, dict[str, Any]]): Per database of the graph, the forms of its identifiers, the
+            forms that embed an identifier of another database, how it spells its accessions and its accession scheme,
+            as measured over the graph's rows (:py:func:`idtrack.build.stored.identifier_schemes`): ``{"forms": {form:
+            number of identifiers}, "embeds": [{"form", "prefix", "suffix", "database", "rows", "share"}, ...],
+            "spellings": [{"form", "affix", "side", "canonical_form", "older", "newer", "links_leaving", "links_moved",
+            "links_arriving", "share", "joined"}, ...], "scheme": form or None}``; a boundary at which no affix relates the
+            two forms has ``affix`` and ``side`` ``None``
+            (:py:func:`idtrack.build.continuity.identifier_form`; a spelling's ``share`` is the lesser of the two shares
+            that decide whether it joins: :py:func:`idtrack.build.continuity.spelling_boundary`).
         sources (tuple[dict[str, Any], ...]): The files of the naming authorities' own records that the graph holds,
             one entry per file: ``name``, ``address``, ``date``, ``retrieved``, ``bytes``, ``sha256`` and
             ``filtered_sha256``; empty where the graph holds none.
@@ -214,8 +219,8 @@ def _schemes(value: Any) -> dict[str, dict[str, Any]]:
     """Read the identifier schemes of a record (:py:attr:`GraphRecord.identifier_schemes`)."""
     found: dict[str, dict[str, Any]] = {}
     for database, scheme in dict(value).items():
-        if set(scheme) != {"forms", "embeds"}:
-            raise ValueError(f"the scheme of {database!r} must have the keys forms and embeds")
+        if set(scheme) != {"forms", "embeds", "spellings", "scheme"}:
+            raise ValueError(f"the scheme of {database!r} must have the keys forms, embeds, spellings and scheme")
         embeds = []
         for entry in scheme["embeds"]:
             if set(entry) != {"form", "prefix", "suffix", "database", "rows", "share"}:
@@ -233,11 +238,41 @@ def _schemes(value: Any) -> dict[str, dict[str, Any]]:
                     "share": float(share),
                 }
             )
+        spellings = []
+        for entry in scheme["spellings"]:
+            if set(entry) != set(_SPELLING_KEYS):
+                raise ValueError(f"a spelling of {database!r} has the keys {sorted(entry)}")
+            if entry["side"] not in ("prefix", "suffix", None) or not isinstance(entry["joined"], bool):
+                raise ValueError(f"a spelling of {database!r} has another side or no answer whether it joins")
+            spellings.append(
+                {
+                    "form": _text(entry["form"]),
+                    "affix": _optional_text(entry["affix"]),
+                    "side": entry["side"],
+                    "canonical_form": _text(entry["canonical_form"]),
+                    "older": _integer(entry["older"]),
+                    "newer": _integer(entry["newer"]),
+                    "links_leaving": _integer(entry["links_leaving"]),
+                    "links_moved": _integer(entry["links_moved"]),
+                    "links_arriving": _integer(entry["links_arriving"]),
+                    "share": float(entry["share"]),
+                    "joined": entry["joined"],
+                }
+            )
         found[_text(database)] = {
             "forms": {_text(f): _integer(n) for f, n in scheme["forms"].items()},
             "embeds": embeds,
+            "spellings": spellings,
+            "scheme": _optional_text(scheme["scheme"]),
         }
     return found
+
+
+#: The keys of an entry of the spellings of a database (:py:attr:`GraphRecord.identifier_schemes`).
+_SPELLING_KEYS = (
+    "form", "affix", "side", "canonical_form", "older", "newer", "links_leaving", "links_moved", "links_arriving",
+    "share", "joined",
+)  # fmt: skip
 
 
 def _source(value: Any) -> dict[str, Any]:

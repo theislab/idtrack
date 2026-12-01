@@ -374,6 +374,24 @@ def test_assembly_relation_of_two_releases(graph):
         graph.assembly_relation(5, 99)
 
 
+def test_the_record_states_each_databases_spellings_and_scheme():
+    """A database's identifier schemes state its spellings with their counts and its scheme; an entry lacking one is refused."""
+    from idtrack.graph.record import _schemes
+
+    spelling = {
+        "form": "#", "affix": "C:", "side": "prefix", "canonical_form": "C:#", "older": 75, "newer": 76,
+        "links_leaving": 20, "links_moved": 19, "links_arriving": 20, "share": 0.95, "joined": True,
+    }  # fmt: skip
+    entry = {"forms": {"C:#": 20}, "embeds": [], "spellings": [spelling], "scheme": "C:#"}
+    assert _schemes({"C": entry}) == {"C": entry}
+    unmeasured = {**spelling, "affix": None, "side": None, "joined": False}
+    assert _schemes({"C": {**entry, "spellings": [unmeasured]}})["C"]["spellings"] == [unmeasured]
+    for broken in ({k: v for k, v in entry.items() if k != "scheme"}, {**entry, "spellings": [{**spelling, "side": "x"}]},
+                   {**entry, "spellings": [{k: v for k, v in spelling.items() if k != "links_moved"}]}):  # fmt: skip
+        with pytest.raises(ValueError):
+            _schemes({"C": broken})
+
+
 # ----------------------------------------------------------------------------- the order and types of the tables
 
 
