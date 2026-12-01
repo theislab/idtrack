@@ -742,7 +742,9 @@ PLACE_CLASSES: dict[str, str] = {
     "overlap": "On one strand of one sequence region, the two places share a base.",
     "apart": (
         "On one assembly, or through Ensembl's mapping of the assemblies, the two places share no base on one strand "
-        "of one sequence region. It names no gene and selects none; no row of evidence carries it."
+        "of one sequence region; places on different sequence regions are compared only where both genes lie on the "
+        "reference sequence, and a gene on a patch or an alternate locus only on its own region. It names no gene and "
+        "selects none; no row of evidence carries it."
     ),
 }
 

@@ -364,6 +364,26 @@ def test_a_release_that_is_not_the_graphs_is_refused(graph):
             call(999)
 
 
+def test_a_place_outside_the_reference_sequence_is_compared_only_on_its_own_region():
+    """A gene on a patch is compared only with places on its own region.
+
+    P lies on a patch, B on chromosome 1 and C elsewhere on the patch: P and B are not compared (``None``), P and C are,
+    and lie apart; two genes on the reference sequence on two chromosomes lie apart.
+    """
+    from tests.unit.test_track import GraphBuilder
+
+    builder = GraphBuilder(range(1, 10))
+    builder.gene("P", [(1, 1, 9)]).gene("B", [(1, 1, 9)]).gene("C", [(1, 1, 9)]).gene("D", [(1, 1, 9)])
+    builder.place("P.1", "PATCH_1", 100, 200, 1, range(1, 10)).place("C.1", "PATCH_1", 5000, 6000, 1, range(1, 10))
+    builder.place("B.1", "1", 100, 200, 1, range(1, 10)).place("D.1", "2", 100, 200, 1, range(1, 10))
+    builder.outside("P.1", range(1, 10)).outside("C.1", range(1, 10))
+    builder.track()
+    graph = builder.graph
+    assert graph.place_class("P.1", 5, "B.1", 5) is None
+    assert graph.place_class("P.1", 5, "C.1", 5) == "apart"
+    assert graph.place_class("B.1", 5, "D.1", 5) == "apart"
+
+
 def test_the_place_index_follows_the_tables_it_was_made_of(graph):
     """An index made of other tables is made again (a graph made in memory may be given its places after it froze)."""
     store = graph._frozen()

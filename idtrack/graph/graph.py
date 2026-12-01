@@ -2086,6 +2086,8 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         nearest class counts: ``identical`` (one region and strand, the same first and last base), ``half`` (on one
         region and strand each covers at least half of the other), ``overlap`` (a shared base on the strand), ``apart``
         (compared, and no pair shares a base on one strand of one region).
+        Two places on different sequence regions are compared only where both genes lie on the reference sequence: a
+        gene on a patch or an alternate locus (:py:meth:`is_non_reference`) is compared only on its own region.
 
         Args:
             one: A gene version.
@@ -2116,6 +2118,9 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
 
         self._release(release)
         self._release(other_release)
+        # a pair on two sequence regions is compared only where both genes lie on the reference sequence; a patch or an
+        # alternate locus is compared with what lies on its own region only
+        outside = self.is_non_reference(one, release) or self.is_non_reference(other, other_release)
         mine, theirs = at(one, release), at(other, other_release)
         pairs = [
             (a, b)
@@ -2126,7 +2131,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
             )
             for a in first
             for b in second
-            if a[0] == b[0]
+            if a[0] == b[0] and (a[1] == b[1] or not outside)
         ]
         classes = list(PLACE_CLASSES)
         best: int | None = classes.index("apart") if pairs else None
