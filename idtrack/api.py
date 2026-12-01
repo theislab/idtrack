@@ -124,8 +124,7 @@ def _lineage(candidate: Candidate, compared: tuple[int, int]) -> tuple:
         bridges=compared[0],
         gap=compared[1],
         support=candidate.entry_support,
-        unscored=candidate.unscored_steps,
-        score=candidate.score,
+        preferred=True,  # the lineage only is read of this key
         same_as_query=candidate.same_as_query,
         external_steps=candidate.external_steps,
         history_steps=candidate.history_steps,
@@ -147,7 +146,8 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
     one reading has it best), the best first (in ascending order of gene id and target id, as one conversion gives a
     tie) and the others by their lineage, with their explained paths joined into one (nodes, steps, and the bridges
     each search considered, each pair of genes once). Only readings whose answer is of the same kind as the first's
-    (targets in the final database, or genes standing in for them) join it.
+    (targets in the final database, or genes standing in for them) join it. The record's answer is that of every
+    reading given, joined.
 
     Args:
         conversions: The conversions with candidates, the reading taken first.
@@ -222,8 +222,10 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
         differs = [name for name, a, b in zip(names, lineage(ordered[0]), lineage(runner_up)) if a != b]
         # equal in lineage: the runner-up lost within its own reading, by that reading's criterion
         decided_by = differs[0] if differs else runner_up[1].decided_by
+    stated = [c.record_answer for c in conversions if c.record_answer is not None]
     return dataclasses.replace(
         first,
+        record_answer=tuple(sorted(set().union(*stated))) if stated else None,
         from_databases=tuple(sorted(set().union(*(c.from_databases for c in joined)))),
         candidates=candidates,
         ranked=tuple(compared[id(conversion)][(candidate.gene, candidate.target)] for candidate, conversion in ordered),
@@ -1134,7 +1136,8 @@ class API:
             tie=hit.tie if hit is not None else False,
             # The ranking's own criterion is no word of a result; the kinds of statement are stated by the engine.
             decided_by=None,
-            record_answer=None,
+            # what Ensembl's gene record alone names from the genes read (None where no gene was read)
+            record_answer=conversion.record_answer if conversion is not None else None,
             agreement=None,
             origins_for=(),
             origins_against=(),

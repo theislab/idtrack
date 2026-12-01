@@ -100,10 +100,19 @@ forward or backward to the target release. Each history step is a **version even
     * - ``self_loop``
       - Ensembl mapped the gene to itself again, with a score.
 
-Each event carries Ensembl's **mapping score** (0 to 1: how much of the old gene the new one keeps). A
-candidate's ``score`` is the product of the scores along its path. Ensembl writes 0 where it measured nothing between
-two ids; such a step has no score (``PathStep.weight`` is ``None``) and a path with one ranks below every path whose
-scores are all measured (``Candidate.unscored_steps``).
+Each event carries Ensembl's **mapping score** (0 to 1: how much of the old gene the new one keeps). Ensembl writes 0
+where it measured nothing between two ids; such a step has no score (``PathStep.weight`` is ``None``). A **fork** is
+the set of events of one old id at one release (walking back in time, of one new id: a merge read backward) that name
+more than one new id. A score is compared only between the branches of one fork, never multiplied along a path: a
+successor is **preferred by the record** when it is reached through the highest-scored branch of every fork on its
+way, among the branches that reach the target release (a branch without a score below every scored one; branches of
+equal score all preferred). So a later change of version of one id, or an event of another fork, never decides
+between two genes. A candidate's ``score`` still shows the product of the scores along its path, and
+``Candidate.unscored_steps`` the steps without a score; neither is compared.
+
+The genes of the target release that Ensembl's gene-level events reach from the genes read, and the gene's own id
+where it is listed there, are the **record's answer** (``result.record_answer``), stated beside every answer where a
+gene was read (empty where the record reaches no gene), whatever decided the answer.
 
 One kind of step is not followed: a step between a gene of the mitochondrial genome and a gene of a nuclear
 sequence is no lineage (at three assembly changes Ensembl gave the ids of mitochondrial genes to nuclear genes:
@@ -228,8 +237,9 @@ between them. (A result's ``decided_by`` is another thing: the kind of statement
       - The number of databases that attach the identifier to the entry gene at the starting release.
       - More databases.
     * - ``score``
-      - Between successors of one entry gene: steps without a score, then the product of Ensembl's scores.
-      - Measured scores, then the higher product.
+      - Between successors of one entry gene: whether the record prefers the gene (the highest-scored branch of every
+        fork on its way, above).
+      - The preferred successor.
     * - ``same_as_query``
       - Whether the target is the identifier itself.
       - The identifier itself.
@@ -264,8 +274,8 @@ a **tie** (``result.tie`` is true, ``status == "tie"``), its targets in ascendin
 IDTrack returns a tie rather than a guess.
 
 So a split is a tie only where its descendants are also equal in score and annotation: the successors of one entry
-gene share its lineage, and Ensembl's mapping scores usually tell them apart (then the score or the annotation
-decides, and ``view("all")`` lists the other descendants). Several ids of one gene in ``to_database`` (two
+gene share its lineage, and the scores of the branches of a fork usually tell them apart (then the score or the
+annotation decides, and ``view("all")`` lists the other descendants). Several ids of one gene in ``to_database`` (two
 RefSeq accessions) are also a tie: one gene, several targets. A tie is judged among the genes that can be named in the
 final database (genes without an id there leave the result, ``result.no_target_genes``), so a symbol that two
 databases give to two genes is a tie converted to Ensembl gene ids and one answer converted to a symbol database in

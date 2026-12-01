@@ -24,10 +24,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple, SupportsIndex
 
 from idtrack import _arguments, ids, organisms
-from idtrack.engine import ranking
+from idtrack.engine import ranking, record
 from idtrack.engine.explain import PathBuilder
 from idtrack.errors import (
     InactiveAtReleaseError,
+    IntegrityError,
     InvalidArgumentError,
     SearchBudgetExceededError,
     UnknownDatabaseError,
@@ -602,6 +603,10 @@ class _Search:
         stable_id = self.reader.base_id(n)
         return stable_id, self.sides(stable_id).get(n)
 
+    def same_gene(self, n: str, other: str) -> bool:
+        """Tell whether two backbone nodes stand for one gene (one stable id, on one side where the id was reused)."""
+        return self._side_of(n) == self._side_of(other)
+
     def places(self, stable_id: str, side: frozenset[str] | None = None) -> genes.GeneFacts:
         """Where a gene lies, over every version of its stable id (:py:func:`idtrack.graph.genes.facts_of_nodes`), once.
 
@@ -684,6 +689,9 @@ class Conversion:
             fields, in the order of :py:attr:`candidates`: the links through a shared identifier on its path (0:
             Ensembl's history alone), and the releases between leaving a gene and entering the next, summed over
             those links.
+        record_answer (tuple[str, ...] | None): The genes of the target release that Ensembl's gene record names from
+            the genes read (:py:func:`idtrack.engine.record.walk`, over every gene read), ascending; empty where it
+            names none; ``None`` where no gene was read.
     """
 
     graph_id: str
@@ -701,6 +709,7 @@ class Conversion:
     reason: str | None
     path: ExplainedPath | None
     ranked: tuple[tuple[int, int], ...] = ()
+    record_answer: tuple[str, ...] | None = None
 
     def shared_identifiers(self, candidate: Candidate) -> int:
         """Return the links through a shared identifier on a candidate's path (0: Ensembl's history alone)."""
@@ -1926,8 +1935,9 @@ class Track:
         reason: str,
         explain: bool,
         path: ExplainedPath | None = None,
+        record_answer: tuple[str, ...] | None = None,
     ) -> Conversion:
-        """Return the conversion of an identifier that leads to no candidate."""
+        """Return the conversion of an identifier that leads to no candidate (``record_answer``: of the genes read)."""
         if explain and path is None:
             path = ExplainedPath(nodes=(), steps=())
         return Conversion(
@@ -1945,6 +1955,7 @@ class Track:
             no_target_genes=(),
             reason=reason,
             path=path if explain else None,
+            record_answer=record_answer,
         )
 
     def convert(
@@ -2004,11 +2015,13 @@ class Track:
         :py:meth:`idtrack.graph.TheGraph.display_releases`), the support of the query on the
         entry gene (the number of databases that attach the identifier to that gene at the starting release, to the
         gene itself or to one of its transcripts or translations), both the best over every entry gene from which the
-        search reaches the gene (several where the history merges genes), the path score, being the query itself, the
-        number of cross-reference and history steps, and the ids. The best answer: the queried gene id's own version
-        at the target release when the search reached it; otherwise the entry genes with the best confidence,
-        bridges, gap, display name and support each contribute their best successor (by score, then being the query itself, then,
-        between successors of the one gene that are still equal, the richest annotation). If more than one gene or
+        search reaches the gene (several where the history merges genes), whether Ensembl's record prefers the gene
+        (a score is compared only between the branches of one fork: :py:mod:`idtrack.engine.record`), being the query
+        itself, the number of cross-reference and history steps, and the ids. The best answer: the queried gene id's
+        own version at the target release when the search reached it; otherwise the entry genes with the best
+        confidence, bridges, gap, display name and support each contribute their best successors (those the record
+        prefers, then being the query itself, then, between successors of the one gene that are still equal, the
+        richest annotation). The record's answer (:py:attr:`Conversion.record_answer`) is stated beside it. If more than one gene or
         target remains, the answer is a tie. The candidates come best first, the pairs of one gene together.
 
         Args:
@@ -2198,9 +2211,14 @@ class Track:
             typed = suffix.group(1) if suffix is not None else identifier
         display = {gene: self.graph.display_rank(node, gene, start, typed) if external else 2 for gene, _ in entries}
         found = self._search_paths(memory, entries, start, target, inference)
+        walks = self._record_walks(memory, search, node, [gene for gene, _ in entries], start, target)
+        record_answer = tuple(sorted({gene for walk in walks.values() for gene in walk.genes}))
         if not found:
             explained = self._explained_nothing(memory, start, target, explain)
-            return self._nothing(node, start, given is None, target, "no_path_to_target", explain, explained)
+            return self._nothing(
+                node, start, given is None, target, "no_path_to_target", explain, explained, record_answer
+            )
+        preferred = self._preferred(memory, search, node, found, walks, target)
 
         found, own, alternative_locus_genes = self._without_copies(node, versions, found, target)
         entry_of = {gene: record["entry_gene"] for gene, record in found.items()}
@@ -2221,8 +2239,7 @@ class Track:
                 bridges=record["external_jump"],
                 gap=record["external_gap"],
                 support=support_of[gene],
-                unscored=record["unscored_steps"],
-                score=record["score"],
+                preferred=preferred[gene],
                 same_as_query=is_query(gene, target_id),
                 external_steps=record["external_step"],
                 history_steps=record["ensembl_step"],
@@ -2244,7 +2261,9 @@ class Track:
         finals = self._finals(memory, found, database, target, return_ensembl_alternative, answered)
         if finals is None:
             explained = self._explained_nothing(memory, start, target, explain)
-            return self._nothing(node, start, given is None, target, "no_id_in_final_database", explain, explained)
+            return self._nothing(
+                node, start, given is None, target, "no_id_in_final_database", explain, explained, record_answer
+            )
         per_gene, final_name, no_target, without_target = finals
 
         # An external id is reported as its database wrote it at the target release: the node name is the graph's one
@@ -2293,7 +2312,7 @@ class Track:
                 final_confidence=per_gene[gene][1],
                 score=float(record["score"]),
                 unscored_steps=int(record["unscored_steps"]),
-                same_as_query=pair.within[2] == 0,
+                same_as_query=pair.within[1] == 0,
                 external_steps=int(record["external_step"]),
                 history_steps=int(record["ensembl_step"]),
                 annotation=None if gene not in counts else tuple(counts[gene]),
@@ -2326,7 +2345,80 @@ class Track:
             reason=None,
             path=None if builder is None else self._explained(builder, memory),
             ranked=tuple(ranked),
+            record_answer=record_answer,
         )
+
+    def _record_walks(
+        self,
+        memory: _Search,
+        settings: SearchSettings,
+        node: str,
+        genes_read: list[str],
+        start: int,
+        target: int,
+    ) -> dict[str, record.RecordWalk]:
+        """Walk Ensembl's gene record from every gene read (:py:func:`idtrack.engine.record.walk`).
+
+        The walks have a budget of their own, as large as the search's (:py:class:`idtrack.settings.SearchSettings`).
+
+        Args:
+            memory: Scratch memory of the conversion (the sides of a stable id Ensembl reused across the mitochondrial
+                genome and a nuclear sequence).
+            settings: The budget of the conversion.
+            node: The query node (for the error of an exceeded budget).
+            genes_read: The genes read.
+            start: The release they were read at.
+            target: The target release.
+
+        Returns:
+            dict[str, record.RecordWalk]: Per gene read, what the record names.
+        """
+        budget = _Search(self._reader, node, settings)
+        return {
+            gene: record.walk(self.graph, gene, start, target, budget.spend, memory.same_gene) for gene in genes_read
+        }
+
+    def _preferred(
+        self,
+        memory: _Search,
+        settings: SearchSettings,
+        node: str,
+        found: dict[str, dict],
+        walks: dict[str, record.RecordWalk],
+        target: int,
+    ) -> dict[str, bool]:
+        """Tell, per gene found, whether Ensembl's record prefers it among the successors of the gene its walk leaves.
+
+        A gene that Ensembl's history alone reaches is preferred where the record of one of its entry genes prefers it
+        (:py:attr:`idtrack.engine.record.RecordWalk.preferred`: reached through the highest-scored branch of every fork
+        on its way). A gene reached through a shared identifier is judged by the record of the gene that its path
+        entered last, from the release at which it entered it.
+
+        Args:
+            memory: Scratch memory of the conversion.
+            settings: The budget of the conversion.
+            node: The query node.
+            found: The genes the search reached, with their records.
+            walks: The record's walks from the genes read.
+            target: The target release.
+
+        Returns:
+            dict[str, bool]: Per gene found.
+        """
+        budget = _Search(self._reader, node, settings)
+        origins: dict[tuple[str, int], record.RecordWalk] = {}
+        preferred: dict[str, bool] = {}
+        for gene, found_record in found.items():
+            if not found_record["external_jump"]:
+                preferred[gene] = any(
+                    gene in walks[entry].preferred for entry in found_record["entry_genes"] if entry in walks
+                )
+                continue
+            origin = _entered_last(self._reader, found_record["the_path"])
+            if origin not in origins:
+                origins[origin] = record.walk(self.graph, origin[0], origin[1], target, budget.spend, memory.same_gene)
+            preferred[gene] = gene in origins[origin].preferred
+        return preferred
 
     def _explained(self, builder: PathBuilder, search: _Search) -> ExplainedPath:
         """Return the explanation of a conversion with candidates: their paths, the bridges and the steps refused."""
@@ -2492,8 +2584,10 @@ class Track:
 def _weight(weight: float) -> float:
     """Return the mapping score of a history edge as a factor of a path's score, 1.0 where Ensembl gives none.
 
-    A step between two different ids without a score (Ensembl writes 0 where it measured nothing) is counted apart,
-    before the product of the scores (:py:attr:`idtrack.results.Candidate.unscored_steps`).
+    The product along a path is reported (:py:attr:`idtrack.results.Candidate.score`) and orders the paths the search
+    keeps for the explanation; it ranks no gene against another (:py:mod:`idtrack.engine.record`). A step between two
+    different ids without a score (Ensembl writes 0 where it measured nothing) is counted apart
+    (:py:attr:`idtrack.results.Candidate.unscored_steps`).
 
     Args:
         weight (float): The ``weight`` of a history edge (NaN when the event has no score).
@@ -2527,6 +2621,25 @@ def _renamed_note(graph: Any, database: Any) -> str:
     renamed = getattr(graph, "renamed_databases", None) or {}
     new = renamed.get(database) if isinstance(database, str) else None
     return f" It is named {new!r} in this graph." if new else ""
+
+
+def _entered_last(reader: _GraphReader, path: tuple) -> tuple[str, int]:
+    """Return the gene a path through a shared identifier entered last, and the release at which it entered it.
+
+    Args:
+        reader: The reader of the graph.
+        path: The engine's raw steps of a path that holds a link through a shared identifier.
+
+    Returns:
+        tuple[str, int]: The gene and the release of the last cross-reference step of the path that enters a gene.
+    """
+    entered: tuple[str, int] | None = None
+    for step in path:
+        if len(step) == 4 and step[3] is not None and reader.is_backbone(step[1]):
+            entered = (step[1], int(step[3]))
+    if entered is None:  # pragma: no cover - a path through a shared identifier enters a gene by such a step
+        raise IntegrityError(f"A path through a shared identifier enters no gene: {path!r}.")
+    return entered
 
 
 def _linked_from(steps: tuple) -> str | None:

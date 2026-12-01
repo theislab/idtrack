@@ -98,7 +98,7 @@ def test_the_lineage_compares_the_final_confidence_before_the_bridges():
     """
 
     def pair(confidence: int, bridges: int, gene: str):
-        return ranking.make_pair(False, confidence, bridges, 0, 1, 0, 1.0, False, 1, 0, gene, gene)
+        return ranking.make_pair(False, confidence, bridges, 0, 1, True, False, 1, 0, gene, gene)
 
     late, bridged = pair(1, 0, "A"), pair(0, 1, "B")
     pairs = sorted([late, bridged])

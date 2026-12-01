@@ -10,8 +10,8 @@ A pair is ordered by its key (:py:class:`Pair`): being the queried gene id's own
 then how its entry gene compares with the other entry genes (the *lineage*: final confidence, bridges, gap of the
 bridges, the query being the entry gene's display name at the starting release, support of the query on the entry
 gene; where the history merges several entry genes into the gene, the best display rank and support of them all),
-then how its gene compares with the other successors of the same entry gene (*within*: steps without a score,
-mapping score, being the query itself), then steps and ids.
+then how its gene compares with the other successors of the same entry gene (*within*: whether Ensembl's record prefers
+it at every fork on its way, being the query itself), then steps and ids.
 
 Of the evidence of which gene a name stands for at a release, Ensembl's display name of a gene (``gene.display_xref_id``)
 is Ensembl's own statement of the gene's name there; support counts the databases that attach the name to a gene, of
@@ -27,11 +27,12 @@ gene's synonym is decided before both, when the string is read (every name of a 
 synonym, :py:meth:`idtrack.graph.TheGraph.resolve_name`).
 
 The best answer: the pairs of the queried gene id's own version when the search reached it, else all pairs; of
-those, the entry genes that are equal in the lineage evidence all belong to the answer. The mapping score compares
-the successors of one entry gene (it says how much of that gene a successor keeps, not which of two genes a name
-stands for), then being the query itself, and between successors that are still equal the richness of annotation
-decides, as the last resort. What remains is the answer; more than one pair is a tie, given in ascending order of
-gene id and target id.
+those, the entry genes that are equal in the lineage evidence all belong to the answer. Between the successors of one
+entry gene, Ensembl's mapping score is compared only between the branches of one fork, never multiplied along a path
+(:py:mod:`idtrack.engine.record`: a successor is preferred when it is reached through the highest-scored branch of
+every fork on its way); then being the query itself, and between successors that are still equal the richness of
+annotation decides, as the last resort. What remains is the answer; more than one pair is a tie, given in ascending
+order of gene id and target id.
 """
 
 from __future__ import annotations
@@ -58,8 +59,8 @@ class Pair(NamedTuple):
     #: source's display name read without letter case, 2 where it is not its display name
     #: (:py:attr:`idtrack.results.Candidate.display_rank`).
     lineage: tuple
-    #: ``(history steps between two ids without a score, -score rounded to 12 places, 0 if the target is the query
-    #: itself else 1)``: a step that Ensembl scored 0 (no score) ranks a path below every measured score.
+    #: ``(0 if Ensembl's record prefers the gene at every fork on its way else 1, 0 if the target is the query itself
+    #: else 1)``: a score is compared only between the branches of one fork (:py:mod:`idtrack.engine.record`).
     within: tuple
     #: The gene at the target release.
     gene: str
@@ -73,8 +74,7 @@ def make_pair(
     bridges: int,
     gap: int,
     support: int,
-    unscored: int,
-    score: float,
+    preferred: bool,
     same_as_query: bool,
     external_steps: int,
     history_steps: int,
@@ -91,8 +91,8 @@ def make_pair(
         bridges: The bridges of the gene's path.
         gap: The bridge gap of the gene's path.
         support: The support of the query on the gene's entry genes (the best of them).
-        unscored: The history steps of the path between two different ids without a score (Ensembl's 0).
-        score: The path score (the product of the measured scores).
+        preferred: Ensembl's record prefers the gene: it is reached through the highest-scored branch of every fork
+            on its way (:py:attr:`idtrack.engine.record.RecordWalk.preferred`).
         same_as_query: The target is the query itself.
         external_steps: Cross-reference steps of the path.
         history_steps: History steps of the path.
@@ -105,7 +105,7 @@ def make_pair(
         Pair: The pair.
     """
     lineage = (confidence, bridges, gap, display_rank, -support)
-    within = (unscored, -round(score, 12), 0 if same_as_query else 1)
+    within = (0 if preferred else 1, 0 if same_as_query else 1)
     rest = (external_steps, history_steps, gene, target)
     return Pair((0 if own else 1,) + lineage + within + rest, lineage, within, gene, target)
 
@@ -160,10 +160,10 @@ def best_order(gene: str, target: str) -> tuple[str, str]:
 def ranked(pairs: list[Pair], best: list[Pair]) -> list[Pair]:
     """Return every pair in the order of results: the best pairs first, the others by their key, grouped by gene.
 
-    The best pairs are equal in the evidence that decides; what still tells them apart (steps, the mapping score of
-    successors of different entry genes) did not decide, so a tie is given in ascending order of gene id and target id
-    (:py:func:`best_order`), a stated order that does not depend on how each was reached. The pairs of one gene stay
-    together, in the order in which the gene first appears (a result lists each gene's targets together).
+    The best pairs are equal in the evidence that decides; what still tells them apart (steps, the record's preference
+    among successors of different entry genes) did not decide, so a tie is given in ascending order of gene id and
+    target id (:py:func:`best_order`), a stated order that does not depend on how each was reached. The pairs of one
+    gene stay together, in the order in which the gene first appears (a result lists each gene's targets together).
 
     Args:
         pairs: Every pair, sorted.
@@ -211,7 +211,7 @@ def decided_by(
     # Same lineage: the runner-up is a successor of its entry gene that lost against that entry gene's best.
     entry = entry_of[runner_up.gene]
     rival = next((pair for pair in best if entry_of[pair.gene] == entry), first)
-    for name, a, b in zip(("score", "score", "same_as_query"), rival.within, runner_up.within):
+    for name, a, b in zip(("score", "same_as_query"), rival.within, runner_up.within):
         if a != b:
             return name
     if counts.get(runner_up.gene) is not None:
