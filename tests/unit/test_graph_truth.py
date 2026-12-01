@@ -1857,6 +1857,26 @@ def test_selection_entries_that_never_produce_an_edge_are_not_part_of_the_identi
     assert loaded.record.build_date == one.record.build_date
 
 
+def test_the_class_of_an_entry_is_part_of_the_selection_fingerprint():
+    """Two selections that differ only in the class of one database are two selections; no class is ``identifier``."""
+    from idtrack.graph import files
+
+    def selection(**classes):
+        entry = {"Assembly": {"111": {"Ensembl release": "113,114,115", "Include": True}}}
+        return {
+            "sus_scrofa": {
+                "gene": {"HGNC": {**entry, **classes}, "VGNC Symbol": dict(entry)},
+            }
+        }
+
+    def fingerprint(content):
+        return files.selection_fingerprint(content, "sus_scrofa", ["gene"], 113, 115)
+
+    plain = fingerprint(selection())
+    assert fingerprint(selection(Class="identifier")) == plain
+    assert fingerprint(selection(Class="records")) != plain
+
+
 @pytest.mark.parametrize(
     "changed",
     [

@@ -108,7 +108,9 @@ def selection_fingerprint(content: dict | None, organism: str, forms: list[str],
     (:py:meth:`idtrack.ExternalDatabases.settings_release`). An entry that can never
     produce an edge (a database that is not included, a release outside the window, an assembly at releases it does
     not have, an assembly the organism does not have) is not part of the identity of a graph: tidying such entries in
-    a YAML file leaves the graphs built with it readable.
+    a YAML file leaves the graphs built with it readable. An entry's class (``Class``,
+    :py:data:`idtrack.build.externals.CLASSES`) is part of it: an entry of the class ``identifier``, stated or not, gives
+    its form, database, assembly and releases; an entry of another class gives its class after them.
 
     Args:
         content: The parsed YAML, or ``None``.
@@ -146,7 +148,11 @@ def selection_fingerprint(content: dict | None, organism: str, forms: list[str],
                     r for r in own if first <= r <= last and lowest <= r and (highest is None or r <= highest)
                 )
                 if releases:
-                    selection.append([form, str(database), int(assembly), releases])
+                    entry: list[Any] = [form, str(database), int(assembly), releases]
+                    kind = (selected[form][database] or {}).get("Class", "identifier")
+                    if kind != "identifier":
+                        entry.append(str(kind))
+                    selection.append(entry)
     return hashlib.sha256(json.dumps(selection, sort_keys=True).encode("utf-8")).hexdigest()[:20]
 
 
