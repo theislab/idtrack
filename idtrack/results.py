@@ -316,8 +316,8 @@ NOTE_CODES: dict[str, NoteCode] = {
     ),
     "gene_at_old_place": NoteCode(
         "warning",
-        "Ensembl's gene record names a gene elsewhere, while the gene at the identical place of the gene read also "
-        "holds the records of other databases that were its own: that gene is listed as another candidate.",
+        "Ensembl's gene record names one gene, which is the answer, while another gene lies at the identical place of "
+        "the gene read: that gene is listed as another candidate, and the answer is contested.",
     ),
     "contested": NoteCode(
         "warning",
@@ -326,9 +326,10 @@ NOTE_CODES: dict[str, NoteCode] = {
     ),
     "id_kept_content_moved": NoteCode(
         "warning",
-        "The gene id read is still listed at the target release, but another gene holds more of the transcripts it "
-        "had at the release read; the note says which gene the answer is (the record's, unless the content's rule "
-        "against the record is in force), and the record's own answer is shown beside it.",
+        "The gene id read is still listed at the target release, but one other gene holds strictly more of the "
+        "transcripts it had at the release read: within one assembly, with a release given, the answer is a tie of "
+        "the id and that gene, the id first (the record's own answer is the id); across a change of assembly the id "
+        "stands and the other gene is a candidate.",
     ),
     "record_contradicted": NoteCode(
         "warning",

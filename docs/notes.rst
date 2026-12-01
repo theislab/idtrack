@@ -399,9 +399,12 @@ with its values in angle brackets.
         and against it are <n>:<m> (<origins> against <origins>).
     * - ``id_kept_content_moved``
       - warning
-      - the id read is still listed, and another gene holds more of its transcripts of the release read
-      - <id> is still listed at <r> (<gene>), but <gene> holds <k> of its <n> transcripts of release <r>: the answer is
-        that gene, and Ensembl's record's own answer is shown beside it (record_answer).
+      - the id read is still listed, and one other gene holds strictly more of its transcripts of the release read (a
+        release given)
+      - <id> is still listed at <r>, but <gene> holds <k> of its <n> transcripts of release <r>: the answer is a tie of
+        the id and that gene, each with its evidence, and Ensembl's record's own answer is the id (record_answer).
+        Across a change of assembly: ... the answer stays Ensembl's record's gene, and the gene that holds the
+        transcripts is a candidate.
     * - ``record_contradicted``
       - warning
       - the record names one gene, the transcripts (alone within one assembly, or with a second origin) another
@@ -433,9 +436,10 @@ with its values in angle brackets.
         its own the records that were the gene's own (<keys>) (IDTrack's inference).
     * - ``gene_at_old_place``
       - warning
-      - the record names a gene elsewhere, while place and keys together name another, listed, not best
-      - Ensembl's gene record names <gene>, while <gene> lies at the identical place of <gene> and holds the records of
-        other databases that were its own: it is listed as another candidate.
+      - the record names one gene, which is the answer, while another gene lies at the identical place of the gene
+        read: listed, not best; the answer is contested
+      - Ensembl's gene record names <gene>, which is the answer, while <gene> lies at the identical place of <gene>
+        (; <gene> also holds the records of other databases that were its own): it is listed as another candidate.
 
 The records of the identifier's own database
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
