@@ -23,8 +23,9 @@ the choices of :py:mod:`idtrack.engine.defaults`; it reads no graph.
   id first (:py:data:`idtrack.engine.defaults.FIRST_EXCEPTION`), elsewhere the id stands; the note
   ``id_kept_content_moved`` always. Where the record's one gene is another id, it stands, and the note
   ``record_contradicted`` says what the content names (within one assembly, a release given). The second: the content
-  and a second origin against the record. Another gene at the old identical place is listed beside the record's gene (``gene_at_old_place``), and the
-  third exception: that gene, named by the keys too, the content silent, against the record.
+  and a second origin against the record. Another gene at the old identical place is listed beside the record's gene
+  (``gene_at_old_place``), and the third exception: that gene, named by the keys too, the content silent, against the
+  record.
 - **E, the score.** Ensembl's score orders the listing inside a tie and chooses nothing
   (:py:data:`idtrack.engine.defaults.FORK_SCORE_CHOOSES`).
 - **F, parts.** A gene that only overlaps or contains the place is never the answer by that fact (its rows never vote).
@@ -202,9 +203,7 @@ def decide(statements: Statements) -> Decision | None:
         if named[statement] and not set(named[statement]) & set(genes):
             notes.append(("contested", named[statement]))
             break  # one note names the first kind that dissents; the rows hold every one
-    return Decision(
-        tuple(sorted(genes)), decided_by if len(genes) == 1 else "tie", first, tuple(notes), listed, ahead
-    )
+    return Decision(tuple(sorted(genes)), decided_by if len(genes) == 1 else "tie", first, tuple(notes), listed, ahead)
 
 
 def _separate(

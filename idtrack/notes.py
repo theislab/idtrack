@@ -1628,9 +1628,7 @@ def _contested(row: _Row) -> list[Note]:
     ]
     if not against:
         return []
-    parts = [
-        f"{_names(k)} {row.labels([g for g in _named_by(row, k) if g not in best])}" for k in against
-    ]
+    parts = [f"{_names(k)} {row.labels([g for g in _named_by(row, k) if g not in best])}" for k in against]
     count = f"{len(r.origins_for)}:{len(r.origins_against)}"
     decided = _STATEMENT_WORDS.get(str(r.decided_by), str(r.decided_by))
     return [
@@ -1826,12 +1824,15 @@ def _decided_by_content(row: _Row) -> list[Note]:
         mine = [e for e in _voting(row) if e.entry_gene == entry]
         named = list(dict.fromkeys(e.gene for e in mine if e.kind in ("same_id", "gene_record")))
         held = [
-            g for g in dict.fromkeys(c.gene for c in row.bests if c.entry_gene == entry)
+            g
+            for g in dict.fromkeys(c.gene for c in row.bests if c.entry_gene == entry)
             if any(e.gene == g and _statement_of(e.kind) == "content" for e in mine)
         ]
         if not held or (named and not (r.decided_by == "content" and len(named) > 1)):
             continue
-        parts = list(dict.fromkeys(o for e in mine if e.gene in held and _statement_of(e.kind) == "content" for o in e.objects))
+        parts = list(
+            dict.fromkeys(o for e in mine if e.gene in held and _statement_of(e.kind) == "content" for o in e.objects)
+        )
         silent = "is silent" if not named else f"names {_plural(len(named), 'gene')}"
         shares = "; ".join(f"{row.label(g)} holds {_content_count(row, g)} of release {row.read}" for g in held)
         notes.append(
@@ -1891,7 +1892,9 @@ def _old_place(row: _Row) -> list[Note]:
     listed = [
         c.gene
         for c in r.candidates
-        if not c.best and c.gene not in best and "same_coordinates" in {e.kind for e in r.evidence_of(c.gene) if e.votes}
+        if not c.best
+        and c.gene not in best
+        and "same_coordinates" in {e.kind for e in r.evidence_of(c.gene) if e.votes}
     ]
     named = _record_named(row)
     if not listed or not named:
