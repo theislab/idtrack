@@ -521,28 +521,21 @@ def _reassigned(row: _Row) -> tuple[str, dict[str, tuple[int, str]]] | None:
     return (authority, holders) if holders else None
 
 
-def _inferred(row: _Row, candidate: Candidate) -> bool:
-    """Whether a candidate rests on a link of IDTrack's inference, not on Ensembl's record alone.
-
-    Its route says so where the engine states it; else its path holds a link through a shared identifier.
-    """
-    return candidate.route == "inferred" or bool(_shared_links(row, candidate))
-
-
 @_once
 def _split_genes(row: _Row) -> dict[str, list[str]]:
     """Per entry gene of the best answer that Ensembl's record leads to several genes at the target release, those genes.
 
-    Only the candidates reached without an inferred link count: what Ensembl's record splits.
+    The genes of the record's rows of evidence (``same_id``, ``gene_record``), in the order of the candidates: what
+    Ensembl's record splits, not the genes other kinds of statement name.
     """
-    by_entry: dict[str, list[str]] = {}
-    for candidate in row.result.candidates:
-        if _inferred(row, candidate):
-            continue
-        by_entry.setdefault(candidate.entry_gene, [])
-        if candidate.gene not in by_entry[candidate.entry_gene]:
-            by_entry[candidate.entry_gene].append(candidate.gene)
     entries = {c.entry_gene for c in row.bests}
+    by_entry: dict[str, list[str]] = {}
+    for found in row.result.evidence:
+        if found.kind not in ("same_id", "gene_record") or found.entry_gene not in entries:
+            continue
+        genes = by_entry.setdefault(found.entry_gene, [])
+        if found.gene not in genes:
+            genes.append(found.gene)
     return {
         entry: genes for entry, genes in by_entry.items() if entry in entries and len({_stable(g) for g in genes}) > 1
     }
@@ -1574,6 +1567,12 @@ _STATEMENT_WORDS = {
 }
 
 
+def _names(statement: str) -> str:
+    """A kind of statement and the verb that says it names genes, in number: "the transcripts of the gene read name"."""
+    words = _STATEMENT_WORDS.get(statement, statement)
+    return f"{words} {'name' if statement in ('content', 'keys') else 'names'}"
+
+
 def _statement_of(kind: str) -> str:
     """The kind of statement (a key of :py:data:`idtrack.results.STATEMENTS`) of a kind of evidence."""
     return EVIDENCE_KINDS[kind].statement
@@ -1603,7 +1602,7 @@ def _contested(row: _Row) -> list[Note]:
     if not against:
         return []
     parts = [
-        f"{_STATEMENT_WORDS[k]} names {row.labels([g for g in _named_by(row, k) if g not in best])}" for k in against
+        f"{_names(k)} {row.labels([g for g in _named_by(row, k) if g not in best])}" for k in against
     ]
     count = f"{len(r.origins_for)}:{len(r.origins_against)}"
     decided = _STATEMENT_WORDS.get(str(r.decided_by), str(r.decided_by))
@@ -1729,11 +1728,11 @@ def _record_departed(row: _Row) -> list[Note]:
                 releases=[row.read, row.to],
             )
         ]
-    by = _STATEMENT_WORDS.get(str(r.decided_by), str(r.decided_by))
     return [
         _note(
             "record_contradicted",
-            f"Ensembl's gene record names {record}, and {by} name {answer}: the answer is that gene, and the record's "
+            f"Ensembl's gene record names {record}, and {_names(str(r.decided_by))} {answer}: the answer is that gene, "
+            "and the record's "
             "own answer is shown beside it (record_answer)",
             genes=[*row.genes, *named],
             releases=[row.read, row.to],
@@ -1752,8 +1751,8 @@ def _fork_separated(row: _Row) -> list[Note]:
     return [
         _note(
             "fork_separated",
-            f"{_STATEMENT_WORDS[first]} names {_plural(len(_named_by(row, first)), 'gene')} "
-            f"({row.labels(_named_by(row, first))}); {_STATEMENT_WORDS.get(str(r.decided_by), str(r.decided_by))} names "
+            f"{_names(first)} {_plural(len(_named_by(row, first)), 'gene')} "
+            f"({row.labels(_named_by(row, first))}); {_names(str(r.decided_by))} "
             f"{row.label(row.genes[0])} alone of them, which is the answer",
             genes=_named_by(row, first),
         )
