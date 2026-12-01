@@ -748,6 +748,14 @@ def status_note(code: str, row: _Row) -> Note:
 # --------------------------------------------------------------------------------------------- the rules
 
 
+#: How a gene of the target release lies against the gene read's place, by its class (rows ``nearest_place``).
+_PLACE_WORDS = {
+    "identical": "it lies at the old gene's identical place",
+    "half": "it covers at least half of the old gene's place",
+    "overlap": "it overlaps the old gene's place",
+}
+
+
 def _tie(row: _Row) -> list[Note]:
     """One note per gene of a tie: what put it in the best answer."""
     r = row.result
@@ -783,10 +791,27 @@ def _tie(row: _Row) -> list[Note]:
         else:
             how = f"it is {_reached_by(row, first)}"
         shown = f"{gene} ({_some(targets)})" if targets else row.label(gene)
+        shown_evidence = []
+        place_of = {
+            e.place for e in r.evidence_of(gene) if e.kind == "nearest_place" and e.entry_gene == first.entry_gene
+        }
+        for found in ("identical", "half", "overlap"):
+            if found in place_of:
+                shown_evidence.append(_PLACE_WORDS[found])
+                break
+        if first.content:
+            shown_evidence.append(
+                f"it holds {first.content[0]} of the {first.content[1]} transcripts of release {row.read}"
+            )
+        weighed = (
+            f"{'; '.join(shown_evidence)}, which decides nothing (Ensembl's record names every gene of the tie)"
+            if shown_evidence
+            else "no evidence ranks it below the others"
+        )
         notes.append(
             _note(
                 "tie",
-                f"{shown}, one of the {len(genes)} genes of the tie: {how}; no evidence ranks it below the others",
+                f"{shown}, one of the {len(genes)} genes of the tie: {how}; {weighed}",
                 genes=[gene],
                 releases=[row.read],
             )
