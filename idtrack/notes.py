@@ -1741,10 +1741,15 @@ def _across_genomes(row: _Row) -> list[Note]:
 
 
 def _record_voting(row: _Row) -> list[str]:
-    """The genes of the record's own answer that count: those not named only across the two genomes."""
+    """The genes of the record's own answer that count: not named only across the two genomes, nor set apart as copies.
+
+    A copy outside the reference sequence, or the Y copy of a pseudoautosomal gene, that the record names beside a gene
+    of the reference sequence is reported in ``alternative_locus_genes``, not decided on.
+    """
     r = row.result
     across = {e.gene for e in r.evidence if not e.votes and e.kind in ("same_id", "gene_record")}
-    return [g for g in (r.record_answer or ()) if g not in across]
+    apart = set(r.alternative_locus_genes)
+    return [g for g in (r.record_answer or ()) if g not in across and g not in apart]
 
 
 def _record_named(row: _Row) -> list[str]:
@@ -1762,7 +1767,7 @@ def _record_named(row: _Row) -> list[str]:
 def _record_departed(row: _Row) -> list[Note]:
     """Rule D: the answer departs from Ensembl's gene record (D1, D2); the record's own answer is said beside it."""
     r = row.result
-    named = _record_voting(row)
+    named = [g for g in _record_named(row) if g not in set(r.alternative_locus_genes)]
     if not named or not row.bests or r.decided_by in (None, "record", "tie"):
         return []
     best = set(row.genes)
@@ -1834,7 +1839,10 @@ def _decided_by_content(row: _Row) -> list[Note]:
         parts = list(
             dict.fromkeys(o for e in mine if e.gene in held and _statement_of(e.kind) == "content" for o in e.objects)
         )
+        copies = [g for g in (r.record_answer or ()) if g in set(r.alternative_locus_genes)]
         silent = "is silent" if not named else f"names {_plural(len(named), 'gene')}"
+        if not named and copies:
+            silent = "names only genes set apart as copies (alternative_locus_genes)"
         shares = "; ".join(f"{row.label(g)} holds {_content_count(row, g)} of release {row.read}" for g in held)
         notes.append(
             _note(
