@@ -1746,12 +1746,15 @@ def _record_voting(row: _Row) -> list[str]:
 
 
 def _record_named(row: _Row) -> list[str]:
-    """The genes the record statement names: the id read's own version listed at the target, else every gene it reaches.
+    """The genes the record statement names of the genes read the best answer rests on.
 
-    Read from the record's voting rows: the ``same_id`` rows where there are any, else the ``gene_record`` rows.
+    The id read's own version listed at the target, else every gene it reaches: read from the record's voting rows of
+    those genes read, the ``same_id`` rows where there are any, else the ``gene_record`` rows.
     """
-    own = [e.gene for e in _voting(row) if e.kind == "same_id"]
-    return list(dict.fromkeys(own or [e.gene for e in _voting(row) if e.kind == "gene_record"]))
+    read = {c.entry_gene for c in row.bests}
+    mine = [e for e in _voting(row) if e.entry_gene in read]
+    own = [e.gene for e in mine if e.kind == "same_id"]
+    return list(dict.fromkeys(own or [e.gene for e in mine if e.kind == "gene_record"]))
 
 
 def _record_departed(row: _Row) -> list[Note]:
@@ -1887,7 +1890,7 @@ def _old_place(row: _Row) -> list[Note]:
         for c in r.candidates
         if not c.best and c.gene not in best and "same_coordinates" in {e.kind for e in r.evidence_of(c.gene) if e.votes}
     ]
-    named = _record_voting(row)
+    named = _record_named(row)
     if not listed or not named:
         return []
     read = list(dict.fromkeys(c.entry_gene for c in row.bests)) or [str(r.graph_id)]
