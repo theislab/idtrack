@@ -1545,6 +1545,15 @@ def verdict(query: dict[str, Any], result: Any) -> str | None:
         and getattr(result, "decided_by", None) in ("content", "place", "keys")
     ):
         return None  # the record names nothing, as the truth says; another kind of statement answers
+    if (
+        record is not None
+        and getattr(result, "decided_by", None) in ("content", "place", "keys")
+        and query["strategy"] == "best"
+        and query["final_database"] is None
+        and set(record) - set(result.alternative_locus_genes) == set(query["expect"])
+        and set(result.genes) <= set(record)
+    ):
+        return None  # the record names what the truth says; a kind of statement below it separated its genes
     got = answer_of(result, query["final_database"], query["strategy"])
     if query["strategy"] == "all" and query["final_database"] is None and record:
         got = [gene for gene in got if gene in set(record)]

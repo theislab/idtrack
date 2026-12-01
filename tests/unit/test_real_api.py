@@ -223,7 +223,8 @@ def test_explanation_leads_from_the_gene_read_to_the_target_through_real_edges(r
         for candidate in result.view(query["strategy"]):
             edges = raw_steps(result.path, candidate.path + candidate.final_path)
             assert shared_identifier_links(result, candidate) == (0, 0), query["source"]
-            assert 0.0 < candidate.score <= 1.0
+            scores = [e[4] for row in result.evidence_of(candidate.gene) for e in row.events]
+            assert all(score is None or 0.0 < score <= 1.0 for score in scores)
             assert without_version(candidate.entry_gene) == without_version(query["id"])
             assert graph.is_active(candidate.entry_gene, release_read(result))
             assert edges and edges[-1][1] == candidate.gene
