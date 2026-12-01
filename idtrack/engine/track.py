@@ -1660,12 +1660,17 @@ class Track(SharedIdentifierSearch):
             for other, n in stated[gene].content_votes.items():
                 votes[other] = max(votes.get(other, 0), n)
         preferred = {g for gene in stated for g in stated[gene].preferred}
-        # the best first, a tie listed by Ensembl's score (the record's preferred branches first, rule E), then by id;
-        # the others by the strongest kind that names them, the content's votes, and id
+        ahead = {g for gene in leading for g in spoken[gene].ahead} if spoken else set()
+        # the best first, a tie listed with the genes a rule puts ahead first (the nearest place's gene where the
+        # content selects another; the id read under the first exception), then by Ensembl's score (the record's
+        # preferred branches first, rule E), then by id; the others by the strongest kind that names them, the
+        # content's votes, and id
         genes_named = sorted(
             set(strength) | set(listed),
             key=lambda g: (
-                (0, g not in preferred, 0, g) if g in best_genes else (1, strength.get(g, 99), -votes.get(g, 0), g)
+                (0, g not in ahead, g not in preferred, g)
+                if g in best_genes
+                else (1, strength.get(g, 99), -votes.get(g, 0), g)
             ),
         )
         entry_of: dict[str, str] = {}
@@ -1831,7 +1836,7 @@ class Track(SharedIdentifierSearch):
             gene=gene,
             read_release=start,
             target=target,
-            same_assembly=self._reader.serving_assembly.get(start) == self._reader.serving_assembly.get(target),
+            assembly_relation=self._assembly_relation(start, target),
             release_given=given,
             record=record_rows,
             preferred=walk.preferred,

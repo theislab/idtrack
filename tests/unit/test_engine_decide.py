@@ -51,18 +51,23 @@ def test_rule_a_the_record_speaks_first():
     assert ("contested", ("C.1",)) in result.rules  # rule C: the dissent changes nothing and is said
 
 
-def test_rule_b_the_content_separates_the_record_s_genes():
-    """The record names B and C, both apart from A's place; the content names C alone of them: C, by the content.
+def test_rule_b_the_content_does_not_separate_the_record_s_genes(monkeypatch):
+    """The record names B and C, no place compared; the content names C alone of them: a tie of B and C.
 
-    Fails where a split's branches stay a tie although the transcripts went to one of them.
+    The content is an evidence row and counts in the agreement; the comparison "content as a separator" may let it
+    decide. Fails where the transcripts alone pick a recorded successor.
     """
     builder = GraphBuilder(ALL)
     builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
     builder.event("A.1", "B.1", 4, 0.5).event("A.1", "C.1", 4, 0.5)
     builder.transcript("T1.1", "A.1", EARLY).transcript("T1.1", "C.1", LATE)
     result = builder.track().convert("A.1", from_release=2)
-    assert (genes(result, best=True), result.decided_by) == (["C.1"], "content")
-    assert ("fork_separated", ("C.1",)) in result.rules
+    assert (genes(result, best=True), result.decided_by) == (["B.1", "C.1"], "tie")
+    assert [(r.kind, r.gene, r.votes) for r in result.evidence if r.kind == "kept_transcript"] == [
+        ("kept_transcript", "C.1", True)
+    ]
+    monkeypatch.setattr(defaults, "CONTENT_SEPARATES", True)
+    assert genes(builder.track().convert("A.1", from_release=2), best=True) == ["C.1"]
 
 
 def test_rule_b_the_nearest_place_separates_where_the_content_is_silent():
@@ -76,16 +81,47 @@ def test_rule_b_the_nearest_place_separates_where_the_content_is_silent():
     assert nearest == {"B.1": "half"}
 
 
-def test_rule_b_content_and_place_naming_two_genes_are_a_tie(monkeypatch):
-    """The content names C, the nearest place B: by default the two tie; the comparison T3 may let content decide.
+def test_rule_b_content_and_place_naming_two_genes_are_a_tie_the_place_s_gene_first(monkeypatch):
+    """The content names B, the nearest place C: the two tie, C (the place's) listed first.
 
-    Fails where either kind silently wins over the other.
+    Fails where either kind silently wins over the other, or where the tie is listed by id alone.
     """
-    builder = split_at_places(content_to="C.1")
+    builder = GraphBuilder(ALL)
+    builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
+    builder.event("A.1", "B.1", 4, 0.5).event("A.1", "C.1", 4, 0.5)
+    builder.place("A.1", "1", 100, 200, 1, EARLY).place("C.1", "1", 100, 190, 1, LATE)
+    builder.place("B.1", "1", 5000, 6000, 1, LATE)
+    builder.transcript("T1.1", "A.1", EARLY).transcript("T1.1", "B.1", LATE)
     result = builder.track().convert("A.1", from_release=2)
-    assert (genes(result, best=True), result.decided_by) == (["B.1", "C.1"], "tie")
+    assert ([c.gene for c in result.candidates if c.best], result.decided_by) == (["C.1", "B.1"], "tie")
     monkeypatch.setattr(defaults, "WHERE_CONTENT_AND_PLACE_DIFFER", "content")
-    assert genes(builder.track().convert("A.1", from_release=2), best=True) == ["C.1"]
+    assert genes(builder.track().convert("A.1", from_release=2), best=True) == ["B.1"]
+
+
+def test_rule_b_the_nearest_place_separates_only_where_places_can_be_compared(monkeypatch):
+    """The relations of the assemblies in which places are compared bound every rule of place.
+
+    With one assembly left out of them, the copy at the old place no longer separates: a tie. Fails where a rule of
+    place holds whatever the relation.
+    """
+    monkeypatch.setattr(defaults, "PLACE_RELATIONS", frozenset({"chain"}))
+    result = split_at_places().track().convert("A.1", from_release=2)
+    assert (genes(result, best=True), result.decided_by) == (["B.1", "C.1"], "tie")
+
+
+def test_the_record_s_one_successor_stands_beside_the_gene_at_the_old_place():
+    """The record names B; C lies at A's identical place, no key, no transcript: B, contested, C listed beside it.
+
+    Fails where the place overrides the record, or where the gene at the old place is not shown.
+    """
+    builder = GraphBuilder(ALL)
+    builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)]).event("A.1", "B.1", 4, 0.9)
+    builder.place("A.1", "1", 100, 200, 1, EARLY).place("C.1", "1", 100, 200, 1, LATE)
+    builder.place("B.1", "2", 100, 200, 1, LATE)
+    builder.track()
+    result = API(builder.graph).convert("A.1", from_release=2)
+    assert (result.genes, result.decided_by, result.agreement) == (("B.1",), "record", "contested")
+    assert [c.gene for c in result.candidates] == ["B.1", "C.1"] and "gene_at_old_place" in result.note_codes()
 
 
 def test_rule_a_identical_place_answers_where_record_and_content_are_silent():
@@ -136,41 +172,41 @@ def kept_id_content_moved() -> GraphBuilder:
     return builder
 
 
-def test_rule_d1_is_a_note_by_default_and_the_answer_only_where_in_force(monkeypatch):
-    """The id kept while its content moved: the record's own id stands with the note; D1 in force answers B.
+def test_the_first_exception_is_a_tie_of_the_id_and_the_gene_that_holds_its_transcripts(monkeypatch):
+    """The id kept while its content moved, a release given, one assembly: a tie of A and B, A first, with the note.
 
-    Fails where the record's answer departs silently, or where the content overrides the record by default.
+    The record's answer is the id itself. Fails where the record's answer departs silently, or where either gene wins.
     """
     builder = kept_id_content_moved()
     builder.track()
-    api = API(builder.graph)
-    result = api.convert("A.1", from_release=2)
-    assert (result.genes, result.decided_by, result.record_answer) == (("A.1",), "record", ("A.1",))
-    assert "id_kept_content_moved" in result.note_codes() and result.agreement == "contested"
-    monkeypatch.setattr(defaults, "D1_ANSWERS", True)
-    moved = API(builder.graph).convert("A.1", from_release=2)
-    assert (moved.genes, moved.decided_by, moved.record_answer) == (("B.1",), "content", ("A.1",))
-    assert "id_kept_content_moved" in moved.note_codes()
+    result = API(builder.graph).convert("A.1", from_release=2)
+    assert (result.genes, result.decided_by, result.record_answer) == (("A.1", "B.1"), "tie", ("A.1",))
+    assert [c.gene for c in result.candidates if c.best] == ["A.1", "B.1"]
+    assert "id_kept_content_moved" in result.note_codes() and result.status == "tie"
+    monkeypatch.setattr(defaults, "FIRST_EXCEPTION", "record")
+    assert API(builder.graph).convert("A.1", from_release=2).genes == ("A.1",)
+    monkeypatch.setattr(defaults, "FIRST_EXCEPTION", "content")
+    assert API(builder.graph).convert("A.1", from_release=2).genes == ("B.1",)
 
 
-def test_rule_i_d1_needs_a_release_given(monkeypatch):
-    """Read without a release (as today, at the target), the id labels itself: no D1, even in force."""
-    monkeypatch.setattr(defaults, "D1_ANSWERS", True)
+def test_the_first_exception_needs_a_release_given():
+    """Read without a release (as today, at the target), the id labels itself: no exception, no note."""
     builder = kept_id_content_moved()
     builder.track()
     result = API(builder.graph).convert("A.1")
     assert result.genes == ("A.1",) and "id_kept_content_moved" not in result.note_codes()
 
 
-def test_rule_d1_holds_within_one_assembly_only(monkeypatch):
-    """Across a change of assembly the content alone does not stand against the record (its note is not given)."""
-    monkeypatch.setattr(defaults, "D1_ANSWERS", True)
+def test_the_first_exception_holds_within_one_assembly_only():
+    """Across a change of assembly the id stands; the note says that the transcripts moved."""
     builder = GraphBuilder(ALL, assembly_of={r: 37 if r <= 4 else 38 for r in ALL})
     builder.gene("A", [(1, 1, 9)]).gene("B", [(1, 5, 9)])
     for name, later in (("T1.1", "B.1"), ("T2.1", "B.1"), ("T3.1", "A.1")):
         builder.transcript(name, "A.1", EARLY).transcript(name, later, LATE)
-    result = builder.track().convert("A.1", from_release=2)
-    assert genes(result, best=True) == ["A.1"] and not any(code == "id_kept_content_moved" for code, _ in result.rules)
+    builder.track()
+    result = API(builder.graph).convert("A.1", from_release=2)
+    assert (result.genes, result.decided_by) == (("A.1",), "record")
+    assert result.assembly_relation != "same" and "id_kept_content_moved" in result.note_codes()
 
 
 def test_rule_d2_content_and_place_against_the_record(monkeypatch):
@@ -187,6 +223,7 @@ def test_rule_d2_content_and_place_against_the_record(monkeypatch):
     result = track.convert("A.1", from_release=2)
     assert (genes(result, best=True), result.decided_by, result.agreement) == (["B.1"], "record", "contested")
     assert result.origins_for == ("mapping",) and result.origins_against == ("mapping", "coordinates")
+    assert ("gene_at_old_place", ("C.1",)) in result.rules
     monkeypatch.setattr(defaults, "D2_ANSWERS", True)
     moved = builder.track().convert("A.1", from_release=2)
     assert (genes(moved, best=True), moved.decided_by) == (["C.1"], "place")

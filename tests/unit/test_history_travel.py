@@ -361,6 +361,23 @@ class TestGuardsOnAWrittenGraph:
 REAL = [organism for organism in ORGANISMS if tables_path(organism).is_file()]
 
 
+def itself(result, version: str) -> bool:
+    """The result answers the id's own version: alone, or first in the first exception's tie.
+
+    The first exception: the id read at a release given, one other gene holding strictly more of its transcripts of
+    that release, one assembly; the answer is the tie of the id and that gene, with the note that says so.
+    """
+    targets = result.targets()
+    if targets == (version,):
+        return True
+    return (
+        len(targets) == 2
+        and targets[0] == version
+        and result.assembly_relation == "same"
+        and "id_kept_content_moved" in result.note_codes()
+    )
+
+
 @pytest.mark.parametrize("organism", REAL)
 def test_guards_on_the_graph_of_a_real_organism(real_world, organism):
     """The guards on the graphs built from the cut tables of real organisms, judged by Ensembl's gene tables.
@@ -392,8 +409,8 @@ def test_guards_on_the_graph_of_a_real_organism(real_world, organism):
         if across and rng.random() < 0.5:
             other = rng.choice(across)
         there = api.convert(at[one], from_release=one, to_release=other)
-        assert there.targets() == (at[other],), (gene, one, other)
+        assert itself(there, at[other]), (gene, one, other)
         back = api.convert(at[other], from_release=other, to_release=one)
-        assert back.targets() == (at[one],), (gene, other, one)
-        assert api.convert(gene, from_release=one, to_release=other).targets() == (at[other],), (gene, one, other)
+        assert itself(back, at[one]), (gene, other, one)
+        assert itself(api.convert(gene, from_release=one, to_release=other), at[other]), (gene, one, other)
     assert SNAPSHOT in api.releases()

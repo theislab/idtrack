@@ -40,8 +40,8 @@ version that each cross reference attached to an accession. Loading a graph need
                "OLD1" (HGNC Symbol)    "OLD1" (HGNC Symbol)          "NEW1" (HGNC Symbol)
 
     convert("OLD1", from_release=100) reads OLD1 at 100 (entry gene ENSG_A), follows the history to 115 and
-    reaches the two genes that descend from it there, ENSG_B.1 and ENSG_C.3: the best answer is the one that holds
-    the transcripts of ENSG_A, or lies at its place, or both as a tie where nothing separates them (below).
+    reaches the two genes that descend from it there, ENSG_B.1 and ENSG_C.3: the best answer is the one that lies
+    nearest its place, where the places can be compared, or both as a tie where nothing separates them (below).
 
 A graph is fixed by four things, and the same graph gives the same answer to the same call in every run:
 
@@ -250,19 +250,23 @@ The rules, in this order (:py:mod:`idtrack.engine.decide`):
     * - A, first to speak
       - The answer comes from the first kind that names a gene, in the order record, content, place, keys.
     * - B, separation
-      - Where that kind names several genes, the kinds below it separate them: the content (the genes among them that
-        hold the most transcripts), the nearest place (among them, the nearest class of
-        :py:data:`idtrack.results.PLACE_CLASSES`: identical, each covering half of the other, any overlap), the keys;
-        the first that names exactly one decides. Where the content names one and the nearest place another, both are
-        the answer. Where none separates, the answer is a tie.
+      - Where that kind names several genes, the nearest place separates them (among them, the nearest class of
+        :py:data:`idtrack.results.PLACE_CLASSES`: identical, each covering half of the other, any overlap), wherever
+        the places can be compared (one assembly, or two that Ensembl's published mapping joins), then the keys. The
+        content does not separate them: where it names one of them it is a row of evidence and counts in the
+        agreement. Where the content and the nearest place each select one of them and they differ, the answer is a tie
+        of the two, the place's gene first. Where nothing separates, the answer is a tie.
     * - C, dissent
       - A kind below the deciding one that names only other genes changes nothing; the answer is ``contested`` and the
         note ``contested`` names the kind and its genes.
     * - D, stated exceptions
-      - Where the record names one gene and another gene holds more of the transcripts the gene read had at a release
-        given, within one assembly, the note ``id_kept_content_moved`` (the id read is still listed) or
-        ``record_contradicted`` says so; the record's gene stays the answer. Where the identical place and the keys
-        together name a gene the record does not, it is listed beside the answer (``gene_at_old_place``).
+      - Where the id read is still listed at the target, a release was given, and one other gene holds strictly more of
+        the transcripts it had at that release, within one assembly the answer is a tie of the id and that gene (the id
+        first, ``record_answer`` the id), and across a change of assembly the id stands; the note
+        ``id_kept_content_moved`` says so. Where the record's one gene is another id and the transcripts went to a third
+        gene, the record's gene stands with the note ``record_contradicted``. Where another gene lies at the gene read's
+        identical place, the record's gene stands, ``contested``, and that gene is listed beside it
+        (``gene_at_old_place``).
     * - E, the score
       - Ensembl's score orders the genes of a tie (the branch of the higher score at each fork first) and chooses
         nothing.
