@@ -146,4 +146,28 @@ def parts(
     return tuple(rows)
 
 
-__all__ = ["identical", "nearest", "parts"]
+def apart(graph: TheGraph, gene: str, read_release: int, other: str, target: int) -> bool:
+    """Tell whether two genes lie apart: their places can be compared and share no base on one strand.
+
+    The places are compared on one assembly, own or carried (:py:meth:`idtrack.TheGraph.place_class` gives no class);
+    two genes of which one has no place at its release, or whose places lie on assemblies that no mapping joins, are
+    not apart: nothing compares them.
+
+    Args:
+        graph: The graph.
+        gene: The gene read.
+        read_release: The release read.
+        other: A gene of the target release.
+        target: The target release.
+
+    Returns:
+        bool: ``True`` where the places are compared and share no base.
+    """
+    mine = {place[0] for place in _places_at(graph, gene, read_release)}
+    theirs = {place[0] for place in _places_at(graph, other, target)}
+    if not mine & theirs:
+        return False
+    return graph.place_class(gene, read_release, other, target) is None
+
+
+__all__ = ["PART_CLASSES", "apart", "identical", "nearest", "parts"]

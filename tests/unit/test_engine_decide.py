@@ -142,9 +142,8 @@ def test_rule_a_identical_place_answers_where_record_and_content_are_silent():
     builder.place("H.1", "1", 50, 900, 1, ALL)  # a host gene that contains A's place
     result = builder.track().convert("A.1", from_release=2, explain=True)
     assert (genes(result, best=True), result.decided_by) == (["B.1"], "place")
-    # rule F: containing names no gene; the host is a candidate whose row does not vote
-    assert genes(result) == ["B.1", "H.1"]
-    assert [(r.kind, r.votes) for r in result.evidence if r.gene == "H.1"] == [("part", False)]
+    # rule F: containing names no gene, and beside the identical place's answer no part is listed
+    assert genes(result) == ["B.1"]
     assert [result.path.steps[i].kind for i in result.candidates[0].path] == ["same_coordinates"]
 
 
@@ -296,27 +295,39 @@ def test_every_kind_of_statement_has_its_place_in_rule_a(statement):
     assert statement in STATEMENTS
 
 
-def test_rule_f_a_gene_that_only_overlaps_is_a_candidate_and_never_the_answer():
-    """Rule F: C only overlaps A's place; it is a candidate with a row ``part`` that does not vote.
+def overlapping_world(identical: bool) -> GraphBuilder:
+    """A (1-4) retired without a successor, its name X carried on by S (5-9), which overlaps a little of A's place.
 
-    A (1-4) is retired without a successor; B (5-9) lies at A's identical place and is the answer; C (5-9) covers part
-    of it. Without inference no place is read, and C is no candidate. Fails if a part is left out of the candidates, or
-    if it votes (a tie of B and C).
+    C covers more than half of A's place and A of C's; H, a host, contains it; B lies at the identical place where
+    ``identical``.
     """
     builder = GraphBuilder(ALL)
-    builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
-    builder.place("A.1", "1", 1000, 1500, 1, range(1, 5)).place("B.1", "1", 1000, 1500, 1, range(5, 10))
-    builder.place("C.1", "1", 1200, 2400, 1, range(5, 10))
+    builder.gene("A", [(1, 1, 4)]).gene("S", [(1, 5, 9)]).gene("C", [(1, 5, 9)]).gene("H", [(1, 5, 9)])
+    builder.place("A.1", "1", 1000, 2000, 1, EARLY).place("S.1", "1", 1900, 5000, 1, LATE)
+    builder.place("C.1", "1", 1200, 2200, 1, LATE).place("H.1", "1", 500, 9000, 1, LATE)
+    builder.xref("X", "A.1", "HGNC Symbol", EARLY).xref("X", "S.1", "HGNC Symbol", LATE)
+    if identical:
+        builder.gene("B", [(1, 5, 9)]).place("B.1", "1", 1000, 2000, 1, LATE)
     builder.track()
-    api = API(builder.graph)
+    return builder
+
+
+def test_rule_f_a_gene_that_covers_half_is_a_candidate_where_the_place_is_asked_and_never_the_answer():
+    """Rule F: where record, content and identical place are silent, C (half) is a candidate whose row does not vote.
+
+    The answer is S, through the shared identifier X. H, which only contains the place, is no candidate; beside an
+    answer of the identical place (B) no part is listed; without inference no place is read. Fails if a part votes,
+    if a gene that only shares some bases is listed, or if parts are listed beside an answer a statement gave.
+    """
+    api = API(overlapping_world(identical=False).graph)
     result = api.convert("A.1", from_release=2, to_release=9)
-    assert result.genes == ("B.1",) and result.decided_by == "place"
-    assert [c.gene for c in result.candidates] == ["B.1", "C.1"]
-    assert [(r.kind, r.votes, r.place) for r in result.evidence_of("C.1")] == [("part", False, "overlap")]
+    assert result.genes == ("S.1",) and result.decided_by == "shared_identifier"
+    assert [c.gene for c in result.candidates] == ["S.1", "C.1"]
+    assert [(r.kind, r.votes, r.place) for r in result.evidence_of("C.1")] == [("part", False, "half")]
     plain = api.convert("A.1", from_release=2, to_release=9, inference=False)
     assert "C.1" not in [c.gene for c in plain.candidates]
-    same = api.convert("B.1", from_release=9, to_release=9)  # rule G: the release's own table, no part beside it
-    assert [c.gene for c in same.candidates] == ["B.1"]
+    beside = API(overlapping_world(identical=True).graph).convert("A.1", from_release=2, to_release=9)
+    assert (beside.genes, [c.gene for c in beside.candidates]) == (("B.1",), ["B.1"])
 
 
 def test_a_candidate_that_never_votes_sets_no_copy_of_the_answer_apart():
@@ -350,3 +361,28 @@ def test_content_against_a_retired_record_leaves_the_record_s_gene_standing(monk
     assert [c.gene for c in tied.candidates if c.best] == ["B.1", "C.1"] and tied.decided_by == "tie"
     monkeypatch.setattr(defaults, "CONTENT_AGAINST_RETIRED_RECORD", "content")
     assert genes(builder.track().convert("A.1", from_release=2), best=True) == ["C.1"]
+
+
+def test_content_with_a_holder_apart_votes_unless_the_measurement_withdraws_it(monkeypatch):
+    """A is retired without a successor; its transcript is C's at 9, and C lies apart from A's place on one assembly.
+
+    By default the content answers C; where the measurement "content answers with a holder that lies apart from the
+    gene read" withdraws it, C is a candidate without a vote, and a holder that overlaps A still answers. Fails where
+    the constant changes nothing, or where an overlapping holder loses its vote.
+    """
+
+    def world(holder_start: int) -> GraphBuilder:
+        builder = GraphBuilder(ALL)
+        builder.gene("A", [(1, 1, 4)]).gene("C", [(1, 5, 9)])
+        builder.place("A.1", "1", 1000, 2000, 1, EARLY).place("C.1", "1", holder_start, holder_start + 1000, 1, LATE)
+        builder.transcript("T1.1", "A.1", EARLY).transcript("T1.1", "C.1", LATE)
+        return builder
+
+    apart_result = world(50_000).track().convert("A.1", from_release=2, to_release=9)
+    assert (genes(apart_result, best=True), apart_result.decided_by) == (["C.1"], "content")
+    monkeypatch.setattr(defaults, "CONTENT_HOLDER_APART_VOTES", False)
+    withdrawn = world(50_000).track().convert("A.1", from_release=2, to_release=9)
+    assert genes(withdrawn, best=True) == []
+    assert [(r.kind, r.gene, r.votes) for r in withdrawn.evidence] == [("kept_transcript", "C.1", False)]
+    overlapping = world(1500).track().convert("A.1", from_release=2, to_release=9)
+    assert (genes(overlapping, best=True), overlapping.decided_by) == (["C.1"], "content")

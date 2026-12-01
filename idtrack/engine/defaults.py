@@ -25,6 +25,12 @@ FIRST_EXCEPTION: str = "tie"
 #: ``record`` through a chain and with no chain).
 FIRST_EXCEPTION_RELATIONS: frozenset[str] = frozenset({"same"})
 
+#: Content answers with a holder that lies apart from the gene read (their places can be compared, in the relations of
+#: :py:data:`PLACE_RELATIONS`, and share no base): ``True``, the holder votes as any other; ``False``, it is a
+#: candidate and gets no vote. Measurement "content answers with a holder that lies apart from the gene read" of the
+#: contests experiment (declared, not run).
+CONTENT_HOLDER_APART_VOTES: bool = True
+
 #: Content against a retired record: the id read is no longer listed, the record names one gene and the transcripts
 #: of the gene read strictly more another. ``"record"``: the record's gene stands, contested, the other a candidate
 #: (the note ``record_contradicted``); ``"tie"``; ``"content"``. Contest ``content_against_retired_record``.
@@ -84,6 +90,7 @@ SHARED_IDENTIFIER_KIND: bool = True
 
 __all__ = [
     "CONTENT_AGAINST_RETIRED_RECORD",
+    "CONTENT_HOLDER_APART_VOTES",
     "CONTENT_SEPARATES",
     "D2_ANSWERS",
     "D3_ANSWERS",
