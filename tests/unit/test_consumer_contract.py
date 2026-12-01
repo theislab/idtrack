@@ -9,10 +9,12 @@ release before this layout), so that a change of what rosetta gets is a failing 
 written as rosetta writes them, against the public names; nothing here reads a private member.
 
 This is a **change detector, not a test of correctness**: its expected answers are an earlier run of idtrack itself,
-not Ensembl's records. A difference passes only where it is explained (:py:func:`changed_only_by_refused_bridges`):
+not Ensembl's records. A difference passes only where it is explained (:py:func:`changed_only_by_stated_rules`):
 every gene lost is the target of a bridge whose refusal Ensembl's tables confirm through an oracle that shares no code
 with the engine (:py:func:`refusal_confirmed`), and every gene gained is reached through a bridge (the gain is the
-engine's word, not confirmed from the tables). Whether an answer is right is tested against Ensembl's records
+engine's word, not confirmed from the tables); or every gene lost and gained is a gene that Ensembl's gene events,
+walked in the tables by the oracle, reach from the genes read (:py:func:`record_reach`: the comparison of scores
+inside one fork moves an answer only among them). Whether an answer is right is tested against Ensembl's records
 elsewhere (``test_real_truth.py``, ``test_real_decisions.py``, ``test_history_travel.py``).
 """
 
@@ -466,16 +468,52 @@ def refusal_confirmed(world, check) -> bool:
     return True
 
 
-def changed_only_by_refused_bridges(world, got, expected, conversion_of) -> None:
-    """Check that rosetta's answers are the expected ones, or differ only where the rule of bridges says why.
+def record_reach(world, genes_read: set[str], from_release: int) -> set[str]:
+    """Return the gene ids that Ensembl's gene events reach at the snapshot release from genes read at a release.
+
+    Walked by the oracle in the tables of the snapshot release (its ``stable_id_event``, which holds every session),
+    at the level of stable ids, sharing no code with the engine: an id reaches the new ids of its events whose old side
+    is at or after the release at which the walk stands on it; the ids listed at the snapshot release are the reach.
+
+    Args:
+        world: The test world.
+        genes_read: Gene ids without version.
+        from_release: The release they were read at.
+
+    Returns:
+        set[str]: Gene ids without version.
+    """
+    events = world.ensembl.events(world.backbone[SNAPSHOT], SNAPSHOT)
+    leaving: dict[str, list[tuple[str, int, int]]] = {}
+    for old, new, old_release, new_release in zip(
+        events["old_stable_id"], events["new_stable_id"], events["old_release"], events["new_release"]
+    ):
+        if isinstance(old, str) and isinstance(new, str) and old != new:
+            leaving.setdefault(old, []).append((new, int(old_release), int(new_release)))
+    living = set(world.genes_at(SNAPSHOT))
+    seen: set[tuple[str, int]] = set()
+    pending = [(gene, from_release) for gene in genes_read]
+    while pending:
+        gene, release = pending.pop()
+        if (gene, release) in seen:
+            continue
+        seen.add((gene, release))
+        pending.extend((new, at) for new, old_release, at in leaving.get(gene, ()) if release <= old_release < SNAPSHOT)
+    return {gene for gene, _ in seen} & living
+
+
+def changed_only_by_stated_rules(world, got, expected, conversion_of) -> None:
+    """Check that rosetta's answers are the expected ones, or differ only where a stated rule says why.
 
     The expected answers are those of the API before this version. A record that differs only by the release a
     conversion without an answer now reports is accepted where the tables confirm that release
     (:py:func:`release_of_no_answer_confirmed`). Any other record that differs is accepted only when the
     same conversion, explained, shows the cause and Ensembl's tables confirm it: every gene the record lost is the
     target of a bridge the rules refused, for reasons the tables confirm (:py:func:`refusal_confirmed`, not the
-    engine's word for it), every gene it gained is reached through a bridge, and it lost or gained at least one gene
-    (a changed order or class alone is no explanation).
+    engine's word for it), every gene it gained is reached through a bridge, and it lost or gained at least one gene;
+    or every gene it lost or gained is one that Ensembl's gene events reach from the genes read
+    (:py:func:`record_reach`), where the comparison of scores inside one fork chose. A changed order or class alone is
+    explained only where every gene of both records is one the record reaches (another best inside a fork).
 
     Args:
         world: The test world (graph and tables).
@@ -493,15 +531,24 @@ def changed_only_by_refused_bridges(world, got, expected, conversion_of) -> None
         ):
             continue
         lost, gained = _genes(expected[key]) - _genes(got[key]), _genes(got[key]) - _genes(expected[key])
-        assert lost or gained, (key, expected[key], got[key])
         identifier, from_release = conversion_of(key, expected[key])
         result = world.api.convert(identifier, from_release=from_release, to_release=SNAPSHOT, explain=True)
+        if not (lost or gained):
+            # the same genes, another best among them or another order: only the record's choice inside a fork
+            read = {unversioned(c.entry_gene) for c in result.candidates}
+            reach = record_reach(world, read, result.read_at.first if result.read_at is not None else SNAPSHOT)
+            assert reach and _genes(got[key]) | _genes(expected[key]) <= reach, (key, expected[key], got[key], reach)
+            continue
         taken = {unversioned(c.target) for c in result.path.shared_identifiers if c.taken}
         refused = {
             unversioned(c.target) for c in result.path.shared_identifiers if not c.taken and refusal_confirmed(world, c)
         } - taken
         bridged = {unversioned(c.gene) for c in result.candidates if shared_identifier_links(result, c)[0]}
-        assert lost <= refused and gained <= bridged, (key, lost, refused, gained, bridged)
+        if lost <= refused and gained <= bridged:
+            continue
+        read = {unversioned(c.entry_gene) for c in result.candidates}
+        reach = record_reach(world, read, result.read_at.first if result.read_at is not None else SNAPSHOT)
+        assert (lost | gained) <= reach, (key, lost, refused, gained, bridged, reach)
 
 
 def test_graph_is_the_one_the_expectations_were_made_on(real_world, organism):
@@ -534,7 +581,7 @@ def test_draw_queries_and_answer(real_world, organism):
     assembly = int(api.describe().primary_assembly)
     queries = draw_queries(api, organism, SNAPSHOT, assembly, 60, 0, 5)
     assert _plain(queries) == expected["queries"]
-    changed_only_by_refused_bridges(
+    changed_only_by_stated_rules(
         real_world(organism),
         _plain(answer(api, queries, SNAPSHOT)),
         decided(real_world(organism), expected["answer"]),
@@ -552,14 +599,14 @@ def test_convert(real_world, organism):
             genes.setdefault(q["from_release"], []).append(q["id"])
     world = real_world(organism)
     for release, ids_ in sorted(genes.items()):
-        changed_only_by_refused_bridges(
+        changed_only_by_stated_rules(
             world,
             _plain(convert(api, ids_, SNAPSHOT, from_release=release)),
             decided(world, expected["convert_genes"][str(release)]),
             lambda i, record, release=release: (record["query_id"], release),
         )
     symbols = [q["id"] for q in expected["queries"] if q["kind"] == "symbol"]
-    changed_only_by_refused_bridges(
+    changed_only_by_stated_rules(
         world,
         _plain(convert(api, symbols, SNAPSHOT)),
         decided(world, expected["convert_symbols"]),
@@ -585,7 +632,7 @@ def test_graph_view(real_world, organism):
         symbols_decided(real_world(organism), view, key, got, symbols)
     bases = sorted(expected["versions"])
     older = min(int(k) for k in expected["convert_genes"])
-    changed_only_by_refused_bridges(
+    changed_only_by_stated_rules(
         real_world(organism),
         _plain(view.convert(bases, older, SNAPSHOT)),
         expected["graph_view_convert"],
