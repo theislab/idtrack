@@ -275,7 +275,9 @@ The rules, in this order (:py:mod:`idtrack.engine.decide`):
         committee pairs it with, which holds the transcripts), and the answer shows each.
     * - C, dissent
       - A kind below the deciding one that names only other genes changes nothing; the answer is ``contested`` and the
-        note ``contested`` names the kind and its genes.
+        note ``contested`` names the kind and its genes. One exception holds, and holds exactly: the content reads the
+        places of its holders (a holder of another id that lies apart gives no vote, above), so where places are
+        missing or cannot be compared the content is the one in which every holder votes.
     * - D, stated exceptions
       - Where the id read is still listed at the target, a release was given, and one other gene holds strictly more of
         the transcripts it had at that release, within one assembly the answer is a tie of the id and that gene (the id

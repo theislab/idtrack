@@ -13,7 +13,7 @@ import random
 import pytest
 
 from idtrack import API, ids
-from idtrack.engine import evidence
+from idtrack.engine import defaults, evidence
 from idtrack.results import EVIDENCE_KINDS
 from tests._real_tables import ORGANISMS, SNAPSHOT, tables_path
 from tests.unit.test_track import GraphBuilder
@@ -182,29 +182,40 @@ def generated(seed: int) -> tuple[GraphBuilder, list[str]]:
 
 
 @pytest.mark.parametrize("seed", range(40))
-def test_g6_a_lower_kind_never_changes_an_answer_decided_above_it(seed):
-    """G6: a lower kind never changes an answer decided above it.
+def test_g6_a_lower_kind_never_changes_an_answer_decided_above_it(seed, monkeypatch):
+    """G6: a lower kind never changes an answer decided above it, but where the content reads the places of its holders.
 
-    Removing every place (a kind below the record and the content) changes no answer the record or the content
-    decided, where the content gave every holder its vote (a holder that lies apart from the gene read gets none: the
-    content reads the places for that, and without them it would vote); adding a transcript the answer's gene holds
-    changes no answer the content decided.
+    Removing every place (a kind below the record and the content) changes no answer the record or the content decided,
+    with one exception that holds exactly: the content withholds the vote of a holder of another id that lies apart
+    from the gene read, and without places nothing lies apart, so removing the places gives the answer in which every
+    holder votes. That answer is the answer itself wherever no vote was withheld. Adding a transcript the answer's gene
+    holds changes no answer the content decided.
     """
     builder, early = generated(seed)
     track = builder.track()
     before = {name: track.convert(f"{name}.1", from_release=2, to_release=9) for name in early}
+    monkeypatch.setattr(defaults, "CONTENT_HOLDER_APART_VOTES", True)
+    voting = {name: track.convert(f"{name}.1", from_release=2, to_release=9) for name in early}
+    monkeypatch.undo()
     unplaced, _ = generated(seed)
     unplaced.places.clear()
     track_unplaced = unplaced.track()
     content_kinds = {kind for kind, k in EVIDENCE_KINDS.items() if k.statement == "content"}
     for name, result in before.items():
-        held_apart = any(row.kind in content_kinds and not row.votes for row in result.evidence)
-        if result.decided_by in ("record", "content") and not held_apart:
-            again = track_unplaced.convert(f"{name}.1", from_release=2, to_release=9)
-            assert ([c.gene for c in again.candidates if c.best], again.decided_by) == (
+        if result.decided_by not in ("record", "content"):
+            continue
+        withheld = any(row.kind in content_kinds and not row.votes for row in result.evidence)
+        expected = voting[name] if withheld else result
+        if not withheld:
+            assert ([c.gene for c in voting[name].candidates if c.best], voting[name].decided_by) == (
                 [c.gene for c in result.candidates if c.best],
                 result.decided_by,
             ), (seed, name)
+        again = track_unplaced.convert(f"{name}.1", from_release=2, to_release=9)
+        assert ([c.gene for c in again.candidates if c.best], again.decided_by) == (
+            [c.gene for c in expected.candidates if c.best],
+            expected.decided_by,
+        ), (seed, name, withheld)
     for name, result in before.items():
         best = [c.gene for c in result.candidates if c.best]
         if result.decided_by != "content" or len(best) != 1:
