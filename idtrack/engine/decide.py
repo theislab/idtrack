@@ -11,7 +11,8 @@ the choices of :py:mod:`idtrack.engine.defaults`; it reads no graph.
   genes among them that hold the most of the gene read's transcripts), the nearest place (the genes among them of the
   nearest class of :py:data:`idtrack.results.PLACE_CLASSES`), the keys (the genes among them the most keys name); the
   first that names exactly one of them decides. Where the content names one and the nearest place another, the two are
-  a tie (:py:data:`idtrack.engine.defaults.WHERE_CONTENT_AND_PLACE_DIFFER`). Where none separates, the answer is a tie of
+  a tie (:py:data:`idtrack.engine.defaults.WHERE_CONTENT_AND_PLACE_DIFFER`). Where none separates, the answer is a
+  tie of
   those genes.
 - **C, dissent.** A kind below the deciding one that names only other genes changes nothing: the answer is
   ``contested`` and the note names the kind and its genes.
@@ -99,7 +100,9 @@ class Statements:
         if statement == "content":
             return _most(self.content_votes)
         if statement == "place":
-            return tuple(sorted({row.gene for row in self.place if row.votes})) if defaults.IDENTICAL_PLACE_DECIDES else ()
+            if not defaults.IDENTICAL_PLACE_DECIDES:
+                return ()
+            return tuple(sorted({row.gene for row in self.place if row.votes}))
         return _most(self.key_votes)
 
     @property

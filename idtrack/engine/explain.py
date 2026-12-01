@@ -231,6 +231,9 @@ class PathBuilder:
             return index
         if kind == "identity":
             step = PathStep(kind="identity", source=None, target=raw[1], reason="identity")
+        elif kind == "statement":
+            # the gene read to a gene another kind of statement names: its facts are the candidate's rows of evidence
+            step = PathStep(kind=raw[2], source=raw[0], target=raw[1], release=self.to_release, reason=raw[2])
         elif kind in ("history", "self_loop"):
             step = self._history(kind, raw[0], raw[1], raw[2])
         else:
@@ -264,6 +267,9 @@ class PathBuilder:
         for raw in raw_path:
             if raw[0] is None:
                 indices.append(self._add(raw, "identity"))
+                seen_gene = True
+            elif len(raw) == 3 and isinstance(raw[2], str):
+                indices.append(self._add(raw, "statement"))
                 seen_gene = True
             elif len(raw) == 3:
                 indices.append(self._add(raw, "self_loop" if raw[0] == raw[1] else "history"))

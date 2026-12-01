@@ -697,6 +697,8 @@ class Conversion:
             ``(note code, genes)``.
         assembly_relation (str | None): How the assembly of the release read relates to that of the target release
             (:py:meth:`idtrack.graph.TheGraph.assembly_relation`); ``None`` where the graph does not say.
+        fork (bool | None): An event of the rows of the answer's genes belongs to a group that names several ids.
+        route (str | None): What the answer rests on (:py:func:`idtrack.engine.evidence.route`).
     """
 
     graph_id: str
@@ -721,6 +723,8 @@ class Conversion:
     first: str | None = None
     rules: tuple[tuple[str, tuple[str, ...]], ...] = ()
     assembly_relation: str | None = None
+    fork: bool | None = None
+    route: str | None = None
 
 
 class Track(SharedIdentifierSearch):
@@ -1376,7 +1380,8 @@ class Track(SharedIdentifierSearch):
         genes carried at the same time or one after the other, with as few such links as possible
         (:py:mod:`idtrack.engine.shared`, :py:data:`idtrack.results.SHARED_IDENTIFIER_RULES`).
 
-        Final conversion: with ``to_database`` the answer is first a gene, and a target in the final database is an id of that database attached at the target release to
+        Final conversion: with ``to_database`` the answer is first a gene, and a target in the final database is an
+        id of that database attached at the target release to
         a gene of that best answer. One result has one final database: the genes of the best answer that have such an
         id are returned with it (where only some of a tie have one, those); if none of them has one, the genes
         themselves are returned (``no_target``), or nothing with ``return_ensembl_alternative=False``. Another gene
@@ -1596,7 +1601,9 @@ class Track(SharedIdentifierSearch):
         def reading_order(gene: str) -> tuple:
             # the reading's rule among the genes read (Ensembl's display name, then support), then the kind that spoke
             decision = spoken.get(gene)
-            kind = _KIND_RANK[decision.first if decision.decided_by != "same_release" else "same_release"] if decision else 9
+            if decision is None:
+                return (display[gene], -support[gene], len(_KIND_RANK))
+            kind = _KIND_RANK[decision.first if decision.decided_by != "same_release" else "same_release"]
             return (display[gene], -support[gene], kind)
 
         shared_found: dict[str, dict] = {}
@@ -1610,7 +1617,6 @@ class Track(SharedIdentifierSearch):
                 decided = next(spoken[gene].decided_by for gene in chosen)
             first = spoken[chosen[0]].first if decided != "same_release" else "same_release"
             rules = tuple(rule for gene in chosen for rule in spoken[gene].rules)
-            named = {s: {g for gene in chosen for g in stated[gene].named(s)} for s in decide.ORDER}
         else:
             if inference and defaults.SHARED_IDENTIFIER_KIND:
                 shared_found = self._search_paths(memory, entries, start, target, True)
@@ -1623,17 +1629,16 @@ class Track(SharedIdentifierSearch):
                 )
             read_through = sorted({e for r in shared_found.values() for e in r["entry_genes"]})
             ranked_read = sorted(read_through, key=lambda gene: ((display[gene], -support[gene]), gene))
-            chosen = [g for g in ranked_read if (display[g], -support[g]) == (display[ranked_read[0]], -support[ranked_read[0]])]
+            lead = (display[ranked_read[0]], -support[ranked_read[0]])
+            chosen = [g for g in ranked_read if (display[g], -support[g]) == lead]
             best_genes = sorted(g for g, r in shared_found.items() if set(r["entry_genes"]) & set(chosen))
             decided = "shared_identifier" if len(best_genes) == 1 else "tie"
             first, rules = "shared_identifier", ()
-            named = {"shared_identifier": set(best_genes)}
-        agreed, origins_for, origins_against = evidence.agreement(named, best_genes)
 
         # every gene a statement names about a gene read is a candidate; the best answer's genes first
         rows = [row for gene in sorted(stated) for row in stated[gene].rows]
         if shared_found:
-            rows += [_shared_row(reader, g, found_record, start, target) for g, found_record in sorted(shared_found.items())]
+            rows += [_shared_row(reader, g, found, start, target) for g, found in sorted(shared_found.items())]
         listed = sorted({g for gene in spoken for g in spoken[gene].listed})
         strength = {}
         for row in rows:
@@ -1722,10 +1727,18 @@ class Track(SharedIdentifierSearch):
                         path=path,
                         final_path=final_path,
                         content=None if not held else (held, stated[entry].transcripts),
+                        links=evidence.links_of(rows, gene),
+                        route=evidence.route(rows, (gene,)),
                     )
                 )
         candidates.sort(key=lambda c: not c.best)  # the best first, the rest in the order of genes_named
         kept_genes = {c.gene for c in candidates}
+        stated_rows = tuple(_ordered_rows([row for row in rows if row.gene in kept_genes], candidates))
+        # agreement by origin, from the rows of the genes read the answer rests on (evidence.verify computes it again)
+        read = {c.entry_gene for c in candidates if c.best}
+        agreed, origins_for, origins_against = evidence.agreement(
+            evidence.named_by_rows(row for row in stated_rows if row.entry_gene in read), best_genes
+        )
         return Conversion(
             graph_id=node,
             from_release=start,
@@ -1742,13 +1755,15 @@ class Track(SharedIdentifierSearch):
             reason=None,
             path=None if builder is None else self._explained(builder, memory),
             record_answer=record_answer,
-            evidence=tuple(_ordered_rows([row for row in rows if row.gene in kept_genes], candidates)),
+            evidence=stated_rows,
             agreement=agreed,
             origins_for=origins_for,
             origins_against=origins_against,
             first=first,
             rules=rules,
             assembly_relation=self._assembly_relation(start, target),
+            fork=evidence.forked(rows, best_genes),
+            route=evidence.route(rows, best_genes),
         )
 
     def _statements(
@@ -1844,7 +1859,7 @@ class Track(SharedIdentifierSearch):
         return {gene: said.without(out) for gene, said in stated.items()}, copies
 
     def _raw_path(self, steps: tuple, said: decide.Statements, gene: str) -> tuple:
-        """The engine's raw steps from the identifier to a gene named about a gene read: the entry, then the record's walk.
+        """The engine's raw steps from the identifier to a gene named about a gene read: the entry, then the walk.
 
         A gene the record names is reached by the walk of its row, each event as the history edge it is, with the scored
         self loops of each version passed on the way (Ensembl's re-mapping of a gene to itself, shown and compared with
@@ -1852,7 +1867,17 @@ class Track(SharedIdentifierSearch):
         """
         events = next((row.events for row in said.record if row.gene == gene), None)
         if events is None:
-            return tuple(steps)
+            # the strongest kind of the gene's voting rows that a step shows (results.EVIDENCE_KINDS' step)
+            kind = next(
+                (
+                    EVIDENCE_KINDS[row.kind].step
+                    for kind_name in EVIDENCE_KINDS
+                    for row in said.rows
+                    if row.kind == kind_name and row.gene == gene and EVIDENCE_KINDS[row.kind].step
+                ),
+                None,
+            )
+            return tuple(steps) + (((said.gene, gene, kind),) if kind else ())
         reverse = said.read_release > said.target
         walked: list[tuple] = []
         version, at = said.gene, said.read_release
@@ -2084,7 +2109,7 @@ def _event_row(event: Any, reverse: bool) -> tuple[str, str, int, int, float | N
 
 
 def _shared_row(reader: _GraphReader, gene: str, found: dict, start: int, target: int) -> EvidenceRow:
-    """The row of a gene reached through identifiers two genes carried: those identifiers (a transcript where it is one).
+    """The row of a gene reached through identifiers two genes carried: those identifiers (or a transcript).
 
     The identifiers are the nodes between two genes on the path from the first gene it leaves: its external ids, or,
     for a link through a transcript that two genes held, that transcript.
@@ -2106,14 +2131,15 @@ def _shared_row(reader: _GraphReader, gene: str, found: dict, start: int, target
 
 
 def _ordered_rows(rows: list[EvidenceRow], candidates: list[Candidate]) -> list[EvidenceRow]:
-    """The rows of a result in the interface's order: by candidate, gene read, kind, the voting rows first; each once."""
+    """The rows of a result in the interface's order: by candidate, gene read, kind, the voting rows first."""
     position: dict[str, int] = {}
     for candidate in candidates:
         position.setdefault(candidate.gene, len(position))
     kinds = list(EVIDENCE_KINDS)
     unique = list(dict.fromkeys(rows))
     return sorted(
-        unique, key=lambda r: (position.get(r.gene, len(position)), r.entry_gene or "", kinds.index(r.kind), not r.votes)
+        unique,
+        key=lambda r: (position.get(r.gene, len(position)), r.entry_gene or "", kinds.index(r.kind), not r.votes),
     )
 
 

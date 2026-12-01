@@ -97,9 +97,10 @@ def test_rule_a_identical_place_answers_where_record_and_content_are_silent():
     builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("H", [(1, 1, 9)])
     builder.place("A.1", "1", 100, 200, 1, EARLY).place("B.1", "1", 100, 200, 1, LATE)
     builder.place("H.1", "1", 50, 900, 1, ALL)  # a host gene that contains A's place
-    result = builder.track().convert("A.1", from_release=2)
+    result = builder.track().convert("A.1", from_release=2, explain=True)
     assert (genes(result, best=True), result.decided_by) == (["B.1"], "place")
     assert "H.1" not in genes(result)  # rule F: containing is no evidence that names a gene
+    assert [result.path.steps[i].kind for i in result.candidates[0].path] == ["same_coordinates"]
 
 
 def test_rule_f_a_gene_that_only_contains_the_place_is_never_the_answer():
@@ -219,6 +220,8 @@ def test_rule_a_keys_answer_where_record_content_and_place_are_silent():
     assert (genes(result, best=True), result.decided_by) == (["B.1"], "keys")
     (row,) = [row for row in result.evidence if row.kind == "record_key"]
     assert (row.objects, row.held_release) == (("HGNC:HGNC:1",), 9)
+    explained = track.convert("A.1", from_release=2, explain=True)
+    assert [explained.path.steps[i].kind for i in explained.candidates[0].path] == ["record_key"]
 
 
 def test_rule_g_asked_for_the_release_read_the_answer_is_its_table():

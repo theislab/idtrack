@@ -41,7 +41,6 @@ from idtrack.graph.types import served_mask
 from idtrack.reading import Reading, read_identifier
 from idtrack.releases import ReleaseRange, release_date
 from idtrack.results import (
-    EVIDENCE_KINDS,
     STATUS_NOTE_CODES,
     AssemblyDescription,
     Candidate,
@@ -192,11 +191,10 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
         )
     else:
         decided_by = "tie" if len(best_genes) > 1 else leading[0].decided_by
-        rows = [row for c in leading for row in c.evidence if row.votes]
-        named: dict[str, set[str]] = {}
-        for row in rows:
-            named.setdefault(EVIDENCE_KINDS[row.kind].statement, set()).add(row.gene)
-        agreed = engine_evidence.agreement(named, best_genes)
+        agreed = engine_evidence.agreement(
+            engine_evidence.named_by_rows(row for c in leading for row in c.evidence), best_genes
+        )
+    evidence = tuple(dict.fromkeys(row for c in joined for row in c.evidence))
     stated = [c.record_answer for c in conversions if c.record_answer is not None]
     return dataclasses.replace(
         first,
@@ -209,7 +207,9 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
         origins_for=agreed[1],
         origins_against=agreed[2],
         first=leading[0].first,
-        evidence=tuple(dict.fromkeys(row for c in joined for row in c.evidence)),
+        evidence=evidence,
+        fork=engine_evidence.forked(evidence, best_genes),
+        route=engine_evidence.route(evidence, best_genes),
         alternative_locus_genes=tuple(sorted(set().union(*(c.alternative_locus_genes for c in joined)))),
         no_target_genes=tuple(sorted(set().union(*(c.no_target_genes for c in joined)))),
         path=(
@@ -790,6 +790,20 @@ class API:
         gene = _arguments.string(gene, "gene")
         return self.graph.names_of(gene, None if release is None else self.engine._check_release(release, "release"))
 
+    def verify_evidence(self, result: ConversionResult) -> tuple[str, ...]:
+        """Find every row of evidence of a result again in this graph's stored tables, and its class from the rows.
+
+        Each row is checked by the look-ups of its kind, not by the engine that made it
+        (:py:func:`idtrack.engine.evidence.verify`): a program, or a reader, can check an answer this way.
+
+        Args:
+            result: A result of :py:meth:`convert` on this graph.
+
+        Returns:
+            tuple[str, ...]: One sentence per row or field not found again; empty where everything is.
+        """
+        return engine_evidence.verify(self.graph, result)
+
     def gene_to_database(self, gene: str, to_database: str, release: int | None = None) -> tuple[list[str], int]:
         """Return the ids of a database that a gene carries at a release (the final hop of a conversion alone).
 
@@ -1112,7 +1126,7 @@ class API:
             final_database=hit.final_database if hit is not None else None,
             candidates=hit.candidates if hit is not None else (),
             status=status,
-            route=None,
+            route=hit.route if hit is not None else None,
             change=None,
             notes=tuple(Note.of(code) for code in status_codes),
             tie=hit.tie if hit is not None else False,
@@ -1125,7 +1139,7 @@ class API:
             origins_against=hit.origins_against if hit is not None else (),
             reading_agreement=None,
             assembly_relation=hit.assembly_relation if hit is not None else None,
-            fork=None,
+            fork=hit.fork if hit is not None else None,
             alternative_locus_genes=hit.alternative_locus_genes if hit is not None else (),
             no_target=hit.no_target if hit is not None else False,
             no_target_genes=hit.no_target_genes if hit is not None else (),

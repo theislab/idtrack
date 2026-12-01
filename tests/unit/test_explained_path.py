@@ -380,7 +380,9 @@ def test_final_steps_at_the_target_release_and_through_another_release(api):
 def test_every_reason_code_is_given_and_has_a_text(api):
     """The conversions above give every code of ``STEP_REASONS`` of a step taken, and nothing else.
 
-    The code of a step refused, ``mitochondrial_genome``, is tested in ``test_mitochondrial_step.py``.
+    The code of a step refused, ``mitochondrial_genome``, is tested in ``test_mitochondrial_step.py``; the steps of the
+    kinds of statement below the record (a transcript kept, a place, a record) in ``test_engine_content.py`` and
+    ``test_engine_decide.py``.
     """
     calls = [
         ("A.1", {}),
@@ -396,7 +398,9 @@ def test_every_reason_code_is_given_and_has_a_text(api):
     seen = {
         step.reason for identifier, arguments in calls for step in explained(api, identifier, **arguments).path.steps
     }
-    assert seen == set(STEP_REASONS) - {"mitochondrial_genome"}
+    statements = {"kept_transcript", "transcript_history", "kept_translation", "translation_history"}
+    statements |= {"same_coordinates", "record_key"}
+    assert seen == set(STEP_REASONS) - {"mitochondrial_genome"} - statements
     assert all(isinstance(text, str) and text for text in STEP_REASONS.values())
 
 

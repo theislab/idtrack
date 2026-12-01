@@ -347,8 +347,7 @@ class SharedIdentifierSearch:
             entries (list): ``(gene, steps)`` pairs of :py:meth:`_entries`.
             start (int): The starting release.
             to_release (int): The target release.
-            inference (bool): Whether inferred links (bridges through ids two genes carried) may be used where the history
-                leads nowhere.
+            inference (bool): Whether links through ids two genes carried may be used where the history leads nowhere.
 
         Returns:
             dict[str, dict]: Per destination gene: ``entry_gene`` (the entry gene its path starts from),

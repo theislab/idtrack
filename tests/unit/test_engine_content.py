@@ -43,9 +43,11 @@ def test_content_is_read_at_the_target_not_at_the_first_holder():
     said = content.content(graph, "A.1", 3, 9)
     assert said.named == ("B.1",)
     assert said.votes == {"B.1": 1}
-    result = API(graph).convert("A.1", from_release=3)
+    result = API(graph).convert("A.1", from_release=3, explain=True)
     assert result.genes == ("B.1",)
     assert result.decided_by == "content"
+    (step,) = [result.path.steps[i] for i in result.best[0].path]
+    assert (step.kind, step.source, step.target, step.reason) == ("kept_transcript", "A.1", "B.1", "kept_transcript")
     assert result.record_answer == ()
     assert result.best[0].content == (1, 1)
 

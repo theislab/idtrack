@@ -285,7 +285,12 @@ record never does so silently), and how many independent **origins** agree on it
 ``result.origins_for`` and ``result.origins_against``: Ensembl's mapping behind the record and the content, the
 coordinates behind the place, the attachment of another database's record behind the keys and a shared identifier;
 ``corroborated`` where two or three are for and none against, ``single`` where one is, ``contested`` where one that
-speaks names only other genes). A candidate's ``content`` gives its share of the transcripts (``(7, 8)``).
+speaks names only other genes). A candidate's ``content`` gives its share of the transcripts (``(7, 8)``), its
+``links`` the kinds of evidence that name its gene and its ``route`` the strongest of them; ``result.fork`` says
+whether an event of the answer's rows belongs to a fork. The **class** of an answer, ``result.answer_class``, is the
+label ``"<decided_by>/<agreement>/<assembly relation>/<fork|no_fork>"`` (``content/single/same/fork``), a function of
+the rows; ``api.verify_evidence(result)`` finds every row again in the graph's stored tables and computes the class
+again from them, by the look-ups of each kind and not by the engine (:py:func:`idtrack.engine.evidence.verify`).
 
 Among several genes an identifier is read as at the starting release, the reading takes Ensembl's display name of a
 gene there first (``Candidate.display_rank``: rhesus ``ATP6V0C`` at 69 is ENSMMUG00000019094, which Ensembl displays
