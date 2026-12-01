@@ -389,3 +389,21 @@ def test_content_does_not_vote_for_a_holder_that_lies_apart_where_places_are_com
     monkeypatch.setattr(defaults, "CONTENT_HOLDER_APART_VOTES", True)
     voted = world(50_000).track().convert("A.1", from_release=2, to_release=9)
     assert (genes(voted, best=True), voted.decided_by) == (["C.1"], "content")
+
+
+def test_the_gene_read_s_own_id_holds_its_transcripts_wherever_it_lies():
+    """A moves from chromosome 1 to chromosome 3 at 5 and keeps T1; B, at A's old place, holds T2.
+
+    The place test of a holder lying apart is not asked of the gene read's own id: A.2 holds one transcript and B one,
+    so no other gene holds strictly more, and the record's A.2 is the answer. Fails where the own id's moved place
+    withholds its vote (the first exception would then make a tie of A.2 and B).
+    """
+    builder = GraphBuilder(ALL)
+    builder.gene("A", [(1, 1, 4), (2, 5, 9)]).gene("B", [(1, 5, 9)])
+    builder.place("A.1", "1", 1000, 2000, 1, EARLY).place("A.2", "3", 1000, 2000, 1, LATE)
+    builder.place("B.1", "1", 1000, 2000, 1, LATE)
+    builder.transcript("T1.1", "A.1", EARLY).transcript("T1.1", "A.2", LATE)
+    builder.transcript("T2.1", "A.1", EARLY).transcript("T2.1", "B.1", LATE)
+    result = builder.track().convert("A.1", from_release=2, to_release=9)
+    assert (genes(result, best=True), result.decided_by) == (["A.2"], "record")
+    assert [(r.gene, r.votes) for r in result.evidence if r.kind == "kept_transcript"] == [("A.2", True), ("B.1", True)]

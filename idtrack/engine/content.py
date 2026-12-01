@@ -17,10 +17,11 @@ leads to. Where its record leads to several ids listed there (a fork in a part's
 that end apart), or the one id is held by several genes, every gene reached is a candidate and the transcript votes for
 none. A holder that lies on the mitochondrial genome where the gene read lies on a nuclear sequence, or the reverse
 (:py:func:`idtrack.graph.genes.joins_mitochondrial_and_nuclear`: Ensembl gave the id of one to the other), is a
-candidate and gets no vote, as the record's step between them counts for nothing; so is a holder that lies apart from
-the gene read where :py:data:`idtrack.engine.defaults.CONTENT_HOLDER_APART_VOTES` says so. The statement names the gene or genes
-with the most votes; the counts are shown ("7 of 8": the votes, of the transcripts the gene read had). No threshold and
-no weight.
+candidate and gets no vote, as the record's step between them counts for nothing; so is a holder of another stable id
+that lies apart from the gene read where :py:data:`idtrack.engine.defaults.CONTENT_HOLDER_APART_VOTES` says so (the gene
+read's own id, which the record names where it is listed, holds its transcripts wherever it lies). The statement names
+the gene or genes with the most votes; the counts are shown ("7 of 8": the votes, of the transcripts the gene read
+had). No threshold and no weight.
 """
 
 from __future__ import annotations
@@ -260,6 +261,7 @@ def content(
                 apart[held] = _across(graph, gene, read_release, held, target) or (
                     not defaults.CONTENT_HOLDER_APART_VOTES
                     and relation in defaults.PLACE_RELATIONS
+                    and ids.split(held)[0] != ids.split(gene)[0]  # the gene read's own id counts wherever it lies
                     and place.apart(graph, gene, read_release, held, target)
                 )
         across = {held for _, held in holders if apart[held]}
