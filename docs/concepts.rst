@@ -40,8 +40,8 @@ version that each cross reference attached to an accession. Loading a graph need
                "OLD1" (HGNC Symbol)    "OLD1" (HGNC Symbol)          "NEW1" (HGNC Symbol)
 
     convert("OLD1", from_release=100) reads OLD1 at 100 (entry gene ENSG_A), follows the history to 115 and
-    reaches the two genes that descend from it there, ENSG_B.1 and ENSG_C.3: the best answer is the one that lies
-    nearest its place, where the places can be compared, or both as a tie where nothing separates them (below).
+    reaches the two genes that descend from it there, ENSG_B.1 and ENSG_C.3: the best answer is the tie of both,
+    each with its place against the old gene's and its share of the old gene's transcripts (below).
 
 A graph is fixed by four things, and the same graph gives the same answer to the same call in every run:
 
@@ -249,13 +249,13 @@ The rules, in this order (:py:mod:`idtrack.engine.decide`):
       - What it does
     * - A, first to speak
       - The answer comes from the first kind that names a gene, in the order record, content, place, keys.
-    * - B, separation
-      - Where that kind names several genes, the nearest place separates them (among them, the nearest class of
-        :py:data:`idtrack.results.PLACE_CLASSES`: identical, each covering half of the other, any overlap), wherever
-        the places can be compared (one assembly, or two that Ensembl's published mapping joins), then the keys. The
-        content does not separate them: where it names one of them it is a row of evidence and counts in the
-        agreement. Where the content and the nearest place each select one of them and they differ, the answer is a tie
-        of the two, the place's gene first. Where nothing separates, the answer is a tie.
+    * - B, a tie of the record's genes
+      - Where that kind names several genes, the answer is a tie of them. Each carries, as rows of evidence that do not
+        decide, whether it lies at the old gene's nearest place (identical, each covering half of the other, any
+        overlap: :py:data:`idtrack.results.PLACE_CLASSES`) and how many of the old gene's transcripts it holds;
+        Ensembl's score orders the listing and chooses nothing. No statement separates recorded successors: which
+        successor is "the" gene depends on the notion a judge holds (where it lies, which copy a nomenclature
+        committee pairs it with, which holds the transcripts), and the answer shows each.
     * - C, dissent
       - A kind below the deciding one that names only other genes changes nothing; the answer is ``contested`` and the
         note ``contested`` names the kind and its genes.
@@ -351,14 +351,10 @@ columns are those of :doc:`harmonization`):
       - ``tie``: NM_001127233, NM_011640 (one gene)
       - ``converted`` (``to_database="RefSeq_mRNA"``): the first id as the gene's name, the other in
         ``<final database>_alternatives``
-    * - A split separated by the place
+    * - A split
       - ``ENSMUSG00000001417``
-      - ``converted``: ENSMUSG00000103766.6, the successor nearest the old place (``decided_by == "place"``), which
-        also holds 2 of the 3 transcripts; ``view("all")`` adds ENSMUSG00000104445.2
-      - ``converted``
-    * - A split that nothing separates
-      - ``ENSMUSG00000049234``
-      - ``tie``: ENSMUSG00000091531.3, ENSMUSG00000092077.3
+      - ``tie``: ENSMUSG00000103766.6, which covers half of the old place and holds 2 of the 3 transcripts, and
+        ENSMUSG00000104445.2, which holds the third: rows of evidence that decide nothing
       - ``ambiguous`` in ``conversion_report()``, ``unconverted_ambiguous`` in ``var``
     * - A merge
       - ``ENSMUSG00000021874`` and ``ENSMUSG00000090104``

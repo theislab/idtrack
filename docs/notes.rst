@@ -48,7 +48,7 @@ One word per row (:py:data:`idtrack.results.CHANGES`), the first of this order t
     * - ``split``
       - Ensembl's record leads a gene the identifier was read as to genes of several stable ids at the target
         release: the genes of the record's rows of evidence (note ``split``).
-      - ``HIST1H4A`` from 75: H4C1, the gene at the old place, of 6 genes the record reaches from it.
+      - ``HIST1H4A`` from 75: a tie of the 6 genes the record reaches from it.
     * - ``merged``
       - On the best answer's path Ensembl's history passes other genes into its lineage: walking forward, a merge
         into the later id; walking back, the other successors of a split (note ``merged``).
@@ -286,7 +286,11 @@ What the answer is made of, and what became of the gene
       - warning
       - ``convert("MLL2")``
       - One note per gene of the tie: ENSG00000167548.18 (KMT2D), one of the 2 genes of the tie: HGNC Symbol gives
-        MLL2 to it at 115; no evidence ranks it below the others.
+        MLL2 to it at 115; no evidence ranks it below the others. A gene of the record's set says what its rows show
+        (pig ``convert("ENSSSCG00000010099", from_release=106)``): ENSSSCG00000052117.1, one of the 2 genes of the
+        tie: it is reached from ENSSSCG00000010099.4 through Ensembl's history; it covers at least half of the old
+        gene's place; it holds 3 of the 3 transcripts of release 106, which decides nothing (Ensembl's record names
+        every gene of the tie).
     * - ``name_now_another_gene``
       - warning
       - ``convert("CAST")``
@@ -303,9 +307,9 @@ What the answer is made of, and what became of the gene
     * - ``split``
       - warning
       - ``convert("HIST1H4A", from_release=75)``
-      - Ensembl's record leads ENSG00000196176.7 (HIST1H4A), read at 75, to 6 genes at 115 (ENSG00000278637.3 (H4C1),
-        ENSG00000273542.3 (H4C12), ENSG00000274618.2 (H4C6), ENSG00000275126.2 (H4C13) and 2 more); the answer is
-        ENSG00000278637.3.
+      - Ensembl's record leads ENSG00000196176.7 (HIST1H4A), read at 75, to 6 genes at 115 (ENSG00000273542.3 (H4C12),
+        ENSG00000274618.2 (H4C6), ENSG00000275126.2 (H4C13), ENSG00000276966.3 (H4C5) and 2 more); the answer is the
+        tie of all of them.
     * - ``merged``
       - fact
       - ``convert("DHRS3", from_release=75)``
@@ -419,7 +423,8 @@ with its values in angle brackets.
         (record_answer); the answer is <gene> (or: no other statement gives an answer).
     * - ``fork_separated``
       - fact
-      - the first kind to speak names several genes, a kind below names one of them
+      - the first kind to speak names several genes, a kind below names one of them (only where a constant of
+        :py:mod:`idtrack.engine.defaults` lets a kind separate; none does in this version)
       - <kind> names <n> genes (<genes>); <kind> names <gene> alone of them, which is the answer.
     * - ``transcript_record``
       - warning

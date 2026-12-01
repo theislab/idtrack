@@ -75,14 +75,14 @@ graphs again: a graph file of 0.1.3 (graph format 6) is not read.
 **Answers that change:** an answer is decided by kinds of statement read at the target release
 (:ref:`concept-ranking`). A gene retired without a recorded successor answers the gene that holds its transcripts at
 the target release, where 0.1.3 answered nothing or a gene reached through an identifier two genes carried; a split
-answers the branch nearest the old place where the places can be compared, where 0.1.3 compared the product of
-Ensembl's scores along each path, and is a tie where nothing separates the branches (Ensembl's score orders the tie and
-chooses nothing; the transcripts are a row of evidence); an id still listed at the target whose transcripts of a
-release given one other gene holds more of is, within one assembly, a tie of the id and that gene; a gene at the
-identical place answers before a shared identifier; the release distance between two carriers of an identifier and the
-richness of a gene's annotation decide nothing. The graphs of human, mouse, pig and the macaques keep their content
-digests. The texts of the notes are sentences about the row (in 0.1.3 the field ``reason`` held a code only), and a
-result can hold more notes and other readings.
+answers a tie of the branches the record names, where 0.1.3 chose one by the product of Ensembl's scores along each
+path (the score orders the tie and chooses nothing; each branch's place against the old gene's and its share of the
+transcripts are rows of evidence); an id still listed at the target whose transcripts of a release given one other gene
+holds more of is, within one assembly, a tie of the id and that gene; a gene at the identical place answers before a
+shared identifier; the release distance between two carriers of an identifier and the richness of a gene's annotation
+decide nothing. The graphs of human, mouse, pig and the macaques keep their content digests. The texts of the notes are
+sentences about the row (in 0.1.3 the field ``reason`` held a code only), and a result can hold more notes and other
+readings.
 
 **What is new:**
 

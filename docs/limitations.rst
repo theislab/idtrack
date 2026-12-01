@@ -256,8 +256,8 @@ history or the place proves.
 Of the gene ids whose history ends before release 115 and whose record names no gene there, each asked at its last
 release to release 115, a bridge answers human 3,189 of 35,314, mouse 2,624 of 11,711, pig 4,532 of 23,426, rhesus 2,957
 of 22,241 and cynomolgus 799 of 8,483. Before it, the transcripts answer (human 2,901, mouse 1,054, pig 1,614, rhesus
-1,441, cynomolgus 825) and the gene at the identical place (human 4,375, mouse 2,836, pig 220); a tie of such genes
-answers human 265, mouse 172, pig 345, rhesus 137 and cynomolgus 25; the others answer nothing (human 24,584, mouse
+1,441, cynomolgus 825) and the gene at the identical place (human 4,366, mouse 2,830, pig 216); a tie of such genes
+answers human 274, mouse 178, pig 349, rhesus 137 and cynomolgus 25; the others answer nothing (human 24,584, mouse
 5,025, pig 16,715, rhesus 17,706, cynomolgus 6,834). LRG records (human 11) answer the gene they describe. Human ``convert("ENSG00000198477", from_release=48, to_release=76)`` (SUHW2 at 48, ZNF280B later, last at
 release 75) answers ENSG00000275004.1, ZNF280B on GRCh38, through NCBI's id 140883, RefSeq's NM_080764 and the symbol
 ZNF280B at the same place on chromosome 22. The explained path shows the bridges of an answer (steps of the kind ``shared_identifier``) and
@@ -308,23 +308,20 @@ time.
 
 .. _limitation-split-place:
 
-A split is separated by place only where places can be compared
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+A split answers every recorded successor
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**Where Ensembl's history splits a gene, the successor nearest the old gene's place is the answer only where the
-places of the two releases can be compared** (one assembly, or two that Ensembl's published mapping joins:
-:ref:`concept-ranking`, rule B). Across an assembly change that Ensembl publishes no mapping for, and where no
-successor lies nearer than the others, the answer is a tie of the record's successors: Ensembl's score orders the tie
-and chooses nothing, and the transcripts of the gene read, which name the successor that holds them, are a row of the
-evidence (``result.evidence``) and count in ``result.agreement`` but do not choose. Of the gene versions that, read at
-their first release, the record leads to several genes at the snapshot release, the nearest place decides for human
-439, mouse 2,415 and pig 1,299; the id's own version listed at 115 answers for human 55 and pig 79; the rest tie
-(human 497 of 991, mouse 507 of 2,922, pig 2,121 of 3,499, rhesus all 1,722 and cynomolgus all 873, whose forks lie
-across assembly changes without a mapping). No best answer lies away from the old place while a successor overlaps it.
-Pig ``convert("ENSSSCG00000010099", from_release=106)`` answers ENSSSCG00000052117, which covers half of the old
-gene's place, not ENSSSCG00000052017, the branch Ensembl scored higher; pig ``convert("ENSSSCG00000014532",
-from_release=56, to_release=98)`` is a tie of six genes across the change from Sscrofa10.2 to Sscrofa11.1, while its
-one transcript is ENSSSCG00000042580's at 98. ``view("all")`` holds every successor with its rows.
+**Where Ensembl's history splits a gene, the answer is a tie of the successors the record names** (:ref:`concept-ranking`,
+rule B): no statement chooses among them. Each successor carries, as rows of ``result.evidence`` that decide nothing,
+whether it lies at the old gene's place (``nearest_place``, with its class) and how many of the old gene's transcripts
+it holds (``Candidate.content``), and the tie's notes say so; Ensembl's score orders the listing. Which successor is
+"the" gene depends on the notion a judge holds: the copy at the old place, the copy a nomenclature committee pairs with
+the old record, or the gene that holds the transcripts, and among tandem copies these differ. Of the gene versions
+that, read at their first release, the record leads to several genes at the snapshot release, the answer is such a tie
+for human 936 of 991, mouse all 2,922, pig 3,420 of 3,499, rhesus all 1,722 and cynomolgus all 873; the others are the
+id's own version listed at 115 (human 55, pig 79). Pig ``convert("ENSSSCG00000010099", from_release=106)`` is a tie of
+ENSSSCG00000052017 and ENSSSCG00000052117, of which the second covers half of the old gene's place and holds its
+3 transcripts. To keep one gene per feature of a count matrix, choose among the tie by the rows the result gives.
 
 RefSeq_mRNA in mouse releases 80 and 81
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
