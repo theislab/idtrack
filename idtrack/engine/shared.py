@@ -38,7 +38,11 @@ class SharedIdentifierSearch:
     """The search through identifiers two genes carried (the methods :py:class:`idtrack.engine.Track` holds)."""
 
     graph: TheGraph
-    _reader: _GraphReader
+
+    @property
+    def _reader(self) -> _GraphReader:
+        """The reader of the graph (:py:class:`idtrack.engine.Track` creates it at first use)."""
+        raise NotImplementedError
 
     def _bridges(self, search: _Search, gene: str) -> list[tuple]:
         """Return the chains of cross-reference edges that link a gene to other genes.

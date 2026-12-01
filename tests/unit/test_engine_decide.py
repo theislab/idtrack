@@ -172,8 +172,10 @@ def test_rule_d1_holds_within_one_assembly_only(monkeypatch):
 
 
 def test_rule_d2_content_and_place_against_the_record(monkeypatch):
-    """The record names B; the content and the identical place name C: by default B stands, contested; T7 may let
-    the second origin decide."""
+    """The record names B; the content and the identical place name C: by default B stands, contested.
+
+    T7 may let the second origin decide.
+    """
     builder = GraphBuilder(ALL)
     builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)]).event("A.1", "B.1", 4, 0.9)
     builder.transcript("T1.1", "A.1", EARLY).transcript("T1.1", "C.1", LATE)
@@ -218,7 +220,7 @@ def test_rule_a_keys_answer_where_record_content_and_place_are_silent():
     assert RecordKey("HGNC", "HGNC:1") in builder.graph.keys_of("A.1", 2)
     result = track.convert("A.1", from_release=2, inference=True)
     assert (genes(result, best=True), result.decided_by) == (["B.1"], "keys")
-    (row,) = [row for row in result.evidence if row.kind == "record_key"]
+    (row,) = (row for row in result.evidence if row.kind == "record_key")
     assert (row.objects, row.held_release) == (("HGNC:HGNC:1",), 9)
     explained = track.convert("A.1", from_release=2, explain=True)
     assert [explained.path.steps[i].kind for i in explained.candidates[0].path] == ["record_key"]

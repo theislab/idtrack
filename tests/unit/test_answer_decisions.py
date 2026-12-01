@@ -106,8 +106,9 @@ def api() -> API:
 
 
 def test_a_branch_ensembl_scored_0_and_a_scored_branch_are_a_tie(api):
-    """A splits into B (score 0: no score) and C (0.1): Ensembl's score chooses neither (rule E), and nothing else
-    separates them; the scores are shown, a missing one as none.
+    """A splits into B (score 0: no score) and C (0.1): Ensembl's score chooses neither (rule E).
+
+    Nothing else separates them; the scores are shown, a missing one as none.
 
     Fails if a missing score is read as the factor 1 (B would win) or as below any measured score (C would win).
     """

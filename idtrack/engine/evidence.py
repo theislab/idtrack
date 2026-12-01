@@ -12,7 +12,7 @@ where one is for.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
 
 from idtrack import ids
@@ -27,7 +27,7 @@ ORIGIN_OF: dict[str, str] = {kind.statement: kind.origin for kind in EVIDENCE_KI
 
 
 def agreement(
-    named: dict[str, Iterable[str]], best: Iterable[str]
+    named: Mapping[str, Iterable[str]], best: Iterable[str]
 ) -> tuple[str | None, tuple[str, ...], tuple[str, ...]]:
     """Return the agreement of the origins on an answer, and the origins for and against it.
 
@@ -44,12 +44,12 @@ def agreement(
     best = set(best)
     supporting: set[str] = set()
     opposing: set[str] = set()
-    for statement, genes in named.items():
-        genes = set(genes)
-        if not genes:
+    for statement, named_genes in named.items():
+        genes_named = set(named_genes)
+        if not genes_named:
             continue
         origin = ORIGIN_OF[statement]
-        (supporting if genes & best else opposing).add(origin)
+        (supporting if genes_named & best else opposing).add(origin)
     origins_for = tuple(o for o in ORIGINS if o in supporting)
     origins_against = tuple(o for o in ORIGINS if o in opposing)
     if not best or not origins_for:

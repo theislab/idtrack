@@ -23,8 +23,8 @@ from typing import TYPE_CHECKING, Any, NamedTuple, SupportsIndex
 
 from idtrack import _arguments, ids, organisms
 from idtrack.engine import content, decide, defaults, evidence, keys, place, record
-from idtrack.engine.shared import SharedIdentifierSearch
 from idtrack.engine.explain import PathBuilder
+from idtrack.engine.shared import SharedIdentifierSearch
 from idtrack.errors import (
     InactiveAtReleaseError,
     InvalidArgumentError,
@@ -1609,14 +1609,14 @@ class Track(SharedIdentifierSearch):
         shared_found: dict[str, dict] = {}
         if spoken:
             ranked_read = sorted(spoken, key=lambda gene: (reading_order(gene), gene))
-            chosen = [gene for gene in ranked_read if reading_order(gene) == reading_order(ranked_read[0])]
-            best_genes = sorted({g for gene in chosen for g in spoken[gene].genes})
-            kinds = {spoken[gene].decided_by for gene in chosen}
+            leading = [gene for gene in ranked_read if reading_order(gene) == reading_order(ranked_read[0])]
+            best_genes = sorted({g for gene in leading for g in spoken[gene].genes})
+            kinds = {spoken[gene].decided_by for gene in leading}
             decided = kinds.pop() if len(kinds) == 1 and len(best_genes) == 1 else "tie"
-            if len(best_genes) == 1 and len(chosen) > 1:
-                decided = next(spoken[gene].decided_by for gene in chosen)
-            first = spoken[chosen[0]].first if decided != "same_release" else "same_release"
-            rules = tuple(rule for gene in chosen for rule in spoken[gene].rules)
+            if len(best_genes) == 1 and len(leading) > 1:
+                decided = next(spoken[gene].decided_by for gene in leading)
+            first = spoken[leading[0]].first if decided != "same_release" else "same_release"
+            rules = tuple(rule for gene in leading for rule in spoken[gene].rules)
         else:
             if inference and defaults.SHARED_IDENTIFIER_KIND:
                 shared_found = self._search_paths(memory, entries, start, target, True)
@@ -1640,12 +1640,12 @@ class Track(SharedIdentifierSearch):
         if shared_found:
             rows += [_shared_row(reader, g, found, start, target) for g, found in sorted(shared_found.items())]
         listed = sorted({g for gene in spoken for g in spoken[gene].listed})
-        strength = {}
+        strength: dict[str, int] = {}
         for row in rows:
             rank = list(EVIDENCE_KINDS).index(row.kind) + (0 if row.votes else len(EVIDENCE_KINDS))
             strength[row.gene] = min(strength.get(row.gene, rank), rank)
-        votes = {}
-        for gene in chosen if spoken else ():
+        votes: dict[str, int] = {}
+        for gene in leading if spoken else ():
             for other, n in stated[gene].content_votes.items():
                 votes[other] = max(votes.get(other, 0), n)
         preferred = {g for gene in stated for g in stated[gene].preferred}
@@ -1657,16 +1657,16 @@ class Track(SharedIdentifierSearch):
                 (0, g not in preferred, 0, g) if g in best_genes else (1, strength.get(g, 99), -votes.get(g, 0), g)
             ),
         )
-        entry_of = {}
-        for gene in (ranked_read if spoken else chosen):
+        entry_of: dict[str, str] = {}
+        for gene in ranked_read if spoken else leading:
             for row in stated[gene].rows if spoken else ():
                 entry_of.setdefault(row.gene, gene)
         for gene, found_record in shared_found.items():
             entry_of.setdefault(gene, found_record["entry_gene"])
         for gene in listed:
-            entry_of.setdefault(gene, chosen[0])
+            entry_of.setdefault(gene, leading[0])
         genes_named = [g for g in genes_named if g in entry_of]
-        candidates_found = {gene: {} for gene in genes_named}
+        candidates_found: dict[str, dict] = {gene: {} for gene in genes_named}
 
         answered = set(best_genes)
         finals = self._finals(memory, candidates_found, database, target, return_ensembl_alternative, answered)
@@ -1712,7 +1712,7 @@ class Track(SharedIdentifierSearch):
                         raw = self._raw_path(steps_of[entry], stated[entry], gene)
                     path = builder.search_path(raw)
                     final_path = builder.final_path(targets[target_id])
-                held = stated[entry].content_votes.get(gene) if entry in stated else None
+                share = stated[entry].content_votes.get(gene) if entry in stated else None
                 candidates.append(
                     Candidate(
                         gene=gene,
@@ -1726,7 +1726,7 @@ class Track(SharedIdentifierSearch):
                         final_confidence=confidence,
                         path=path,
                         final_path=final_path,
-                        content=None if not held else (held, stated[entry].transcripts),
+                        content=None if not share else (share, stated[entry].transcripts),
                         links=evidence.links_of(rows, gene),
                         route=evidence.route(rows, (gene,)),
                     )
@@ -1852,7 +1852,7 @@ class Track(SharedIdentifierSearch):
             tuple: The statements without the copies' rows, and the copies taken out, ascending.
         """
         named = {row.gene for said in stated.values() for row in said.rows}
-        found, _, copies = self._without_copies(node, versions, dict.fromkeys(named, {}), target)
+        found, _, copies = self._without_copies(node, versions, {gene: {} for gene in named}, target)
         if not copies:
             return stated, copies
         out = set(copies)
@@ -1884,9 +1884,7 @@ class Track(SharedIdentifierSearch):
         for old, new, old_release, new_release, _, _ in sorted(events, key=lambda e: e[2], reverse=reverse):
             leave = old_release if not reverse else new_release
             walked += self._loops(version, at, leave, reverse)
-            key = next(
-                (e[4] for e in self._reader.history_edges(old, False) if e[0] == new and e[1] == old_release), 0
-            )
+            key = next((e[4] for e in self._reader.history_edges(old, False) if e[0] == new and e[1] == old_release), 0)
             walked.append((new, old, key) if reverse else (old, new, key))
             version, at = (old, old_release) if reverse else (new, new_release)
         walked += self._loops(version, at, said.target, reverse)

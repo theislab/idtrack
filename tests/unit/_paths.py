@@ -21,8 +21,14 @@ def raw_steps(path: ExplainedPath, indices: tuple[int, ...]) -> list[list]:
             out.append([None, step.target, None])
         elif step.kind in ("history", "self_loop"):
             out.append([step.source, step.target, step.key])
-        elif step.kind in ("kept_transcript", "transcript_history", "kept_translation", "translation_history",
-                           "same_coordinates", "record_key"):
+        elif step.kind in (
+            "kept_transcript",
+            "transcript_history",
+            "kept_translation",
+            "translation_history",
+            "same_coordinates",
+            "record_key",
+        ):
             out.append([step.source, step.target, step.kind])
         else:
             out.append([step.source, step.target, 0, step.release])

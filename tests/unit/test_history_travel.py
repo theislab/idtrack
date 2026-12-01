@@ -20,7 +20,7 @@ from idtrack import ids
 from idtrack.engine.track import Track
 from idtrack.settings import SearchSettings
 from tests._real_tables import ORGANISMS, SNAPSHOT, tables_path
-from tests.unit.test_track import NAN, GraphBuilder, cand, checks, genes, nothing, path
+from tests.unit.test_track import NAN, GraphBuilder, checks, genes, nothing, path
 
 ALL = range(1, 10)
 
@@ -34,8 +34,11 @@ def bridge_releases(result) -> list[tuple[str, int]]:
 
 
 class TestPlacingABridge:
-    """``Track._place_bridge``: the pair of releases of a link through a shared identifier (leave one gene at x, enter
-    the other at y): where the walk enters the other gene, which it then walks on from; it decides between no genes."""
+    """``Track._place_bridge``: the pair of releases of a link through a shared identifier.
+
+    Leave one gene at x, enter the other at y: where the walk enters the other gene, which it then walks on from; it
+    decides between no genes.
+    """
 
     def test_forward_among_equal_gaps_the_latest_leaving_release_is_taken(self):
         """A (1-6) carries ``X`` at 2 and 6, B (3-9) at 3 and 7, overlapping: gaps 2->3 and 6->7 are equal.
@@ -181,8 +184,9 @@ class TestBridgeLimit:
 
 
 def test_the_id_listed_at_the_target_is_the_record_s_answer_beside_an_unscored_branch():
-    """The id's own version listed at the target release is the record's answer; the branch that left it is a
-    candidate, whatever the scores (none here: a version change and a step to another id Ensembl did not measure).
+    """The id's own version listed at the target release is the record's answer; the branch that left it a candidate.
+
+    Whatever the scores (none here: a version change and a step to another id Ensembl did not measure).
 
     Fails where a missing score ranks a branch, or where the branch ties with the id itself.
     """

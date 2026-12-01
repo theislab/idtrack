@@ -14,7 +14,7 @@ import numpy as np
 import pytest
 
 from idtrack import ids
-from idtrack.engine.track import Conversion, Track, _Search
+from idtrack.engine.track import Conversion, Track
 from idtrack.errors import (
     ArgumentTypeError,
     InactiveAtReleaseError,
@@ -224,7 +224,9 @@ def shared(result: Conversion, gene: str) -> bool:
 
 def scores(result: Conversion, gene: str) -> list[float | None]:
     """Return Ensembl's scores of the events of the record's row of a gene, in the order of the walk."""
-    return [event[4] for row in result.evidence if row.gene == gene and row.statement == "record" for event in row.events]
+    return [
+        event[4] for row in result.evidence if row.gene == gene and row.statement == "record" for event in row.events
+    ]
 
 
 def nothing(result: Conversion) -> bool:
@@ -428,8 +430,10 @@ class TestHistory:
         assert genes(track.convert("X.1", from_release=8, to_release=2)) == ["X.1"]
 
     def test_split_returns_both_and_the_score_chooses_neither(self):
-        """Rule E: Ensembl's score of a fork's branch orders the listing of the tie and chooses nothing; nor does the
-        richness of annotation."""
+        """Rule E: Ensembl's score of a fork's branch orders the listing of the tie and chooses nothing.
+
+        Nor does the richness of annotation.
+        """
         builder = GraphBuilder(range(1, 10))
         builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
         builder.event("A.1", "B.1", 4, 0.9).event("A.1", "C.1", 4, 0.1)
@@ -719,11 +723,11 @@ class TestBridgeRules:
         }
 
     def test_a_shared_transcript_is_judged_as_an_id(self):
-        """A transcript of A (1-4) belongs to B (5-6) later, which Ensembl replaces by C (7-9): a bridge where the
-        places of A and B overlap, none where they do not.
+        """A transcript of A (1-4) belongs to B (5-6) later, which Ensembl replaces by C (7-9).
 
-        The transcript is listed at no release of C, so the content is silent and the link through the shared
-        transcript is the last kind asked. Fails if a shared transcript escapes the place test.
+        A bridge where the places of A and B overlap, none where they do not. The transcript is listed at no release
+        of C, so the content is silent and the link through the shared transcript is the last kind asked. Fails if a
+        shared transcript escapes the place test.
         """
         for b_region, expected in (("1", ["C.1"]), ("3", [])):
             builder = GraphBuilder(range(1, 10))

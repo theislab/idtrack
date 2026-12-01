@@ -2486,9 +2486,9 @@ def test_engine_reads_ids_without_version_of_every_form_from_a_built_graph(monke
         "ENSP1": ["ensembl_translation"],
     }
     assert list(track.convert("ENSG1.2").from_databases) == []
-    assert {
-        len(cand_of(track.convert(query), "ENSG1.2").entry_databases) for query in ("ENSG1", "ENST1", "ENSP1")
-    } == {1}
+    assert {len(cand_of(track.convert(query), "ENSG1.2").entry_databases) for query in ("ENSG1", "ENST1", "ENSP1")} == {
+        1
+    }
     assert track.convert("ENST2", to_database="HGNC Symbol").no_target is True
     assert nothing(track.convert("ENST3"))
 
