@@ -25,11 +25,13 @@ FIRST_EXCEPTION: str = "tie"
 #: ``record`` through a chain and with no chain).
 FIRST_EXCEPTION_RELATIONS: frozenset[str] = frozenset({"same"})
 
-#: Content answers with a holder that lies apart from the gene read (their places can be compared, in the relations of
-#: :py:data:`PLACE_RELATIONS`, and share no base): ``True``, the holder votes as any other; ``False``, it is a
-#: candidate and gets no vote. Measurement "content answers with a holder that lies apart from the gene read" of the
-#: contests experiment (declared, not run).
-CONTENT_HOLDER_APART_VOTES: bool = True
+#: Content answers with a holder that lies apart from the gene read (their places are compared, in the relations of
+#: :py:data:`PLACE_RELATIONS`, and share no base: the class ``apart`` of :py:meth:`idtrack.TheGraph.place_class`).
+#: No: such a holder is a candidate whose row does not vote, and the answer is what the statements below give, or none;
+#: a transcript id found under a gene elsewhere was reused or moved. Where the places cannot be compared, content
+#: answers as before. Measurement "content where the record is silent, by the place of content's gene" of the
+#: contests experiment.
+CONTENT_HOLDER_APART_VOTES: bool = False
 
 #: Content against a retired record: the id read is no longer listed, the record names one gene and the transcripts
 #: of the gene read strictly more another. ``"record"``: the record's gene stands, contested, the other a candidate

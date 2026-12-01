@@ -142,7 +142,10 @@ gene or genes with the most votes (``Candidate.content`` gives the share, ``(7, 
 read had); no threshold, no weight. Both directions read the same way.
 
 Where Ensembl's gene record names no gene at the target release, the content answers
-(``result.decided_by == "content"``, or ``"tie"`` where it names several genes; rule A, below): human
+(``result.decided_by == "content"``, or ``"tie"`` where it names several genes; rule A, below), except through a holder
+that lies apart from the gene read where the two places are compared (one assembly, or through Ensembl's mapping:
+``place_class`` is ``apart``): a transcript id found under a gene elsewhere in the genome was reused or moved, so that
+holder's row does not vote and the statements below answer, or none. Human
 ``convert("ENSG00000199004", from_release=84)``, a microRNA gene whose last release is 84 and whose one transcript
 VMP1, its host gene, held at 85 to 87 and ENSG00000284190 holds from 88, answers ENSG00000284190 (1 of 1), not VMP1. Content is Ensembl's own record at the level of the transcript, so ``inference=False`` reads it too.
 

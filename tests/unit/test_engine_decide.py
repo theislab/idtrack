@@ -95,7 +95,7 @@ def test_rule_b_content_and_place_naming_two_genes_are_a_tie_the_place_s_gene_fi
     builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
     builder.event("A.1", "B.1", 4, 0.5).event("A.1", "C.1", 4, 0.5)
     builder.place("A.1", "1", 100, 200, 1, EARLY).place("C.1", "1", 100, 190, 1, LATE)
-    builder.place("B.1", "1", 5000, 6000, 1, LATE)
+    builder.place("B.1", "1", 150, 900, 1, LATE)  # it overlaps A's place: content may vote for it
     builder.transcript("T1.1", "A.1", EARLY).transcript("T1.1", "B.1", LATE)
     result = builder.track().convert("A.1", from_release=2)
     assert ([c.gene for c in result.candidates if c.best], result.decided_by) == (["C.1", "B.1"], "tie")
@@ -363,26 +363,29 @@ def test_content_against_a_retired_record_leaves_the_record_s_gene_standing(monk
     assert genes(builder.track().convert("A.1", from_release=2), best=True) == ["C.1"]
 
 
-def test_content_with_a_holder_apart_votes_unless_the_measurement_withdraws_it(monkeypatch):
+def test_content_does_not_vote_for_a_holder_that_lies_apart_where_places_are_compared(monkeypatch):
     """A is retired without a successor; its transcript is C's at 9, and C lies apart from A's place on one assembly.
 
-    By default the content answers C; where the measurement "content answers with a holder that lies apart from the
-    gene read" withdraws it, C is a candidate without a vote, and a holder that overlaps A still answers. Fails where
-    the constant changes nothing, or where an overlapping holder loses its vote.
+    C is a candidate whose row does not vote: no answer. A holder that overlaps A answers; across assemblies that no
+    mapping joins (nothing compares the places) the holder answers as before; the measurement's other word lets the
+    apart holder vote. Fails where a kept transcript id found elsewhere in the genome answers, or where the rule
+    reaches beyond the places it compares.
     """
 
-    def world(holder_start: int) -> GraphBuilder:
-        builder = GraphBuilder(ALL)
+    def world(holder_start: int, assemblies: dict | None = None) -> GraphBuilder:
+        builder = GraphBuilder(ALL, assembly_of=assemblies) if assemblies else GraphBuilder(ALL)
         builder.gene("A", [(1, 1, 4)]).gene("C", [(1, 5, 9)])
         builder.place("A.1", "1", 1000, 2000, 1, EARLY).place("C.1", "1", holder_start, holder_start + 1000, 1, LATE)
         builder.transcript("T1.1", "A.1", EARLY).transcript("T1.1", "C.1", LATE)
         return builder
 
-    apart_result = world(50_000).track().convert("A.1", from_release=2, to_release=9)
-    assert (genes(apart_result, best=True), apart_result.decided_by) == (["C.1"], "content")
-    monkeypatch.setattr(defaults, "CONTENT_HOLDER_APART_VOTES", False)
     withdrawn = world(50_000).track().convert("A.1", from_release=2, to_release=9)
     assert genes(withdrawn, best=True) == []
     assert [(r.kind, r.gene, r.votes) for r in withdrawn.evidence] == [("kept_transcript", "C.1", False)]
     overlapping = world(1500).track().convert("A.1", from_release=2, to_release=9)
     assert (genes(overlapping, best=True), overlapping.decided_by) == (["C.1"], "content")
+    unmapped = world(50_000, {r: 37 if r <= 4 else 38 for r in ALL}).track().convert("A.1", from_release=2)
+    assert (genes(unmapped, best=True), unmapped.decided_by) == (["C.1"], "content")
+    monkeypatch.setattr(defaults, "CONTENT_HOLDER_APART_VOTES", True)
+    voted = world(50_000).track().convert("A.1", from_release=2, to_release=9)
+    assert (genes(voted, best=True), voted.decided_by) == (["C.1"], "content")

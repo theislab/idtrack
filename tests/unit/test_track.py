@@ -739,21 +739,25 @@ class TestBridgeRules:
             rule = "same_place" if expected else "places_apart"
             assert checks(result) == {("A.1", "B.1"): (rule, bool(expected), (("AT.1", rule),))}
 
-    def test_a_transcript_listed_at_the_target_answers_by_content_wherever_it_lies(self):
-        """A transcript of A (1-4) that B (5-9) holds at the target release answers B, its place apart or not.
+    def test_a_transcript_listed_at_the_target_answers_by_content_unless_its_holder_lies_apart(self):
+        """A transcript of A (1-4) that B (5-9) holds at the target release answers B where B overlaps A's place.
 
-        The content is Ensembl's record of the transcript, read where the gene record is silent; no place is asked.
-        Fails where the link through the shared transcript, with its test of place, is asked first.
+        The content is Ensembl's record of the transcript, read where the gene record is silent. Where B lies apart
+        from A (on another chromosome of one assembly), the transcript's id was reused or moved: B's row does not vote
+        and nothing answers. Fails where the link through the shared transcript, with its test of place, is asked
+        first, or where a holder elsewhere in the genome answers.
         """
-        for b_region in ("1", "3"):
+        for b_region, expected in (("1", ["B.1"]), ("3", [])):
             builder = GraphBuilder(range(1, 10))
             builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)])
             builder.place("A.1", "1", 100, 200, 1, range(1, 5)).place("B.1", b_region, 120, 220, 1, range(5, 10))
             builder.transcript("AT.1", "A.1", range(1, 5)).transcript("AT.1", "B.1", range(5, 10))
             result = builder.track().convert("A.1", to_release=9, explain=True)
-            assert genes(result) == ["B.1"], b_region
-            assert result.decided_by == "content"
-            assert checks(result) == {}
+            assert genes(result, best=True) == expected, b_region
+            if expected:
+                assert result.decided_by == "content" and checks(result) == {}
+            else:
+                assert [(r.kind, r.gene, r.votes) for r in result.evidence] == [("kept_transcript", "B.1", False)]
 
     def test_the_rules_and_relations_have_texts(self):
         """Every rule and every relation of places has a text for the explained path (the web app's path view)."""
