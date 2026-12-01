@@ -1809,23 +1809,35 @@ def _fork_separated(row: _Row) -> list[Note]:
 
 
 def _decided_by_content(row: _Row) -> list[Note]:
-    """The record is silent or names several genes, and the transcripts of the gene read decided."""
+    """The transcripts of a gene read answer: its record is silent (or names several genes the content separated).
+
+    One note per gene read of the best answer whose genes the content's voting rows name, where that gene read's record
+    rows name no gene, or name several and the content decided; a tie of the content's genes is said as such.
+    """
     r = row.result
-    named = _record_voting(row)
-    if r.decided_by != "content" or not row.bests or len(named) == 1:
-        return []
-    rows = [e for e in _voting(row) if e.gene in row.genes and _statement_of(e.kind) == "content"]
-    parts = list(dict.fromkeys(o for e in rows for o in e.objects))
-    silent = "is silent" if not named else f"names {_plural(len(named), 'gene')}"
-    return [
-        _note(
-            "transcript_record",
-            f"Ensembl's gene record {silent}; {row.labels(row.genes)} holds {_content_count(row, row.genes[0])} of "
-            f"release {row.read} at {row.to}" + (f" ({_some(parts)})" if parts else ""),
-            genes=row.genes,
-            releases=[row.read, row.to],
+    notes = []
+    for entry in dict.fromkeys(c.entry_gene for c in row.bests):
+        mine = [e for e in _voting(row) if e.entry_gene == entry]
+        named = list(dict.fromkeys(e.gene for e in mine if e.kind in ("same_id", "gene_record")))
+        held = [
+            g for g in dict.fromkeys(c.gene for c in row.bests if c.entry_gene == entry)
+            if any(e.gene == g and _statement_of(e.kind) == "content" for e in mine)
+        ]
+        if not held or (named and not (r.decided_by == "content" and len(named) > 1)):
+            continue
+        parts = list(dict.fromkeys(o for e in mine if e.gene in held and _statement_of(e.kind) == "content" for o in e.objects))
+        silent = "is silent" if not named else f"names {_plural(len(named), 'gene')}"
+        shares = "; ".join(f"{row.label(g)} holds {_content_count(row, g)} of release {row.read}" for g in held)
+        notes.append(
+            _note(
+                "transcript_record",
+                f"Ensembl's gene record of {entry} {silent}; at {row.to} {shares}"
+                + (f" ({_some(parts)})" if parts else ""),
+                genes=held,
+                releases=[row.read, row.to],
+            )
         )
-    ]
+    return notes
 
 
 def _decided_by_place(row: _Row) -> list[Note]:
