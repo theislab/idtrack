@@ -346,6 +346,12 @@ NOTE_CODES: dict[str, NoteCode] = {
         "A step of Ensembl's history on the best answer's path joins genes whose places cannot be compared (never on "
         "one assembly at one time, and nothing tells them apart); the path follows Ensembl's record.",
     ),
+    "mitochondrial_genome": NoteCode(
+        "warning",
+        "Ensembl's gene record names a gene only across the mitochondrial genome and a nuclear sequence (Ensembl gave "
+        "the id of a gene of one to a gene of the other): the two are not one gene, so it counts for nothing (nor "
+        "does a transcript held across the two); it stays in the record's own answer and in the rows of evidence.",
+    ),
     "transcript_record": NoteCode(
         "warning",
         "Ensembl's gene record is silent or names several genes; the answer is the gene that holds the transcripts of "
@@ -1545,7 +1551,9 @@ class EvidenceRow(_Result):
         held_release (int): The release at which :py:attr:`gene` holds them: the target release; for a record of
             another database, the release nearest the target release that attaches it (the events then lead on).
         votes (bool): The row counts for its statement (``False`` for a branch of a part's fork, for a place that is
-            not identical, and for a gene that only overlaps).
+            not identical, for a gene that only overlaps, and for a gene named only across the mitochondrial genome
+            and a nuclear sequence: Ensembl gave the id of a gene of one to a gene of the other, and the two are not
+            one gene).
         place (str | None): For the kinds of place: how near the two places are, a key of :py:data:`PLACE_CLASSES`;
             ``None`` otherwise.
 
@@ -1653,7 +1661,9 @@ class ConversionResult(_Result):
             (:py:meth:`idtrack.graph.TheGraph.readings`).
         evidence (tuple[EvidenceRow, ...]): The evidence of every candidate, each row once: ordered by the position
             of its gene among the candidates, then the gene read, then the kind (:py:data:`EVIDENCE_KINDS`), the rows
-            that count first. Empty where the conversion did not state it.
+            that count first. Without an answer, the rows that name a gene and count for nothing (a gene the record
+            reaches only across the mitochondrial genome and a nuclear sequence), ordered by gene. Empty where the
+            conversion did not state it.
         written_by (str | None): The writer whose reading the answer follows, ``annotation`` or ``authority``
             (:py:data:`WRITERS`); ``None`` where both readings stand (a tie where they differ), or where the
             conversion did not state it.
