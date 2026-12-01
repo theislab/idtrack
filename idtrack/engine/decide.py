@@ -59,6 +59,8 @@ class Statements:
         keys: The keys' rows (``record_key``).
         key_votes: Per gene, the keys that name it.
         transcripts: The number of transcripts the gene read holds at the release read.
+        parts: The rows of the genes that only overlap or contain the gene read's place (``part``, rule F): candidates
+            that never vote.
     """
 
     gene: str
@@ -75,6 +77,7 @@ class Statements:
     keys: tuple[EvidenceRow, ...]
     key_votes: dict[str, int]
     transcripts: int = 0
+    parts: tuple[EvidenceRow, ...] = ()
 
     def without(self, genes: set[str]) -> Statements:
         """The same statements without the rows and votes of some genes (copies set apart)."""
@@ -88,6 +91,7 @@ class Statements:
             nearest=tuple(r for r in self.nearest if r.gene not in genes),
             keys=tuple(r for r in self.keys if r.gene not in genes),
             key_votes={g: n for g, n in self.key_votes.items() if g not in genes},
+            parts=tuple(r for r in self.parts if r.gene not in genes),
         )
 
     def named(self, statement: str) -> tuple[str, ...]:
@@ -108,7 +112,7 @@ class Statements:
     @property
     def rows(self) -> tuple[EvidenceRow, ...]:
         """Every row about the gene read."""
-        return (*self.record, *self.content, *self.place, *self.nearest, *self.keys)
+        return (*self.record, *self.content, *self.place, *self.nearest, *self.parts, *self.keys)
 
 
 @dataclass(frozen=True)

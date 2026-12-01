@@ -99,7 +99,9 @@ def test_rule_a_identical_place_answers_where_record_and_content_are_silent():
     builder.place("H.1", "1", 50, 900, 1, ALL)  # a host gene that contains A's place
     result = builder.track().convert("A.1", from_release=2, explain=True)
     assert (genes(result, best=True), result.decided_by) == (["B.1"], "place")
-    assert "H.1" not in genes(result)  # rule F: containing is no evidence that names a gene
+    # rule F: containing names no gene; the host is a candidate whose row does not vote
+    assert genes(result) == ["B.1", "H.1"]
+    assert [(r.kind, r.votes) for r in result.evidence if r.gene == "H.1"] == [("part", False)]
     assert [result.path.steps[i].kind for i in result.candidates[0].path] == ["same_coordinates"]
 
 
@@ -248,3 +250,24 @@ def test_every_kind_of_statement_has_its_place_in_rule_a(statement):
 
     assert decide.ORDER == tuple(s for s in STATEMENTS if s != "shared_identifier")
     assert statement in STATEMENTS
+
+
+def test_rule_f_a_gene_that_only_overlaps_is_a_candidate_and_never_the_answer():
+    """Rule F: C only overlaps A's place; it is a candidate with a row ``part`` that does not vote.
+
+    A (1-4) is retired without a successor; B (5-9) lies at A's identical place and is the answer; C (5-9) covers part
+    of it. Without inference no place is read, and C is no candidate. Fails if a part is left out of the candidates, or
+    if it votes (a tie of B and C).
+    """
+    builder = GraphBuilder(ALL)
+    builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
+    builder.place("A.1", "1", 1000, 1500, 1, range(1, 5)).place("B.1", "1", 1000, 1500, 1, range(5, 10))
+    builder.place("C.1", "1", 1200, 2400, 1, range(5, 10))
+    builder.track()
+    api = API(builder.graph)
+    result = api.convert("A.1", from_release=2, to_release=9)
+    assert result.genes == ("B.1",) and result.decided_by == "place"
+    assert [c.gene for c in result.candidates] == ["B.1", "C.1"]
+    assert [(r.kind, r.votes, r.place) for r in result.evidence_of("C.1")] == [("part", False, "overlap")]
+    plain = api.convert("A.1", from_release=2, to_release=9, inference=False)
+    assert "C.1" not in [c.gene for c in plain.candidates]

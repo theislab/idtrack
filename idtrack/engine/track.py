@@ -1826,6 +1826,7 @@ class Track(SharedIdentifierSearch):
             keyed = keys.keys(graph, gene, start, target, budget.spend, memory.same_gene)
         named_any = {row.gene for row in (*record_rows, *said.rows, *same, *keyed.rows)}
         near = place.nearest(graph, gene, start, target, named_any) if inference else ()
+        apart = place.parts(graph, gene, start, target, named_any) if inference else ()
         return decide.Statements(
             gene=gene,
             read_release=start,
@@ -1841,6 +1842,7 @@ class Track(SharedIdentifierSearch):
             keys=keyed.rows,
             key_votes=keyed.votes,
             transcripts=said.transcripts,
+            parts=apart,
         )
 
     def _assembly_relation(self, start: int, target: int) -> str | None:
