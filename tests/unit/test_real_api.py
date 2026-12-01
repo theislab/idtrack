@@ -14,6 +14,7 @@ import collections
 import dataclasses
 import json
 import math
+import random
 
 import numpy as np
 import pandas as pd
@@ -413,20 +414,29 @@ def test_default_target_is_the_snapshot_release_and_best_is_part_of_all(real_wor
 def test_every_answer_comes_best_first(real_world, organism):
     """With ``strategy="all"`` the answers come best first: the best answer leads, in its own order.
 
-    Asked for every query of the truth file with both strategies: the first pair of all answers is the first pair
-    of the best answer, and the genes of the best answer are the first genes of all answers, in the same order.
+    Asked for every query of the truth file, and for every gene of the cut tables between two releases drawn twice by
+    a seeded generator, with both strategies: the first pair of all answers is the first pair of the best answer, and
+    the genes of the best answer are the first genes of all answers, in the same order. At least five of these queries
+    have more genes among all answers than in the best, so that the order is tested where it can fail.
     The pig id ``ENSSSCG00000042716`` (retired after release 106) was split into two genes with the same mapping
     score: the best answer is the tie of both, and every answer lists them first.
     """
     world = real_world(organism)
     api = world.api
+    queries = [
+        (query["source"], query["id"], query["from_release"], query["to_release"], query["final_database"])
+        for query in read_truth(organism)
+    ]
+    releases = sorted(world.backbone)
+    draw = random.Random(0)  # noqa: S311 - a reproducible sample of queries, not a secret
+    for gene in sorted(world.tables.genes):
+        for _ in range(2):
+            from_release, to_release = draw.sample(releases, 2)
+            queries.append(("sample", gene, from_release, to_release, None))
     wrong = []
     with_more = 0
-    for query in read_truth(organism):
-        arguments = dict(
-            from_release=query["from_release"], to_release=query["to_release"], to_database=query["final_database"]
-        )
-        result = api.convert(query["id"], **arguments)
+    for source, identifier, from_release, to_release, final_database in queries:
+        result = api.convert(identifier, from_release=from_release, to_release=to_release, to_database=final_database)
         best = [(c.gene, c.target) for c in result.view("best")]
         everyone = [(c.gene, c.target) for c in result.view("all")]
         best_genes = list(dict.fromkeys(gene for gene, _target in best))
@@ -437,11 +447,9 @@ def test_every_answer_comes_best_first(real_world, organism):
             and all_genes[: len(best_genes)] == best_genes
             and result.targets("all")[0] == result.targets("best")[0]
         ):
-            wrong.append((query["source"], best, everyone))
+            wrong.append((source, identifier, from_release, to_release, best, everyone))
     assert not wrong, wrong[:5]
-    # queries with more genes among all answers than in the best one: rarer since the record's set is the best answer
-    # of a split (rule B) and a part is listed only where the place is asked
-    assert with_more >= 3
+    assert with_more >= 5
 
     if organism == "sus_scrofa":
         split = dict(from_release=106, to_release=115)
