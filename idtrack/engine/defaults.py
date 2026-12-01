@@ -14,14 +14,14 @@ Nothing else in the engine refers to a contest.
 
 from __future__ import annotations
 
-#: The first exception: an id still listed at the target release, read at a release given, whose transcripts of the
+#: The first exception, an id still listed at the target release, read at a release given, whose transcripts of the
 #: release read another gene holds strictly more of than the id does. ``"tie"``: the answer is a tie of the id and
 #: that gene, each with its evidence, the id first; ``"record"``: the id stands; ``"content"``: the other gene. Outside
 #: :py:data:`FIRST_EXCEPTION_RELATIONS` the id stands; the note ``id_kept_content_moved`` says so in every relation.
 #: Contest ``first_exception``.
 FIRST_EXCEPTION: str = "tie"
 
-#: The relations of the assemblies in which the first exception holds: one assembly (contest ``first_exception``:
+#: The relations of the assemblies in which the first exception holds, one assembly (contest ``first_exception``:
 #: ``record`` through a chain and with no chain).
 FIRST_EXCEPTION_RELATIONS: frozenset[str] = frozenset({"same"})
 
@@ -33,17 +33,17 @@ FIRST_EXCEPTION_RELATIONS: frozenset[str] = frozenset({"same"})
 #: contests experiment.
 CONTENT_HOLDER_APART_VOTES: bool = False
 
-#: Content against a retired record: the id read is no longer listed, the record names one gene and the transcripts
-#: of the gene read strictly more another. ``"record"``: the record's gene stands, contested, the other a candidate
+#: Content against a retired record, where the id read is no longer listed, the record names one gene and the
+#: transcripts of the gene read strictly more another. ``"record"``: the record's gene stands, contested, the other a candidate
 #: (the note ``record_contradicted``); ``"tie"``; ``"content"``. Contest ``content_against_retired_record``.
 CONTENT_AGAINST_RETIRED_RECORD: str = "record"
 
-#: The second exception: where the content and a second origin (the place, or the keys) name one gene and the record
+#: The second exception, where the content and a second origin (the place, or the keys) name one gene and the record
 #: names another, the second origin decides. Not in force: the record's gene stands, contested. Contest
 #: ``second_origin_against_record`` (not run on graphs without keys).
 D2_ANSWERS: bool = False
 
-#: The third exception: where the identical place and the keys together name a gene the record does not, it is the
+#: The third exception, where the identical place and the keys together name a gene the record does not, it is the
 #: answer. Not in force: the record's one successor stands, and the gene at the old place is listed beside it
 #: (``gene_at_old_place``). Contest ``record_one_successor``.
 D3_ANSWERS: bool = False
@@ -69,7 +69,7 @@ NEAREST_PLACE_SEPARATES: bool = False
 #: ``keys_as_separator`` (not run).
 KEYS_SEPARATE: bool = False
 
-#: The relations of the assemblies in which two places can be compared, and every rule of place holds: one assembly,
+#: The relations of the assemblies in which two places can be compared, and every rule of place holds, one assembly
 #: or two joined by Ensembl's published mapping (contest ``identical_place``: with no chain a place cannot speak).
 PLACE_RELATIONS: frozenset[str] = frozenset({"same", "chain"})
 
