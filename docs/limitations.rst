@@ -147,20 +147,20 @@ Ensembl moved human 609, mouse 210 and pig 34 stable gene ids to another chromos
 mouse 113 and pig 226 to the other strand. Human ``convert("ENSG00000115934", from_release=61, to_release=115)`` answers
 ENSG00000115934.11, a processed transcript on chromosome 12 from release 62, although at 61 the id was a protein-coding
 gene on chromosome 19 (Ensembl's score of the event 0.046), with the note "At 61→62
-Ensembl's history moves ENSG00000115934 to another place; the path follows Ensembl's record." Where a move matters,
-convert with ``explain=True`` and read the ``places`` of the history steps.
+Ensembl's history moves ENSG00000115934 to another place; the path follows Ensembl's record." Its one transcript of
+release 61 is ATF7IP's at 115: the answer is ``contested`` and the note ``id_kept_content_moved`` says so (the two
+releases lie on two assemblies, so the id stands). Where a move matters, convert with ``explain=True`` and read the
+``places`` of the history steps.
 
 An id with two lives
 ~~~~~~~~~~~~~~~~~~~~
 
 **An id that Ensembl retired and later brought back with an old version is one node with two lives.** Converted
 into the gap between its lives, it answers by the life it starts from: human ENSG00000288686 (version 1 at 103,
-version 2 at 104 to 107, absent at 108 and 109, version 1 again from 110) answers XG, ENSG00000124343.14, from its
-first life (``convert("ENSG00000288686", from_release=107, to_release=108)``) and nothing from its second
-(``from_release=110``). It is the one id found: of the human and mouse ids that Ensembl brought back after a gap or
-whose version falls back to an earlier number (human 7, mouse 4), each converted between every two releases at
-which it exists, both ways, and into its gaps from every release before and after them, every other id answers
-alike in both directions.
+version 2 at 104 to 107, absent at 108 and 109, version 1 again from 110), read at 107, answers at 108
+ENSG00000290840.1 (XGY2), which holds 7 of its 8 transcripts of release 107 (``convert("ENSG00000288686",
+from_release=107, to_release=108)``), and read at 110 nothing (``from_release=110``): the two lives are two readings of
+one id, not one gene the record follows across the gap.
 
 An id that is a transcript at some releases and a translation at others
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -253,10 +253,12 @@ across an assembly change that Ensembl publishes no mapping for, chromosomes of 
 :ref:`limitation-assembly-mapping`), so its gene is the plausible successor at that place, not one that Ensembl's
 history or the place proves.
 
-Of the gene ids whose history ends without a successor, each asked at its last release to release 115, a bridge answers
-human 8,679 of 34,385, mouse 4,017 of 11,375, pig 5,245 of 22,656, rhesus 3,492 of 21,890 and cynomolgus 961 of 8,483;
-the others answer nothing (but 18 human ids: LRG records, which answer the gene they describe, and one id that Ensembl
-brought back). Human ``convert("ENSG00000198477", from_release=48, to_release=76)`` (SUHW2 at 48, ZNF280B later, last at
+Of the gene ids whose history ends before release 115 and whose record names no gene there, each asked at its last
+release to release 115, a bridge answers human 3,189 of 35,314, mouse 2,624 of 11,711, pig 4,532 of 23,426, rhesus 2,957
+of 22,241 and cynomolgus 799 of 8,483. Before it, the transcripts answer (human 2,901, mouse 1,054, pig 1,614, rhesus
+1,441, cynomolgus 825) and the gene at the identical place (human 4,375, mouse 2,836, pig 220); a tie of such genes
+answers human 265, mouse 172, pig 345, rhesus 137 and cynomolgus 25; the others answer nothing (human 24,584, mouse
+5,025, pig 16,715, rhesus 17,706, cynomolgus 6,834). LRG records (human 11) answer the gene they describe. Human ``convert("ENSG00000198477", from_release=48, to_release=76)`` (SUHW2 at 48, ZNF280B later, last at
 release 75) answers ENSG00000275004.1, ZNF280B on GRCh38, through NCBI's id 140883, RefSeq's NM_080764 and the symbol
 ZNF280B at the same place on chromosome 22. The explained path shows the bridges of an answer (steps of the kind ``shared_identifier``) and
 ``result.path.shared_identifiers`` lists them; ``inference=False`` answers by Ensembl's history alone.
@@ -306,20 +308,23 @@ time.
 
 .. _limitation-split-place:
 
-Among the successors of a split, the best answer does not look at the old place
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+A split is separated by place only where places can be compared
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**Where Ensembl's history splits a gene, the best answer is ranked by Ensembl's scores of the fork's branches and the
-evidence of the candidates, not by which successor lies where the old gene lay.** ``view("all")`` holds every
-successor, and with ``explain=True`` each candidate's path ends at a gene whose place the result gives
-(``PathNode.places``). Of the gene versions that, read at their first release, the record leads to several genes at
-the snapshot release, the best answer lies away from the gene read's place while another successor overlaps it for
-human 183 of 991, mouse 1,141 of 2,922 and pig 416 of 3,499 versions (rhesus and cynomolgus none); the answer holds
-the old place and other genes too for human 24, mouse 1,097 and pig 712. Pig ``convert("ENSSSCG00000010099",
-from_release=106)`` answers ENSSSCG00000052017 (chromosome 14, 50,652,053 to 50,657,350, forward strand; Ensembl's
-score of its branch 0.930), while ENSSSCG00000052117 (0.851) lies where the old gene lay (50,593,932 to 50,599,802,
-reverse strand; the old gene 50,593,932 to 50,600,291); ``view("all")`` holds both. To map count matrices, keep the
-successor that overlaps the old place.
+**Where Ensembl's history splits a gene, the successor nearest the old gene's place is the answer only where the
+places of the two releases can be compared** (one assembly, or two that Ensembl's published mapping joins:
+:ref:`concept-ranking`, rule B). Across an assembly change that Ensembl publishes no mapping for, and where no
+successor lies nearer than the others, the answer is a tie of the record's successors: Ensembl's score orders the tie
+and chooses nothing, and the transcripts of the gene read, which name the successor that holds them, are a row of the
+evidence (``result.evidence``) and count in ``result.agreement`` but do not choose. Of the gene versions that, read at
+their first release, the record leads to several genes at the snapshot release, the nearest place decides for human
+439, mouse 2,415 and pig 1,299; the id's own version listed at 115 answers for human 55 and pig 79; the rest tie
+(human 497 of 991, mouse 507 of 2,922, pig 2,121 of 3,499, rhesus all 1,722 and cynomolgus all 873, whose forks lie
+across assembly changes without a mapping). No best answer lies away from the old place while a successor overlaps it.
+Pig ``convert("ENSSSCG00000010099", from_release=106)`` answers ENSSSCG00000052117, which covers half of the old
+gene's place, not ENSSSCG00000052017, the branch Ensembl scored higher; pig ``convert("ENSSSCG00000014532",
+from_release=56, to_release=98)`` is a tie of six genes across the change from Sscrofa10.2 to Sscrofa11.1, while its
+one transcript is ENSSSCG00000042580's at 98. ``view("all")`` holds every successor with its rows.
 
 RefSeq_mRNA in mouse releases 80 and 81
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

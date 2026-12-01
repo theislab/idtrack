@@ -299,7 +299,7 @@ coordinates behind the place, the attachment of another database's record behind
 speaks names only other genes). A candidate's ``content`` gives its share of the transcripts (``(7, 8)``), its
 ``links`` the kinds of evidence that name its gene and its ``route`` the strongest of them; ``result.fork`` says
 whether an event of the answer's rows belongs to a fork. The **class** of an answer, ``result.answer_class``, is the
-label ``"<decided_by>/<agreement>/<assembly relation>/<fork|no_fork>"`` (``content/single/same/fork``), a function of
+label ``"<decided_by>/<agreement>/<assembly relation>/<fork|no_fork>"`` (``place/single/same/fork``), a function of
 the rows; ``api.verify_evidence(result)`` finds every row again in the graph's stored tables and computes the class
 again from them, by the look-ups of each kind and not by the engine (:py:func:`idtrack.engine.evidence.verify`).
 
@@ -349,10 +349,10 @@ columns are those of :doc:`harmonization`):
       - ``tie``: NM_001127233, NM_011640 (one gene)
       - ``converted`` (``to_database="RefSeq_mRNA"``): the first id as the gene's name, the other in
         ``<final database>_alternatives``
-    * - A split separated by the content
+    * - A split separated by the place
       - ``ENSMUSG00000001417``
-      - ``converted``: ENSMUSG00000103766.6, which holds 2 of the 3 transcripts (``decided_by == "content"``);
-        ``view("all")`` adds ENSMUSG00000104445.2
+      - ``converted``: ENSMUSG00000103766.6, the successor nearest the old place (``decided_by == "place"``), which
+        also holds 2 of the 3 transcripts; ``view("all")`` adds ENSMUSG00000104445.2
       - ``converted``
     * - A split that nothing separates
       - ``ENSMUSG00000049234``
