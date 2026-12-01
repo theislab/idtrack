@@ -148,8 +148,8 @@ mouse 113 and pig 226 to the other strand. Human ``convert("ENSG00000115934", fr
 ENSG00000115934.11, a processed transcript on chromosome 12 from release 62, although at 61 the id was a protein-coding
 gene on chromosome 19 (Ensembl's score of the event 0.046), with the note "At 61→62
 Ensembl's history moves ENSG00000115934 to another place; the path follows Ensembl's record." Its one transcript of
-release 61 is ATF7IP's at 115: the answer is ``contested`` and the note ``id_kept_content_moved`` says so (the two
-releases lie on two assemblies, so the id stands). Where a move matters, convert with ``explain=True`` and read the
+release 61 is ATF7IP's at 115, a gene that lies apart from it: that transcript id was reused or moved, and its row of
+evidence does not vote. Where a move matters, convert with ``explain=True`` and read the
 ``places`` of the history steps.
 
 An id with two lives
