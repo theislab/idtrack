@@ -144,29 +144,21 @@ organism's first release and the shipped externals configurations:
       - Rabbit
       - Mouse lemur
     * - Build (tables on disk)
-      - 29 min
-      - 34 min
-      - 18 min
-      - 23 min
-      - 17 min
-      - 12 min
-      - 12 min
+      - 29 to 30 min
+      - 33 to 35 min
+      - 17 to 19 min
+      - 28 to 29 min
+      - 18 to 20 min
+      - 14 to 15 min
+      - 16 min
     * - Peak memory of the build
-      - 2.0 to 2.1 GB
+      - 2.0 GB
       - 2.3 GB
       - 1.5 GB
-      - 1.7 to 1.8 GB
-      - 1.2 to 1.3 GB
-      - 0.9 GB
+      - 1.7 GB
+      - 1.2 GB
+      - 1.0 GB
       - 1.1 GB
-    * - Build from nothing
-      - 59 min
-      - 66 min
-      - 37 min
-      - 54 min
-      - 36 min
-      - 32 min
-      - 30 min
     * - Tables on disk
       - 0.88 GB
       - 0.95 GB
@@ -176,66 +168,62 @@ organism's first release and the shipped externals configurations:
       - 0.44 GB
       - 0.48 GB
     * - Graph file
-      - 55.0 MB
-      - 56.0 MB
-      - 40.9 MB
-      - 34.6 MB
-      - 22.7 MB
-      - 21.3 MB
-      - 21.9 MB
+      - 60.1 MB
+      - 61.8 MB
+      - 45.5 MB
+      - 37.2 MB
+      - 25.0 MB
+      - 23.6 MB
+      - 24.0 MB
     * - Load of the graph file
-      - 1.14 s
-      - 1.54 s
-      - 0.97 s
-      - 0.74 s
-      - 0.55 s
-      - 0.54 s
-      - 0.71 s
+      - 1.62 s
+      - 1.97 s
+      - 1.17 s
+      - 1.71 s
+      - 0.65 s
+      - 0.87 s
+      - 0.84 s
     * - Resident memory after the load
-      - 0.50 GB
-      - 0.52 GB
-      - 0.37 GB
-      - 0.36 GB
-      - 0.25 GB
-      - 0.24 GB
-      - 0.24 GB
+      - 0.54 GB
+      - 0.59 GB
+      - 0.41 GB
+      - 0.38 GB
+      - 0.27 GB
+      - 0.27 GB
+      - 0.26 GB
     * - Single conversions per second
-      - 1,157
-      - 621
-      - 2,063
-      - 2,090
-      - 3,266
-      - 2,585
-      - 2,884
+      - 629
+      - 414
+      - 989
+      - 686
+      - 1,482
+      - 1,091
+      - 1,409
     * - Per conversion: median / 99th percentile
-      - 0.31 / 8.7 ms
-      - 0.36 / 8.9 ms
-      - 0.28 / 3.5 ms
-      - 0.24 / 2.5 ms
-      - 0.22 / 1.3 ms
-      - 0.26 / 1.7 ms
-      - 0.22 / 1.5 ms
+      - 0.77 / 11.9 ms
+      - 0.87 / 16.2 ms
+      - 0.66 / 5.3 ms
+      - 0.74 / 8.5 ms
+      - 0.54 / 2.6 ms
+      - 0.59 / 2.7 ms
+      - 0.55 / 3.1 ms
     * - Slowest conversion
-      - 0.11 s
-      - 0.38 s
-      - 0.03 s
-      - 0.11 s
+      - 0.10 s
+      - 0.56 s
+      - 0.07 s
+      - 0.18 s
       - 0.02 s
+      - 0.09 s
       - 0.03 s
-      - 0.04 s
 
 How each row was measured, with this version on a Linux server, one process each:
 
-* **Build (tables on disk)**: one build from Ensembl's tables already in a local repository (every table the build
-  reads was there; the tables it derives from them were computed again). **Peak memory**: of that build and of the
-  first build from nothing.
-* **Build from nothing**: over HTTPS, the two steps by which these graphs were first made, which together download
-  every table the build reads: the writing of the organism's externals files (``tools/make_externals.py``, which
-  downloads the cross-reference and id tables of every release, and those of release 116), then the first build. A
-  first ``idtrack build`` downloads the same tables but those of 116; the time depends on the network.
-* **Tables on disk**: the table folders of the local repository after these builds (Ensembl's tables and the tables
-  derived from them). **Graph file**: the file of the graph of 115; the second build gave the same content digest.
-  Rabbit's build from nothing was measured before its releases 60 to 72 and 73 on became one assembly (the same tables).
+* **Build (tables on disk)**: two builds from Ensembl's tables already in a local repository (every table the build
+  reads was there; the tables it derives from them were computed again), on two machines; the range is theirs.
+  **Peak memory**: of the second, a process of the build alone. A first build also downloads the tables it reads,
+  which depends on the network: over HTTPS, that took 18 to 32 minutes for these organisms.
+* **Tables on disk**: the table folders of the local repository after a build (Ensembl's tables and the tables
+  derived from them). **Graph file**: the file of the graph of 115; every build gave the same content digest.
 * **Load** and **memory**: :py:meth:`idtrack.API.load` in a new process with the file in the operating system's cache,
   the lower median of three runs, and the process's resident memory after it.
 * **Conversions**: one call of :py:meth:`idtrack.API.convert` with its defaults per string of a fixed, seeded sample of
