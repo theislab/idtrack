@@ -20,17 +20,17 @@ Other pages give ranges and point here; these tables are the one place that hold
       - Mouse
       - Human
     * - Build (tables on disk)
-      - 13 to 20 min
+      - 13 to 27 min
       - 14 to 23 min
-      - 8 to 10 min
-      - 40 to 60 min
-      - 2 h 16 to 2 h 35
+      - 8 to 11 min
+      - 40 min to 1 h 46
+      - 2 h 16 to 3 h 30
     * - Peak memory of the build
-      - 1.8 to 2.6 GB
-      - 1.7 to 2.4 GB
+      - 1.8 to 3.4 GB
+      - 1.7 to 3.3 GB
       - 1.1 to 1.7 GB
-      - 4.6 to 5.5 GB
-      - 6.8 to 9.6 GB
+      - 4.6 to 10.4 GB
+      - 6.8 to 16.0 GB
     * - Tables on disk
       - at most 1.1 GB
       - at most 1.3 GB
@@ -38,11 +38,11 @@ Other pages give ranges and point here; these tables are the one place that hold
       - at most 3.2 GB
       - at most 9.1 GB
     * - Graph file
-      - 44.0 MB
-      - 36.9 MB
-      - 24.4 MB
-      - 110.4 MB
-      - 171.9 MB
+      - 51.5 MB
+      - 43.1 MB
+      - 27.8 MB
+      - 131.9 MB
+      - 204.7 MB
     * - Fetch from a mirror folder
       - 2.4 s
       - 2.1 s
@@ -50,17 +50,17 @@ Other pages give ranges and point here; these tables are the one place that hold
       - 5.8 s
       - 8.7 s
     * - Load of the graph file
-      - 1.08 s
-      - 0.92 s
-      - 0.56 s
-      - 3.17 s
-      - 5.35 s
+      - 1.62 s
+      - 1.42 s
+      - 0.80 s
+      - 4.55 s
+      - 7.44 s
     * - Resident memory after the load
-      - 0.45 GB
-      - 0.40 GB
-      - 0.27 GB
-      - 1.06 GB
-      - 1.60 GB
+      - 0.52 GB
+      - 0.42 GB
+      - 0.31 GB
+      - 1.30 GB
+      - 1.99 GB
     * - Single conversions per second
       - 598
       - 236
@@ -82,10 +82,10 @@ Other pages give ranges and point here; these tables are the one place that hold
 
 How each row was measured, with this version on a Linux server:
 
-* **Build** and **peak memory**: two builds of each graph from Ensembl's tables already in the local repository, one
+* **Build** and **peak memory**: builds of each graph from Ensembl's tables already in the local repository, one
   process each, on two machines; the range is theirs (a build that also computes the derived tables of every release
   takes the longer time). A first build also downloads the tables, which depends on the network: the cynomolgus graph
-  took 12 to 14 minutes from nothing over HTTPS, the human graph about 2.3 to 2.6 hours plus the download. Run a long
+  took 12 to 14 minutes from nothing over HTTPS, the human graph about 3.5 hours plus the download. Run a long
   build where it may run for hours (a batch job, ``nohup``); an interrupted build starts again from the tables already
   downloaded.
 * **Tables on disk**: a cynomolgus repository built from nothing holds 0.24 GB; for the others, the table folders of
@@ -142,21 +142,21 @@ organism's first release and the shipped externals configurations:
       - Rabbit
       - Mouse lemur
     * - Build (tables on disk)
-      - 29 to 30 min
-      - 33 to 35 min
+      - 29 to 43 min
+      - 33 to 48 min
       - 17 to 19 min
-      - 28 to 29 min
-      - 18 to 20 min
-      - 14 to 15 min
-      - 16 min
+      - 28 to 40 min
+      - 18 to 26 min
+      - 12 to 15 min
+      - 14 to 16 min
     * - Peak memory of the build
-      - 2.0 GB
-      - 2.3 GB
-      - 1.5 GB
-      - 1.7 GB
-      - 1.2 GB
-      - 1.0 GB
-      - 1.1 GB
+      - 4.9 GB
+      - 5.8 GB
+      - 2.8 GB
+      - 3.7 GB
+      - 2.4 GB
+      - 1.9 GB
+      - 2.1 GB
     * - Tables on disk
       - 0.88 GB
       - 0.95 GB
@@ -166,29 +166,29 @@ organism's first release and the shipped externals configurations:
       - 0.44 GB
       - 0.48 GB
     * - Graph file
-      - 60.1 MB
-      - 61.8 MB
-      - 45.5 MB
-      - 37.2 MB
-      - 25.0 MB
-      - 23.6 MB
-      - 24.0 MB
+      - 71.0 MB
+      - 74.0 MB
+      - 50.9 MB
+      - 43.9 MB
+      - 29.4 MB
+      - 27.1 MB
+      - 27.2 MB
     * - Load of the graph file
-      - 1.62 s
-      - 1.97 s
-      - 1.17 s
-      - 1.71 s
-      - 0.65 s
-      - 0.87 s
+      - 2.30 s
+      - 2.37 s
+      - 1.68 s
+      - 1.13 s
       - 0.84 s
+      - 0.80 s
+      - 0.76 s
     * - Resident memory after the load
-      - 0.54 GB
-      - 0.59 GB
-      - 0.41 GB
-      - 0.38 GB
-      - 0.27 GB
-      - 0.27 GB
-      - 0.26 GB
+      - 0.68 GB
+      - 0.77 GB
+      - 0.46 GB
+      - 0.45 GB
+      - 0.31 GB
+      - 0.29 GB
+      - 0.30 GB
     * - Single conversions per second
       - 629
       - 414
@@ -216,9 +216,9 @@ organism's first release and the shipped externals configurations:
 
 How each row was measured, with this version on a Linux server, one process each:
 
-* **Build (tables on disk)**: two builds from Ensembl's tables already in a local repository (every table the build
+* **Build (tables on disk)**: builds from Ensembl's tables already in a local repository (every table the build
   reads was there; the tables it derives from them were computed again), on two machines; the range is theirs.
-  **Peak memory**: of the second, a process of the build alone. A first build also downloads the tables it reads,
+  **Peak memory**: the largest of the builds, a process of the build alone. A first build also downloads the tables it reads,
   which depends on the network: over HTTPS, that took 18 to 32 minutes for these organisms.
 * **Tables on disk**: the table folders of the local repository after a build (Ensembl's tables and the tables
   derived from them). **Graph file**: the file of the graph of 115; every build gave the same content digest.
