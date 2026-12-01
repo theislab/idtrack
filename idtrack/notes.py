@@ -1677,62 +1677,69 @@ def _content_count(row: _Row, gene: str) -> str:
 
 
 def _record_stands(row: _Row) -> list[Note]:
-    """The first exception and its kin as notes: the record names one gene, and another holds more of the transcripts.
+    """The first exception and its kin as notes, per gene read: the record names one gene, another holds more.
 
     With a release given (the user said which model the id labelled), where one other gene holds strictly more of the
     transcripts the gene read had at the release read than the record's gene does: for the id read itself
-    (``id_kept_content_moved``), the answer is a tie of the two within one assembly and the record's gene across a
-    change of assembly; for the record's gene of another id within one assembly (``record_contradicted``), it stands.
+    (``id_kept_content_moved``), the answer of that gene read is a tie of the two within one assembly and the record's
+    gene across a change of assembly; for the record's gene of another id within one assembly (``record_contradicted``),
+    it stands.
     """
     r = row.result
-    named = _record_named(row)
-    if r.read_at_given is None or len(named) != 1 or r.decided_by not in ("record", "tie"):
+    if r.read_at_given is None or r.decided_by not in ("record", "tie"):
         return []
-    (kept,) = named
-    read_genes = {c.entry_gene for c in row.bests}
-    held: dict[str, int] = {}
-    for e in _voting(row):
-        if _statement_of(e.kind) == "content" and e.entry_gene in read_genes:
-            held[e.gene] = held.get(e.gene, 0) + len(e.objects)
-    top = max(held.values(), default=0)
-    more = [gene for gene, n in held.items() if gene != kept and n == top and n > held.get(kept, 0)]
-    if len(more) != 1:
-        return []
-    read = {str(_stable(c.entry_gene)) for c in row.bests}
-    moved = row.label(more[0])
-    if str(_stable(kept)) in read:
-        if r.decided_by == "tie" and set(row.genes) == {kept, more[0]}:
-            answer = (
-                "the answer is a tie of the id and that gene, each with its evidence, while Ensembl's record names the "
-                "id"
+    notes = []
+    for entry in dict.fromkeys(c.entry_gene for c in row.bests):
+        mine = [e for e in _voting(row) if e.entry_gene == entry]
+        own = [e.gene for e in mine if e.kind == "same_id"]
+        named = list(dict.fromkeys(own or [e.gene for e in mine if e.kind == "gene_record"]))
+        named = [g for g in named if g not in set(r.alternative_locus_genes)]
+        if len(named) != 1:
+            continue
+        (kept,) = named
+        held: dict[str, int] = {}
+        for e in mine:
+            if _statement_of(e.kind) == "content":
+                held[e.gene] = held.get(e.gene, 0) + len(e.objects)
+        top = max(held.values(), default=0)
+        more = [gene for gene, n in held.items() if gene != kept and n == top and n > held.get(kept, 0)]
+        if len(more) != 1:
+            continue
+        answered = {c.gene for c in row.bests if c.entry_gene == entry}
+        moved = row.label(more[0])
+        if _stable(kept) == _stable(entry):
+            if r.decided_by == "tie" and answered == {kept, more[0]}:
+                answer = (
+                    "it answers a tie of the id and that gene, each with its evidence, while Ensembl's record names the "
+                    "id"
+                )
+            elif r.decided_by == "record" and r.assembly_relation not in ("same", None):
+                answer = (
+                    "the releases lie on two assemblies, so the answer stays Ensembl's record's gene, and the gene that "
+                    "holds the transcripts is a candidate"
+                )
+            else:
+                continue
+            notes.append(
+                _note(
+                    "id_kept_content_moved",
+                    f"{_stable(entry)} is still listed at {row.to}, but {moved} holds {_content_count(row, more[0])} "
+                    f"of release {row.read}: {answer}",
+                    genes=[kept, more[0]],
+                    releases=[row.read, row.to],
+                )
             )
-        elif r.decided_by == "record" and r.assembly_relation not in ("same", None):
-            answer = (
-                "the releases lie on two assemblies, so the answer stays Ensembl's record's gene, and the gene that "
-                "holds the transcripts is a candidate"
+        elif r.decided_by == "record" and r.assembly_relation == "same":
+            notes.append(
+                _note(
+                    "record_contradicted",
+                    f"Ensembl's gene record names {row.label(kept)}, and {moved} holds {_content_count(row, more[0])} "
+                    f"of release {row.read}: the answer stays the record's gene, and the other is a candidate",
+                    genes=[kept, more[0]],
+                    releases=[row.read, row.to],
+                )
             )
-        else:
-            return []
-        return [
-            _note(
-                "id_kept_content_moved",
-                f"{_list(sorted(read))} is still listed at {row.to}, but {moved} holds {_content_count(row, more[0])} "
-                f"of release {row.read}: {answer}",
-                genes=[kept, more[0]],
-                releases=[row.read, row.to],
-            )
-        ]
-    if r.decided_by != "record" or r.assembly_relation != "same":
-        return []
-    return [
-        _note(
-            "record_contradicted",
-            f"Ensembl's gene record names {row.label(kept)}, and {moved} holds {_content_count(row, more[0])} of "
-            f"release {row.read}: the answer stays the record's gene, and the other is a candidate",
-            genes=[kept, more[0]],
-            releases=[row.read, row.to],
-        )
-    ]
+    return notes
 
 
 def _across_genomes(row: _Row) -> list[Note]:
