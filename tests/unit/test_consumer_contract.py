@@ -512,7 +512,8 @@ def changed_only_by_stated_rules(world, got, expected, conversion_of) -> None:
     target of a bridge the rules refused, for reasons the tables confirm (:py:func:`refusal_confirmed`, not the
     engine's word for it), every gene it gained is reached through a bridge, and it lost or gained at least one gene;
     or every gene it lost or gained is one that Ensembl's gene events reach from the genes read
-    (:py:func:`record_reach`), where the comparison of scores inside one fork chose. A changed order or class alone is
+    (:py:func:`record_reach`), where a rule chose among the record's genes, or a gene gained is a candidate that only
+    overlaps the place of a gene read (rule F: listed, never voting). A changed order or class alone is
     explained only where every gene of both records is one the record reaches (another best inside a fork).
 
     Args:
@@ -548,7 +549,13 @@ def changed_only_by_stated_rules(world, got, expected, conversion_of) -> None:
             continue
         read = {unversioned(c.entry_gene) for c in result.candidates}
         reach = record_reach(world, read, result.read_at.first if result.read_at is not None else SNAPSHOT)
-        assert (lost | gained) <= reach, (key, lost, refused, gained, bridged, reach)
+        # rule F: a gene that only overlaps the place of a gene read is listed among every target, and never votes
+        parts = {
+            unversioned(c.gene)
+            for c in result.candidates
+            if not c.best and {e.kind for e in result.evidence_of(c.gene)} == {"part"}
+        }
+        assert lost <= reach and gained <= reach | parts, (key, lost, refused, gained, bridged, reach, parts)
 
 
 def test_graph_is_the_one_the_expectations_were_made_on(real_world, organism):

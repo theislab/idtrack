@@ -336,8 +336,8 @@ def test_gene_id_that_exists_at_the_target_release_is_its_own_answer(real_world,
 
     Every gene of the tables is asked from its first release to its last, back, and from a release in between
     (also over the changes of assembly): the best answer is the id with its version of the target release, alone
-    and not as a tie; in the view ``"all"`` of the same search it is the first of the genes returned, and every other
-    gene there is one of the target release.
+    and not as a tie, or first in the first exception's tie within one assembly; in the view ``"all"`` of the same
+    search it is the first of the genes returned, and every other gene there is one of the target release.
     """
     world = real_world(organism)
     api = world.api
@@ -360,9 +360,16 @@ def test_gene_id_that_exists_at_the_target_release_is_its_own_answer(real_world,
             best, everyone = list(result.targets("best")), list(result.targets("all"))
             asked += 1
             there = world.genes_at(target)
+            # the first exception: within one assembly, the id and the one gene that holds strictly more of its
+            # transcripts of the release read tie, the id first, and the note says so
+            first_exception = (
+                len(best) == 2
+                and result.tie is True
+                and result.assembly_relation == "same"
+                and "id_kept_content_moved" in result.note_codes()
+            )
             if not (
-                best == [node]
-                and result.tie is False
+                (best == [node] and result.tie is False or best[:1] == [node] and first_exception)
                 and everyone[:1] == [node]
                 and [c.target for c in result.view("best")] == best
                 and [c.target for c in result.view("all")][: len(result.view("best"))] == best

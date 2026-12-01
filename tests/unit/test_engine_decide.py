@@ -308,6 +308,8 @@ def test_rule_f_a_gene_that_only_overlaps_is_a_candidate_and_never_the_answer():
     assert [(r.kind, r.votes, r.place) for r in result.evidence_of("C.1")] == [("part", False, "overlap")]
     plain = api.convert("A.1", from_release=2, to_release=9, inference=False)
     assert "C.1" not in [c.gene for c in plain.candidates]
+    same = api.convert("B.1", from_release=9, to_release=9)  # rule G: the release's own table, no part beside it
+    assert [c.gene for c in same.candidates] == ["B.1"]
 
 
 def test_a_candidate_that_never_votes_sets_no_copy_of_the_answer_apart():

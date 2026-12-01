@@ -220,5 +220,5 @@ def test_g11_the_class_is_a_function_of_the_rows():
     builder.track()
     api = API(builder.graph)
     result = api.convert("A.1", from_release=2)
-    assert result.answer_class == "content/single/same/fork"
+    assert result.answer_class == "tie/single/same/fork"  # the content names C and does not separate (rule B)
     assert evidence.verify(api.graph, result) == ()
