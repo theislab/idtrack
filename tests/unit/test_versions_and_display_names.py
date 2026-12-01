@@ -252,10 +252,10 @@ def test_the_gene_whose_display_name_it_is_ranks_first(graph):
     """Among the genes that carry a name at one release, the gene Ensembl displays it for is the best answer.
 
     ``RPL31`` at 115: G5's display name (one database) and a name of G6 by two databases. Fails if support decides
-    first (the rule before: G6, decided by ``entry_support``; rhesus 713 probe lines were a tie or the other gene).
+    first (before support; rhesus 713 probe lines were a tie or the other gene).
     """
     conversion = Track(graph).convert("RPL31", from_release=115)
-    assert engine_best(conversion) == ["ENSSSCG5.1"] and conversion.decided_by == "display_name"
+    assert engine_best(conversion) == ["ENSSSCG5.1"] and conversion.candidates[0].display_rank == 0
     shown = {c.gene: c.display_name for c in conversion.candidates}
     assert shown == {"ENSSSCG5.1": True, "ENSSSCG6.1": False}
     assert graph.display_releases("RPL31", "ENSSSCG6.1") == 0
@@ -278,9 +278,9 @@ def test_a_display_name_of_another_release_does_not_rank(graph):
     """
     track = Track(graph)
     now = track.convert("OLDDISPLAY", from_release=115)
-    assert engine_best(now) == ["ENSSSCG6.1"] and now.decided_by == "entry_support"
+    assert engine_best(now) == ["ENSSSCG6.1"] and now.candidates[0].display_rank == 2
     then = track.convert("OLDDISPLAY", from_release=110, to_release=110)
-    assert engine_best(then) == ["ENSSSCG5.1"] and then.decided_by == "display_name"
+    assert engine_best(then) == ["ENSSSCG5.1"] and then.candidates[0].display_rank == 0
 
 
 def test_a_gene_merged_from_several_entry_genes_has_the_display_name_of_any_of_them(monkeypatch, tmp_path):
@@ -318,7 +318,8 @@ def test_a_gene_merged_from_several_entry_genes_has_the_display_name_of_any_of_t
     conversion = Track(g).convert("MERGED1", from_release=110, to_release=115)
     assert conversion.tie and engine_best(conversion) == ["ENSSSCG13.1", "ENSSSCG14.1"]
     merged = next(c for c in conversion.candidates if c.gene == "ENSSSCG13.1")
-    assert merged.entry_gene == "ENSSSCG12.1" and merged.display_name and merged.display_rank == 0
+    # the gene read whose display name the string is, of the two that merge into it
+    assert merged.entry_gene == "ENSSSCG11.1" and merged.display_name and merged.display_rank == 0
 
 
 # ----------------------------------------------------------------------------- the facts of a gene in one place (I145)
@@ -561,7 +562,7 @@ def test_the_display_name_holds_for_the_spelling_typed(spelt):
     """
     assert spelt.symbol_case() == "mixed"
     conversion = Track(spelt).convert("Foxl1")
-    assert engine_best(conversion) == ["ENSMUSG1.1"] and conversion.decided_by == "display_name"
+    assert engine_best(conversion) == ["ENSMUSG1.1"] and conversion.candidates[0].display_rank == 0
     ranks = {c.gene: (c.display_name, c.display_rank) for c in conversion.candidates}
     assert ranks == {"ENSMUSG1.1": (True, 0), "ENSMUSG2.1": (False, 2)}
 
@@ -575,7 +576,7 @@ def test_a_string_in_one_case_ranks_the_authority_display_first(spelt):
     support).
     """
     conversion = Track(spelt).convert("GAPD")
-    assert engine_best(conversion) == ["ENSMUSG3.1"] and conversion.decided_by == "display_name"
+    assert engine_best(conversion) == ["ENSMUSG3.1"] and conversion.candidates[0].display_rank == 0
     ranks = {c.gene: c.display_rank for c in conversion.candidates}
     assert ranks == {"ENSMUSG3.1": 0, "ENSMUSG4.1": 1}
     node = spelt.resolve_name("GAPD")[0]

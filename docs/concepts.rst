@@ -40,8 +40,8 @@ version that each cross reference attached to an accession. Loading a graph need
                "OLD1" (HGNC Symbol)    "OLD1" (HGNC Symbol)          "NEW1" (HGNC Symbol)
 
     convert("OLD1", from_release=100) reads OLD1 at 100 (entry gene ENSG_A), follows the history to 115 and
-    reaches the two genes that descend from it there, ENSG_B.1 and ENSG_C.3: the best answer is the one that
-    Ensembl's scores rank first, or both as a tie where they are equal (below).
+    reaches the two genes that descend from it there, ENSG_B.1 and ENSG_C.3: the best answer is the one that holds
+    the transcripts of ENSG_A, or lies at its place, or both as a tie where nothing separates them (below).
 
 A graph is fixed by four things, and the same graph gives the same answer to the same call in every run:
 
@@ -103,12 +103,10 @@ forward or backward to the target release. Each history step is a **version even
 Each event carries Ensembl's **mapping score** (0 to 1: how much of the old gene the new one keeps). Ensembl writes 0
 where it measured nothing between two ids; such a step has no score (``PathStep.weight`` is ``None``). A **fork** is
 the set of events of one old id at one release (walking back in time, of one new id: a merge read backward) that name
-more than one new id. A score is compared only between the branches of one fork, never multiplied along a path: a
-successor is **preferred by the record** when it is reached through the highest-scored branch of every fork on its
-way, among the branches that reach the target release (a branch without a score below every scored one; branches of
-equal score all preferred). So a later change of version of one id, or an event of another fork, never decides
-between two genes. A candidate's ``score`` still shows the product of the scores along its path, and
-``Candidate.unscored_steps`` the steps without a score; neither is compared.
+more than one new id. Ensembl's score chooses no gene (below, rule E): it is compared only between the branches of one
+fork, never multiplied along a path, and orders the genes of a tie, the branch of the higher score at each fork first
+(a branch without a score after every scored one). The rows of the record (``result.evidence``) give each event with
+its score and, where it is one, its fork.
 
 The genes of the target release that Ensembl's gene-level events reach from the genes read, and the gene's own id
 where it is listed there, are the **record's answer** (``result.record_answer``), stated beside every answer where a
@@ -138,8 +136,8 @@ has several holders, every gene reached is a candidate and the transcript votes 
 gene or genes with the most votes (``Candidate.content`` gives the share, ``(7, 8)``: 7 of the 8 transcripts the gene
 read had); no threshold, no weight. Both directions read the same way.
 
-Where Ensembl's gene record names no gene at the target release for any gene read, the content answers
-(``result.decided_by == "content"``, or ``"tie"`` where it names several genes): human
+Where Ensembl's gene record names no gene at the target release, the content answers
+(``result.decided_by == "content"``, or ``"tie"`` where it names several genes; rule A, below): human
 ``convert("ENSG00000199004", from_release=84)``, a microRNA gene whose last release is 84 and whose one transcript
 VMP1, its host gene, held at 85 to 87 and ENSG00000284190 holds from 88, answers ENSG00000284190 (1 of 1), not VMP1. Content is Ensembl's own record at the level of the transcript, so ``inference=False`` reads it too.
 
@@ -149,8 +147,8 @@ VMP1, its host gene, held at 85 to 87 and ENSG00000284190 holds from 88, answers
 Bridges and their checks
 ------------------------
 
-Where Ensembl's history leads to no gene at the target release (a gene retired without a successor) and neither do
-the transcripts of the genes read (above), the search may pass from that gene to another through an identifier the two genes carried one after the other: a **bridge**
+Where no kind of statement names a gene at the target release (a gene retired without a successor whose transcripts,
+place and records no gene holds there), the search may pass from that gene to another through an identifier the two genes carried one after the other: a **bridge**
 (the explained path shows each as two steps of the kind ``shared_identifier``; :py:attr:`idtrack.settings.SearchSettings.bridge_limit`, 2 by default, bounds them
 per path; ``inference=False`` turns them off). No record of Ensembl states a bridge: it is IDTrack's inference that
 one gene became the other, so it is taken only where the identifier is evidence of that:
@@ -220,66 +218,86 @@ never set apart as a copy, and is the best answer whatever else its history reac
 
 .. _concept-ranking:
 
-How candidates are ranked
--------------------------
+How an answer is decided
+------------------------
 
-The search returns every **candidate** it reached (:py:class:`idtrack.results.Candidate`): a gene at the target
-release and its **target** (the gene id itself, or its id in the database asked for, ``to_database``). The
-candidates are ranked by the criteria below, in this order; the first criterion in which two candidates differ decides
-between them. (A result's ``decided_by`` is another thing: the kind of statement that produced the answer,
-:py:data:`idtrack.results.DECIDED_BY`, which a conversion states where it weighs kinds of statement.)
+For each gene read, four **kinds of statement** are read at the target release (:py:data:`idtrack.results.STATEMENTS`),
+each as **rows of evidence** a program can check (``result.evidence``, :py:class:`idtrack.results.EvidenceRow`):
+
+- the **record**: the genes Ensembl's gene-level events reach, and the gene's own id where it is listed at the target
+  release (:ref:`above <concept-history>`; ``result.record_answer``); where the own id is listed, it is the record's
+  answer and the branches that left it are candidates beside it;
+- the **content**: the genes that hold the most of the gene read's transcripts there (:ref:`below <concept-content>`);
+- the **place**: the gene at the identical place (one assembly, or carried by Ensembl's mapping of the assemblies; one
+  sequence region and strand, the same first and last base);
+- the **keys**: the genes that hold, as their own, the records of other databases that were the gene read's own (a
+  naming committee's record, the NCBI gene, a protein or transcript entry), read at the target release, else at the
+  release nearest it that attaches them and the record walked on from there.
+
+The rules, in this order (:py:mod:`idtrack.engine.decide`):
 
 .. list-table::
     :header-rows: 1
-    :widths: 18 50 32
+    :widths: 18 82
 
-    * - Criterion
-      - Compares
-      - First is
-    * - ``own_version``
-      - Whether the gene is the queried gene id's own version at the target release.
-      - The id's own version.
-    * - ``final_confidence``
-      - How the target is attached to the gene: 0 to the gene at the target release, 1 to a transcript or
-        translation the gene had at another release; ``None`` when no gene has an id in ``to_database`` and the
-        gene stands in for it (``no_target``, below).
-      - 0, then 1.
-    * - ``bridges``
-      - The number of bridges on the path.
-      - Fewer bridges (0: Ensembl's history alone).
-    * - ``bridge_gap``
-      - The releases between leaving a gene and entering the next, summed over the bridges.
-      - The smaller gap.
-    * - ``display_name``
-      - Whether the identifier is Ensembl's display name of the entry gene at the starting release
-        (``gene.display_xref_id``: Ensembl's own statement of the gene's name, whatever database it came from;
-        ``Candidate.display_rank``). Letter case counts where the typed string has both cases.
-      - The gene whose display name it is (rhesus ``ATP6V0C`` at 69 is ENSMMUG00000019094, which Ensembl displays
-        so, not ENSMMUG00000005679, which NCBI and UniProt name with it).
-    * - ``entry_support``
-      - The number of databases that attach the identifier to the entry gene at the starting release.
-      - More databases.
-    * - ``score``
-      - Between successors of one entry gene: whether the record prefers the gene (the highest-scored branch of every
-        fork on its way, above).
-      - The preferred successor.
-    * - ``same_as_query``
-      - Whether the target is the identifier itself.
-      - The identifier itself.
-    * - ``annotation``
-      - Between successors still equal: the gene's external ids, transcripts and translations at the target release.
-      - The richer gene.
+    * - Rule
+      - What it does
+    * - A, first to speak
+      - The answer comes from the first kind that names a gene, in the order record, content, place, keys.
+    * - B, separation
+      - Where that kind names several genes, the kinds below it separate them: the content (the genes among them that
+        hold the most transcripts), the nearest place (among them, the nearest class of
+        :py:data:`idtrack.results.PLACE_CLASSES`: identical, each covering half of the other, any overlap), the keys;
+        the first that names exactly one decides. Where the content names one and the nearest place another, both are
+        the answer. Where none separates, the answer is a tie.
+    * - C, dissent
+      - A kind below the deciding one that names only other genes changes nothing; the answer is ``contested`` and the
+        note ``contested`` names the kind and its genes.
+    * - D, stated exceptions
+      - Where the record names one gene and another gene holds more of the transcripts the gene read had at a release
+        given, within one assembly, the note ``id_kept_content_moved`` (the id read is still listed) or
+        ``record_contradicted`` says so; the record's gene stays the answer. Where the identical place and the keys
+        together name a gene the record does not, it is listed beside the answer (``gene_at_old_place``).
+    * - E, the score
+      - Ensembl's score orders the genes of a tie (the branch of the higher score at each fork first) and chooses
+        nothing.
+    * - F, parts
+      - A gene that only overlaps or contains the place is never the answer by that fact.
+    * - G, identity
+      - Asked for the release read, the answer is that release's own table (``decided_by == "same_release"``).
+    * - H, direction
+      - Towards an earlier release the same rules read the same events from their new side (a merge read backward is
+        a fork).
+    * - I, no release
+      - An identifier given without a release is read as the target release holds it, where it labels itself; the
+        exception of rule D needs a release given.
+    * - J, silence
+      - Where no kind names a gene, the last kind is asked: a link through an identifier two genes carried
+        (:ref:`below <concept-bridges>`); where it too is silent, the result is ``unresolved``.
+    * - K, inference off
+      - ``inference=False`` asks the record and the content only: every row is then a row of Ensembl's tables.
 
-The first five after ``own_version`` compare the **lineage** (which entry gene the identifier stands for); ``score``,
-``same_as_query`` and ``annotation`` compare successors of one entry gene. Where the history merges several entry
-genes into one gene, the display name and support of that gene are the best of all its entry genes. Nothing is chosen
-by position or by hash order.
+Each choice between two readings that a measured comparison may change is a constant of
+:py:mod:`idtrack.engine.defaults`, at its default above. A result says what decided it (``result.decided_by``, a key
+of :py:data:`idtrack.results.DECIDED_BY`: ``same_release``, a kind of statement, ``shared_identifier`` or ``tie``),
+what the record alone gives (``result.record_answer``, beside every answer, so that an answer that departs from the
+record never does so silently), and how many independent **origins** agree on it (``result.agreement``, with
+``result.origins_for`` and ``result.origins_against``: Ensembl's mapping behind the record and the content, the
+coordinates behind the place, the attachment of another database's record behind the keys and a shared identifier;
+``corroborated`` where two or three are for and none against, ``single`` where one is, ``contested`` where one that
+speaks names only other genes). A candidate's ``content`` gives its share of the transcripts (``(7, 8)``).
 
-With ``to_database`` the answer is first a gene: the genes are ranked as Ensembl genes, and a target is an id that
-the database attaches at the target release to a gene of that best answer. Where no gene of the best answer has one,
-the result is the genes themselves (``status == "no_target"``), never an id of a lower-ranked gene: pig ``PSME1`` is
-ENSSSCG00000002006 (its display name), which has no VGNC symbol, so ``convert("PSME1", to_database="VGNC Symbol")``
-answers that gene, not ``DCAF11``, the symbol of another gene that UniProt names PSME1.
+Among several genes an identifier is read as at the starting release, the reading takes Ensembl's display name of a
+gene there first (``Candidate.display_rank``: rhesus ``ATP6V0C`` at 69 is ENSMMUG00000019094, which Ensembl displays
+so, not ENSMMUG00000005679, which NCBI and UniProt name with it), then the gene that more databases attach the
+identifier to, then the gene whose answer the stronger kind of statement gives; what remains equal is a tie of their
+answers.
+
+With ``to_database`` the answer is first a gene, and a target is an id that the database attaches at the target
+release to a gene of that answer. Where no gene of the answer has one, the result is the genes themselves
+(``status == "no_target"``), never an id of another gene: pig ``PSME1`` is ENSSSCG00000002006 (its display name),
+which has no VGNC symbol, so ``convert("PSME1", to_database="VGNC Symbol")`` answers that gene, not ``DCAF11``, the
+symbol of another gene that UniProt names PSME1.
 
 
 .. _concept-ties:
@@ -287,22 +305,11 @@ answers that gene, not ``DCAF11``, the symbol of another gene that UniProt names
 The best answer and ties
 ------------------------
 
-The ranking decides the best answer in two stages (:py:mod:`idtrack.engine.ranking`). First, if the queried gene id's
-own version is among the candidates, only its candidates count (``own_version``). Then the **entry genes** (the genes
-the identifier names at the starting release) are compared by the lineage criteria (``final_confidence``, ``bridges``,
-``bridge_gap``, ``display_name``, ``entry_support``): every entry gene that is equal to the first in all five stays.
-Then, among the successors of those entry genes at the target release, ``score``, ``same_as_query`` and
-``annotation`` decide. What remains is the best answer. When it holds more than one (gene, target) pair, the result is
-a **tie** (``result.tie`` is true, ``status == "tie"``), its targets in ascending order of gene id and target id:
-IDTrack returns a tie rather than a guess.
-
-So a split is a tie only where its descendants are also equal in score and annotation: the successors of one entry
-gene share its lineage, and the scores of the branches of a fork usually tell them apart (then the score or the
-annotation decides, and ``view("all")`` lists the other descendants). Several ids of one gene in ``to_database`` (two
-RefSeq accessions) are also a tie: one gene, several targets. A tie is judged among the genes that can be named in the
-final database (genes without an id there leave the result, ``result.no_target_genes``), so a symbol that two
-databases give to two genes is a tie converted to Ensembl gene ids and one answer converted to a symbol database in
-which only one of the two genes has a symbol.
+When the answer holds more than one (gene, target) pair, the result is a **tie** (``result.tie`` is true,
+``status == "tie"``): IDTrack returns a tie rather than a guess. Several ids of one gene in ``to_database`` (two
+RefSeq accessions) are a tie too: one gene, several targets. A tie is judged among the genes that can be named in the
+final database (genes without an id there leave the result, ``result.no_target_genes``). ``result.view("all")`` lists
+every gene a statement names, the answer first.
 
 The cases, on the mouse graph of 115 (``convert_many`` returns, for each, what ``convert`` returns; the harmonizer's
 columns are those of :doc:`harmonization`):
@@ -324,13 +331,14 @@ columns are those of :doc:`harmonization`):
       - ``tie``: NM_001127233, NM_011640 (one gene)
       - ``converted`` (``to_database="RefSeq_mRNA"``): the first id as the gene's name, the other in
         ``<final database>_alternatives``
-    * - A split with a best descendant
+    * - A split separated by the content
       - ``ENSMUSG00000001417``
-      - ``converted``: ENSMUSG00000103766.6, by its score; ``view("all")`` adds ENSMUSG00000104445.2
+      - ``converted``: ENSMUSG00000103766.6, which holds 2 of the 3 transcripts (``decided_by == "content"``);
+        ``view("all")`` adds ENSMUSG00000104445.2
       - ``converted``
-    * - A split with tied descendants
-      - ``ENSMUSG00000037381``
-      - ``tie``: ENSMUSG00000096235.2, ENSMUSG00000096716.2
+    * - A split that nothing separates
+      - ``ENSMUSG00000049234``
+      - ``tie``: ENSMUSG00000091531.3, ENSMUSG00000092077.3
       - ``ambiguous`` in ``conversion_report()``, ``unconverted_ambiguous`` in ``var``
     * - A merge
       - ``ENSMUSG00000021874`` and ``ENSMUSG00000090104``
@@ -339,9 +347,9 @@ columns are those of :doc:`harmonization`):
         as the gene's feature and flags the other ``unconverted_merge_partner``; ``merge="sum"`` makes one feature,
         ``merged``
 
-``result.view("best")`` and ``result.view("all")`` are two views of one search; ``result.targets("best")`` (the
+``result.view("best")`` and ``result.view("all")`` are two views of one conversion; ``result.targets("best")`` (the
 default) and ``result.targets("all")`` their target ids. In ``"all"`` the genes of the best answer lead and the others
-follow by rank, the targets of one gene together.
+follow, the targets of one gene together.
 
 
 .. _concept-statuses:

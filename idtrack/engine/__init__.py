@@ -1,4 +1,4 @@
-"""The conversion engine: the search over a graph (:py:class:`Track`) and the ranking of what it finds."""
+"""The conversion engine (:py:class:`Track`): the statements about each gene read, and the rules that decide."""
 
 from idtrack.engine.track import SOURCE_MODES, Conversion, Track
 

@@ -64,13 +64,31 @@ graphs again: a graph file of 0.1.3 (graph format 6) is not read.
         ``assembly_release`` of a list are gone: a list is dated by release, on the assembly that serves it.
     * - ``idtrack.releases.provenance()["disagreements"]``: ``{release, ens_release, archive_list, taken}``
       - ``{release, about, ens_release, archive_list, taken}``, ``about`` ``month`` or ``archive``
+    * - ``Candidate.score``, ``unscored_steps``, ``annotation``, ``entry_support``, ``own_version``,
+        ``same_as_query``, ``external_steps``, ``history_steps``; ``idtrack.engine.ranking``
+      - removed: the rules of :ref:`concept-ranking` decide; Ensembl's scores are in the rows of evidence
+        (``result.evidence``), each with its fork
+    * - the notes ``split_ranked``, ``own_continuation``, ``unscored``
+      - removed with the ranking they described; ``fork_separated``, ``contested``, ``id_kept_content_moved`` and
+        ``record_contradicted`` say what decided
 
-**Answers that change:** none for human, mouse, pig and the macaques; the same identifiers give the same genes, and
-their graphs keep their content digests. The texts of the notes are sentences about the row (in 0.1.3 the field
+**Answers that change:** an answer is decided by kinds of statement read at the target release
+(:ref:`concept-ranking`). A gene retired without a recorded successor answers the gene that holds its transcripts at
+the target release, where 0.1.3 answered nothing or a gene reached through an identifier two genes carried; a split
+answers the branch that holds the transcripts, or lies nearest the old place, where 0.1.3 compared the product of
+Ensembl's scores along each path, and is a tie where nothing separates the branches (Ensembl's score orders the tie and
+chooses nothing); a gene at the identical place answers before a shared identifier; the release distance between two
+carriers of an identifier and the richness of a gene's annotation decide nothing. The graphs of human, mouse, pig and
+the macaques keep their content digests. The texts of the notes are sentences about the row (in 0.1.3 the field
 ``reason`` held a code only), and a result can hold more notes and other readings.
 
 **What is new:**
 
+* **An answer says what decided it** (:ref:`concept-ranking`): ``result.decided_by`` (the kind of statement),
+  ``result.record_answer`` (what Ensembl's gene record alone gives, beside every answer), ``result.agreement`` with
+  the origins for and against, and ``result.evidence``, rows a program can check against the graph: the record's
+  events with their scores and forks, the transcripts each gene holds at the target release (``Candidate.content``:
+  ``(7, 8)``), the identical and the nearest place, the records of other databases.
 * **One vocabulary for every output** (:doc:`glossary`): the tables of :py:mod:`idtrack.results` give every word
   with its meaning: :py:data:`idtrack.results.STATUSES`, :py:data:`idtrack.results.ROUTES` (what an answer rests on),
   :py:data:`idtrack.results.CHANGES` (what became of the identifier), :py:data:`idtrack.results.NOTE_CODES` with

@@ -420,14 +420,15 @@ def one_session_fates(world) -> list[tuple[int, str, dict[str, float], int]]:
 
 
 @pytest.mark.parametrize("organism", AVAILABLE)
-def test_split_or_merged_id_goes_to_every_counterpart_and_best_to_the_highest_score(real_world, organism):
-    """An id that one session split into several ids converts to all of them; the best is Ensembl's best mapping.
+def test_split_or_merged_id_goes_to_every_counterpart_and_best_by_the_kinds_below_the_record(real_world, organism):
+    """An id that one session split into several ids: the record names all of them; the kinds below it choose.
 
-    Read from Ensembl's events: the counterparts of the id in the session and the mapping score of each. With
-    ``strategy="all"`` the answer is every counterpart; with ``"best"`` the one with the highest score (a tie when
-    two share it), and the explanation reports that score. Backward in time the same holds for an id that was
-    made from several. Counterparts on patches and haplotypes are reported apart when a counterpart of the
-    reference sequence exists (the genes of the human MHC haplotypes).
+    Read from Ensembl's events: the counterparts of the id in the session and the mapping score of each. The record's
+    answer is every counterpart (backward in time the same holds for an id that was made from several), each with
+    Ensembl's score on its row of evidence. The best answer is one of them: the one the content or the nearest place
+    separates (``decided_by``), or all of them as a tie where nothing does; Ensembl's score chooses none. Counterparts
+    on patches and haplotypes are reported apart when a counterpart of the reference sequence exists (the genes of the
+    human MHC haplotypes).
     """
     world = real_world(organism)
     api = world.api
@@ -436,41 +437,28 @@ def test_split_or_merged_id_goes_to_every_counterpart_and_best_to_the_highest_sc
     backward = [case for case in cases if case[3] < case[0]]
     assert len(forward) >= 5 and len(backward) >= 5
     wrong = []
-    decided_by_score = 0
+    separated = 0
     for here, identifier, counterparts, there in cases:
-        everyone = api.convert(identifier, from_release=here, to_release=there, explain=True)
-        best = api.convert(identifier, from_release=here, to_release=there)
+        result = api.convert(identifier, from_release=here, to_release=there, explain=True)
         # counterparts outside the reference sequence leave an answer that holds a gene of the reference sequence
         outside = world.ensembl.non_reference_genes(world.backbone[there], there)
         copies = {p for p in counterparts if p.rpartition(".")[0] in outside}
         apart = copies if len(copies) < len(counterparts) else set()
         partners = {p: score for p, score in counterparts.items() if p not in apart}
-        top = max(partners.values())
-        highest = sorted(p for p, score in partners.items() if score == top)
-        decided_by_score += len(highest) == 1 and len(set(partners.values())) > 1
-        scores = {c.gene: c.score for c in everyone.view("all")}
+        rows = {row.gene: row for row in result.evidence if row.kind == "gene_record"}
+        best = set(result.genes)
+        separated += result.decided_by in ("content", "place")
         if not (
-            set(list(everyone.targets("all"))) == set(partners)
-            and set(list(everyone.alternative_locus_genes)) == apart
-            and all(abs(scores[p] - partners[p]) < 1e-9 for p in partners)
-            and list(everyone.targets("all"))[0] in highest
-            and set(list(best.targets("best"))) <= set(highest)
-            and (len(highest) > 1 or (list(best.targets("best")) == highest and best.tie is False))
-            and all(shared_identifier_links(everyone, c) == (0, 0) for c in everyone.view("all"))
+            set(result.record_answer or ()) - apart == set(partners)
+            and set(result.alternative_locus_genes) == apart
+            and all(p in rows and abs(rows[p].events[-1][4] - partners[p]) < 1e-9 for p in partners)
+            and best <= set(partners)
+            and (result.decided_by != "tie" or best == set(partners))
+            and all(shared_identifier_links(result, c) == (0, 0) for c in result.view("all"))
         ):
-            wrong.append(
-                (
-                    here,
-                    there,
-                    identifier,
-                    counterparts,
-                    list(best.targets("best")),
-                    list(everyone.targets("all")),
-                    scores,
-                )
-            )
+            wrong.append((here, there, identifier, counterparts, sorted(best), result.decided_by))
     assert not wrong, wrong[:5]
-    assert decided_by_score >= 5
+    assert separated >= 1
 
 
 @pytest.mark.parametrize("organism, release", SPREAD)
@@ -541,7 +529,7 @@ def test_databases_of_an_id_attached_on_several_forms_are_all_reported(real_worl
             for gene in {owner for owner, _form, _database in view.attached[value.lower()]}
         }
         if sorted(list(result.from_databases)) != databases or any(
-            entry.entry_support != support[entry.entry_gene] for entry in engine.candidates
+            len(entry.entry_databases) != support[entry.entry_gene] for entry in engine.candidates
         ):
             wrong.append((release, value, list(result.from_databases), databases, support))
     assert not wrong, wrong[:10]

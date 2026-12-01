@@ -1530,8 +1530,24 @@ def verdict(query: dict[str, Any], result: Any) -> str | None:
     nothing is expected. ``cmp`` says how ids are compared: Ensembl gene ids with their version (``versioned``),
     without it (``base``: the release has no versions in Ensembl's files), external ids as written (``exact``). The
     genes of ``apart`` (copies on patches and alternative loci) must be reported in ``alternative_locus_genes``.
+
+    The truth is Ensembl's gene record. A result states the record's own answer beside its answer
+    (``record_answer``), and the answer may rest on another kind of statement where the record is silent (the content,
+    the identical place, the keys): there the record's answer is judged, and it must be what the truth expects. With
+    ``strategy="all"`` for gene ids, every candidate the record names is judged (the view also lists the genes other
+    kinds of statement name).
     """
+    record = getattr(result, "record_answer", None)
+    if (
+        record is not None
+        and not record
+        and not query["expect"]
+        and getattr(result, "decided_by", None) in ("content", "place", "keys")
+    ):
+        return None  # the record names nothing, as the truth says; another kind of statement answers
     got = answer_of(result, query["final_database"], query["strategy"])
+    if query["strategy"] == "all" and query["final_database"] is None and record:
+        got = [gene for gene in got if gene in set(record)]
     if len(set(got)) != len(got):
         return f"a target is returned twice: {got}"
     reported = set(got)

@@ -476,14 +476,11 @@ def test_a_note_is_checked_against_the_vocabulary():
 # --------------------------------------------------------------------------------------------- the rarest notes
 
 
-def test_an_unscored_step_and_a_target_of_another_release_are_said():
-    """A step between two gene ids without Ensembl's score; an id attached to a transcript the gene had before."""
+def test_a_target_of_another_release_is_said():
+    """An id attached at the target release to a transcript the gene had before, not to the gene."""
     w = graph()
-    w.gene("K", [(1, 1, 4)]).gene("L", [(1, 5, 9)]).event("K.1", "L.1", 4, float("nan"))
     w.gene("G", [(1, 1, 9)]).transcript("T.1", "G.1", range(1, 4)).xref("NM_1", "T.1", "RefSeq_mRNA", ALL)
     api = API(w.graph)
-    unscored = api.convert("K.1", from_release=2)
-    assert "unscored" in codes(unscored) and "1 step" in text_of(unscored, "unscored")
     other = api.convert("G.1", to_database="RefSeq_mRNA")
     assert "final_other_release" in codes(other) and "NM_1" in text_of(other, "final_other_release")
 

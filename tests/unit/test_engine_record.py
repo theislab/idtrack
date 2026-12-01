@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 
 from idtrack import API
-from idtrack.engine import record
+from idtrack.engine import defaults, record
 from tests.unit.test_explained_path import _Writer
 
 
@@ -32,21 +32,25 @@ def _copy_family() -> _Writer:
     return w
 
 
-def test_fork_score_is_compared_only_inside_its_fork():
+def test_fork_score_is_compared_only_inside_its_fork(monkeypatch):
     """The branch of the higher score at the fork is preferred, whatever later events of its own id score.
 
-    Fails under the product of scores along a walk (it prefers ``C.1``: 0.912 against 0.919 * 0.99).
+    The preference orders the listing of a tie and chooses nothing (rule E), unless the comparison that may change it
+    says so (:py:data:`idtrack.engine.defaults.FORK_SCORE_CHOOSES`). Fails under the product of scores along a walk (it
+    prefers ``C.1``: 0.912 against 0.919 * 0.99).
     """
     graph = _frozen(_copy_family())
     found = record.walk(graph, "A.1", 3, 9)
     assert found.genes == ("B.2", "C.1")
     assert found.preferred == frozenset({"B.2"})
     result = API(graph).convert("A", from_release=3)
-    assert result.genes == ("B.2",)
+    assert (result.status, result.genes, result.decided_by) == ("tie", ("B.2", "C.1"), "tie")
     assert result.record_answer == ("B.2", "C.1")
+    monkeypatch.setattr(defaults, "FORK_SCORE_CHOOSES", True)
+    assert API(graph).convert("A", from_release=3).genes == ("B.2",)
 
 
-def test_scores_are_never_multiplied_across_forks():
+def test_scores_are_never_multiplied_across_forks(monkeypatch):
     """Two forks on a walk are judged one by one: the first fork's branch is kept, then the second fork's.
 
     ``A.1`` splits at 2 into ``B.1`` (0.6) and ``C.1`` (0.55); ``B.1`` splits at 5 into ``D.1`` (0.9) and ``E.1`` (0.1).
@@ -59,6 +63,9 @@ def test_scores_are_never_multiplied_across_forks():
     found = record.walk(graph, "A.1", 1, 9)
     assert found.genes == ("C.1", "D.1", "E.1")
     assert found.preferred == frozenset({"D.1"})
+    # rule E: the score chooses none, and orders the tie (the branch the record prefers first)
+    assert API(graph).convert("A", from_release=1).genes == ("D.1", "C.1", "E.1")
+    monkeypatch.setattr(defaults, "FORK_SCORE_CHOOSES", True)
     assert API(graph).convert("A", from_release=1).genes == ("D.1",)
 
 
@@ -114,7 +121,7 @@ def test_an_event_outside_any_fork_is_not_compared():
     assert [event.score for event in found.walks["C.1"]] == [None, 0.4]
 
 
-def test_a_merge_read_backward_is_a_fork():
+def test_a_merge_read_backward_is_a_fork(monkeypatch):
     """Walking to an earlier release, the genes merged into one are its branches, compared by the merge's scores.
 
     ``A.1`` (0.9) and ``D.1`` (0.5) merge at 4 into ``B.1``. Read backward from 9 to 3, the record names both and
@@ -127,6 +134,8 @@ def test_a_merge_read_backward_is_a_fork():
     found = record.walk(graph, "B.1", 9, 3)
     assert found.genes == ("A.1", "D.1")
     assert found.preferred == frozenset({"A.1"})
+    assert API(graph).convert("B.1", from_release=9, to_release=3).genes == ("A.1", "D.1")
+    monkeypatch.setattr(defaults, "FORK_SCORE_CHOOSES", True)
     assert API(graph).convert("B.1", from_release=9, to_release=3).genes == ("A.1",)
 
 

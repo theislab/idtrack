@@ -266,8 +266,8 @@ def test_a_string_that_leads_to_no_gene_reports_the_release_it_was_read_at():
 def test_a_tie_is_given_in_ascending_order_of_gene_id():
     """``TIE`` is a name of Q itself and of N through its transcript: one database each, equal in the evidence.
 
-    The two genes tie; N, reached in more steps, comes first, by its id. Fails if the steps that did not decide
-    order the tie (Q first), an order a caller cannot state.
+    The two genes tie; N, reached through its transcript, comes first, by its id. Fails if how each was reached
+    orders the tie (Q first), an order a caller cannot state.
     """
     w = _Writer()
     w.gene("Q", [(1, 1, 9)]).gene("N", [(1, 1, 9)]).transcript("TN.1", "N.1", ALL)
@@ -275,4 +275,3 @@ def test_a_tie_is_given_in_ascending_order_of_gene_id():
     result = API(w.graph).convert("TIE")
     assert result.tie and result.status == "tie"
     assert list(result.targets("best")) == ["N.1", "Q.1"] == [c.gene for c in result.best]
-    assert result.best[0].external_steps > result.best[1].external_steps  # the steps did not decide the order

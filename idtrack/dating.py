@@ -40,7 +40,6 @@ from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from idtrack import _arguments, ids, notes, organisms
-from idtrack.engine import ranking
 from idtrack.errors import InputError
 from idtrack.lists import is_ensembl_id
 from idtrack.reading import Reading, read_identifier
@@ -603,7 +602,7 @@ def _tie_in_range(
                 best.setdefault(key, candidate)
             else:
                 others.setdefault(key, candidate)
-    ordered_best = [best[key] for key in sorted(best, key=lambda key: ranking.best_order(*key))]
+    ordered_best = [best[key] for key in sorted(best)]
     rest = [dataclasses.replace(candidate, best=False) for key, candidate in others.items() if key not in best]
     no_target = bool(answering) and not targeted
     if len(best) > 1:

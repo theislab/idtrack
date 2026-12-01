@@ -172,10 +172,10 @@ def test_not_found_says_why(api, unknown, reason):
 @pytest.mark.parametrize(
     "change",
     [
-        {"score": float("nan")},
-        {"score": float("inf")},
-        {"score": float("-inf")},
-        {"history_steps": np.int64(1)},
+        {"content": (1, float("nan"))},
+        {"content": (1, float("inf"))},
+        {"content": (1, float("-inf"))},
+        {"display_rank": np.int64(1)},
     ],
     ids=["nan", "inf", "-inf", "numpy-int"],
 )

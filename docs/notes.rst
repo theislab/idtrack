@@ -318,17 +318,6 @@ What the answer is made of, and what became of the gene
       - fact
       - ``convert("GNB2L1", from_release=75)``
       - GNB2L1 named ENSG00000204628.7 at 75; at 115 the gene no longer carries it and HGNC Symbol names it RACK1.
-    * - ``split_ranked``
-      - fact
-      - ``convert("HIST1H4A", from_release=75)``
-      - At Ensembl's split and merge at 75→76 the runner-up leaves the best answer's path (13 other genes were
-        reached): the successors of the split are ranked without regard to which lies where the old gene lay.
-    * - ``own_continuation``
-      - warning
-      - pig ``convert("ENSSSCG00000005335", from_release=56)``
-      - The best answer's path leaves ENSSSCG00000005335 at 66→67, while the id itself lived on: the candidates that
-        follow the id's own continuation rank 3, below a branch (the product of Ensembl's scores along the best
-        answer's path 0.995, along the first of them 0.963).
     * - ``outside_reference``
       - warning
       - ``convert("ENSG00000204513")``
@@ -351,11 +340,6 @@ The links of the path
       - Tone
       - Example
       - Its sentence
-    * - ``unscored``
-      - warning
-      - a path with a step of Ensembl's history between two gene ids that Ensembl gave no score
-      - The best answer's path holds <n> step(s) of Ensembl's history between two different gene ids to which Ensembl
-        gave no score.
     * - ``lowest_score``
       - fact
       - ``convert("GNB2L1", from_release=75)``
@@ -552,5 +536,5 @@ The ids in the database asked
 A code without an example above is rare in the graphs of Ensembl 115: in the answers to three public feature files of
 10x Genomics (pbmc3k of 2016, pbmc1k and pbmc500 of 2019), their gene ids and their symbols each read with and without
 the release of the file and converted to Ensembl genes and to HGNC symbols (823,016 answers), none of
-``never_active``, ``no_gene_at_start``, ``also_read_same_step``, ``unscored`` or ``final_other_release`` occurs; its
+``never_active``, ``no_gene_at_start``, ``also_read_same_step`` or ``final_other_release`` occurs; its
 sentence is given with its values in angle brackets.

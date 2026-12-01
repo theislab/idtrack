@@ -69,15 +69,7 @@ def candidate(gene: str, target: str, best: bool = True) -> Candidate:
         authority=False,
         display_name=False,
         display_rank=2,
-        entry_support=1,
-        own_version=False,
         final_confidence=0,
-        score=1.0,
-        unscored_steps=0,
-        same_as_query=False,
-        external_steps=0,
-        history_steps=0,
-        annotation=None,
     )
 
 

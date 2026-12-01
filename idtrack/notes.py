@@ -1034,65 +1034,6 @@ def _name_elsewhere(row: _Row) -> list[Note]:
     ]
 
 
-def _own_continuation(row: _Row) -> list[Note]:
-    r = row.result
-    frm, to = row.read, row.to
-    if not row.explained or r.no_target or frm is None or to <= frm or not row.bests:
-        return []
-    entry = row.bests[0].entry_gene
-    own = _stable(entry)
-    if own is None or own == entry:
-        return []
-
-    def leaves(candidate: Candidate) -> PathStep | None:
-        return next(
-            (
-                s
-                for s in row.steps_of(candidate)
-                if s.kind in _HISTORY
-                and _stable(s.source) == own
-                and _stable(s.target) != own
-                and s.old_release is not None
-            ),
-            None,
-        )
-
-    def lives(candidate: Candidate) -> int:
-        ends = [
-            int(s.new_release) if s.new_release is not None else -1
-            for s in row.steps_of(candidate)
-            if s.kind in _HISTORY and s.source != s.target and _stable(s.source) == own and _stable(s.target) == own
-        ]
-        return max([-1, *ends])
-
-    bests = _distinct(row.bests)
-    left = [leaves(c) for c in bests]
-    if any(s is None for s in left):
-        return []
-    left_at = max(s.old_release for s in left if s is not None and s.old_release is not None)
-    if any(lives(c) > left_at for c in bests):
-        return []
-    known: dict[tuple[int, ...], int] = {}
-    continuing = []
-    for i, candidate in enumerate(r.candidates):
-        at = known.setdefault(candidate.path, lives(candidate))
-        if not candidate.best and at > left_at:
-            continuing.append(i + 1)
-    first = left[0]
-    if not continuing or first is None:
-        return []
-    return [
-        _note(
-            "own_continuation",
-            f"The best answer's path leaves {own} at {_event(first)}, while the id itself lived on: the candidates that "
-            f"follow the id's own continuation rank {ranges(continuing)}, below a branch (the product of Ensembl's scores "
-            f"along the best answer's path {row.bests[0].score:.3f}, along the first of them "
-            f"{r.candidates[continuing[0] - 1].score:.3f})",
-            releases=[first.old_release, first.new_release],
-        )
-    ]
-
-
 def _places_apart(row: _Row) -> list[Note]:
     if not row.explained:
         return []
@@ -1343,56 +1284,6 @@ def _one_gene(row: _Row) -> list[Note]:
             f"The {len(targets)} targets are every id {gene} carries in {r.final_database} at {row.to}: IDTrack converts "
             f"the gene, not the counterpart of {row.query} alone",
             genes=[gene],
-        )
-    ]
-
-
-def _split_ranked(row: _Row) -> list[Note]:
-    r = row.result
-    if not row.explained or r.no_target:
-        return []
-    runner = next((c for c in r.candidates if not c.best), None)
-    if runner is None:
-        return []
-    theirs = row.steps_of(runner)
-    split = None
-    for best in _distinct(row.bests):
-        ours = row.steps_of(best)
-        key = lambda s: (s.kind, s.source, s.target, s.old_release, s.new_release)  # noqa: E731
-        at = next((i for i, (a, b) in enumerate(zip(ours, theirs, strict=False)) if key(a) != key(b)), None)
-        if at is None:
-            continue
-        a, b = ours[at], theirs[at]
-        if a.source == b.source and all(x.kind == "history" and x.reason in _SPLITS for x in (a, b)):
-            split = a
-            break
-    if split is None:
-        return []
-    others = {c.gene for c in r.candidates if not c.best}
-    reached = f"{_plural(len(others), 'other gene')} {'was' if len(others) == 1 else 'were'} reached"
-    if row.backward:
-        text = (
-            f"Walked back through Ensembl's {split.reason.replace('_', ' ')} at {_event(split)}, {reached}: the genes "
-            "that merged are ranked without regard to which lay where the later gene lies"
-        )
-    else:
-        text = (
-            f"At Ensembl's {split.reason.replace('_', ' ')} at {_event(split)} the runner-up leaves the best answer's "
-            f"path ({reached}): the successors of the split are ranked without regard to which lies where the old gene "
-            "lay"
-        )
-    return [_note("split_ranked", text, releases=[split.old_release, split.new_release])]
-
-
-def _unscored(row: _Row) -> list[Note]:
-    n = max([0, *(c.unscored_steps for c in row.bests)])
-    if n <= 0 or row.result.no_target:
-        return []
-    return [
-        _note(
-            "unscored",
-            f"The best answer's path holds {_plural(n, 'step')} of Ensembl's history between two different gene ids to "
-            "which Ensembl gave no score",
         )
     ]
 
@@ -1941,7 +1832,6 @@ RULES: tuple[Callable[[_Row], list[Note]], ...] = (
     _shared_identifier,
     _shared_identifier_beside,
     _name_elsewhere,
-    _own_continuation,
     _places_apart,
     _places_unknown,
     _history_places_unknown,
@@ -1949,8 +1839,6 @@ RULES: tuple[Callable[[_Row], list[Note]], ...] = (
     _listed_as_copy,
     _number,
     _one_gene,
-    _split_ranked,
-    _unscored,
     _final_other_release,
     _match,
     _readings,

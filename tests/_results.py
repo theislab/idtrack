@@ -55,19 +55,3 @@ def shared_identifier_links(result, candidate) -> tuple[int, int]:
     into = [step for step in steps if step.kind == "shared_identifier" and step.reason == "shared_identifier_in"]
     assert len(out) == len(into) == sum(step.kind == "shared_identifier" for step in steps) // 2
     return len(out), sum(abs(b.release - a.release) for a, b in zip(out, into, strict=True))
-
-
-def ranking_criterion(api, identifier: str, **arguments) -> str | None:
-    """Return the criterion by which the engine's ranking put the best answer before the runner-up.
-
-    It is a word of the engine's ranking (:py:mod:`idtrack.engine.ranking`), which a result does not carry.
-
-    Args:
-        api: The API over a graph.
-        identifier: The identifier, read by the engine as the API reads it.
-        arguments: The arguments of the conversion (``from_release``, ``to_release``, ``to_database``).
-
-    Returns:
-        str | None: The criterion; ``None`` without a runner-up.
-    """
-    return api.engine.convert(identifier, **arguments).decided_by

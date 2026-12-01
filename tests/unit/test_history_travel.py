@@ -17,7 +17,6 @@ import random
 import pytest
 
 from idtrack import ids
-from idtrack.engine import ranking
 from idtrack.engine.track import Track
 from idtrack.settings import SearchSettings
 from tests._real_tables import ORGANISMS, SNAPSHOT, tables_path
@@ -35,10 +34,11 @@ def bridge_releases(result) -> list[tuple[str, int]]:
 
 
 class TestPlacingABridge:
-    """``Track._place_bridge``: the pair of releases of a bridge (leave one gene at x, enter the other at y)."""
+    """``Track._place_bridge``: the pair of releases of a link through a shared identifier (leave one gene at x, enter
+    the other at y): where the walk enters the other gene, which it then walks on from; it decides between no genes."""
 
     def test_forward_among_equal_gaps_the_latest_leaving_release_is_taken(self):
-        """A (1-6) carries ``X`` at 2 and 6, B (3-9) at 3 and 7, both at one place: gaps 2->3 and 6->7 are equal.
+        """A (1-6) carries ``X`` at 2 and 6, B (3-9) at 3 and 7, overlapping: gaps 2->3 and 6->7 are equal.
 
         The walk leaves A at 6 and enters B at 7 (the latest x among the smallest gaps). Fails if the first pair of
         equal gap wins instead (2->3).
@@ -48,7 +48,7 @@ class TestPlacingABridge:
         builder.place("A.1", "1", 100, 200, 1, range(1, 7)).place("B.1", "1", 120, 220, 1, range(3, 10))
         builder.xref("X", "A.1", "EntrezGene", [2, 6]).xref("X", "B.1", "EntrezGene", [3, 7])
         result = builder.track().convert("A.1", from_release=1, to_release=9, explain=True)
-        assert genes(result) == ["B.1"] and result.gap(cand(result, "B.1")) == 1
+        assert genes(result) == ["B.1"] and result.decided_by == "shared_identifier"
         assert [release for _, release in bridge_releases(result)] == [6, 7]
         assert Track._place_bridge((2, 6), (3, 7), 1, 6, 9, False) == (6, 7)
 
@@ -63,7 +63,7 @@ class TestPlacingABridge:
         builder.place("A.1", "1", 100, 200, 1, range(5, 10)).place("B.1", "1", 120, 220, 1, range(1, 4))
         builder.xref("X", "A.1", "EntrezGene", range(5, 10)).xref("X", "B.1", "EntrezGene", range(1, 4))
         result = builder.track().convert("A.1", from_release=9, to_release=3, explain=True)
-        assert genes(result) == ["B.1"] and result.shared_identifiers(cand(result, "B.1")) == 1
+        assert genes(result) == ["B.1"] and result.decided_by == "shared_identifier"
         assert [release for _, release in bridge_releases(result)] == [5, 3]
         assert Track._place_bridge((5, 6, 7, 8, 9), (1, 2, 3), 5, 9, 3, True) == (5, 3)
 
@@ -88,31 +88,6 @@ def test_an_id_without_version_stands_for_its_highest_version_at_the_starting_re
 # ------------------------------------------------------------------------------------------ the lineage order
 
 
-def test_the_lineage_compares_the_final_confidence_before_the_bridges():
-    """The lineage compares the final confidence first, then the bridges, and names the criterion that differs.
-
-    Of two pairs, one of confidence 1 without a bridge and one of confidence 0 with a bridge, the second ranks first,
-    decided by ``final_confidence``; of two equal but for the bridges, ``bridges`` decides.
-
-    Fails if the bridges are compared before the confidence (or the criterion named is not the one that differs).
-    """
-
-    def pair(confidence: int, bridges: int, gene: str):
-        return ranking.make_pair(False, confidence, bridges, 0, 1, True, False, 1, 0, gene, gene)
-
-    late, bridged = pair(1, 0, "A"), pair(0, 1, "B")
-    pairs = sorted([late, bridged])
-    assert pairs == [bridged, late]
-    best, counts = ranking.select_best(pairs, set(), {"A": "A", "B": "B"}, lambda gene: [0, 0, 0])
-    assert best == [bridged]
-    assert ranking.decided_by(ranking.ranked(pairs, best), best, set(), {"A": "A", "B": "B"}, counts) == (
-        "final_confidence"
-    )
-    one, two = pair(0, 1, "A"), pair(0, 2, "B")
-    best, counts = ranking.select_best([one, two], set(), {"A": "A", "B": "B"}, lambda gene: [0, 0, 0])
-    assert ranking.decided_by([one, two], best, set(), {"A": "A", "B": "B"}, counts) == "bridges"
-
-
 # -------------------------------------------------------------------------------------- the edges of the window
 
 
@@ -127,17 +102,28 @@ class TestWindowEdges:
         return builder.track()
 
     @pytest.mark.parametrize(
-        ("start", "target", "score"),
-        [(1, 4, 1.0), (1, 5, 0.5), (4, 9, 0.5), (5, 9, 1.0), (9, 5, 1.0), (9, 4, 0.5), (5, 1, 0.5), (4, 1, 1.0)],
+        ("start", "target", "crossed"),
+        [
+            (1, 4, False),
+            (1, 5, True),
+            (4, 9, True),
+            (5, 9, False),
+            (9, 5, False),
+            (9, 4, True),
+            (5, 1, True),
+            (4, 1, False),
+        ],
     )
-    def test_a_self_loop_counts_where_the_walk_crosses_it(self, looped, start, target, score):
+    def test_a_self_loop_is_shown_where_the_walk_crosses_it(self, looped, start, target, crossed):
         """Forward from 1 to 4 and backward from 9 to 5 the loop is not crossed; from or to its other side it is.
 
-        Fails if the window's edge is counted on the wrong side in either direction (the loop at the target release
-        or at the starting release counted, or left out).
+        The loop is a step of the explained path where it is crossed, and its score is compared with nothing. Fails
+        if the window's edge is counted on the wrong side in either direction.
         """
-        result = looped.convert("A.1", from_release=start, to_release=target)
-        assert genes(result) == ["A.1"] and cand(result, "A.1").score == score
+        result = looped.convert("A.1", from_release=start, to_release=target, explain=True)
+        assert genes(result) == ["A.1"]
+        steps = path(result, "A.1")
+        assert (len(steps) == 1 and steps[0][:2] == ("A.1", "A.1")) is crossed
 
     def test_a_history_event_at_the_target_release_is_not_followed(self):
         """A (1-4) was replaced by B (5-9) at 4/5; B's symbol read at 7 and carried back to 5 is B alone.
@@ -158,7 +144,7 @@ class TestWindowEdges:
 
 
 class TestBridgeLimit:
-    """A (1-3) -> X -> B.1 (4-5) -> B.2 (6) -> Y -> C (7-9), at one place: C is two bridges away from A.
+    """A (1-3) -> X -> B.1 (4-5) -> B.2 (6) -> Y -> C (7-9), overlapping: C is two bridges away from A.
 
     (A walk leaves a gene by a bridge only from a gene it reached through Ensembl's history, so the second bridge
     leaves B.2, B's next version.)
@@ -169,8 +155,9 @@ class TestBridgeLimit:
         """The chain of the class."""
         builder = GraphBuilder(ALL)
         builder.gene("A", [(1, 1, 3)]).gene("B", [(1, 4, 5), (2, 6, 6)]).gene("C", [(1, 7, 9)])
-        for gene, releases in (("A.1", range(1, 4)), ("B.1", [4, 5]), ("B.2", [6]), ("C.1", range(7, 10))):
+        for gene, releases in (("A.1", range(1, 4)), ("B.1", [4, 5]), ("B.2", [6])):
             builder.place(gene, "1", 100, 200, 1, releases)
+        builder.place("C.1", "1", 110, 210, 1, range(7, 10))  # overlapping, not identical: the place names no gene
         builder.xref("X", "A.1", "EntrezGene", range(1, 4)).xref("X", "B.1", "EntrezGene", [4, 5])
         builder.xref("Y", "B.2", "UniProtKB Gene Name", [6]).xref("Y", "C.1", "UniProtKB Gene Name", [7, 8, 9])
         return builder
@@ -181,7 +168,7 @@ class TestBridgeLimit:
         result = chain.track(SearchSettings(bridge_limit=limit)).convert("A.1", from_release=1, to_release=9)
         assert genes(result) == found
         if found:
-            assert result.shared_identifiers(cand(result, "C.1")) == 2
+            assert result.decided_by == "shared_identifier"
         else:
             assert nothing(result)
 
@@ -193,19 +180,17 @@ class TestBridgeLimit:
 # ----------------------------------------------------------------------------------------- decision 57's scope
 
 
-def test_a_version_change_without_a_score_is_no_unscored_step():
-    """A version change without a score ranks as measured; a step between two ids without a score does not.
+def test_the_id_listed_at_the_target_is_the_record_s_answer_beside_an_unscored_branch():
+    """The id's own version listed at the target release is the record's answer; the branch that left it is a
+    candidate, whatever the scores (none here: a version change and a step to another id Ensembl did not measure).
 
-    A.1 -> A.2 at 4/5 has no score (Ensembl gives none to a version change it did not measure): it ranks as
-    measured; A.1 -> B.1 between two ids without a score is one unscored step.
-
-    Fails if decision 57 is applied to a change of version of one id.
+    Fails where a missing score ranks a branch, or where the branch ties with the id itself.
     """
     builder = GraphBuilder(ALL)
     builder.gene("A", [(1, 1, 4), (2, 5, 9)]).gene("B", [(1, 5, 9)]).event("A.1", "B.1", 4, NAN)
     result = builder.track().convert("A.1", from_release=1, to_release=9)
-    assert cand(result, "A.2").unscored_steps == 0 and cand(result, "B.1").unscored_steps == 1
-    assert genes(result, best=True) == ["A.2"]
+    assert genes(result, best=True) == ["A.2"] and result.decided_by == "record"
+    assert result.record_answer == ("A.2", "B.1")
 
 
 # ------------------------------------------------------------------------------- backward across an assembly change
@@ -350,7 +335,9 @@ class TestGuardsOnAWrittenGraph:
     def test_a_stable_id_that_lives_at_two_releases_is_its_own_version_there_and_returns(self, world):
         """For every stable id and every pair of releases at which it lives: its version there, and back again.
 
-        Fails if a split, a merge or a bridge takes an id that exists at the target release elsewhere.
+        The id's own version listed there is the record's answer; the genes the record also reaches through a merge or
+        a split are candidates beside it. Fails if a split, a merge or a bridge takes an id that exists at the target
+        release elsewhere.
         """
         track, lives = world
         by_id: dict[str, dict[int, str]] = {}

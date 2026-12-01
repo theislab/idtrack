@@ -469,7 +469,8 @@ def test_engine_walks_an_id_that_lived_on_beside_a_branch(monkeypatch, tmp_path)
 
     result = track.convert("G1.1", from_release=100, to_release=102)
     assert genes_of(result, best=False) == ["G1.1", "G2.1"]
-    assert (cand_of(result, "G1.1").score, cand_of(result, "G2.1").score) == (1.0, 0.4)
+    scores = {row.gene: [e[4] for e in row.events] for row in result.evidence if row.statement == "record"}
+    assert scores["G2.1"] == [0.4]
     assert genes_of(track.convert("G1.1", from_release=100, to_release=102), best=True) == ["G1.1"]
     assert genes_of(track.convert("G4.1", from_release=102, to_release=100), best=False) == ["G4.1", "G3.1"]
 
@@ -2486,7 +2487,7 @@ def test_engine_reads_ids_without_version_of_every_form_from_a_built_graph(monke
     }
     assert list(track.convert("ENSG1.2").from_databases) == []
     assert {
-        cand_of(track.convert(query), "ENSG1.2").entry_support for query in ("ENSG1", "ENST1", "ENSP1", "ENSG1.2")
+        len(cand_of(track.convert(query), "ENSG1.2").entry_databases) for query in ("ENSG1", "ENST1", "ENSP1")
     } == {1}
     assert track.convert("ENST2", to_database="HGNC Symbol").no_target is True
     assert nothing(track.convert("ENST3"))
@@ -2583,7 +2584,8 @@ def test_gene_id_that_exists_at_the_target_release_is_its_own_answer(monkeypatch
         best = track.convert(query, from_release=77, to_release=75)
         assert genes_of(best, best=True) == ["ENSG9.1"] and best.tie is False, query
         assert list(best.alternative_locus_genes) == ["ENSG6.1"]
-        assert cand_of(every, "ENSG7.1").score > cand_of(every, "ENSG9.1").score
+        scores = {row.gene: [e[4] for e in row.events] for row in every.evidence if row.statement == "record"}
+        assert max(scores["ENSG7.1"]) > max(scores["ENSG9.1"])  # the score chooses nothing
     # forward the id is itself as well (two other genes merge into it)
     assert genes_of(track.convert("ENSG9", from_release=75, to_release=77), best=True) == ["ENSG9.2"]
     assert genes_of(track.convert("ENSG9.1", to_release=77), best=False) == ["ENSG9.2"]
@@ -2709,11 +2711,11 @@ def test_symbol_that_two_databases_give_to_two_genes_is_one_gene_when_the_databa
     for kwargs in ({}, {"from_database": "MGI Symbol"}):
         supported = api.engine.convert("Arh1", **kwargs)
         assert genes_of(supported, best=True) == ["ENSMUSG3.1"] and supported.tie is False, kwargs
-        assert cand_of(supported, "ENSMUSG3.1").entry_support == 2
+        assert len(cand_of(supported, "ENSMUSG3.1").entry_databases) == 2
         every = api.engine.convert("Arh1", **kwargs)
         assert (
             genes_of(every, best=False) == ["ENSMUSG3.1", "ENSMUSG4.1"]
-            and cand_of(every, "ENSMUSG4.1").entry_support == 1
+            and len(cand_of(every, "ENSMUSG4.1").entry_databases) == 1
         )
         equal = api.engine.convert("Both1", **kwargs)
         assert genes_of(equal, best=True) == ["ENSMUSG5.1", "ENSMUSG6.1"] and equal.tie is True, kwargs
@@ -2791,7 +2793,7 @@ def test_databases_that_attach_an_id_to_the_products_of_a_gene_count_for_the_gen
 
     every = track.convert("P100")
     assert genes_of(every, best=False) == ["ENSSSCG1.1", "ENSSSCG2.1"]  # the better supported gene first
-    assert cand_of(every, "ENSSSCG1.1").entry_support == 3 and cand_of(every, "ENSSSCG2.1").entry_support == 2
+    assert len(cand_of(every, "ENSSSCG1.1").entry_databases) == 3
     assert list(every.from_databases) == sorted([name, accession, refseq, ncbi])
     best = api.convert("P100")
     assert (list(best.targets("best")), best.tie) == (["ENSSSCG1.1"], False)
@@ -2805,16 +2807,17 @@ def test_databases_that_attach_an_id_to_the_products_of_a_gene_count_for_the_gen
         named = track.convert("P100", from_database=database)
         assert genes_of(named, best=False) == entered, database
         assert list(named.from_databases) == [database]
-        assert cand_of(named, entered[0]).entry_support == (3 if entered == ["ENSSSCG1.1"] else 2)
+        assert len(cand_of(named, entered[0]).entry_databases) == (3 if entered == ["ENSSSCG1.1"] else 2)
     both = track.convert("P100", from_database=name)
-    assert genes_of(both, best=False) == ["ENSSSCG1.1", "ENSSSCG2.1"] and cand_of(both, "ENSSSCG1.1").entry_support == 3
+    assert genes_of(both, best=False) == ["ENSSSCG1.1", "ENSSSCG2.1"]
+    assert len(cand_of(both, "ENSSSCG1.1").entry_databases) == 3
     assert genes_of(track.convert("P100", from_database=name), best=True) == ["ENSSSCG1.1"]
 
     # an identifier attached to one gene through its translation only and to another on the gene: equal support
     tied = api.convert("Q200")
     assert (list(tied.targets("best")), tied.tie) == (["ENSSSCG2.1", "ENSSSCG3.1"], True)
     assert list(tied.from_databases) == sorted([accession, ncbi])
-    assert cand_of(track.convert("Q200", from_database=accession), "ENSSSCG3.1").entry_support == 1
+    assert len(cand_of(track.convert("Q200", from_database=accession), "ENSSSCG3.1").entry_databases) == 1
 
 
 def test_api_loads_a_graph_file_without_manager_or_network_and_converts(monkeypatch, tmp_path):

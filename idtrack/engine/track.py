@@ -1,4 +1,4 @@
-"""The conversion engine: the search over a graph and the ranking of what it finds, as functions of the graph.
+"""The conversion engine: the reading of an identifier, the statements about each gene read, and the answer.
 
 :py:class:`Track` answers one question: given an identifier (an Ensembl gene id with or without version, a
 transcript or translation id, or an id of an external database such as a gene symbol), optionally the release it
@@ -14,8 +14,6 @@ white space removed, an empty string refused), where the engine reads the string
 
 from __future__ import annotations
 
-import bisect
-import heapq
 import logging
 import math
 import time
@@ -24,11 +22,11 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple, SupportsIndex
 
 from idtrack import _arguments, ids, organisms
-from idtrack.engine import content, ranking, record
+from idtrack.engine import content, decide, defaults, evidence, keys, place, record
+from idtrack.engine.shared import SharedIdentifierSearch
 from idtrack.engine.explain import PathBuilder
 from idtrack.errors import (
     InactiveAtReleaseError,
-    IntegrityError,
     InvalidArgumentError,
     SearchBudgetExceededError,
     UnknownDatabaseError,
@@ -39,7 +37,7 @@ from idtrack.errors import (
 )
 from idtrack.graph import genes
 from idtrack.graph.types import ReleaseSet, served_mask
-from idtrack.results import SHARED_IDENTIFIER_RULES_TAKEN, Candidate, ExplainedPath, SharedIdentifierCheck
+from idtrack.results import EVIDENCE_KINDS, Candidate, EvidenceRow, ExplainedPath
 from idtrack.settings import SearchSettings, check_search
 
 if TYPE_CHECKING:
@@ -675,23 +673,30 @@ class Conversion:
         to_release (int): The target release.
         final_database (str | None): The database of the targets (``ensembl_gene`` with ``no_target``); ``None``
             without candidates.
-        candidates (tuple[Candidate, ...]): Every candidate, ranked, the best marked.
+        candidates (tuple[Candidate, ...]): Every candidate, the best first and marked.
         tie (bool): The best answer holds several pairs.
-        decided_by (str | None): The criterion of the ranking (:py:mod:`idtrack.engine.ranking`) between the best
-            answer and the runner-up; a word of the engine, not of a result.
+        decided_by (str | None): What produced the answer, a key of :py:data:`idtrack.results.DECIDED_BY`; ``None``
+            without an answer.
         alternative_locus_genes (tuple[str, ...]): Copies outside the reference sequence left out.
-        no_target (bool): No gene of the best answer (ranked as Ensembl genes) has an id in the final database; the
-            genes are the targets.
+        no_target (bool): No gene of the best answer has an id in the final database; the genes are the targets.
         no_target_genes (tuple[str, ...]): Genes without an id in the final database while others have one.
         reason (str | None): Why there is no candidate (a key of :py:data:`idtrack.results.NOTE_CODES`).
         path (ExplainedPath | None): The explanation, when asked for.
-        ranked (tuple[tuple[int, int], ...]): What the ranking compared of each candidate beside the candidate's own
-            fields, in the order of :py:attr:`candidates`: the links through a shared identifier on its path (0:
-            Ensembl's history alone), and the releases between leaving a gene and entering the next, summed over
-            those links.
         record_answer (tuple[str, ...] | None): The genes of the target release that Ensembl's gene record names from
             the genes read (:py:func:`idtrack.engine.record.walk`, over every gene read), ascending; empty where it
             names none; ``None`` where no gene was read.
+        evidence (tuple[EvidenceRow, ...]): The rows of evidence of the candidates' genes.
+        agreement (str | None): How many independent origins agree on the best answer
+            (:py:func:`idtrack.engine.evidence.agreement`); ``None`` without an answer.
+        origins_for (tuple[str, ...]): The origins for the best answer.
+        origins_against (tuple[str, ...]): The origins against it.
+        first (str | None): The kind of statement that spoke first for the genes read the answer rests on
+            (:py:data:`idtrack.results.DECIDED_BY`'s kinds, ``same_release`` and ``shared_identifier`` among them); it
+            orders several readings of one string (:py:meth:`idtrack.API.convert`).
+        rules (tuple[tuple[str, tuple[str, ...]], ...]): The rules of :py:mod:`idtrack.engine.decide` that applied, as
+            ``(note code, genes)``.
+        assembly_relation (str | None): How the assembly of the release read relates to that of the target release
+            (:py:meth:`idtrack.graph.TheGraph.assembly_relation`); ``None`` where the graph does not say.
     """
 
     graph_id: str
@@ -708,19 +713,17 @@ class Conversion:
     no_target_genes: tuple[str, ...]
     reason: str | None
     path: ExplainedPath | None
-    ranked: tuple[tuple[int, int], ...] = ()
     record_answer: tuple[str, ...] | None = None
+    evidence: tuple[EvidenceRow, ...] = ()
+    agreement: str | None = None
+    origins_for: tuple[str, ...] = ()
+    origins_against: tuple[str, ...] = ()
+    first: str | None = None
+    rules: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    assembly_relation: str | None = None
 
-    def shared_identifiers(self, candidate: Candidate) -> int:
-        """Return the links through a shared identifier on a candidate's path (0: Ensembl's history alone)."""
-        return self.ranked[self.candidates.index(candidate)][0]
 
-    def gap(self, candidate: Candidate) -> int:
-        """Return the releases between leaving a gene and entering the next, summed over those links."""
-        return self.ranked[self.candidates.index(candidate)][1]
-
-
-class Track:
+class Track(SharedIdentifierSearch):
     """Convert a gene identifier of one Ensembl release into its counterpart at another release.
 
     ``Track(graph)`` holds a graph (:py:class:`idtrack.graph.TheGraph`) and answers from it. How a conversion works
@@ -732,32 +735,23 @@ class Track:
     2. **Entry.** An identifier that is not a versioned gene id is replaced by the genes it stands for at the
        starting release: a gene id without version by its version of that release, any other id by the genes that
        Ensembl's cross-references of that release attach it to.
-    3. **History.** From those genes the search follows Ensembl's stable-id history (version changes, merges,
-       splits, retirements) forward or backward in time until the target release. It is a best-first search over
-       states ``(gene, release)``: every state is expanded once, so the work is bounded by the size of the part of
-       the history that the query can reach, and every call has a budget. A step between a gene of the mitochondrial
-       genome and a gene of a nuclear sequence is no lineage and is not followed (the explained path
-       lists it among the refused steps).
-    4. **Content.** Where the history of every gene read leads to no gene at the target release, the genes that hold
-       the transcripts of the genes read there answer (:py:mod:`idtrack.engine.content`: each transcript carried by
-       its own stable id, else by its own recorded events; the genes with the most transcripts).
-    5. **Bridges.** Only when neither the history nor the content leads to a gene at the target release, the search
-       may pass from a gene to another gene that carried the same external id (or the same transcript) at the same
-       time or later (the gap in releases is reported), at most :py:attr:`idtrack.settings.SearchSettings.bridge_limit` times, and it uses as few
-       bridges as possible. A bridge is taken only where it is evidence that one gene became the other: never
-       through a synonym; where the two genes lie on the reference sequence of one assembly, only when their places
-       overlap there; from or to a copy outside the reference sequence, only through an id both carried at one
-       release that names one gene at each such release; elsewhere (their places cannot be compared), only when no
-       release gave the id to both
-       (:py:data:`idtrack.results.SHARED_IDENTIFIER_RULES`). The explained path lists every bridge considered with
-       the rule that took or refused it (:py:class:`idtrack.results.SharedIdentifierCheck`).
+    3. **Statements.** About each gene read, four kinds of statement are read at the target release, each as rows of
+       evidence (:py:class:`idtrack.results.EvidenceRow`): Ensembl's gene record (the walk of its gene-level events
+       forward or backward in time, :py:mod:`idtrack.engine.record`; a step between a gene of the mitochondrial
+       genome and a gene of a nuclear sequence is no lineage and is not taken), the content (the genes that hold its
+       transcripts there, :py:mod:`idtrack.engine.content`), the identical place (:py:mod:`idtrack.engine.place`) and
+       the keys (:py:mod:`idtrack.engine.keys`). Every walk and look-up has the call's budget.
+    4. **Decision.** The rules of :py:mod:`idtrack.engine.decide` give the answer of each gene read: the first kind
+       that names a gene, the kinds below it separating several genes it names, a dissent marked and never a veto, a
+       tie where nothing separates. Among several genes read, the reading takes Ensembl's display name of a gene at
+       the starting release first, then the gene more databases attach the identifier to, then the gene whose answer
+       the stronger kind of statement gives; what remains equal is a tie of their answers.
+    5. **Shared identifiers.** Only where every kind is silent for every gene read, and with ``inference``, the last
+       kind is asked: a link through an identifier two genes carried (:py:mod:`idtrack.engine.shared`).
     6. **Copies beside the reference sequence.** Genes on alternative loci and assembly patches, and LRG records,
-       leave the answer when a gene of the reference sequence was reached too; they are reported apart.
-    7. **Final conversion.** Each gene found is reported as itself or converted to the ids of ``to_database``
-       that are attached to it at the target release.
-    8. **Ranking.** Every (gene, target) pair is ranked, best first, and the best answer is marked; it is several
-       pairs when the identifier stands for several genes equally (a tie). :py:mod:`idtrack.engine.ranking` holds the
-       rules.
+       leave the answer when a gene of the reference sequence is named too; they are reported apart.
+    7. **Final conversion.** Each gene of the answer is reported as itself or converted to the ids of
+       ``to_database`` that are attached to it at the target release.
 
     Throughout, an edge of the graph counts at a release only on the assembly that serves that release (the
     *primary line* of releases): an earlier assembly that Ensembl keeps serving beside a newer one (GRCh37 beside
@@ -1194,552 +1188,6 @@ class Track:
             return None
         return [version for version in versions if start in active[version]][-1], start
 
-    # The search
-
-    def _bridges(self, search: _Search, gene: str) -> list[tuple]:
-        """Return the chains of cross-reference edges that link a gene to other genes.
-
-        A chain has one external id or one shared transcript in the middle. For each chain the releases at which
-        its two sides hold on the primary line are returned, so that the caller can place the bridge in time; the
-        caller then takes a chain it can place only where the rules take it (:py:meth:`_taken`).
-
-        Args:
-            search (_Search): Scratch memory of the conversion; the result is kept there per gene.
-            gene (str): The gene the walk stands on.
-
-        Returns:
-            list[tuple]: ``(other gene, releases of the near side, releases of the far side at which the other gene
-            is active, near-side edges, far-side edges)`` in a fixed order. Edges are ``(source, target)`` pairs in
-            the direction of the walk.
-        """
-        if gene in search._chains:
-            return search._chains[gene]
-        reader = self._reader
-        skip = search.settings.non_bridging_databases
-        chains: list[tuple] = []
-
-        def far_releases(other: str, releases: frozenset) -> tuple:
-            return tuple(r for r in sorted(releases) if search.range_at(other, r) is not None)
-
-        def add(other: str, near: frozenset, far: frozenset, near_edges: tuple, far_edges: tuple) -> None:
-            if other == gene or not near or not far or not reader.is_real_gene(other):
-                return
-            far_active = far_releases(other, far)
-            if far_active:
-                chains.append((other, tuple(sorted(near)), far_active, near_edges, far_edges))
-
-        def through_external(external: str, near: frozenset, near_edges: tuple, direct_only: bool) -> None:
-            if not near or reader.is_hyperconnective(external):
-                return
-            search.spend()
-            for other, items in search.xrefs(external, False):
-                far = reader.primary_releases(items, skip)
-                if not far:
-                    continue
-                if reader.is_backbone(other):
-                    add(other, near, far, near_edges, ((external, other),))
-                elif not direct_only:
-                    for upper, upper_items in search.xrefs(other, False):
-                        far_2 = far & reader.primary_releases(upper_items)
-                        if not far_2:
-                            continue
-                        if reader.is_backbone(upper):
-                            add(upper, near, far_2, near_edges, ((external, other), (other, upper)))
-                        else:
-                            for top, top_items in search.xrefs(upper, False):
-                                far_3 = far_2 & reader.primary_releases(top_items)
-                                if far_3 and reader.is_backbone(top):
-                                    add(top, near, far_3, near_edges, ((external, other), (other, upper), (upper, top)))
-
-        for first, items in search.xrefs(gene, True):
-            first_type = reader.node_type(first)
-            if first_type == ids.EXTERNAL:
-                through_external(first, reader.primary_releases(items, skip), ((gene, first),), False)
-            elif first_type != reader.base_type:  # a transcript of the gene
-                near_1 = reader.primary_releases(items)
-                if not near_1:
-                    continue
-                for other, other_items in search.xrefs(first, False):  # a transcript shared with another gene
-                    if reader.is_backbone(other) and reader.base_id(other) != reader.base_id(gene):
-                        add(other, near_1, reader.primary_releases(other_items), ((gene, first),), ((first, other),))
-                for second, second_items in search.xrefs(first, True):
-                    second_type = reader.node_type(second)
-                    if second_type == ids.EXTERNAL:
-                        near_2 = near_1 & reader.primary_releases(second_items, skip)
-                        through_external(second, near_2, ((gene, first), (first, second)), True)
-                    else:  # a translation of the transcript
-                        near_2 = near_1 & reader.primary_releases(second_items)
-                        if not near_2:
-                            continue
-                        for third, third_items in search.xrefs(second, True):
-                            if reader.node_type(third) == ids.EXTERNAL:
-                                near_3 = near_2 & reader.primary_releases(third_items, skip)
-                                through_external(third, near_3, ((gene, first), (first, second), (second, third)), True)
-        chains.sort()
-        search._chains[gene] = chains
-        return chains
-
-    def _taken(self, search: _Search, gene: str, other: str, middle: str) -> bool:
-        """Tell whether the rules take a bridge the walk can place in time, and record it with its rule.
-
-        Args:
-            search (_Search): Scratch memory of the conversion; every bridge decided is kept in
-                ``search.bridge_checks``.
-            gene (str): The gene the walk leaves.
-            other (str): The gene the walk would enter.
-            middle (str): The external id, or the transcript, that the two genes carry.
-
-        Returns:
-            bool: ``True`` when the rule of the bridge is one that takes it (:py:meth:`_bridge_rule`).
-        """
-        checks = search.bridge_checks.setdefault((gene, other), {})
-        rule = checks.get(middle)
-        if rule is None:
-            rule = checks[middle] = self._bridge_rule(search, gene, other, middle)
-        return rule in SHARED_IDENTIFIER_RULES_TAKEN
-
-    def _bridge_rule(self, search: _Search, gene: str, other: str, middle: str) -> str:
-        """Decide whether a chain from one gene through an id to another gene is a bridge.
-
-        A bridge is evidence that one gene became the other only when the id leaves one gene for the other at the same
-        place, so the rules are, in order:
-
-        1. A synonym is no bridge (``synonym``): a synonym names other genes far more often than it stands for one.
-           Nor is any id between the two sides of a stable id that Ensembl reused across the mitochondrial genome and
-           a nuclear sequence (``mitochondrial_genome``: two genes, as the history step between them is
-           refused); the places of such an id are compared per side (:py:meth:`_Search.sides`).
-        2. Where the two genes lie on the reference sequence of one assembly, or Ensembl's mapping of their two
-           assemblies carries the earlier place onto the later one, the bridge is taken when the places overlap
-           (``same_place``) and refused when they do not (``places_apart``), whatever else the id names; so is a
-           copy whose assembly exception's reference region shares no base with the other gene.
-        3. Where a gene lies outside the reference sequence (a patch, a haplotype, an alternative locus, an LRG
-           record) and the reference region its assembly exception replaces holds the other gene (or it has none: an
-           LRG record), places are not compared base by base (a copy outside that region lies apart: rule 2). Such a
-           copy stands for the gene whose names it carries while it exists: the
-           bridge is taken when the two stable ids carry the id at one release and, at every release at which both
-           carry it, the genes that carry it are one gene (:py:meth:`idtrack.TheGraph.count_genes` at that release: a
-           copy adds no gene) (``outside_reference``); it is refused when the id names several genes at such a release
-           (``copy_id_of_several_genes``: a family label or a shared alias does not say which gene the copy stands
-           for), and when the id came to the other gene only at another time (``copy_id_elsewhere``: a name Ensembl
-           moved to another gene after the copy's end, or before its start).
-        4. Elsewhere the places cannot be compared (the genes never lie on one assembly and no published mapping
-           carries one onto the other's assembly; or the graph holds no place of one of them). The bridge is refused
-           when the two stable ids
-           carry the id at one release (``shared_at_one_release``: a shared alias, a duplicated symbol or a family
-           label names two living genes at once, and the end of one says nothing about the other), and taken when no
-           release gives it to both (``never_shared``: the id left one gene for the other). On a built graph, which
-           holds a place of every gene version, only ``never_shared`` comes here: two stable ids that carry the id at
-           one release on the primary line both lie on that release's assembly, so rule 2 or 3 decides first;
-           ``shared_at_one_release`` decides for a graph without places (one made in memory).
-
-        Args:
-            search (_Search): Scratch memory of the conversion.
-            gene (str): The gene the walk leaves.
-            other (str): The gene the walk would enter.
-            middle (str): The external id, or the transcript, that the two genes carry.
-
-        Returns:
-            str: A key of :py:data:`idtrack.results.SHARED_IDENTIFIER_RULES`.
-        """
-        if middle.startswith(ids.SYNONYM_PREFIX):
-            return "synonym"
-        reader = self._reader
-        sides = search.sides(reader.base_id(gene)) if reader.base_id(gene) == reader.base_id(other) else {}
-        if sides and sides.get(gene) != sides.get(other):
-            # the two sides of an id Ensembl reused across the mitochondrial genome and a nuclear sequence:
-            # two genes, joined by no id, as the step between them joins nothing
-            return "mitochondrial_genome"
-        relation = search.relation(gene, other)
-        if relation in ("same_place", "places_apart"):
-            return relation
-        mine, theirs = reader.base_id(gene), reader.base_id(other)
-        holders = self._holders(search, middle) if mine != theirs else {}
-        shared = self._held(search, middle, gene, holders) & self._held(search, middle, other, holders)
-        if relation == "outside_reference":
-            if mine == theirs:
-                return "outside_reference"
-            if not shared:
-                return "copy_id_elsewhere"
-            return "outside_reference" if self._one_gene_holds(holders, shared) else "copy_id_of_several_genes"
-        return "shared_at_one_release" if shared else "never_shared"
-
-    def _one_gene_holds(self, holders: dict[str, int], releases: int) -> bool:
-        """Tell whether, at every release of a mask, the genes that carry an id there are one gene.
-
-        At a release, the holders are counted by the one rule of a gene at that release
-        (:py:meth:`idtrack.TheGraph.count_genes` with ``release``): ids that live then are one gene only where their
-        places overlap then, and a holder that lies outside the reference sequence at that release is a copy and adds
-        no gene (copies alone are one gene).
-
-        Args:
-            holders (dict[str, int]): Per stable gene id, the releases at which it carries the id
-                (:py:meth:`_holders`).
-            releases (int): A bit mask of releases.
-
-        Returns:
-            bool: ``True`` when the holders of each release of the mask are at most one gene.
-        """
-        for release in ReleaseSet.from_mask(releases):
-            group = [stable_id for stable_id, mask in holders.items() if mask >> release & 1]
-            if self.graph.count_genes(group, release=release) > 1:
-                return False
-        return True
-
-    def _holders(self, search: _Search, middle: str) -> dict[str, int]:
-        """Return the releases at which each stable id carries an id, on the primary line.
-
-        Args:
-            search (_Search): Scratch memory of the conversion; the result is kept there per id.
-            middle (str): An external id or a transcript.
-
-        Returns:
-            dict[str, int]: Per stable gene id, the bit mask of the releases at which the id is attached (by any
-            database) to one of its versions: to the gene itself, or to its transcript or translation.
-        """
-        found = search._holders.get(middle)
-        if found is not None:
-            return found
-        reader = self._reader
-        found = {}
-        by_version: dict[str, int] = {}
-
-        def walk(node: str, mask: int, depth: int) -> None:
-            for upper, items in search.xrefs(node, False):
-                held = mask & reader.primary_mask(items)
-                if not held:
-                    continue
-                if reader.is_backbone(upper):
-                    if reader.is_real_gene(upper):
-                        stable_id = reader.base_id(upper)
-                        found[stable_id] = found.get(stable_id, 0) | held
-                        by_version[upper] = by_version.get(upper, 0) | held
-                elif depth < 3 and reader.node_type(upper) != ids.EXTERNAL:
-                    walk(upper, held, depth + 1)
-
-        walk(middle, -1, 1)
-        search._holders[middle] = found
-        search._held_by_version[middle] = by_version
-        return found
-
-    def _held(self, search: _Search, middle: str, gene: str, holders: dict[str, int]) -> int:
-        """Return the releases at which the gene a node stands for carries an id, on the primary line.
-
-        The gene is its stable id (:py:meth:`_holders`), or, for an id Ensembl reused across the mitochondrial genome
-        and a nuclear sequence, the versions of the node's side (:py:meth:`_Search.sides`).
-
-        Args:
-            search (_Search): Scratch memory of the conversion (after :py:meth:`_holders` of the id).
-            middle (str): The external id or transcript.
-            gene (str): A gene version.
-            holders (dict[str, int]): :py:meth:`_holders` of the id (empty where no release needs comparing).
-
-        Returns:
-            int: A bit mask of releases.
-        """
-        if not holders:
-            return 0
-        stable_id, side = search._side_of(gene)
-        if side is None:
-            return holders.get(stable_id, 0)
-        by_version = search._held_by_version.get(middle, {})
-        mask = 0
-        for version in side:
-            mask |= by_version.get(version, 0)
-        return mask
-
-    @staticmethod
-    def _place_bridge(near: tuple, far: tuple, low: int, high: int, target: int, reverse: bool) -> tuple | None:
-        """Place a bridge in time.
-
-        Forward, the walk leaves the gene at a release ``x`` of the near side within ``[low, high]`` and enters the
-        other gene at a release ``y`` of the far side with ``x <= y <= target``. The pair with the smallest gap is
-        chosen, and among those the latest ``x``. Reverse is the mirror image.
-
-        Args:
-            near (tuple): Sorted releases at which the near side of the chain holds.
-            far (tuple): Sorted releases at which the far side holds and the other gene is active.
-            low (int): First release of the window in which the walk stands on the gene.
-            high (int): Last release of that window.
-            target (int): The target release.
-            reverse (bool): Direction of the walk.
-
-        Returns:
-            tuple | None: ``(x, y)`` or ``None`` when the bridge cannot be placed.
-        """
-        best: tuple | None = None
-        if not reverse:
-            for i in range(bisect.bisect_right(near, high) - 1, -1, -1):
-                x = near[i]
-                if x < low:
-                    break
-                j = bisect.bisect_left(far, x)
-                if j < len(far) and far[j] <= target:
-                    gap = far[j] - x
-                    if best is None or gap < best[0]:
-                        best = (gap, x, far[j])
-                        if gap == 0:
-                            break
-        else:
-            for i in range(bisect.bisect_left(near, low), len(near)):
-                x = near[i]
-                if x > high:
-                    break
-                j = bisect.bisect_right(far, x) - 1
-                if j >= 0 and far[j] >= target:
-                    gap = x - far[j]
-                    if best is None or gap < best[0]:
-                        best = (gap, x, far[j])
-                        if gap == 0:
-                            break
-        return None if best is None else (int(best[1]), int(best[2]))
-
-    def _search_paths(
-        self, search: _Search, entries: list, start: int, to_release: int, inference: bool
-    ) -> dict[str, dict]:
-        """Find the genes at the target release that the entry genes lead to, each with its best path.
-
-        Args:
-            search (_Search): Scratch memory of the conversion.
-            entries (list): ``(gene, steps)`` pairs of :py:meth:`_entries`.
-            start (int): The starting release.
-            to_release (int): The target release.
-            inference (bool): Whether inferred links (bridges through ids two genes carried) may be used where the history
-                leads nowhere.
-
-        Returns:
-            dict[str, dict]: Per destination gene: ``entry_gene`` (the entry gene its path starts from),
-            ``entry_genes`` (every entry gene from which a path of the search reaches it, the path's own among them:
-            several where the history merges genes), ``external_jump``, ``external_gap``, ``external_step``,
-            ``unscored_steps``, ``score``, ``ensembl_step`` and ``the_path``.
-        """
-        reader = self._reader
-        reverse = start > to_release
-        bridge_limit = int(search.settings.bridge_limit) if inference else 0
-
-        # cost = (bridges, bridge gap, external steps, steps without a score, -score, history steps);
-        # state = (gene, release, bridges, beamed)
-        heap: list = []
-        settled: dict[tuple, tuple] = {}
-        destinations: dict[str, tuple] = {}
-        # Every step the search considered, also into a state already reached (one path is kept per state), and every
-        # state that arrived at a gene: the entry genes whose paths reach a gene are read from them.
-        children: dict[tuple, set] = {}
-        arrivals: dict[str, set] = {}
-        counter = 0
-
-        def push(cost: tuple, state: tuple, parent: tuple | None, steps: tuple) -> None:
-            nonlocal counter
-            if parent is not None:
-                children.setdefault(parent, set()).add(state)
-            if state not in settled:
-                counter += 1
-                heapq.heappush(heap, (cost, state, counter, parent, steps))
-
-        def loops_passed(gene: str, low: int, high: int) -> tuple[float, tuple]:
-            """Score and steps of the scored self loops of a gene whose event lies in [low, high)."""
-            factor: float = 1.0
-            steps: tuple = ()
-            for other, old, new, weight, key in search.history(gene, False):
-                if other == gene and not math.isinf(new):
-                    event = new if reverse else old
-                    inside = (low < event <= high) if reverse else (low <= event < high)
-                    if inside:
-                        factor *= _weight(weight)
-                        steps += ((gene, gene, key),)
-            return factor, steps
-
-        def arrive(gene: str, cost: tuple, state: tuple, steps: tuple) -> None:
-            if not reader.is_real_gene(gene):
-                return
-            candidate = (cost, state, steps)
-            arrivals.setdefault(gene, set()).add(state)
-            if gene not in destinations or candidate[0] < destinations[gene][0]:
-                destinations[gene] = candidate
-
-        def expand(cost: tuple, state: tuple, level_states: list) -> None:
-            gene, release, bridges, beamed = state
-            found = search.range_at(gene, release)
-            if found is None:
-                return
-            first, last = found
-            n_bridges, gap, external_steps, unscored, negative_score, history_steps = cost
-
-            if (not reverse and to_release <= last) or (reverse and to_release >= first):
-                if not reverse:
-                    factor, loop_steps = loops_passed(gene, release, to_release)
-                else:
-                    factor, loop_steps = loops_passed(gene, to_release, release)
-                arrive(
-                    gene,
-                    (
-                        n_bridges,
-                        gap,
-                        external_steps,
-                        unscored,
-                        negative_score * factor,
-                        history_steps + len(loop_steps),
-                    ),
-                    state,
-                    loop_steps,
-                )
-
-            for other, old, new, weight, key in search.history(gene, reverse):
-                if other == gene:
-                    continue
-                if not reverse:
-                    if not (release <= old <= last and old < to_release):
-                        continue
-                    factor, loop_steps = loops_passed(gene, release, old)
-                    step, entered = (gene, other, key), new
-                else:
-                    if not (first <= new <= release and new > to_release):
-                        continue
-                    factor, loop_steps = loops_passed(gene, new, release)
-                    step, entered = (gene, other, key), old
-                if math.isinf(entered):
-                    continue
-                if self._joins_mitochondrial_and_nuclear(search, gene, other, old, new, key, reverse):
-                    continue  # no lineage between the mitochondrial genome and a nuclear sequence
-                # Ensembl's score 0 between two different ids (stored as no score) is no measured score;
-                # such a step ranks a path below every path whose scores are measured
-                no_score = weight != weight and reader.base_id(other) != reader.base_id(gene)
-                push(
-                    (
-                        n_bridges,
-                        gap,
-                        external_steps,
-                        unscored + no_score,
-                        negative_score * factor * _weight(weight),
-                        history_steps + len(loop_steps) + 1,
-                    ),
-                    (other, int(entered), bridges, False),
-                    state,
-                    loop_steps + (step,),
-                )
-            if not beamed and reader.is_real_gene(gene):
-                level_states.append((cost, state))
-
-        def run(level_states: list) -> None:
-            while heap:
-                cost, state, _, parent, steps = heapq.heappop(heap)
-                if state in settled:
-                    continue
-                search.spend()
-                settled[state] = (parent, steps)
-                expand(cost, state, level_states)
-
-        def bridge_out(cost: tuple, state: tuple) -> None:
-            gene, release, bridges, _ = state
-            first, last = search.range_at(gene, release)  # type: ignore[misc]
-            n_bridges, gap, external_steps, unscored, negative_score, history_steps = cost
-            # The gene is one entity throughout its active range: evidence from any release of that range counts.
-            if not reverse:
-                low, high = int(first), int(min(last, to_release))
-            else:
-                low, high = int(max(first, to_release)), int(min(last, reader.snapshot_release))
-            for other, near, far, near_edges, far_edges in self._bridges(search, gene):
-                placed = self._place_bridge(near, far, low, high, to_release, reverse)
-                if placed is None or not self._taken(search, gene, other, far_edges[0][0]):
-                    continue
-                left, entered = placed
-                steps = tuple((u, v, 0, left) for u, v in near_edges) + tuple((u, v, 0, entered) for u, v in far_edges)
-                push(
-                    (
-                        n_bridges + 1,
-                        gap + abs(entered - left),
-                        external_steps + len(near_edges) + len(far_edges),
-                        unscored,
-                        negative_score,
-                        history_steps,
-                    ),
-                    (other, entered, bridges + 1, True),
-                    state,
-                    steps,
-                )
-
-        for gene, steps in entries:
-            push((0, 0, len(steps), 0, -1.0, 0), (gene, start, 0, False), None, steps)
-
-        level_states: list = []
-        run(level_states)
-        level = 0
-        while not destinations and level < bridge_limit:
-            sources, level_states = level_states, []
-            for cost, state in sources:
-                bridge_out(cost, state)
-            run(level_states)
-            level += 1
-
-        # The entry genes that reach each state, carried along every step considered until nothing grows.
-        reaching: dict[tuple, set] = {}
-        pending = [((gene, start, 0, False), gene) for gene, _ in entries]
-        while pending:
-            state, entry = pending.pop()
-            if entry in reaching.setdefault(state, set()):
-                continue
-            reaching[state].add(entry)
-            pending.extend((child, entry) for child in children.get(state, ()))
-
-        result: dict[str, dict] = {}
-        for gene in sorted(destinations):
-            cost, state, last_steps = destinations[gene]
-            path: list = list(last_steps)
-            cursor: tuple | None = state
-            entry_gene = gene
-            while cursor is not None:
-                entry_gene = cursor[0]
-                parent, steps = settled[cursor]
-                path[0:0] = steps
-                cursor = parent
-            result[gene] = {
-                "entry_gene": entry_gene,
-                "entry_genes": tuple(sorted(set().union(*(reaching.get(each, set()) for each in arrivals[gene])))),
-                "external_jump": cost[0],
-                "external_gap": cost[1],
-                "external_step": cost[2],
-                "unscored_steps": cost[3],
-                "score": -cost[4],
-                "ensembl_step": cost[5],
-                "the_path": tuple(path) if path else ((None, gene, None),),
-            }
-        return result
-
-    def _joins_mitochondrial_and_nuclear(
-        self, search: _Search, gene: str, other: str, old: float, new: float, key: int, reverse: bool
-    ) -> bool:
-        """Tell whether a history step joins a gene of the mitochondrial genome and a gene of a nuclear sequence.
-
-        At assembly changes Ensembl gave the ids of mitochondrial genes to nuclear genes (rhesus MT-ND1 to a gene of
-        chromosome 8 of Mmul_10); such a step is no lineage: the walk does not follow it, the id has no
-        successor across it (the other rules answer, such as a bridge), and the step is recorded with its rule for the
-        explained path. The rule reads the kinds of the places of the two versions
-        (:py:func:`idtrack.graph.genes.joins_mitochondrial_and_nuclear`, from Ensembl's sequence regions). A version
-        without a place there is no evidence either way, and the step is followed. Every other move of place is
-        followed. The versions on the two sides of such a step are two genes that share a stable id by
-        Ensembl's reuse (:py:meth:`_Search.sides`): bridges compare the places of each side, and a bridge between the
-        two sides is refused like the step.
-
-        Args:
-            search (_Search): Scratch memory of the conversion; a refused step is recorded there.
-            gene (str): The version the walk stands on.
-            other (str): The version the step leads to.
-            old (float): The old side of the event (the last release of its earlier version).
-            new (float): The new side of the event (the first release of its later version).
-            key (int): The key of the history edge.
-            reverse (bool): Whether the walk goes back in time.
-
-        Returns:
-            bool: ``True`` when the step is refused.
-        """
-        older, newer = (other, gene) if reverse else (gene, other)
-        reader = self._reader
-        if not (reader.is_real_gene(older) and reader.is_real_gene(newer)):
-            return False
-        if not genes.joins_mitochondrial_and_nuclear(self.graph, older, int(old), newer, int(new)):
-            return False
-        search.refused_steps[(gene, other, int(key))] = "mitochondrial_genome"
-        return True
-
     # Final conversion
 
     def _final_targets(self, search: _Search, gene: str, database: str, release: int) -> tuple[dict, int]:
@@ -1857,68 +1305,7 @@ class Track:
             confidence,
         )
 
-    def _node_scores(self, search: _Search, gene: str, release: int) -> list[int]:
-        """Count how richly a gene is annotated at a release.
-
-        The counts are the last criterion of the best answer of :py:meth:`convert`: between the successors of one
-        gene that are equal in every other respect, the one with more annotation is preferred (never between the
-        genes that an identifier stands for: those are a tie). Only the gene's own transcripts and translations of that
-        release and the external ids attached to them or to the gene are counted; hyper-connective external ids are
-        left out.
-
-        Args:
-            search (_Search): Scratch memory of the conversion.
-            gene (str): A gene node.
-            release (int): The release at which the annotation is counted.
-
-        Returns:
-            list[int]: ``[-external ids, -transcripts, -translations]``.
-        """
-        reader = self._reader
-        externals: set = set()
-        transcripts: set = set()
-        translations: set = set()
-        # An external id counts through external databases only, not through an Ensembl relation that it also has.
-        ensembl_relations = frozenset(ids.ENSEMBL_TYPE.values()) | frozenset(ids.BASE_ENSEMBL_TYPE.values())
-
-        def count(node: str, depth: int) -> None:
-            for other, items in search.xrefs(node, True):
-                if not reader.holds(items, release):
-                    continue
-                other_type = reader.node_type(other)
-                if other_type == ids.EXTERNAL:
-                    if release in reader.primary_releases(items, ensembl_relations) and not reader.is_hyperconnective(
-                        other
-                    ):
-                        externals.add(other)
-                elif other_type != reader.base_type and depth < 2:
-                    (transcripts if depth == 0 else translations).add(other)
-                    count(other, depth + 1)
-
-        count(gene, 0)
-        return [-len(externals), -len(transcripts), -len(translations)]
-
     # The conversion
-
-    def _bridge_report(self, search: _Search) -> tuple[SharedIdentifierCheck, ...]:
-        """Return every bridge the search considered, per pair of genes, with the rule of each id between them.
-
-        Args:
-            search (_Search): Scratch memory of the conversion.
-
-        Returns:
-            tuple[SharedIdentifierCheck, ...]: Ordered by source and target; the ids of each in order.
-        """
-        return tuple(
-            SharedIdentifierCheck(
-                source=source,
-                target=target,
-                places=search.relation(source, target),
-                taken=any(rule in SHARED_IDENTIFIER_RULES_TAKEN for rule in through.values()),
-                through=tuple(sorted(through.items())),
-            )
-            for (source, target), through in sorted(search.bridge_checks.items())
-        )
 
     def _explained_nothing(self, search: _Search, start: int, target: int, explain: bool) -> ExplainedPath | None:
         """Return the explanation of a search that found no candidate: the bridges it considered (with ``explain``)."""
@@ -1982,21 +1369,14 @@ class Track:
         id without version stands for its version of the starting release. The rule is the same for Ensembl ids and
         for ids of external databases.
 
-        Search: from the genes the identifier stands for, Ensembl's stable-id history is followed to the target
-        release. Where that leads to no gene from any of them, the genes that hold their transcripts at the target
-        release answer (the content: :py:mod:`idtrack.engine.content`; ``inference`` does not turn it off: it is
-        Ensembl's record of the transcripts). Only when that leads to no gene either, and ``inference`` allows it,
-        the search passes through an
-        external id or transcript that two genes carried at the same time or one after the other, with as few such
-        bridges as possible (:py:meth:`Conversion.shared_identifiers`: 0 is history only). A bridge is taken only
-        where it is evidence that one gene became the other (never through a synonym; on one assembly only between
-        genes whose places overlap; from or to a copy outside the reference sequence only through an id both carried
-        at one release that names one gene at each such release; elsewhere only through an id that no release gave to
-        both:
-        :py:data:`idtrack.results.SHARED_IDENTIFIER_RULES`).
+        Decision: about each gene the identifier stands for, the record, the content, the identical place and the
+        keys are read at the target release, and the rules of :py:mod:`idtrack.engine.decide` give the answer
+        (:py:attr:`Conversion.decided_by`); ``inference=False`` reads the record and the content only. Only where every
+        kind is silent, and ``inference`` allows it, the search passes through an external id or transcript that two
+        genes carried at the same time or one after the other, with as few such links as possible
+        (:py:mod:`idtrack.engine.shared`, :py:data:`idtrack.results.SHARED_IDENTIFIER_RULES`).
 
-        Final conversion: with ``to_database`` the answer is first a gene: the genes found are ranked as Ensembl
-        genes (below), and a target in the final database is an id of that database attached at the target release to
+        Final conversion: with ``to_database`` the answer is first a gene, and a target in the final database is an id of that database attached at the target release to
         a gene of that best answer. One result has one final database: the genes of the best answer that have such an
         id are returned with it (where only some of a tie have one, those); if none of them has one, the genes
         themselves are returned (``no_target``), or nothing with ``return_ensembl_alternative=False``. Another gene
@@ -2010,25 +1390,11 @@ class Track:
         copies, the copies are not candidates; they are listed in ``alternative_locus_genes``. When it reaches copies
         only (the identifier is such a gene or an LRG record, or a name that only they carry), they are the answer.
 
-        Identity: a gene id that exists at the target release is its own answer. The queried gene id's own version
-        at the target release is never taken out as a copy (a gene that lay on a patch of the assembly of the
-        target release is still that gene), it comes first, and it is the best answer whatever else its history
-        reaches.
-
-        Ranking (:py:mod:`idtrack.engine.ranking`): every (gene, target) pair is ranked by the confidence of the
-        final conversion, the number of bridges, the release gap of the bridges, the query being the entry gene's
-        display name at the starting release (Ensembl's own name of the gene there:
-        :py:meth:`idtrack.graph.TheGraph.display_releases`), the support of the query on the
-        entry gene (the number of databases that attach the identifier to that gene at the starting release, to the
-        gene itself or to one of its transcripts or translations), both the best over every entry gene from which the
-        search reaches the gene (several where the history merges genes), whether Ensembl's record prefers the gene
-        (a score is compared only between the branches of one fork: :py:mod:`idtrack.engine.record`), being the query
-        itself, the number of cross-reference and history steps, and the ids. The best answer: the queried gene id's
-        own version at the target release when the search reached it; otherwise the entry genes with the best
-        confidence, bridges, gap, display name and support each contribute their best successors (those the record
-        prefers, then being the query itself, then, between successors of the one gene that are still equal, the
-        richest annotation). The record's answer (:py:attr:`Conversion.record_answer`) is stated beside it. If more than one gene or
-        target remains, the answer is a tie. The candidates come best first, the pairs of one gene together.
+        Identity: asked for the release it is read at, a gene id is its own answer (rule G). The queried gene id's own
+        versions at the target release are never taken out as copies (a gene that lay on a patch of the assembly of
+        the target release is still that gene). The candidates come best first (a tie in the order of Ensembl's score
+        inside each fork, then by id), the targets of one gene together; the record's answer
+        (:py:attr:`Conversion.record_answer`) is stated beside them.
 
         Args:
             identifier (str): The identifier. The graph says which node the string means
@@ -2208,139 +1574,158 @@ class Track:
         authorities = self.graph.authority_databases
         authority = {gene: bool(attached.get(gene, set()) & authorities) for gene, _ in entries}
         # Ensembl's display name of a gene at the starting release: its own statement of the gene's name there, which
-        # ranks a gene first among the genes that carry the name (decided before support: :py:mod:`ranking`), for the
-        # string as typed (its letter case is evidence where it has both cases)
+        # the reading takes first among the genes that carry the name (before support), for the string as typed (its
+        # letter case is evidence where it has both cases)
         external = reader.node_type(node) == ids.EXTERNAL
         typed = identifier
         if spelt is not None and spelt.version is not None:
             suffix = ids.NUMBERED_SUFFIX.match(identifier)
             typed = suffix.group(1) if suffix is not None else identifier
         display = {gene: self.graph.display_rank(node, gene, start, typed) if external else 2 for gene, _ in entries}
-        walks = self._record_walks(memory, search, node, [gene for gene, _ in entries], start, target)
-        record_answer = tuple(sorted({gene for walk in walks.values() for gene in walk.genes}))
-        # Rule A: the record speaks first; where it is silent for every gene read, the content; then the last kind.
-        held = self._by_content(search, node, entries, start, target) if not record_answer else None
-        found = held[0] if held else self._search_paths(memory, entries, start, target, inference)
-        if not found:
-            explained = self._explained_nothing(memory, start, target, explain)
-            return self._nothing(
-                node, start, given is None, target, "no_path_to_target", explain, explained, record_answer
-            )
-        if held:
-            preferred = dict.fromkeys(found, True)
+        budget = _Search(reader, node, search)
+        stated = {
+            gene: self._statements(memory, budget, gene, start, target, given is not None, inference)
+            for gene, _ in entries
+        }
+        record_answer = tuple(sorted({row.gene for said in stated.values() for row in said.record}))
+        stated, alternative_locus_genes = self._copies_out(node, versions, stated, target)
+        decisions = {gene: decide.decide(said) for gene, said in stated.items()}
+        spoken = {gene: decision for gene, decision in decisions.items() if decision is not None}
+        steps_of = dict(entries)
+
+        def reading_order(gene: str) -> tuple:
+            # the reading's rule among the genes read (Ensembl's display name, then support), then the kind that spoke
+            decision = spoken.get(gene)
+            kind = _KIND_RANK[decision.first if decision.decided_by != "same_release" else "same_release"] if decision else 9
+            return (display[gene], -support[gene], kind)
+
+        shared_found: dict[str, dict] = {}
+        if spoken:
+            ranked_read = sorted(spoken, key=lambda gene: (reading_order(gene), gene))
+            chosen = [gene for gene in ranked_read if reading_order(gene) == reading_order(ranked_read[0])]
+            best_genes = sorted({g for gene in chosen for g in spoken[gene].genes})
+            kinds = {spoken[gene].decided_by for gene in chosen}
+            decided = kinds.pop() if len(kinds) == 1 and len(best_genes) == 1 else "tie"
+            if len(best_genes) == 1 and len(chosen) > 1:
+                decided = next(spoken[gene].decided_by for gene in chosen)
+            first = spoken[chosen[0]].first if decided != "same_release" else "same_release"
+            rules = tuple(rule for gene in chosen for rule in spoken[gene].rules)
+            named = {s: {g for gene in chosen for g in stated[gene].named(s)} for s in decide.ORDER}
         else:
-            preferred = self._preferred(memory, search, node, found, walks, target)
+            if inference and defaults.SHARED_IDENTIFIER_KIND:
+                shared_found = self._search_paths(memory, entries, start, target, True)
+                shared_found = {g: r for g, r in shared_found.items() if r["external_jump"]}
+                shared_found, _, alternative_locus_genes = self._without_copies(node, versions, shared_found, target)
+            if not shared_found:
+                explained = self._explained_nothing(memory, start, target, explain)
+                return self._nothing(
+                    node, start, given is None, target, "no_path_to_target", explain, explained, record_answer
+                )
+            read_through = sorted({e for r in shared_found.values() for e in r["entry_genes"]})
+            ranked_read = sorted(read_through, key=lambda gene: ((display[gene], -support[gene]), gene))
+            chosen = [g for g in ranked_read if (display[g], -support[g]) == (display[ranked_read[0]], -support[ranked_read[0]])]
+            best_genes = sorted(g for g, r in shared_found.items() if set(r["entry_genes"]) & set(chosen))
+            decided = "shared_identifier" if len(best_genes) == 1 else "tie"
+            first, rules = "shared_identifier", ()
+            named = {"shared_identifier": set(best_genes)}
+        agreed, origins_for, origins_against = evidence.agreement(named, best_genes)
 
-        found, own, alternative_locus_genes = self._without_copies(node, versions, found, target)
-        entry_of = {gene: record["entry_gene"] for gene, record in found.items()}
-        # Where the history merges several entry genes into one gene, the query is that gene's display
-        # name and supported on it as on the best of them, not only as on the entry gene of the one path kept.
-        display_of = {gene: min(display[entry] for entry in record["entry_genes"]) for gene, record in found.items()}
-        support_of = {gene: max(support[entry] for entry in record["entry_genes"]) for gene, record in found.items()}
-        query_base = node if reader.node_type(node) == reader.base_type else None
+        # every gene a statement names about a gene read is a candidate; the best answer's genes first
+        rows = [row for gene in sorted(stated) for row in stated[gene].rows]
+        if shared_found:
+            rows += [_shared_row(reader, g, found_record, start, target) for g, found_record in sorted(shared_found.items())]
+        listed = sorted({g for gene in spoken for g in spoken[gene].listed})
+        strength = {}
+        for row in rows:
+            rank = list(EVIDENCE_KINDS).index(row.kind) + (0 if row.votes else len(EVIDENCE_KINDS))
+            strength[row.gene] = min(strength.get(row.gene, rank), rank)
+        votes = {}
+        for gene in chosen if spoken else ():
+            for other, n in stated[gene].content_votes.items():
+                votes[other] = max(votes.get(other, 0), n)
+        preferred = {g for gene in stated for g in stated[gene].preferred}
+        # the best first, a tie listed by Ensembl's score (the record's preferred branches first, rule E), then by id;
+        # the others by the strongest kind that names them, the content's votes, and id
+        genes_named = sorted(
+            set(strength) | set(listed),
+            key=lambda g: (
+                (0, g not in preferred, 0, g) if g in best_genes else (1, strength.get(g, 99), -votes.get(g, 0), g)
+            ),
+        )
+        entry_of = {}
+        for gene in (ranked_read if spoken else chosen):
+            for row in stated[gene].rows if spoken else ():
+                entry_of.setdefault(row.gene, gene)
+        for gene, found_record in shared_found.items():
+            entry_of.setdefault(gene, found_record["entry_gene"])
+        for gene in listed:
+            entry_of.setdefault(gene, chosen[0])
+        genes_named = [g for g in genes_named if g in entry_of]
+        candidates_found = {gene: {} for gene in genes_named}
 
-        def is_query(gene: str, target_id: str) -> bool:
-            return target_id == node or (query_base is not None and reader.base_id(gene) == query_base)
-
-        def pair_of(gene: str, target_id: str, confidence: int | None) -> ranking.Pair:
-            record = found[gene]
-            return ranking.make_pair(
-                own=gene in own,
-                confidence=confidence,
-                bridges=record["external_jump"],
-                gap=record["external_gap"],
-                support=support_of[gene],
-                preferred=preferred[gene],
-                same_as_query=is_query(gene, target_id),
-                external_steps=record["external_step"],
-                history_steps=record["ensembl_step"],
-                gene=gene,
-                target=target_id,
-                display_rank=display_of[gene],
-            )
-
-        def annotation(gene: str) -> list[int]:
-            return self._node_scores(memory, gene, target)
-
-        # The answer is a gene before it is an id of a database: the genes of the best answer are ranked as Ensembl
-        # genes, and a target in a final database is an id attached to one of them; where none of them has one, the
-        # genes are the answer (no_target), and another gene the search reached is never answered by its id.
-        answered: set[str] | None = None
-        if database is not None:
-            gene_pairs = sorted(pair_of(gene, gene, 0) for gene in found)
-            answered = {pair.gene for pair in ranking.select_best(gene_pairs, own, entry_of, annotation)[0]}
-        finals = self._finals(memory, found, database, target, return_ensembl_alternative, answered)
+        answered = set(best_genes)
+        finals = self._finals(memory, candidates_found, database, target, return_ensembl_alternative, answered)
         if finals is None:
             explained = self._explained_nothing(memory, start, target, explain)
             return self._nothing(
                 node, start, given is None, target, "no_id_in_final_database", explain, explained, record_answer
             )
         per_gene, final_name, no_target, without_target = finals
-
-        # An external id is reported as its database wrote it at the target release: the node name is the graph's one
-        # spelling of the id, and a database may write it with other letter case, also from release to release.
         spell_as = None if no_target or database is None or database == reader.base_type else database
-        pairs = sorted(
-            pair_of(gene, target_id, confidence)
-            for gene, (targets, confidence) in per_gene.items()
-            for target_id in targets
-        )
-        # the best answer is among the pairs of the genes answered (all pairs where the targets are the genes)
-        leading_pairs = pairs if answered is None or no_target else [pair for pair in pairs if pair.gene in answered]
-        best, counts = ranking.select_best(leading_pairs, own, entry_of, annotation)
-        ordered = ranking.ranked(pairs, best)
-        decided = ranking.decided_by(ordered, best, own, entry_of, counts)
-        leading = set(best)
         builder = PathBuilder(self.graph, start > target, target) if explain else None
-
+        best_pairs = [
+            (gene, target_id)
+            for gene in genes_named
+            if gene in per_gene and gene in answered
+            for target_id in sorted(per_gene[gene][0])
+        ]
+        if not best_pairs:  # the genes of the answer have no id where other candidates have one: theirs answer
+            best_pairs = [(gene, t) for gene in genes_named if gene in per_gene for t in sorted(per_gene[gene][0])]
+        best_set = set(best_pairs)
         candidates: list[Candidate] = []
-        ranked: list[tuple[int, int]] = []
-        position: dict[tuple[str, str], int] = {}
-        for pair in ordered:
-            gene, target_id = pair.gene, pair.target
-            record = found[gene]
-            reported = (
-                target_id
-                if spell_as is None
-                else self.graph.spelling(target_id, spell_as, target, via=_linked_from(per_gene[gene][0][target_id]))
-            )
-            path: tuple[int, ...] = ()
-            final_path: tuple[int, ...] = ()
-            if builder is not None:
-                path = builder.search_path(record["the_path"])
-                final_path = builder.final_path(per_gene[gene][0][target_id])
-            candidate = Candidate(
-                gene=gene,
-                target=reported,
-                best=pair in leading,
-                entry_gene=record["entry_gene"],
-                entry_databases=tuple(sorted({ids.public_name(d) for d in attached.get(record["entry_gene"], ())})),
-                authority=authority[record["entry_gene"]],
-                display_name=display_of[gene] < 2,
-                display_rank=display_of[gene],
-                entry_support=support_of[gene],
-                own_version=gene in own,
-                final_confidence=per_gene[gene][1],
-                score=float(record["score"]),
-                unscored_steps=int(record["unscored_steps"]),
-                same_as_query=pair.within[1] == 0,
-                external_steps=int(record["external_step"]),
-                history_steps=int(record["ensembl_step"]),
-                annotation=None if gene not in counts else tuple(counts[gene]),
-                path=path,
-                final_path=final_path,
-                content=held[1].get(gene) if held else None,
-            )
-            key = (gene, reported)
-            compared = (int(record["external_jump"]), int(record["external_gap"]))
-            if key in position:  # two nodes of one gene spelt alike: one target, as a result lists it once
-                candidates[position[key]] = candidate
-                ranked[position[key]] = compared
-            else:
-                position[key] = len(candidates)
-                candidates.append(candidate)
-                ranked.append(compared)
-
+        seen: set[tuple[str, str]] = set()
+        for gene in genes_named:
+            if gene not in per_gene:
+                continue
+            targets, confidence = per_gene[gene]
+            entry = entry_of[gene]
+            for target_id in sorted(targets, key=lambda t: ((gene, t) not in best_set, t)):
+                reported = (
+                    target_id
+                    if spell_as is None
+                    else self.graph.spelling(target_id, spell_as, target, via=_linked_from(targets[target_id]))
+                )
+                if (gene, reported) in seen:
+                    continue  # two nodes of one gene spelt alike: one target, as a result lists it once
+                seen.add((gene, reported))
+                path: tuple[int, ...] = ()
+                final_path: tuple[int, ...] = ()
+                if builder is not None:
+                    if gene in shared_found:
+                        raw = shared_found[gene]["the_path"]
+                    else:
+                        raw = self._raw_path(steps_of[entry], stated[entry], gene)
+                    path = builder.search_path(raw)
+                    final_path = builder.final_path(targets[target_id])
+                held = stated[entry].content_votes.get(gene) if entry in stated else None
+                candidates.append(
+                    Candidate(
+                        gene=gene,
+                        target=reported,
+                        best=(gene, target_id) in best_set,
+                        entry_gene=entry,
+                        entry_databases=tuple(sorted({ids.public_name(d) for d in attached.get(entry, ())})),
+                        authority=authority[entry],
+                        display_name=display[entry] < 2,
+                        display_rank=display[entry],
+                        final_confidence=confidence,
+                        path=path,
+                        final_path=final_path,
+                        content=None if not held else (held, stated[entry].transcripts),
+                    )
+                )
+        candidates.sort(key=lambda c: not c.best)  # the best first, the rest in the order of genes_named
+        kept_genes = {c.gene for c in candidates}
         return Conversion(
             graph_id=node,
             from_release=start,
@@ -2349,131 +1734,151 @@ class Track:
             to_release=target,
             final_database=final_name,
             candidates=tuple(candidates),
-            tie=len(best) > 1,
-            decided_by=("tie" if len({pair.gene for pair in best}) > 1 else "content") if held else decided,
+            tie=len({(c.gene, c.target) for c in candidates if c.best}) > 1,
+            decided_by=decided,
             alternative_locus_genes=tuple(alternative_locus_genes),
             no_target=no_target,
             no_target_genes=tuple(without_target),
             reason=None,
             path=None if builder is None else self._explained(builder, memory),
-            ranked=tuple(ranked),
             record_answer=record_answer,
+            evidence=tuple(_ordered_rows([row for row in rows if row.gene in kept_genes], candidates)),
+            agreement=agreed,
+            origins_for=origins_for,
+            origins_against=origins_against,
+            first=first,
+            rules=rules,
+            assembly_relation=self._assembly_relation(start, target),
         )
 
-    def _by_content(
-        self, settings: SearchSettings, node: str, entries: list, start: int, target: int
-    ) -> tuple[dict[str, dict], dict[str, tuple[int, int]]] | None:
-        """Answer by the content where Ensembl's gene record is silent for every gene read (rule A's second kind).
-
-        Each gene read names the genes of the target release that hold the most of its transcripts of the release read
-        (:py:func:`idtrack.engine.content.content`); the genes read whose content names a gene give the answer.
-
-        Args:
-            settings: The budget of the conversion (the content's carrying has a budget of its own, as large).
-            node: The query node.
-            entries: ``(gene read, entry steps)`` pairs.
-            start: The release read.
-            target: The target release.
-
-        Returns:
-            tuple | None: The genes found, with the records the ranking reads (no link through a shared identifier, no
-            history step), and per gene its count of votes and of the gene read's transcripts; ``None`` where the
-            content of every gene read is silent.
-        """
-        budget = _Search(self._reader, node, settings)
-        found: dict[str, dict] = {}
-        counts: dict[str, tuple[int, int]] = {}
-        for gene_read, steps in entries:
-            said = content.content(self.graph, gene_read, start, target, budget.spend)
-            for gene in said.named:
-                if gene in found:
-                    found[gene]["entry_genes"] = tuple(sorted({*found[gene]["entry_genes"], gene_read}))
-                    continue
-                found[gene] = {
-                    "entry_gene": gene_read,
-                    "entry_genes": (gene_read,),
-                    "external_jump": 0,
-                    "external_gap": 0,
-                    "external_step": len(steps),
-                    "unscored_steps": 0,
-                    "score": 1.0,
-                    "ensembl_step": 0,
-                    "the_path": tuple(steps),
-                }
-                counts[gene] = (said.votes[gene], said.transcripts)
-        return (found, counts) if found else None
-
-    def _record_walks(
+    def _statements(
         self,
         memory: _Search,
-        settings: SearchSettings,
-        node: str,
-        genes_read: list[str],
+        budget: _Search,
+        gene: str,
         start: int,
         target: int,
-    ) -> dict[str, record.RecordWalk]:
-        """Walk Ensembl's gene record from every gene read (:py:func:`idtrack.engine.record.walk`).
-
-        The walks have a budget of their own, as large as the search's (:py:class:`idtrack.settings.SearchSettings`).
-
-        Args:
-            memory: Scratch memory of the conversion (the sides of a stable id Ensembl reused across the mitochondrial
-                genome and a nuclear sequence).
-            settings: The budget of the conversion.
-            node: The query node (for the error of an exceeded budget).
-            genes_read: The genes read.
-            start: The release they were read at.
-            target: The target release.
-
-        Returns:
-            dict[str, record.RecordWalk]: Per gene read, what the record names.
-        """
-        budget = _Search(self._reader, node, settings)
-        return {
-            gene: record.walk(self.graph, gene, start, target, budget.spend, memory.same_gene) for gene in genes_read
-        }
-
-    def _preferred(
-        self,
-        memory: _Search,
-        settings: SearchSettings,
-        node: str,
-        found: dict[str, dict],
-        walks: dict[str, record.RecordWalk],
-        target: int,
-    ) -> dict[str, bool]:
-        """Tell, per gene found, whether Ensembl's record prefers it among the successors of the gene its walk leaves.
-
-        A gene that Ensembl's history alone reaches is preferred where the record of one of its entry genes prefers it
-        (:py:attr:`idtrack.engine.record.RecordWalk.preferred`: reached through the highest-scored branch of every fork
-        on its way). A gene reached through a shared identifier is judged by the record of the gene that its path
-        entered last, from the release at which it entered it.
+        given: bool,
+        inference: bool,
+    ) -> decide.Statements:
+        """Read every statement about one gene read at a target release, as rows of evidence.
 
         Args:
-            memory: Scratch memory of the conversion.
-            settings: The budget of the conversion.
-            node: The query node.
-            found: The genes the search reached, with their records.
-            walks: The record's walks from the genes read.
+            memory: Scratch memory of the conversion (the sides of an id reused across the mitochondrial genome and a
+                nuclear sequence).
+            budget: The budget of the statements (as large as the search's, a count of its own).
+            gene: The gene read.
+            start: The release read.
             target: The target release.
+            given: The release read was given (rule I).
+            inference: Read the place and the keys (rule K: without inference, the record and the content only).
 
         Returns:
-            dict[str, bool]: Per gene found.
+            decide.Statements: The statements.
         """
-        budget = _Search(self._reader, node, settings)
-        origins: dict[tuple[str, int], record.RecordWalk] = {}
-        preferred: dict[str, bool] = {}
-        for gene, found_record in found.items():
-            if not found_record["external_jump"]:
-                preferred[gene] = any(
-                    gene in walks[entry].preferred for entry in found_record["entry_genes"] if entry in walks
-                )
+        graph = self.graph
+        walk = record.walk(graph, gene, start, target, budget.spend, memory.same_gene)
+        reverse = start > target
+        record_rows = tuple(
+            EvidenceRow(
+                kind="same_id" if named in walk.listed else "gene_record",
+                entry_gene=gene,
+                gene=named,
+                objects=(),
+                events=tuple(_event_row(event, reverse) for event in walk.walks[named]),
+                read_release=start,
+                held_release=target,
+                votes=True,
+            )
+            for named in walk.genes
+        )
+        said = content.content(graph, gene, start, target, budget.spend, at_target=defaults.HOLDER_AT_TARGET)
+        same: tuple[EvidenceRow, ...] = ()
+        keyed = keys.Keys((), {})
+        if inference:
+            same = place.identical(graph, gene, start, target)
+            keyed = keys.keys(graph, gene, start, target, budget.spend, memory.same_gene)
+        named_any = {row.gene for row in (*record_rows, *said.rows, *same, *keyed.rows)}
+        near = place.nearest(graph, gene, start, target, named_any) if inference or len(walk.genes) > 1 else ()
+        return decide.Statements(
+            gene=gene,
+            read_release=start,
+            target=target,
+            same_assembly=self._reader.serving_assembly.get(start) == self._reader.serving_assembly.get(target),
+            release_given=given,
+            record=record_rows,
+            preferred=walk.preferred,
+            content=said.rows,
+            content_votes=said.votes,
+            place=same,
+            nearest=near,
+            keys=keyed.rows,
+            key_votes=keyed.votes,
+            transcripts=said.transcripts,
+        )
+
+    def _assembly_relation(self, start: int, target: int) -> str | None:
+        """How the assemblies of two releases relate (:py:meth:`idtrack.graph.TheGraph.assembly_relation`)."""
+        try:
+            return self.graph.assembly_relation(start, target)
+        except UnknownReleaseError:
+            return None  # a graph made in memory that names no assembly serving a release
+
+    def _copies_out(
+        self, node: str, versions: tuple, stated: dict[str, decide.Statements], target: int
+    ) -> tuple[dict[str, decide.Statements], list[str]]:
+        """Take the copies outside the reference sequence out of statements that name a gene of the reference sequence.
+
+        The graph's mark says which genes these are (:py:meth:`idtrack.graph.TheGraph.is_non_reference` at the target
+        release); the Y copy of a pseudoautosomal gene beside its gene on X likewise. The queried gene id's own versions
+        at the target release are never taken out: an id that exists at the target release is its own answer.
+
+        Returns:
+            tuple: The statements without the copies' rows, and the copies taken out, ascending.
+        """
+        named = {row.gene for said in stated.values() for row in said.rows}
+        found, _, copies = self._without_copies(node, versions, dict.fromkeys(named, {}), target)
+        if not copies:
+            return stated, copies
+        out = set(copies)
+        return {gene: said.without(out) for gene, said in stated.items()}, copies
+
+    def _raw_path(self, steps: tuple, said: decide.Statements, gene: str) -> tuple:
+        """The engine's raw steps from the identifier to a gene named about a gene read: the entry, then the record's walk.
+
+        A gene the record names is reached by the walk of its row, each event as the history edge it is, with the scored
+        self loops of each version passed on the way (Ensembl's re-mapping of a gene to itself, shown and compared with
+        nothing); any other gene by the entry steps alone (its evidence is in its rows).
+        """
+        events = next((row.events for row in said.record if row.gene == gene), None)
+        if events is None:
+            return tuple(steps)
+        reverse = said.read_release > said.target
+        walked: list[tuple] = []
+        version, at = said.gene, said.read_release
+        for old, new, old_release, new_release, _, _ in sorted(events, key=lambda e: e[2], reverse=reverse):
+            leave = old_release if not reverse else new_release
+            walked += self._loops(version, at, leave, reverse)
+            key = next(
+                (e[4] for e in self._reader.history_edges(old, False) if e[0] == new and e[1] == old_release), 0
+            )
+            walked.append((new, old, key) if reverse else (old, new, key))
+            version, at = (old, old_release) if reverse else (new, new_release)
+        walked += self._loops(version, at, said.target, reverse)
+        if not steps and not any(step[0] != step[1] for step in walked):
+            return ((None, gene, None), *walked) if not walked else tuple(walked)
+        return tuple(steps) + tuple(walked)
+
+    def _loops(self, version: str, at: int, until: int, reverse: bool) -> list[tuple]:
+        """The scored self loops of a gene version the walk passes between two releases, in the walk's order."""
+        found = []
+        for other, old, new, _, key in self._reader.history_edges(version, False):
+            if other != version or math.isinf(new):
                 continue
-            origin = _entered_last(self._reader, found_record["the_path"])
-            if origin not in origins:
-                origins[origin] = record.walk(self.graph, origin[0], origin[1], target, budget.spend, memory.same_gene)
-            preferred[gene] = gene in origins[origin].preferred
-        return preferred
+            event = int(new) if reverse else int(old)
+            if (until < event <= at) if reverse else (at <= event < until):
+                found.append((event, (version, version, key)))
+        return [step for _, step in sorted(found, reverse=reverse)]
 
     def _explained(self, builder: PathBuilder, search: _Search) -> ExplainedPath:
         """Return the explanation of a conversion with candidates: their paths, the bridges and the steps refused."""
@@ -2636,23 +2041,6 @@ class Track:
         return sorted(counts.items(), key=lambda item: (-item[1], tie_order(item[0])))
 
 
-def _weight(weight: float) -> float:
-    """Return the mapping score of a history edge as a factor of a path's score, 1.0 where Ensembl gives none.
-
-    The product along a path is reported (:py:attr:`idtrack.results.Candidate.score`) and orders the paths the search
-    keeps for the explanation; it ranks no gene against another (:py:mod:`idtrack.engine.record`). A step between two
-    different ids without a score (Ensembl writes 0 where it measured nothing) is counted apart
-    (:py:attr:`idtrack.results.Candidate.unscored_steps`).
-
-    Args:
-        weight (float): The ``weight`` of a history edge (NaN when the event has no score).
-
-    Returns:
-        float: The score as a factor of a path's score.
-    """
-    return 1.0 if weight != weight else float(weight)
-
-
 def _to_ranges(releases: frozenset) -> list[list[int]]:
     """Write a set of releases as inclusive ranges.
 
@@ -2678,23 +2066,55 @@ def _renamed_note(graph: Any, database: Any) -> str:
     return f" It is named {new!r} in this graph." if new else ""
 
 
-def _entered_last(reader: _GraphReader, path: tuple) -> tuple[str, int]:
-    """Return the gene a path through a shared identifier entered last, and the release at which it entered it.
+#: The order in which the genes read are taken where the reading leaves several equal: the kind that spoke first.
+_KIND_RANK: dict[str, int] = {
+    "same_release": 0,
+    "record": 1,
+    "content": 2,
+    "place": 3,
+    "keys": 4,
+    "shared_identifier": 5,
+}
 
-    Args:
-        reader: The reader of the graph.
-        path: The engine's raw steps of a path that holds a link through a shared identifier.
 
-    Returns:
-        tuple[str, int]: The gene and the release of the last cross-reference step of the path that enters a gene.
+def _event_row(event: Any, reverse: bool) -> tuple[str, str, int, int, float | None, int | None]:
+    """An event as a row of evidence writes it: ids, releases, score, and its group where it names several ids."""
+    group, size = (event.merge, event.merge_size) if reverse else (event.fork, event.fork_size)
+    return (event.old, event.new, event.old_release, event.new_release, event.score, group if size > 1 else None)
+
+
+def _shared_row(reader: _GraphReader, gene: str, found: dict, start: int, target: int) -> EvidenceRow:
+    """The row of a gene reached through identifiers two genes carried: those identifiers (a transcript where it is one).
+
+    The identifiers are the nodes between two genes on the path from the first gene it leaves: its external ids, or,
+    for a link through a transcript that two genes held, that transcript.
     """
-    entered: tuple[str, int] | None = None
-    for step in path:
-        if len(step) == 4 and step[3] is not None and reader.is_backbone(step[1]):
-            entered = (step[1], int(step[3]))
-    if entered is None:  # pragma: no cover - a path through a shared identifier enters a gene by such a step
-        raise IntegrityError(f"A path through a shared identifier enters no gene: {path!r}.")
-    return entered
+    path = found["the_path"]
+    leaves = next((i for i, step in enumerate(path) if step[0] is not None and reader.is_backbone(step[0])), len(path))
+    between = [step[1] for step in path[leaves:] if len(step) == 4 and not reader.is_backbone(step[1])]
+    external = sorted({node for node in between if reader.node_type(node) == ids.EXTERNAL})
+    return EvidenceRow(
+        kind="shared_identifier",
+        entry_gene=found["entry_gene"],
+        gene=gene,
+        objects=tuple(ids.public_name(node) for node in (external or sorted(set(between)))),
+        events=(),
+        read_release=start,
+        held_release=target,
+        votes=True,
+    )
+
+
+def _ordered_rows(rows: list[EvidenceRow], candidates: list[Candidate]) -> list[EvidenceRow]:
+    """The rows of a result in the interface's order: by candidate, gene read, kind, the voting rows first; each once."""
+    position: dict[str, int] = {}
+    for candidate in candidates:
+        position.setdefault(candidate.gene, len(position))
+    kinds = list(EVIDENCE_KINDS)
+    unique = list(dict.fromkeys(rows))
+    return sorted(
+        unique, key=lambda r: (position.get(r.gene, len(position)), r.entry_gene or "", kinds.index(r.kind), not r.votes)
+    )
 
 
 def _linked_from(steps: tuple) -> str | None:

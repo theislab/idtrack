@@ -306,21 +306,6 @@ NOTE_CODES: dict[str, NoteCode] = {
         "warning", "The gene read leads to several genes at the target release; the answer is one of them, or a tie."
     ),
     "merged": NoteCode("fact", "The answer gene also receives other genes of the release read (a merge of Ensembl's)."),
-    "split_ranked": NoteCode(
-        "fact",
-        "The runner-up leaves the best answer's path where Ensembl's history branches (a split): the successors of the "
-        "split are ranked without regard to place, not by which of them lies where the gene came from.",
-    ),
-    "own_continuation": NoteCode(
-        "warning",
-        "The best answer's path leaves the entry gene's stable id while the id itself lived on: a candidate ranked "
-        "below follows the id to a later version.",
-    ),
-    "unscored": NoteCode(
-        "warning",
-        "The best answer's path holds steps of Ensembl's history between two different gene ids to which Ensembl gave "
-        "no score.",
-    ),
     "lowest_score": NoteCode(
         "fact", "The lowest of Ensembl's mapping scores on the best answer's path, stated exactly."
     ),
@@ -1212,7 +1197,8 @@ class ErrorInfo(_Result):
 class Candidate(_Result):
     """One target of a conversion: a gene at the target release and its id in the requested database.
 
-    The fields after :py:attr:`best` are the ranking record of the candidate: what the engine compared.
+    The fields after :py:attr:`best` say how the identifier was read as the gene read, how the target is attached,
+    and what the candidate rests on (:py:attr:`ConversionResult.evidence` holds its rows).
 
     Attributes:
         gene (str): The Ensembl gene (``<id>.<version>``) at the target release through which the target was reached.
@@ -1228,38 +1214,19 @@ class Candidate(_Result):
             release: HGNC, MGI or VGNC (the symbol databases of the organism) or NCBI's official symbol
             (``NCBI gene (formerly Entrezgene)``), not as a synonym (such a symbol is read before any synonym of
             another gene, :py:meth:`idtrack.graph.TheGraph.resolve_name`).
-        display_name (bool): The identifier is the display name of an entry gene at the starting release
+        display_name (bool): The identifier is the display name of the entry gene at the starting release
             (``gene.display_xref_id``: Ensembl's own name of the gene there, whatever database it came from). Among
-            the genes that carry a name at one release such a gene ranks first, before :py:attr:`entry_support`
-            (:py:mod:`idtrack.engine.ranking`; ``decided_by`` is ``"display_name"`` where it decided). It holds for the
-            string as typed: where the string has letters of both cases, only a display name that its
-            database spelt so; a string in one letter case carries no evidence of case and is read without it. Where
-            the history merges several entry genes into :py:attr:`gene`, this and :py:attr:`display_rank` and
-            :py:attr:`entry_support` are the best over all of them, whichever one :py:attr:`entry_gene` names (the
-            path shown starts from one).
-        display_rank (int): How the identifier is the display name of an entry gene, as the ranking compares it: 0 the
+            the genes a name is read as at one release such a gene is taken first, before the number of databases that
+            attach the name (the reading's rule: :py:mod:`idtrack.engine.track`). It holds for the string as typed:
+            where the string has letters of both cases, only a display name that its database spelt so; a string in one
+            letter case carries no evidence of case and is read without it.
+        display_rank (int): How the identifier is the display name of the entry gene, as the reading compares it: 0 the
             display name (for a string in one letter case in an organism whose symbols are written in mixed case, the
             display name of a name authority, read without letter case); 1 for such a string, the display name of
             another source; 2 not its display name (:py:attr:`display_name` is ``False`` only then).
-        entry_support (int): The number of databases that attach the identifier to an entry gene at the starting
-            release (1 for an Ensembl id). For an identifier of digits only, databases of other numbers (an NCBI gene
-            id and a Havana number spelt alike) are not counted against each other: their genes tie.
-        own_version (bool): The gene is the queried gene id's own version at the target release (an id that exists
-            at the target release is its own answer).
         final_confidence (int | None): 0: the target is attached to the gene at the target release; 1: attached to a
             transcript or translation that belonged to the gene at another release; ``None``: no gene has an id in
             the requested database and the gene itself is the target.
-        score (float): The product of Ensembl's mapping scores along the history of the path (1.0 without a scored
-            event).
-        unscored_steps (int): The history steps of the path between two different ids that Ensembl gave no score
-            (it writes 0 where it measured nothing); a path with such a step ranks below every path whose scores are
-            measured, before :py:attr:`score` compares them.
-        same_as_query (bool): The target is the identifier itself (or the gene id it was read as).
-        external_steps (int): Cross-reference edges on the path.
-        history_steps (int): History edges on the path.
-        annotation (tuple[int, ...] | None): ``(-external ids, -transcripts, -translations)`` of the gene at the
-            target release, where the engine compared it (between successors of one entry gene that are equal in
-            everything else); ``None`` where it did not.
         path (tuple[int, ...]): With ``explain``: the indices of :py:attr:`ExplainedPath.steps` from the identifier
             to :py:attr:`gene`, in order; empty otherwise.
         final_path (tuple[int, ...]): With ``explain``: the indices of the steps from :py:attr:`gene` to
@@ -1287,15 +1254,7 @@ class Candidate(_Result):
     authority: bool
     display_name: bool
     display_rank: int
-    entry_support: int
-    own_version: bool
     final_confidence: int | None
-    score: float
-    unscored_steps: int
-    same_as_query: bool
-    external_steps: int
-    history_steps: int
-    annotation: tuple[int, ...] | None
     path: tuple[int, ...] = ()
     final_path: tuple[int, ...] = ()
     route: str | None = None

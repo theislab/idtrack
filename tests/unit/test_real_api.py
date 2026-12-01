@@ -32,7 +32,7 @@ from tests._real_tables import (
     with_y_copies_apart,
     without_version,
 )
-from tests._results import first_note, ranking_criterion, release_read, shared_identifier_links
+from tests._results import first_note, release_read, shared_identifier_links
 from tests.unit._paths import raw_steps
 
 AVAILABLE = [organism for organism in ORGANISMS if tables_path(organism).is_file() and truth_path(organism).is_file()]
@@ -445,9 +445,10 @@ def test_every_answer_comes_best_first(real_world, organism):
         result = api.convert("ENSSSCG00000042716", explain=True, **split)
         assert (result.targets("best"), result.tie) == (("ENSSSCG00000062505.1",), False)
         assert result.targets("all") == ("ENSSSCG00000062505.1", "ENSSSCG00000058225.1")
-        scores = {c.gene: c.score for c in result.candidates}
+        scores = {row.gene: row.events[-1][4] for row in result.evidence if row.kind == "gene_record"}
         assert scores["ENSSSCG00000062505.1"] == scores["ENSSSCG00000058225.1"]
-        assert ranking_criterion(api, "ENSSSCG00000042716", **split) == "annotation"  # the annotation decided
+        # the record's branches score alike; the gene that holds the transcript of the gene read separates them
+        assert result.decided_by == "content" and result.best[0].content == (1, 1)
 
 
 SEEDED = r"""

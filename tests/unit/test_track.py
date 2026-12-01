@@ -217,6 +217,16 @@ def path(result: Conversion, gene: str) -> tuple:
     return tuple(tuple(step) for step in raw_steps(result.path, cand(result, gene).path))
 
 
+def shared(result: Conversion, gene: str) -> bool:
+    """Tell whether a gene of a conversion is reached through an identifier two genes carried (the last kind)."""
+    return any(row.kind == "shared_identifier" and row.gene == gene for row in result.evidence)
+
+
+def scores(result: Conversion, gene: str) -> list[float | None]:
+    """Return Ensembl's scores of the events of the record's row of a gene, in the order of the walk."""
+    return [event[4] for row in result.evidence if row.gene == gene and row.statement == "record" for event in row.events]
+
+
 def nothing(result: Conversion) -> bool:
     """Tell whether a conversion has no candidate (it says why)."""
     return not result.candidates and result.reason is not None
@@ -288,7 +298,7 @@ class TestStartingRelease:
         result = track.convert("A.1", to_release=9)
         assert genes(result) == ["A.2"]
         assert result.from_release == 3
-        assert cand(result, "A.2").score == pytest.approx(0.9)
+        assert scores(result, "A.2") == [pytest.approx(0.9)]
         back = track.convert("A.2", to_release=2)
         assert genes(back) == ["A.1"]
         assert back.from_release == 9
@@ -400,7 +410,7 @@ class TestUnversionedGeneId:
         result = track.convert("A", to_release=9)
         assert genes(result) == ["B.1"]
         assert result.from_release == 4
-        assert result.shared_identifiers(cand(result, "B.1")) == 0
+        assert not shared(result, "B.1")
 
 
 class TestHistory:
@@ -417,8 +427,9 @@ class TestHistory:
         assert genes(track.convert("X.1", from_release=2, to_release=8)) == ["X.1"]
         assert genes(track.convert("X.1", from_release=8, to_release=2)) == ["X.1"]
 
-    def test_split_returns_both_and_best_takes_the_higher_score(self):
-        """tracking-9, accuracy-8: the mapping score ranks before the richness of annotation."""
+    def test_split_returns_both_and_the_score_chooses_neither(self):
+        """Rule E: Ensembl's score of a fork's branch orders the listing of the tie and chooses nothing; nor does the
+        richness of annotation."""
         builder = GraphBuilder(range(1, 10))
         builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
         builder.event("A.1", "B.1", 4, 0.9).event("A.1", "C.1", 4, 0.1)
@@ -427,9 +438,9 @@ class TestHistory:
         track = builder.track()
         assert genes(track.convert("A.1", to_release=9)) == ["B.1", "C.1"]
         best = track.convert("A.1", to_release=9)
-        assert genes(best, best=True) == ["B.1"]
-        assert cand(best, "B.1").score == pytest.approx(0.9)
-        assert best.tie is False
+        assert genes(best, best=True) == ["B.1", "C.1"]
+        assert scores(best, "B.1") == [pytest.approx(0.9)] and scores(best, "C.1") == [pytest.approx(0.1)]
+        assert best.tie is True and best.decided_by == "tie"
 
     def test_merge_backwards_returns_all_ancestors(self):
         """Merge backwards returns all ancestors."""
@@ -438,17 +449,16 @@ class TestHistory:
         builder.event("A.1", "C.1", 4, 0.6).event("B.1", "C.1", 4, 0.4)
         track = builder.track()
         assert genes(track.convert("C.1", to_release=2)) == ["A.1", "B.1"]
-        assert genes(track.convert("C.1", to_release=2), best=True) == ["A.1"]
+        assert genes(track.convert("C.1", to_release=2), best=True) == ["A.1", "B.1"]  # a merge read back is a fork
 
-    def test_score_is_the_product_along_the_path(self):
-        """Score is the product along the path."""
+    def test_the_record_walk_is_its_events(self):
+        """The record's row of a gene holds the events of its walk, each with Ensembl's score; nothing multiplies them."""
         builder = GraphBuilder(range(1, 10))
         builder.gene("A", [(1, 1, 2), (2, 3, 5), (3, 6, 9)], scores={1: 0.5, 2: 0.8})
         track = builder.track()
         result = track.convert("A.1", to_release=9, explain=True)
         assert genes(result) == ["A.3"]
-        assert cand(result, "A.3").score == pytest.approx(0.4)
-        assert cand(result, "A.3").history_steps == 2
+        assert scores(result, "A.3") == [pytest.approx(0.5), pytest.approx(0.8)]
         assert path(result, "A.3") == (("A.1", "A.2", 0), ("A.2", "A.3", 0))
 
     def test_gene_alive_at_target_is_its_own_counterpart(self):
@@ -458,7 +468,7 @@ class TestHistory:
         result = builder.track().convert("A.1", from_release=2, to_release=8, explain=True)
         assert genes(result) == ["A.1"]
         assert path(result, "A.1") == ((None, "A.1", None),)
-        assert cand(result, "A.1").score == 1.0
+        assert result.decided_by == "record" and [row.kind for row in result.evidence] == ["same_id"]
 
     def test_retired_gene_without_successor_gives_nothing(self):
         """Retired gene without successor gives nothing."""
@@ -478,8 +488,7 @@ class TestBridges:
         track = builder.track()
         result = track.convert("A.1", to_release=9, explain=True)
         assert genes(result) == ["B.1"]
-        assert result.shared_identifiers(cand(result, "B.1")) == 1
-        assert result.gap(cand(result, "B.1")) == 1
+        assert shared(result, "B.1") and result.decided_by == "shared_identifier"
         assert path(result, "B.1") == (("A.1", "123", 0, 4), ("123", "B.1", 0, 5))
         assert nothing(track.convert("A.1", to_release=9, inference=False))
 
@@ -494,7 +503,7 @@ class TestBridges:
             for start in (None, 3):
                 result = track.convert(query, from_release=start, to_release=9, explain=True)
                 assert genes(result) == ["B.1"], (query, start)
-                assert result.shared_identifiers(cand(result, "B.1")) == 1 and cand(result, "B.1").entry_gene == "A.1"
+                assert shared(result, "B.1") and cand(result, "B.1").entry_gene == "A.1"
                 assert path(result, "B.1")[-2:] == (("A.1", "123", 0, 4), ("123", "B.1", 0, 5))
             assert nothing(track.convert(query, to_release=9, inference=False))
         # the bridge starts at the gene the id stands for, never at the id itself: OLDSYM is not on C
@@ -508,7 +517,7 @@ class TestBridges:
         builder.xref("123", "A.1", "EntrezGene", range(1, 5)).xref("123", "B.1", "EntrezGene", range(5, 10))
         result = builder.track().convert("A.1", to_release=9)
         assert genes(result) == ["C.1"]
-        assert result.shared_identifiers(cand(result, "C.1")) == 0
+        assert not shared(result, "C.1")
 
     def test_bridge_backwards_in_time_is_not_followed(self):
         """Gene A (releases 5-8) and gene B share an id that was on B in release 1 and on A in release 8."""
@@ -525,15 +534,15 @@ class TestBridges:
         builder.xref("AC023055.1", "B.1", "Clone_based_ensembl_gene", range(5, 10))
         assert nothing(builder.track().convert("A.1", to_release=9))
 
-    def test_nearest_bridge_in_time_is_preferred(self):
-        """Nearest bridge in time is preferred."""
+    def test_the_release_distance_of_a_shared_identifier_chooses_nothing(self):
+        """Two genes reached through one link each: how many releases lie between the two carriers is no evidence."""
         builder = GraphBuilder(range(1, 10))
         builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 1, 9)])
         builder.xref("123", "A.1", "EntrezGene", range(1, 5)).xref("123", "B.1", "EntrezGene", range(5, 10))
         builder.xref("SYM", "A.1", "HGNC Symbol", range(1, 5)).xref("SYM", "C.1", "HGNC Symbol", range(8, 10))
         track = builder.track()
         assert genes(track.convert("A.1", to_release=9)) == ["B.1", "C.1"]
-        assert genes(track.convert("A.1", to_release=9), best=True) == ["B.1"]
+        assert genes(track.convert("A.1", to_release=9), best=True) == ["B.1", "C.1"]
 
     def test_bridge_through_a_transcript_level_id(self):
         """Bridge through a transcript level id."""
@@ -543,7 +552,7 @@ class TestBridges:
         builder.xref("NM_1", "B.1", "RefSeq_mRNA", range(5, 10))
         result = builder.track().convert("A.1", to_release=9)
         assert genes(result) == ["B.1"]
-        assert cand(result, "B.1").external_steps == 3
+        assert [row.objects for row in result.evidence if row.kind == "shared_identifier"] == [("NM_1",)]
 
     def test_hyperconnective_id_is_not_a_bridge(self):
         """Hyperconnective id is not a bridge."""
@@ -562,7 +571,6 @@ class TestBridges:
         track = builder.track()
         assert targets(track.convert("F00.1", to_database="RFAM")) == ["U6"]
         assert len(genes(track.convert("U6"))) == THRESHOLD + 2
-        assert track._node_scores(_Search(track._reader, "F00.1", track.search), "F00.1", 9) == [0, 0, 0]
 
 
 def checks(result: Conversion) -> dict[tuple[str, str], tuple]:
@@ -915,8 +923,8 @@ class TestBest:
         result = builder.track().convert("A.1", to_release=9)
         assert genes(result, best=True) == ["B.1", "C.1"]
 
-    def test_tie_is_broken_by_annotation_and_counts_own_forms_only(self):
-        """Tie is broken by annotation and counts own forms only."""
+    def test_a_tie_is_not_broken_by_annotation(self):
+        """The richness of a gene's annotation is no evidence of which gene a split's branch became."""
 
         def split_in_two(extra_id_on_c: bool) -> Track:
             builder = GraphBuilder(range(1, 10))
@@ -930,13 +938,8 @@ class TestBest:
                 builder.xref("EXTRA", "C.1", "EntrezGene", range(5, 10))
             return builder.track()
 
-        track = split_in_two(extra_id_on_c=False)
-        tied = track.convert("A.1", to_release=9)
-        assert cand(tied, "B.1").annotation == (-1, -1, -1) and cand(tied, "C.1").annotation == (-1, -1, -1)
-        assert genes(track.convert("A.1", to_release=9), best=True) == ["B.1", "C.1"]
-        track = split_in_two(extra_id_on_c=True)
-        assert cand(track.convert("A.1", to_release=9), "C.1").annotation == (-2, -1, -1)
-        assert genes(track.convert("A.1", to_release=9), best=True) == ["C.1"]
+        for extra in (False, True):
+            assert genes(split_in_two(extra_id_on_c=extra).convert("A.1", to_release=9), best=True) == ["B.1", "C.1"]
 
     @pytest.mark.parametrize("forms", [["gene"], ["gene", "transcript"]])
     def test_graph_with_fewer_forms(self, forms):
@@ -947,14 +950,14 @@ class TestBest:
         builder.graph.available_forms = forms
         assert genes(builder.track().convert("A.1", to_release=9), best=True) == ["B.1", "C.1"]
 
-    def test_same_as_query_is_preferred(self):
-        """Same as query is preferred."""
+    def test_several_ids_of_the_answer_are_a_tie_of_targets(self):
+        """The ids of the answer's gene in the database asked are its targets alike, the one typed among them."""
         builder = GraphBuilder(range(1, 10))
         builder.gene("A", [(1, 1, 9)])
         builder.xref("S", "A.1", "HGNC Symbol", range(1, 10)).xref("T", "A.1", "HGNC Symbol", range(1, 10))
         track = builder.track()
         assert targets(track.convert("S", to_database="HGNC Symbol")) == ["S", "T"]
-        assert targets(track.convert("T", to_database="HGNC Symbol"), best=True) == ["T"]
+        assert targets(track.convert("T", to_database="HGNC Symbol"), best=True) == ["S", "T"]
 
     def test_result_order_does_not_depend_on_insertion_order(self):
         """Result order does not depend on insertion order."""
@@ -969,7 +972,7 @@ class TestBest:
         first = build(["B", "C", "D"]).convert("A.1", to_release=9)
         second = build(["D", "C", "B"]).convert("A.1", to_release=9)
         assert genes(first, best=True) == genes(second, best=True) == ["B.1", "C.1", "D.1"]
-        assert first.tie is True and first.decided_by is None
+        assert first.tie is True and first.decided_by == "tie"
         every = build(["C", "D", "B"]).convert("A.1", to_release=9)
         assert genes(every) == ["B.1", "C.1", "D.1"]
         assert every.tie is True
@@ -1196,7 +1199,6 @@ class TestSeveralEntryGenes:
         track = builder.track()
         every = track.convert("CKB")
         assert genes(every) == ["A.1", "B.1"]
-        assert cand(every, "A.1").entry_support == 3 and cand(every, "B.1").entry_support == 1
         best = track.convert("CKB")
         assert genes(best, best=True) == ["A.1"]
         assert best.tie is False
@@ -1216,22 +1218,21 @@ class TestSeveralEntryGenes:
 
         track = two_lineages()
         assert genes(track.convert("U8", from_release=3, to_release=9)) == ["A.1", "C.1", "D.1"]
-        # A (score 1.0) does not beat C (0.9): they descend from different genes; D loses to C within its lineage.
+        # A and B are read alike; B's record forks into C (0.9) and D (0.2), which the score does not separate.
         best = track.convert("U8", from_release=3, to_release=9)
-        assert genes(best, best=True) == ["A.1", "C.1"]
+        assert genes(best, best=True) == ["A.1", "C.1", "D.1"]
         assert best.tie is True
         assert cand(best, "C.1").entry_gene == "B.1"
         # Nor does a richer annotation: which of two genes a name stands for is not a matter of counting ids.
         track = two_lineages(ids_on_c=("X1", "X2", "X3"))
         best = track.convert("U8", from_release=3, to_release=9)
-        assert genes(best, best=True) == ["A.1", "C.1"]
-        assert best.tie is True and best.tie is True
+        assert genes(best, best=True) == ["A.1", "C.1", "D.1"]
+        assert best.tie is True
 
     def test_every_answer_leads_with_the_best_answer(self):
-        """S is on A and on B; A split into C (0.9) and D (0.8), B became E (0.7): C and E are the best answer.
+        """S is on A and on B; A split into C (0.9) and D (0.8), B became E (0.7): C, D and E are the best answer.
 
-        By the evidence alone D (0.8) would come before E (0.7), but the mapping score compares the successors of
-        one entry gene only: with every answer asked, the best answer leads in its own order and D follows.
+        The score of a fork's branch chooses nothing (rule E), and the two genes read are read alike: the tie leads.
         """
         builder = GraphBuilder(range(1, 10))
         builder.gene("A", [(1, 1, 4)]).gene("C", [(1, 5, 9)]).gene("D", [(1, 5, 9)])
@@ -1240,14 +1241,12 @@ class TestSeveralEntryGenes:
         builder.xref("S", "A.1", "HGNC Symbol", range(1, 5)).xref("S", "B.1", "HGNC Symbol", range(1, 5))
         track = builder.track()
         best = track.convert("S", from_release=3, to_release=9)
-        assert genes(best, best=True) == ["C.1", "E.1"] and best.tie is True
-        every = track.convert("S", from_release=3, to_release=9)
-        assert genes(every) == ["C.1", "E.1", "D.1"]
-        assert [cand(every, gene).score for gene in genes(every)] == [0.9, 0.7, 0.8]
-        assert every.tie is True
+        # the tie is listed by the record's preference inside each fork (rule E), then by id
+        assert genes(best, best=True) == ["C.1", "E.1", "D.1"] and best.tie is True
+        assert [scores(best, gene) for gene in genes(best)] == [[0.9], [0.7], [0.8]]
 
-    def test_annotation_decides_between_equal_successors_of_each_entry_gene_only(self):
-        """S is on A and on B; A split into C and D equally, D is better annotated: D and B are the answer."""
+    def test_annotation_decides_nothing_between_the_successors_of_a_gene_read(self):
+        """S is on A and on B; A split into C and D equally, D is better annotated: B, C and D are the answer."""
         builder = GraphBuilder(range(1, 10))
         builder.gene("A", [(1, 1, 4)]).gene("C", [(1, 5, 9)]).gene("D", [(1, 5, 9)])
         builder.gene("B", [(1, 1, 9)])
@@ -1258,17 +1257,9 @@ class TestSeveralEntryGenes:
         for name in ("Y1", "Y2", "Y3", "Y4"):
             builder.xref(name, "C.1", "RefSeq_mRNA", range(1, 4))  # not at the target release: it does not count
         track = builder.track()
-        # every answer comes best first: the best answer (B and D) leads, then C, which lost to D by annotation
-        assert genes(track.convert("S", from_release=3, to_release=9)) == ["B.1", "D.1", "C.1"]
         best = track.convert("S", from_release=3, to_release=9)
-        assert genes(best, best=True) == ["B.1", "D.1"]
-        assert best.tie is True
-        assert cand(best, "D.1").annotation == (-2, 0, 0)
-        assert cand(best, "C.1").annotation == (0, 0, 0) and cand(best, "C.1").best is False
-        # B has no rival among the successors of its own entry gene: its annotation was never counted
-        assert cand(best, "B.1").annotation is None
-        # C lost to D, the runner-up to the best answer, by annotation alone
-        assert best.decided_by == "annotation"
+        assert genes(best, best=True) == ["B.1", "C.1", "D.1"]
+        assert best.tie is True and best.decided_by == "tie"
 
     def test_graph_without_marks_returns_the_genes_that_carry_an_id_equally_as_a_tie(self):
         """A graph made by hand marks no gene as a copy beside the reference sequence: every carrier is an answer."""

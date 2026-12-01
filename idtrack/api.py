@@ -23,8 +23,8 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 from idtrack import _arguments, ids, notes, organisms, reading
-from idtrack.engine import ranking
-from idtrack.engine.track import Conversion, Track
+from idtrack.engine import evidence as engine_evidence
+from idtrack.engine.track import _KIND_RANK, Conversion, Track
 from idtrack.errors import (
     ArgumentTypeError,
     GraphMismatchError,
@@ -41,7 +41,7 @@ from idtrack.graph.types import served_mask
 from idtrack.reading import Reading, read_identifier
 from idtrack.releases import ReleaseRange, release_date
 from idtrack.results import (
-    DECIDED_BY,
+    EVIDENCE_KINDS,
     STATUS_NOTE_CODES,
     AssemblyDescription,
     Candidate,
@@ -109,46 +109,18 @@ def _without_path(result: ConversionResult, explain: bool) -> ConversionResult:
     )
 
 
-def _lineage(candidate: Candidate, compared: tuple[int, int]) -> tuple:
-    """Return the key by which one conversion compares the lineages of its entry genes, for a candidate.
-
-    ``compared`` is the candidate's entry of the engine's :py:attr:`idtrack.engine.track.Conversion.ranked`: its links
-    through a shared identifier and their gap.
-
-    Being the queried id's own version, then the lineage of :py:func:`idtrack.engine.ranking.make_pair` (final
-    confidence, bridges, their gap, the identifier being the entry gene's display name, support of the identifier on
-    the entry gene); a smaller key is better.
-    """
-    pair = ranking.make_pair(
-        own=candidate.own_version,
-        confidence=candidate.final_confidence if candidate.final_confidence is not None else 0,
-        bridges=compared[0],
-        gap=compared[1],
-        support=candidate.entry_support,
-        preferred=True,  # the lineage only is read of this key
-        same_as_query=candidate.same_as_query,
-        external_steps=candidate.external_steps,
-        history_steps=candidate.history_steps,
-        gene=candidate.gene,
-        target=candidate.target,
-        display_rank=candidate.display_rank,
-    )
-    return (pair.order[0], *pair.lineage)
-
-
 def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
     """Join the conversions of several readings of one identifier into one answer.
 
-    The readings exist at one release (:py:meth:`idtrack.graph.TheGraph.readings`). Their candidates are ranked as the
-    candidates of one conversion rank the genes an identifier enters (:py:mod:`idtrack.engine.ranking`): the best
-    answer of every reading whose best is equal in the lineage evidence to the best of all (:py:func:`_lineage`: a
-    reading whose best needs a bridge does not tie with one that needs none) belongs to the answer; a tie when that
-    holds more than one pair. The first conversion's own fields stay; the candidates follow, each pair once (best where
-    one reading has it best), the best first (in ascending order of gene id and target id, as one conversion gives a
-    tie) and the others by their lineage, with their explained paths joined into one (nodes, steps, and the bridges
-    each search considered, each pair of genes once). Only readings whose answer is of the same kind as the first's
-    (targets in the final database, or genes standing in for them) join it. The record's answer is that of every
-    reading given, joined.
+    The readings exist at one release (:py:meth:`idtrack.graph.TheGraph.readings`). The best answer of every reading
+    whose answer rests on the strongest kind of statement among them (:py:attr:`idtrack.engine.Conversion.first`: a
+    reading answered by Ensembl's record before one answered by a shared identifier) belongs to the answer; a tie when
+    that holds more than one pair. The first conversion's own fields stay; the candidates follow, each pair once (best
+    where one reading has it best), the best first (in ascending order of gene id and target id) and the others in the
+    order of the readings, with their explained paths joined into one (nodes, steps, and the links through a shared
+    identifier each search considered, each pair of genes once), their rows of evidence and their record's answers.
+    Only readings whose answer is of the same kind as the first's (targets in the final database, or genes standing in
+    for them) join it.
 
     Args:
         conversions: The conversions with candidates, the reading taken first.
@@ -158,14 +130,13 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
     """
     first = conversions[0]
     joined = [c for c in conversions if c.no_target == first.no_target and c.final_database == first.final_database]
-    compared = {id(c): dict(zip(((x.gene, x.target) for x in c.candidates), c.ranked)) for c in joined}
 
-    def lineage(pair: tuple[Candidate, Conversion]) -> tuple:
-        return _lineage(pair[0], compared[id(pair[1])][(pair[0].gene, pair[0].target)])
+    def strength(conversion: Conversion) -> int:
+        return _KIND_RANK.get(conversion.first or "", len(_KIND_RANK))
 
-    leading = {id(c): lineage((next(x for x in c.candidates if x.best), c)) for c in joined}
-    winning = min(leading.values())
-    found: dict[tuple[str, str], tuple[Candidate, Conversion]] = {}
+    lead = min(strength(c) for c in joined)
+    leading = [c for c in joined if strength(c) == lead]
+    found: dict[tuple[str, str], Candidate] = {}
     nodes: list = []
     steps: list = []
     step_index: dict = {}
@@ -194,44 +165,51 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
                 remap.append(step_index[step])
         for candidate in conversion.candidates:
             key = (candidate.gene, candidate.target)
-            best = candidate.best and leading[id(conversion)] == winning
-            if key in found and (found[key][0].best or not best):
+            best = candidate.best and strength(conversion) == lead
+            if key in found and (found[key].best or not best):
                 continue  # each pair once: where a reading has it best, as that reading has it
             found[key] = (
-                (
-                    dataclasses.replace(
-                        candidate,
-                        best=best,
-                        path=tuple(remap[i] for i in candidate.path),
-                        final_path=tuple(remap[i] for i in candidate.final_path),
-                    )
-                    if conversion.path is not None
-                    else dataclasses.replace(candidate, best=best)
-                ),
-                conversion,
+                dataclasses.replace(
+                    candidate,
+                    best=best,
+                    path=tuple(remap[i] for i in candidate.path),
+                    final_path=tuple(remap[i] for i in candidate.final_path),
+                )
+                if conversion.path is not None
+                else dataclasses.replace(candidate, best=best)
             )
-    order = list(found.values())
-    ordered = sorted(
-        (pair for pair in order if pair[0].best), key=lambda pair: ranking.best_order(pair[0].gene, pair[0].target)
-    ) + sorted((pair for pair in order if not pair[0].best), key=lineage)
-    candidates = tuple(candidate for candidate, _ in ordered)
+    candidates = tuple(
+        sorted((c for c in found.values() if c.best), key=lambda c: (c.gene, c.target))
+        + [c for c in found.values() if not c.best]
+    )
+    best_genes = sorted({c.gene for c in candidates if c.best})
     tie = len({(c.gene, c.target) for c in candidates if c.best}) > 1
-    decided_by = None
-    runner_up = next((pair for pair in ordered if not pair[0].best), None)
-    if not tie and runner_up is not None:
-        names = ("own_version", *ranking.LINEAGE_CRITERIA)
-        differs = [name for name, a, b in zip(names, lineage(ordered[0]), lineage(runner_up)) if a != b]
-        # equal in lineage: the runner-up lost within its own reading, by that reading's criterion
-        decided_by = differs[0] if differs else runner_up[1].decided_by
+    if len(leading) == 1:
+        decided_by, agreed = leading[0].decided_by, (
+            leading[0].agreement,
+            leading[0].origins_for,
+            leading[0].origins_against,
+        )
+    else:
+        decided_by = "tie" if len(best_genes) > 1 else leading[0].decided_by
+        rows = [row for c in leading for row in c.evidence if row.votes]
+        named: dict[str, set[str]] = {}
+        for row in rows:
+            named.setdefault(EVIDENCE_KINDS[row.kind].statement, set()).add(row.gene)
+        agreed = engine_evidence.agreement(named, best_genes)
     stated = [c.record_answer for c in conversions if c.record_answer is not None]
     return dataclasses.replace(
         first,
         record_answer=tuple(sorted(set().union(*stated))) if stated else None,
         from_databases=tuple(sorted(set().union(*(c.from_databases for c in joined)))),
         candidates=candidates,
-        ranked=tuple(compared[id(conversion)][(candidate.gene, candidate.target)] for candidate, conversion in ordered),
         tie=tie,
         decided_by=decided_by,
+        agreement=agreed[0],
+        origins_for=agreed[1],
+        origins_against=agreed[2],
+        first=leading[0].first,
+        evidence=tuple(dict.fromkeys(row for c in joined for row in c.evidence)),
         alternative_locus_genes=tuple(sorted(set().union(*(c.alternative_locus_genes for c in joined)))),
         no_target_genes=tuple(sorted(set().union(*(c.no_target_genes for c in joined)))),
         path=(
@@ -925,8 +903,10 @@ class API:
         the version of a sequence accession, each step on names and then on synonyms before the next begins. How it
         matched is reported (:py:attr:`idtrack.results.ConversionResult.match`). The engine
         (:py:meth:`idtrack.engine.Track.convert`) then finds its Ensembl gene(s) at *to_release* and their ids in
-        *to_database*, ranks them and marks the best answer: ``result.view("best")`` and ``result.view("all")`` are
-        the two views of the one search. What came back is the result's ``status``; what became of the identifier is
+        *to_database* by the kinds of statement read at the target release, and marks the best answer
+        (:ref:`concept-ranking`; ``result.decided_by``, ``result.record_answer``, ``result.agreement`` and the rows
+        of ``result.evidence`` say what it rests on): ``result.view("best")`` and ``result.view("all")`` are the two
+        views of the one conversion. What came back is the result's ``status``; what became of the identifier is
         its ``change``, and what a reader should weigh is in its ``notes`` (:py:class:`idtrack.results.Note`), sentences
         made from the result and its path (:py:mod:`idtrack.notes`): the path of every candidate is built for them
         whether or not *explain* is asked. Readings of the string beside the one taken are its ``other_readings``,
@@ -954,9 +934,10 @@ class API:
             explain: Add :py:attr:`idtrack.results.ConversionResult.path`, the paths of the candidates as data (no
                 step when there is no candidate), with every bridge the search considered and the rule that took or
                 refused it (the paths are built either way; without *explain* they are left out of the result).
-            inference: Allow IDTrack's inferred links where Ensembl's record leads to no gene: bridges through ids two
-                genes carried (only where the bridge is evidence that one gene became the other:
-                :py:meth:`idtrack.engine.track.Track.convert`). ``False`` follows Ensembl's record alone.
+            inference: Read IDTrack's inferences beside Ensembl's record: the identical place, the records of other
+                databases, and, where every kind is silent, a link through an identifier two genes carried
+                (:py:meth:`idtrack.engine.track.Track.convert`). ``False`` reads Ensembl's record of the genes and of
+                their transcripts alone.
             budget_states: The search budget of this call in states (default: :py:attr:`search`).
             budget_seconds: The search budget of this call in seconds (default: :py:attr:`search`).
 
@@ -1135,20 +1116,21 @@ class API:
             change=None,
             notes=tuple(Note.of(code) for code in status_codes),
             tie=hit.tie if hit is not None else False,
-            # The ranking's own criterion is no word of a result; a kind of statement is, where the engine states one.
-            decided_by=hit.decided_by if hit is not None and hit.decided_by in DECIDED_BY else None,
+            # the kind of statement that produced the answer, and how many independent origins agree on it
+            decided_by=hit.decided_by if hit is not None else None,
             # what Ensembl's gene record alone names from the genes read (None where no gene was read)
             record_answer=conversion.record_answer if conversion is not None else None,
-            agreement=None,
-            origins_for=(),
-            origins_against=(),
+            agreement=hit.agreement if hit is not None else None,
+            origins_for=hit.origins_for if hit is not None else (),
+            origins_against=hit.origins_against if hit is not None else (),
             reading_agreement=None,
-            assembly_relation=None,
+            assembly_relation=hit.assembly_relation if hit is not None else None,
             fork=None,
             alternative_locus_genes=hit.alternative_locus_genes if hit is not None else (),
             no_target=hit.no_target if hit is not None else False,
             no_target_genes=hit.no_target_genes if hit is not None else (),
             other_readings=tuple(others),
+            evidence=hit.evidence if hit is not None else (),
             error=None,
             path=(conversion.path if conversion is not None and conversion.path is not None else _NO_PATH),
         )

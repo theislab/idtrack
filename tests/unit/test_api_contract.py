@@ -226,12 +226,12 @@ def test_results_are_strict_json_and_read_back_equal(api):
             assert type(data["no_target"]) is bool
     r = api.convert("MIXED", to_database="HGNC Symbol", explain=True)
     first = r.candidates[0]
-    assert (first.gene, first.target, first.entry_gene, shared_identifier_links(r, first)[0], first.score) == (
+    assert (first.gene, first.target, first.entry_gene, shared_identifier_links(r, first)[0], first.best) == (
         "ENSG00000000001.2",
         "SYM1",
         "ENSG00000000001.2",
         0,
-        1.0,
+        True,
     )
     steps = [r.path.steps[i] for i in first.path + first.final_path]
     assert [(s.kind, s.source, s.target, s.release) for s in steps] == [
