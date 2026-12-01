@@ -9,6 +9,12 @@ The conversion engine
 
 .. autoclass:: idtrack.engine.track.Written
 
+.. automodule:: idtrack.engine.record
+    :members:
+
+.. automodule:: idtrack.engine.content
+    :members:
+
 .. automodule:: idtrack.engine.ranking
     :members:
 
