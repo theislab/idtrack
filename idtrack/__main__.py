@@ -185,17 +185,24 @@ def _build_parser() -> argparse.ArgumentParser:
 
     verify = commands.add_parser(
         "verify",
-        help="Check a graph: format, record, content digest and, with its tables, the self-tests.",
+        help="Check a graph (format, record, content digest; with its tables, the self-tests) and, with --results, "
+        "the evidence of conversions made on it.",
         description=(
             "Check a graph file: that this version of IDTrack reads its format and that its record is valid for the "
             "organism table of this version, and that its content gives the digest the file records (and, for a "
             "released graph, the catalogue's). With --tables, the self-tests also compare the graph with the tables "
-            "of that folder (the repository the graph was built in; a table it lacks is downloaded). The exit status "
-            "is 0 when everything holds."
+            "of that folder (the repository the graph was built in; a table it lacks is downloaded). With --results, "
+            "every row of evidence of the conversions of that file (the JSON output of idtrack convert) is found "
+            "again in the graph's stored tables and each answer's class is computed again from its rows "
+            "(idtrack.API.verify_evidence). The exit status is 0 when everything holds."
         ),
     )
     verify.add_argument("graph", help=_GRAPH_HELP)
     verify.add_argument("--tables", help="The folder of the tables the graph was built from (a build's repository).")
+    verify.add_argument(
+        "--results",
+        help="A JSON file of conversions made on this graph (idtrack convert --format json): their evidence.",
+    )
     _repository_option(verify)
 
     info = commands.add_parser(
@@ -502,8 +509,38 @@ def _verify(args: argparse.Namespace) -> int:
             print(f"{name}: {'holds' if result.holds else 'DOES NOT HOLD'} ({time.monotonic() - started:.1f} s)")
             if not result.holds:
                 print(json.dumps({k: v for k, v in result.details.items() if k != "traceback"}, default=str))
+    if args.results is not None:
+        holds = _verify_results(api, args.results, computed) and holds
     print("verified" if holds else "NOT verified")
     return 0 if holds else 1
+
+
+def _verify_results(api: Any, source: str, digest: str) -> bool:
+    """Find the evidence of every conversion of a JSON file of results again in a graph; print what is not found."""
+    from idtrack import output
+
+    if not os.path.isfile(source):
+        print(f"idtrack: error: the file of results {source!r} is not a file", file=sys.stderr)
+        return False
+    table = output.read_json(source)
+    made_on = None if table.provenance is None else table.provenance.graph_digest
+    if made_on is not None and made_on != digest:
+        print(f"evidence: the results were made on another graph (digest {made_on}); not checked")
+        return False
+    started = time.monotonic()
+    wrong = 0
+    rows = 0
+    for result in table:
+        rows += len(result.evidence)
+        problems = api.verify_evidence(result)
+        if problems:
+            wrong += 1
+            print(f"evidence of {result.query_id}: " + "; ".join(problems))
+    print(
+        f"evidence: {'holds' if not wrong else 'DOES NOT HOLD'} ({len(table)} results, {rows} rows, "
+        f"{wrong} with a row or field not found again; {time.monotonic() - started:.1f} s)"
+    )
+    return not wrong
 
 
 def _dated(release: int) -> str:

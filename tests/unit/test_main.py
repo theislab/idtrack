@@ -386,6 +386,36 @@ def test_verify_recomputes_the_content_digest(pig_graph, monkeypatch, capsys) ->
 
 
 @needs_pig_tables
+def test_verify_finds_the_evidence_of_conversions_again(pig_graph, tmp_path, capsys) -> None:
+    """With ``--results`` every row of evidence of a JSON file of conversions is found again in the graph.
+
+    Every gene id of the graph read at the first release, converted to the snapshot; a row whose event's score was
+    changed in the file is not found again, and the file is then not verified.
+    """
+    api = idtrack.API.load(pig_graph)
+    first = api.graph.record.first_release
+    genes = sorted(node for node in api.graph.nodes if api.graph.node_type(node) == idtrack.ids.BASE_GENE)
+    out = tmp_path / "results.json"
+    argv = ["convert", pig_graph, *genes, "--from-release", str(first), "--format", "json", "-o", str(out)]
+    assert idtrack_main.main(argv) == 0
+    capsys.readouterr()
+    assert idtrack_main.main(["verify", pig_graph, "--results", str(out)]) == 0
+    printed = capsys.readouterr().out
+    assert f"evidence: holds ({len(genes)} results" in printed and printed.endswith("verified\n")
+
+    document = json.loads(out.read_text())
+    changed = next(
+        (r, row) for r in document["results"] for row in r["evidence"] if row["kind"] == "gene_record" and row["events"]
+    )
+    changed[1]["events"][0][4] = 0.123456
+    out.write_text(json.dumps(document))
+    assert idtrack_main.main(["verify", pig_graph, "--results", str(out)]) == 1
+    printed = capsys.readouterr().out
+    assert f"evidence of {changed[0]['query_id']}: gene_record" in printed and "DOES NOT HOLD" in printed
+    assert printed.endswith("NOT verified\n")
+
+
+@needs_pig_tables
 def test_verify_with_the_tables_runs_the_self_tests(real_world, pig_graph, monkeypatch, capsys) -> None:
     """With ``--tables`` every self-test runs against the graph's tables, and they all hold on the pig graph."""
     world = real_world(PIG)

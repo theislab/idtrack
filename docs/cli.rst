@@ -109,15 +109,24 @@ A graph you build is named like a released one where the catalogue lists none of
 
 .. code-block:: text
 
-    idtrack verify [--tables TABLES] [-r REPOSITORY] graph
+    idtrack verify [--tables TABLES] [--results RESULTS] [-r REPOSITORY] graph
 
 Checks a graph: that this version reads its format, that its record is valid for this version's organism table,
 and that its content gives the digest the file records (seconds); for a graph this version lists, it also says so
 (``released graph: homo_sapiens@115 of this version's catalogue``). With ``--tables`` (the folder of the tables it was
 built from, the repository of ``idtrack build``; a table it lacks is downloaded), the self-tests of
 :py:class:`idtrack.checks.GraphChecks` also compare the graph with its tables (cynomolgus under a minute, human about
-8 minutes). It prints one line per check and ``verified`` or ``NOT verified``; the exit status is 0 when everything
-holds and 1 otherwise.
+8 minutes). With ``--results`` (a JSON file of ``idtrack convert --format json`` made on this graph), every row of
+evidence of every conversion is found again in the graph's stored tables by the look-ups of its kind, and the class of
+each answer is computed again from its rows (:py:meth:`idtrack.API.verify_evidence`); a result whose row or field is
+not found again is printed with what is not, and a file made on another graph (its provenance's digest) is not
+checked. It prints one line per check and ``verified`` or ``NOT verified``; the exit status is 0 when everything holds
+and 1 otherwise.
+
+.. code-block:: text
+
+    idtrack convert pig ENSSSCG00000025555 --from-release 67 --format json -o results.json
+    idtrack verify pig --results results.json
 
 
 ``idtrack info``
