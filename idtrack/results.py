@@ -327,13 +327,14 @@ NOTE_CODES: dict[str, NoteCode] = {
     "id_kept_content_moved": NoteCode(
         "warning",
         "The gene id read is still listed at the target release, but another gene holds more of the transcripts it "
-        "had at the release read: the answer is that gene, and the record's own answer is shown beside it.",
+        "had at the release read; the note says which gene the answer is (the record's, unless the content's rule "
+        "against the record is in force), and the record's own answer is shown beside it.",
     ),
     "record_contradicted": NoteCode(
         "warning",
         "Ensembl's gene record names one gene, and the transcripts of the gene read (alone within one assembly, or "
-        "with a second independent origin) name another: the answer is that gene, and the record's own answer is "
-        "shown beside it.",
+        "with a second independent origin) name another; the note says which gene the answer is, and the record's own "
+        "answer is shown beside it.",
     ),
     "fork_separated": NoteCode(
         "fact",

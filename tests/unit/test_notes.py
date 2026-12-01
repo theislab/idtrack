@@ -381,7 +381,11 @@ def test_the_kinds_of_statement_say_how_the_answer_was_decided(api):
     )
     assert "2 genes" in fork["fork_separated"].text and "transcript_record" in fork
     # place and keys
-    place = made(_with_evidence(api, [_row("same_coordinates", "B.1", place="identical")], decided_by="place"))
+    place = made(
+        _with_evidence(
+            api, [_row("same_coordinates", "B.1", place="identical")], decided_by="place", record_answer=()
+        )
+    )
     assert "exactly the same place" in place["same_coordinates"].text
     keys = made(_with_evidence(api, [_row("record_key", "B.1", ["HGNC:5"])], decided_by="keys"))
     assert "HGNC:5" in keys["record_key"].text

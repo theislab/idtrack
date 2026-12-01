@@ -1627,6 +1627,53 @@ def _content_count(row: _Row, gene: str) -> str:
     return f"{held} of its {had} transcripts"
 
 
+def _record_stands(row: _Row) -> list[Note]:
+    """Rule D1 as a note: the record names one gene and stands, while another gene holds more of the transcripts.
+
+    Within one assembly and with a release given (the user said which model the id labelled), where the gene the record
+    names holds fewer of the transcripts the gene read had at the release read than another gene does.
+    """
+    r = row.result
+    if (
+        r.decided_by != "record"
+        or r.assembly_relation != "same"
+        or r.read_at_given is None
+        or len(row.genes) != 1
+    ):
+        return []
+    held: dict[str, int] = {}
+    for e in _voting(row):
+        if _statement_of(e.kind) == "content":
+            held[e.gene] = held.get(e.gene, 0) + len(e.objects)
+    (kept,) = row.genes
+    top = max(held.values(), default=0)
+    more = [gene for gene, n in held.items() if gene != kept and n == top and n > held.get(kept, 0)]
+    if len(more) != 1:
+        return []
+    read = {str(_stable(c.entry_gene)) for c in row.bests}
+    moved = row.label(more[0])
+    if str(_stable(kept)) in read:
+        return [
+            _note(
+                "id_kept_content_moved",
+                f"{_list(sorted(read))} is still listed at {row.to}, but {moved} holds {_content_count(row, more[0])} "
+                f"of release {row.read}: the answer stays Ensembl's record's gene, and the gene that holds the "
+                "transcripts is a candidate",
+                genes=[kept, more[0]],
+                releases=[row.read, row.to],
+            )
+        ]
+    return [
+        _note(
+            "record_contradicted",
+            f"Ensembl's gene record names {row.label(kept)}, and {moved} holds {_content_count(row, more[0])} of "
+            f"release {row.read}: the answer stays the record's gene, and the other is a candidate",
+            genes=[kept, more[0]],
+            releases=[row.read, row.to],
+        )
+    ]
+
+
 def _record_departed(row: _Row) -> list[Note]:
     """Rule D: the answer departs from Ensembl's gene record (D1, D2); the record's own answer is said beside it."""
     r = row.result
@@ -1702,8 +1749,8 @@ def _decided_by_content(row: _Row) -> list[Note]:
 def _decided_by_place(row: _Row) -> list[Note]:
     """Record and content are silent; the gene at the identical place is the answer (IDTrack's inference)."""
     r = row.result
-    if r.decided_by != "place" or not row.bests:
-        return []
+    if r.decided_by != "place" or not row.bests or r.record_answer:
+        return []  # where the record named several genes, the place only separated them (fork_separated says so)
     read = list(dict.fromkeys(c.entry_gene for c in row.bests))
     return [
         _note(
@@ -1816,6 +1863,7 @@ def _authority_only(row: _Row) -> list[Note]:
 RULES: tuple[Callable[[_Row], list[Note]], ...] = (
     _tie,
     _record_departed,
+    _record_stands,
     _contested,
     _writers,
     _authority_only,
