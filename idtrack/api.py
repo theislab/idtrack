@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, Any
 
 from idtrack import _arguments, ids, notes, organisms, reading
 from idtrack.engine import evidence as engine_evidence
-from idtrack.engine.track import _KIND_RANK, Conversion, Track
+from idtrack.engine.track import _ENSEMBL_TABLES, Conversion, Track
 from idtrack.errors import (
     ArgumentTypeError,
     GraphMismatchError,
@@ -112,8 +112,8 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
     """Join the conversions of several readings of one identifier into one answer.
 
     The readings exist at one release (:py:meth:`idtrack.graph.TheGraph.readings`). The best answer of every reading
-    whose answer rests on the strongest kind of statement among them (:py:attr:`idtrack.engine.Conversion.first`: a
-    reading answered by Ensembl's record before one answered by a shared identifier) belongs to the answer; a tie when
+    that Ensembl's own tables answer (:py:attr:`idtrack.engine.Conversion.first` is the record or the content) belongs
+    to the answer, else of every reading, all answered by an inference (place, keys, a shared identifier); a tie when
     that holds more than one pair. The first conversion's own fields stay; the candidates follow, each pair once (best
     where one reading has it best), the best first (in ascending order of gene id and target id) and the others in the
     order of the readings, with their explained paths joined into one (nodes, steps, and the links through a shared
@@ -131,7 +131,7 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
     joined = [c for c in conversions if c.no_target == first.no_target and c.final_database == first.final_database]
 
     def strength(conversion: Conversion) -> int:
-        return _KIND_RANK.get(conversion.first or "", len(_KIND_RANK))
+        return 0 if conversion.first in _ENSEMBL_TABLES else 1
 
     lead = min(strength(c) for c in joined)
     leading = [c for c in joined if strength(c) == lead]

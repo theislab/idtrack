@@ -300,8 +300,10 @@ again from them, by the look-ups of each kind and not by the engine (:py:func:`i
 Among several genes an identifier is read as at the starting release, the reading takes Ensembl's display name of a
 gene there first (``Candidate.display_rank``: rhesus ``ATP6V0C`` at 69 is ENSMMUG00000019094, which Ensembl displays
 so, not ENSMMUG00000005679, which NCBI and UniProt name with it), then the gene that more databases attach the
-identifier to, then the gene whose answer the stronger kind of statement gives; what remains equal is a tie of their
-answers.
+identifier to, then a gene that Ensembl's own tables answer (the record or the content: what ``inference=False``
+reads) before one that only an inference answers (place, keys, a shared identifier); what remains equal is a tie of
+their answers, each shown. Which gene a string meant is a question of the reading: how cleanly each meaning converts is
+no evidence for it.
 
 With ``to_database`` the answer is first a gene, and a target is an id that the database attaches at the target
 release to a gene of that answer. Where no gene of the answer has one, the result is the genes themselves
