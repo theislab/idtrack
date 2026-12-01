@@ -407,3 +407,19 @@ def test_the_gene_read_s_own_id_holds_its_transcripts_wherever_it_lies():
     result = builder.track().convert("A.1", from_release=2, to_release=9)
     assert (genes(result, best=True), result.decided_by) == (["A.2"], "record")
     assert [(r.gene, r.votes) for r in result.evidence if r.kind == "kept_transcript"] == [("A.2", True), ("B.1", True)]
+
+
+def test_among_genes_read_alike_the_higher_kind_of_statement_answers():
+    """The name N is G1's and G2's at release 2, by one database each; G1's record leads to H1, G2's content to C.
+
+    After the reading's own rule (display name, support) leaves them equal, rule A is read across the genes read: the
+    record's answer before the content's. Fails where the two are a tie because both answers come from Ensembl's
+    tables.
+    """
+    builder = GraphBuilder(ALL)
+    builder.gene("G1", [(1, 1, 4)]).gene("G2", [(1, 1, 4)]).gene("H1", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
+    builder.event("G1.1", "H1.1", 4, 0.9)
+    builder.transcript("T1.1", "G2.1", EARLY).transcript("T1.1", "C.1", LATE)
+    builder.xref("N", "G1.1", "HGNC Symbol", EARLY).xref("N", "G2.1", "UniProtKB Gene Name", EARLY)
+    result = builder.track().convert("N", from_release=2, to_release=9)
+    assert (genes(result, best=True), result.decided_by) == (["H1.1"], "record")

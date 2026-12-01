@@ -1605,10 +1605,12 @@ class Track(SharedIdentifierSearch):
         steps_of = dict(entries)
 
         def reading_order(gene: str) -> tuple:
-            # the reading's rule among the genes read (Ensembl's display name, then support), then Ensembl's tables first
+            # the reading's rule among the genes read (Ensembl's display name, then support), then the kind that spoke
             decision = spoken.get(gene)
-            inferred = decision is None or decision.first not in _ENSEMBL_TABLES
-            return (display[gene], -support[gene], inferred)
+            if decision is None:
+                return (display[gene], -support[gene], len(_KIND_RANK))
+            kind = _KIND_RANK[decision.first if decision.decided_by != "same_release" else "same_release"]
+            return (display[gene], -support[gene], kind)
 
         shared_found: dict[str, dict] = {}
         if spoken:
@@ -2114,10 +2116,15 @@ def _renamed_note(graph: Any, database: Any) -> str:
     return f" It is named {new!r} in this graph." if new else ""
 
 
-#: Where the reading leaves several genes read equal, those that Ensembl's own tables answer (the kind of statement
-#: that speaks first is one of these: what a conversion without inference reads) come before those that only an
-#: inference answers; within each class the genes read tie. How cleanly each meaning converts is no evidence for it.
-_ENSEMBL_TABLES: frozenset[str] = frozenset({"same_release", "record", "content"})
+#: The order in which the genes read are taken where the reading leaves several equal: the kind that spoke first.
+_KIND_RANK: dict[str, int] = {
+    "same_release": 0,
+    "record": 1,
+    "content": 2,
+    "place": 3,
+    "keys": 4,
+    "shared_identifier": 5,
+}
 
 
 def _event_row(event: Any, reverse: bool) -> tuple[str, str, int, int, float | None, int | None]:
