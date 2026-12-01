@@ -132,15 +132,18 @@ numeric Havana translation ids of releases 50 and 51 carry the version 1 and 2,4
 reading reported beside it (``reason="unversioned_database"``); give the release a table was made with, or write the
 NCBI id without a suffix.
 
-A branch can outrank the gene's own continuation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+A branch is not ranked against the gene's own continuation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**A gene's own continuation does not outrank a branch that left it while it lived on.** Where Ensembl maps an id to
-new ids at a session while the id itself continues, the candidate on a branch can have the larger product of
-Ensembl's scores and become the best answer (pig ``convert("ENSSSCG00000014532", from_release=56, to_release=98)``
-answers ENSSSCG00000042508, an offshoot, while the id's own successors rank fourth to sixth). Pig: 7 ids, 1,133
-conversions (748 of them without a tie), all at the Sscrofa9 to Sscrofa10.2 change; human: none; mouse and the
-macaques: no id is branched while it lives. ``result.view("all")`` lists the id's own successors.
+**Where Ensembl maps an id to new ids at a session while the id itself continues without an event of its own there,
+the branch and the id's own continuation are not compared by Ensembl's score**: a score is compared only between the
+branches of one fork, and the continuation is no branch of it. Both lines stay among the successors, and the last
+criterion (the richer annotation at the target release) decides between their genes, or they tie. Pig
+``convert("ENSSSCG00000014532", from_release=56, to_release=98)``: at 66 the id sends two branches off while it lives
+on; the answer ENSSSCG00000042580, one of the id's own successors, is decided by annotation over the branches'
+successors (``view("all")`` lists all six). Of the gene versions that, read at their first release, the record leads
+to several genes at the snapshot release, the forks of pig 164 versions send a branch off beside such a continuation,
+of human 3; mouse and the macaques none.
 
 .. _limitation-moves:
 
@@ -319,16 +322,17 @@ time.
 Among the successors of a split, the best answer does not look at the old place
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**Where Ensembl's history splits a gene, the best answer is ranked by Ensembl's scores and the evidence of the
-candidates, not by which successor lies where the old gene lay.** ``view("all")`` holds every successor, and with
-``explain=True`` each candidate's path ends at a gene whose place the result gives (``PathNode.places``). The
-benchmarks' gene lists (family D) count the best answers that lie away from the old gene model while another
-successor holds it: pig 658, mouse 1,457 and human 69 answers; and where the old place holds one successor while the
-answer holds others too, pig 1,498, mouse 2,156 and human 221. Human ``convert("ENSG00000272196", from_release=98,
-to_release=115, explain=True)`` answers ENSG00000288825 (chromosome 1, 149,842,218 to 149,842,750, reverse strand;
-``Candidate.score`` 0.972), while ENSG00000288859, the other successor (0.964), lies where the old gene lay
-(149,851,061 to 149,851,652, forward strand); ``view("all")`` holds both. To map count matrices, keep the successor
-that overlaps the old place.
+**Where Ensembl's history splits a gene, the best answer is ranked by Ensembl's scores of the fork's branches and the
+evidence of the candidates, not by which successor lies where the old gene lay.** ``view("all")`` holds every
+successor, and with ``explain=True`` each candidate's path ends at a gene whose place the result gives
+(``PathNode.places``). Of the gene versions that, read at their first release, the record leads to several genes at
+the snapshot release, the best answer lies away from the gene read's place while another successor overlaps it for
+human 183 of 991, mouse 1,141 of 2,922 and pig 416 of 3,499 versions (rhesus and cynomolgus none); the answer holds
+the old place and other genes too for human 24, mouse 1,097 and pig 712. Pig ``convert("ENSSSCG00000010099",
+from_release=106)`` answers ENSSSCG00000052017 (chromosome 14, 50,652,053 to 50,657,350, forward strand; Ensembl's
+score of its branch 0.930), while ENSSSCG00000052117 (0.851) lies where the old gene lay (50,593,932 to 50,599,802,
+reverse strand; the old gene 50,593,932 to 50,600,291); ``view("all")`` holds both. To map count matrices, keep the
+successor that overlaps the old place.
 
 RefSeq_mRNA in mouse releases 80 and 81
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

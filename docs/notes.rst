@@ -321,14 +321,14 @@ What the answer is made of, and what became of the gene
     * - ``split_ranked``
       - fact
       - ``convert("HIST1H4A", from_release=75)``
-      - At Ensembl's split and merge at 75→76 the runner-up leaves the best answer's path (11 other genes were
+      - At Ensembl's split and merge at 75→76 the runner-up leaves the best answer's path (13 other genes were
         reached): the successors of the split are ranked without regard to which lies where the old gene lay.
     * - ``own_continuation``
       - warning
-      - pig ``convert("ENSSSCG00000014532", from_release=56, to_release=98)``
-      - The best answer's path leaves ENSSSCG00000014532 at 66→67, while the id itself lived on: the candidates that
-        follow the id's own continuation rank 4–6, below a branch (the product of Ensembl's scores along the best
-        answer's path 0.961, along the first of them 0.698).
+      - pig ``convert("ENSSSCG00000005335", from_release=56)``
+      - The best answer's path leaves ENSSSCG00000005335 at 66→67, while the id itself lived on: the candidates that
+        follow the id's own continuation rank 3, below a branch (the product of Ensembl's scores along the best
+        answer's path 0.995, along the first of them 0.963).
     * - ``outside_reference``
       - warning
       - ``convert("ENSG00000204513")``
