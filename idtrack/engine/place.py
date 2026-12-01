@@ -22,7 +22,9 @@ if TYPE_CHECKING:
 def _places_at(graph: TheGraph, gene: str, release: int) -> list[tuple[int, str, int, int, int]]:
     """The places of a gene version at a release, own and carried: ``(assembly, region, strand, start, end)``."""
     found = [(p.assembly, p.region, p.strand, p.start, p.end) for p in graph.places(gene) if release in p.releases]
-    found += [(p.assembly, p.region, p.strand, p.start, p.end) for p in graph.carried_places(gene) if release in p.releases]
+    found += [
+        (p.assembly, p.region, p.strand, p.start, p.end) for p in graph.carried_places(gene) if release in p.releases
+    ]
     return sorted(set(found))
 
 
@@ -42,6 +44,9 @@ def identical(graph: TheGraph, gene: str, read_release: int, target: int) -> tup
     genes: set[str] = set()
     for assembly, region, strand, start, end in _places_at(graph, gene, read_release):
         genes.update(graph.genes_at_place(assembly, region, strand, start, end, target))
+    # identical as the graph compares two genes (:py:meth:`idtrack.TheGraph.place_class`): on one assembly, or one place
+    # carried onto the other's assembly; two places each carried onto a third assembly are not compared
+    genes = {other for other in genes if graph.place_class(gene, read_release, other, target) == "identical"}
     return tuple(
         EvidenceRow(
             kind="same_coordinates",
