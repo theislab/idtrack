@@ -51,8 +51,9 @@ class RecordWalk:
             of a stable id Ensembl reused across the mitochondrial genome and a nuclear sequence).
         preferred: The genes of :py:attr:`genes` that are reached through the highest-scored branch of every fork on
             their way (the own versions listed are preferred: no event is compared to reach them).
-        walks: Per gene of :py:attr:`genes`, one walk to it: the fewest events, then the least sequence of ``(new
-            release, new id)`` in the order the walk takes them; empty for a version listed without an event.
+        walks: Per gene of :py:attr:`genes`, one walk to it: the fewest events, then the least sequence of the new
+            release and new id of its events, in the order the walk takes them; empty for a version listed without an
+            event.
     """
 
     gene: str
