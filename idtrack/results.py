@@ -1237,7 +1237,7 @@ class Candidate(_Result):
         display_name (bool): The identifier is the display name of the entry gene at the starting release
             (``gene.display_xref_id``: Ensembl's own name of the gene there, whatever database it came from). Among
             the genes a name is read as at one release such a gene is taken first, before the number of databases that
-            attach the name (the reading's rule: :py:mod:`idtrack.engine.track`). It holds for the string as typed:
+            attach the name (the reading's rule: :py:meth:`idtrack.API.convert`). It holds for the string as typed:
             where the string has letters of both cases, only a display name that its database spelt so; a string in one
             letter case carries no evidence of case and is read without it.
         display_rank (int): How the identifier is the display name of the entry gene, as the reading compares it: 0 the

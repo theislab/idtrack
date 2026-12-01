@@ -918,7 +918,7 @@ class API:
         matched is reported (:py:attr:`idtrack.results.ConversionResult.match`). The engine
         (:py:meth:`idtrack.engine.Track.convert`) then finds its Ensembl gene(s) at *to_release* and their ids in
         *to_database* by the kinds of statement read at the target release, and marks the best answer
-        (:ref:`concept-ranking`; ``result.decided_by``, ``result.record_answer``, ``result.agreement`` and the rows
+        (:py:mod:`idtrack.engine.decide`; ``result.decided_by``, ``result.record_answer``, ``result.agreement`` and the rows
         of ``result.evidence`` say what it rests on): ``result.view("best")`` and ``result.view("all")`` are the two
         views of the one conversion. What came back is the result's ``status``; what became of the identifier is
         its ``change``, and what a reader should weigh is in its ``notes`` (:py:class:`idtrack.results.Note`), sentences
