@@ -68,23 +68,23 @@ Other pages give ranges and point here; these tables are the one place that hold
       - 1.30 GB
       - 1.99 GB
     * - Single conversions per second
-      - 689
-      - 800
-      - 902
-      - 483
-      - 372
+      - 755
+      - 881
+      - 760
+      - 459
+      - 331
     * - Per conversion: median / 99th percentile
-      - 1.40 / 3.9 ms
-      - 1.22 / 2.9 ms
-      - 0.99 / 1.8 ms
-      - 1.69 / 5.0 ms
-      - 2.17 / 8.0 ms
+      - 1.31 / 3.4 ms
+      - 1.12 / 2.4 ms
+      - 1.16 / 2.2 ms
+      - 1.79 / 5.3 ms
+      - 2.36 / 8.6 ms
     * - Slowest conversion
-      - 0.03 s
-      - 0.06 s
-      - 0.82 s
-      - 0.36 s
-      - 2.51 s
+      - 0.02 s
+      - 0.05 s
+      - 0.94 s
+      - 0.37 s
+      - 3.58 s
 
 How each row was measured, with this version on a Linux server:
 
@@ -122,7 +122,7 @@ the class and :py:meth:`idtrack.API.verify_evidence` rest on all of them; an ans
 would cost about half. The same samples converted by the engine that chose among a split's branches by the product of
 Ensembl's scores, without rows of evidence, ran at 1,180 (pig), 1,313 (rhesus), 1,611 (cynomolgus), 850 (mouse) and 786
 (human) conversions per second. A list of 30,000 human identifiers (20,000 gene ids and 10,000 symbols, the default
-call) takes 62.7 s (31.7 s with that engine) at a peak of 2.7 GB; of the time of a conversion, reading the content
+call) takes 58.7 s (31.7 s with that engine) at a peak of 2.7 GB; of the time of a conversion, reading the content
 takes about a third (carrying each transcript to the target release and reading its holder there), walking the record
 about a tenth, the notes about a seventh, and the identical place, the nearest places and the parts a few percent.
 
@@ -214,29 +214,29 @@ organism's first release and the shipped externals configurations:
       - 0.29 GB
       - 0.30 GB
     * - Single conversions per second
-      - 629
-      - 414
-      - 989
-      - 686
-      - 1,482
-      - 1,091
-      - 1,409
+      - 483
+      - 297
+      - 666
+      - 685
+      - 847
+      - 728
+      - 864
     * - Per conversion: median / 99th percentile
-      - 0.77 / 11.9 ms
-      - 0.87 / 16.2 ms
-      - 0.66 / 5.3 ms
-      - 0.74 / 8.5 ms
-      - 0.54 / 2.6 ms
-      - 0.59 / 2.7 ms
-      - 0.55 / 3.1 ms
+      - 1.35 / 11.7 ms
+      - 1.61 / 13.5 ms
+      - 1.35 / 4.5 ms
+      - 1.18 / 4.1 ms
+      - 1.11 / 2.9 ms
+      - 1.16 / 2.8 ms
+      - 1.08 / 2.9 ms
     * - Slowest conversion
-      - 0.10 s
-      - 0.56 s
-      - 0.07 s
-      - 0.18 s
-      - 0.02 s
-      - 0.09 s
+      - 0.12 s
+      - 0.68 s
       - 0.03 s
+      - 0.12 s
+      - 0.02 s
+      - 0.11 s
+      - 0.02 s
 
 How each row was measured, with this version on a Linux server, one process each:
 
@@ -250,6 +250,6 @@ How each row was measured, with this version on a Linux server, one process each
 * **Conversions**: one call of :py:meth:`idtrack.API.convert` with its defaults per string of a fixed, seeded sample of
   1,000 distinct identifiers drawn from the graph itself (Ensembl gene, transcript and translation ids with and
   without version, ids and names of the external databases it holds; synonyms left out), in the process of the load
-  measure, Python 3.13, the lower median of three runs. This sample is not the one of the five organisms above (drawn
-  from the benchmarks' corpus of each, which the other organisms do not have), so the two tables' conversion rows
+  measure, Python 3.13, the lower median of three runs. This sample is not the one of the five organisms above
+  (each string read at a release of its life, partly to an external database), so the two tables' conversion rows
   are not comparable with each other.

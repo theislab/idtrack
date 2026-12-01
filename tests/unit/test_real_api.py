@@ -439,7 +439,9 @@ def test_every_answer_comes_best_first(real_world, organism):
         ):
             wrong.append((query["source"], best, everyone))
     assert not wrong, wrong[:5]
-    assert with_more >= 5  # queries with more genes among all answers than in the best one
+    # queries with more genes among all answers than in the best one: rarer since the record's set is the best answer
+    # of a split (rule B) and a part is listed only where the place is asked
+    assert with_more >= 3
 
     if organism == "sus_scrofa":
         split = dict(from_release=106, to_release=115)

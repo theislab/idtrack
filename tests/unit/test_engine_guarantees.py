@@ -186,7 +186,9 @@ def test_g6_a_lower_kind_never_changes_an_answer_decided_above_it(seed):
     """G6: a lower kind never changes an answer decided above it.
 
     Removing every place (a kind below the record and the content) changes no answer the record or the content
-    decided; adding a transcript the answer's gene holds changes no answer the content decided.
+    decided, where the content gave every holder its vote (a holder that lies apart from the gene read gets none: the
+    content reads the places for that, and without them it would vote); adding a transcript the answer's gene holds
+    changes no answer the content decided.
     """
     builder, early = generated(seed)
     track = builder.track()
@@ -194,8 +196,10 @@ def test_g6_a_lower_kind_never_changes_an_answer_decided_above_it(seed):
     unplaced, _ = generated(seed)
     unplaced.places.clear()
     track_unplaced = unplaced.track()
+    content_kinds = {kind for kind, k in EVIDENCE_KINDS.items() if k.statement == "content"}
     for name, result in before.items():
-        if result.decided_by in ("record", "content"):
+        held_apart = any(row.kind in content_kinds and not row.votes for row in result.evidence)
+        if result.decided_by in ("record", "content") and not held_apart:
             again = track_unplaced.convert(f"{name}.1", from_release=2, to_release=9)
             assert ([c.gene for c in again.candidates if c.best], again.decided_by) == (
                 [c.gene for c in result.candidates if c.best],

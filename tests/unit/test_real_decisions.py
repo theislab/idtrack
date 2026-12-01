@@ -427,15 +427,14 @@ def one_session_fates(world) -> list[tuple[int, str, dict[str, float], int]]:
 
 
 @pytest.mark.parametrize("organism", AVAILABLE)
-def test_split_or_merged_id_goes_to_every_counterpart_and_best_by_the_kinds_below_the_record(real_world, organism):
-    """An id that one session split into several ids: the record names all of them; the kinds below it choose.
+def test_split_or_merged_id_goes_to_every_counterpart_as_a_tie(real_world, organism):
+    """An id that one session split into several ids: the record names all of them, and the answer is their tie.
 
     Read from Ensembl's events: the counterparts of the id in the session and the mapping score of each. The record's
     answer is every counterpart (backward in time the same holds for an id that was made from several), each with
-    Ensembl's score on its row of evidence. The best answer is one of them: the one the content or the nearest place
-    separates (``decided_by``), or all of them as a tie where nothing does; Ensembl's score chooses none. Counterparts
-    on patches and haplotypes are reported apart when a counterpart of the reference sequence exists (the genes of the
-    human MHC haplotypes).
+    Ensembl's score on its row of evidence. The best answer is all of them as a tie (rule B): no kind below the record
+    separates recorded successors, and Ensembl's score chooses none. Counterparts on patches and haplotypes are reported
+    apart when a counterpart of the reference sequence exists (the genes of the human MHC haplotypes).
     """
     world = real_world(organism)
     api = world.api
@@ -444,7 +443,6 @@ def test_split_or_merged_id_goes_to_every_counterpart_and_best_by_the_kinds_belo
     backward = [case for case in cases if case[3] < case[0]]
     assert len(forward) >= 5 and len(backward) >= 5
     wrong = []
-    separated = 0
     for here, identifier, counterparts, there in cases:
         result = api.convert(identifier, from_release=here, to_release=there, explain=True)
         # counterparts outside the reference sequence leave an answer that holds a gene of the reference sequence
@@ -454,17 +452,16 @@ def test_split_or_merged_id_goes_to_every_counterpart_and_best_by_the_kinds_belo
         partners = {p: score for p, score in counterparts.items() if p not in apart}
         rows = {row.gene: row for row in result.evidence if row.kind == "gene_record"}
         best = set(result.genes)
-        separated += result.decided_by in ("content", "place")
         if not (
             set(result.record_answer or ()) - apart == set(partners)
             and set(result.alternative_locus_genes) == apart
             and all(p in rows and abs(rows[p].events[-1][4] - partners[p]) < 1e-9 for p in partners)
-            and best <= set(partners)
+            and best == set(partners)
+            and result.decided_by == ("tie" if len(partners) > 1 else "record")  # one left beside the copies set apart
             and all(shared_identifier_links(result, c) == (0, 0) for c in result.view("all"))
         ):
             wrong.append((here, there, identifier, counterparts, sorted(best), result.decided_by))
     assert not wrong, wrong[:5]
-    assert separated >= 1
 
 
 @pytest.mark.parametrize("organism, release", SPREAD)

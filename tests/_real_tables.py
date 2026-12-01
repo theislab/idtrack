@@ -1539,6 +1539,16 @@ def verdict(query: dict[str, Any], result: Any) -> str | None:
     """
     record = getattr(result, "record_answer", None)
     if (
+        query["strategy"] == "best"
+        and query["final_database"] is None
+        and getattr(result, "decided_by", None) == "tie"
+        and "id_kept_content_moved" in result.note_codes()
+        and len(result.genes) == 2
+        and result.genes[0] in set(query["expect"])
+    ):
+        # the first exception: the id the truth expects, first in a tie with the gene that holds its transcripts
+        return None
+    if (
         record is not None
         and not record
         and not query["expect"]

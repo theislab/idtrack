@@ -254,11 +254,12 @@ across an assembly change that Ensembl publishes no mapping for, chromosomes of 
 history or the place proves.
 
 Of the gene ids whose history ends before release 115 and whose record names no gene there, each asked at its last
-release to release 115, a bridge answers human 3,189 of 35,314, mouse 2,624 of 11,711, pig 4,532 of 23,426, rhesus 2,957
-of 22,241 and cynomolgus 799 of 8,483. Before it, the transcripts answer (human 2,901, mouse 1,054, pig 1,614, rhesus
-1,441, cynomolgus 825) and the gene at the identical place (human 4,366, mouse 2,830, pig 216); a tie of such genes
-answers human 274, mouse 178, pig 349, rhesus 137 and cynomolgus 25; the others answer nothing (human 24,584, mouse
-5,025, pig 16,715, rhesus 17,706, cynomolgus 6,834). LRG records (human 11) answer the gene they describe. Human ``convert("ENSG00000198477", from_release=48, to_release=76)`` (SUHW2 at 48, ZNF280B later, last at
+release to release 115, a bridge answers human 3,246 of 35,314, mouse 2,693 of 11,711, pig 4,552 of 23,426, rhesus 2,957
+of 22,241 and cynomolgus 799 of 8,483. Before it, the transcripts answer (human 2,436, mouse 907, pig 1,496, rhesus
+1,441, cynomolgus 825; never through a holder that lies apart from the gene read where the places are compared) and the
+gene at the identical place (human 4,389, mouse 2,855, pig 228); a tie of such genes answers human 270, mouse 179, pig
+347, rhesus 137 and cynomolgus 25; the others answer nothing (human 24,973, mouse 5,077, pig 16,803, rhesus 17,706,
+cynomolgus 6,834). LRG records (human 11) answer the gene they describe. Human ``convert("ENSG00000198477", from_release=48, to_release=76)`` (SUHW2 at 48, ZNF280B later, last at
 release 75) answers ENSG00000275004.1, ZNF280B on GRCh38, through NCBI's id 140883, RefSeq's NM_080764 and the symbol
 ZNF280B at the same place on chromosome 22. The explained path shows the bridges of an answer (steps of the kind ``shared_identifier``) and
 ``result.path.shared_identifiers`` lists them; ``inference=False`` answers by Ensembl's history alone.
