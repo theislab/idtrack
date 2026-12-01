@@ -18,7 +18,7 @@ scheme (:py:func:`identifier_schemes`); and the facts of every gene stable id
 that the one rule of a gene compares (:py:func:`store_gene_facts`, :py:func:`gene_facts`).
 
 Every table is a tuple of NumPy arrays with the dtypes, shapes and row orders the graph layer reads
-(:py:mod:`idtrack.graph.store`). Node numbers are positions in the graph's sorted node names; a release mask is a row of
+(``idtrack.graph.store``). Node numbers are positions in the graph's sorted node names; a release mask is a row of
 64-bit words, lowest word first, bit ``r`` set for release ``r``, and every mask of one graph has the same number of
 words (:py:func:`mask_words`). A link counts at a release on the assembly that serves the release
 (:py:class:`ServedLinks`), as everywhere in IDTrack.
@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import numpy as np
 
@@ -124,12 +124,13 @@ def grouped_masks(keys: Sequence[np.ndarray], masks: np.ndarray) -> tuple[list[n
 class HistoryGroups(NamedTuple):
     """The fork and merge groups of the gene-level events (graph format, section 1.1).
 
-    Attributes:
-        h_fork: int32 ``[H]``, aligned with the history rows (``h_old``): the fork group of an event edge, ``-1`` for
-            an edge that is no event edge.
-        hf_size: int32 ``[F]``: per fork group, the number of distinct new stable ids its events name.
-        h_merge: int32 ``[H]``: the merge group of an event edge, ``-1`` likewise.
-        hm_size: int32 ``[M]``: per merge group, the number of distinct old stable ids its events name.
+    The fields:
+
+    - ``h_fork``: int32 ``[H]``, aligned with the history rows (``h_old``): the fork group of an event edge, ``-1`` for
+      an edge that is no event edge.
+    - ``hf_size``: int32 ``[F]``: per fork group, the number of distinct new stable ids its events name.
+    - ``h_merge``: int32 ``[H]``: the merge group of an event edge, ``-1`` likewise.
+    - ``hm_size``: int32 ``[M]``: per merge group, the number of distinct old stable ids its events name.
     """
 
     h_fork: np.ndarray
@@ -238,21 +239,22 @@ PART_LEVELS: tuple[str, ...] = ("transcript", "translation")
 class PartEvents(NamedTuple):
     """The transcript- and translation-level events whose stable id changes (graph format, section 1.2).
 
-    Attributes:
-        pe_old: int32 ``[P]``: node number of the old part version.
-        pe_new: int32 ``[P]``: node number of the new part version (of the same type).
-        pe_old_release: int32 ``[P]``: the last release of the old side.
-        pe_new_release: int32 ``[P]``: the first release of the new side (the next release of the graph).
-        pe_level: int8 ``[P]``: the level of the event, the form of Ensembl's rows: 0 transcript, 1 translation
-            (:py:data:`PART_LEVELS`).
-        pe_score: float64 ``[P]``: Ensembl's score; ``NaN`` where Ensembl wrote 0 or nothing, or scored the event twice
-            with different scores.
-        pe_fork: int32 ``[P]``: the group of the events that leave one old part stable id at one release step.
-        pf_size: int32 ``[PF]``: distinct new stable ids per fork group.
-        pe_merge: int32 ``[P]``: the group of the events that enter one new part stable id at one release step.
-        pm_size: int32 ``[PM]``: distinct old stable ids per merge group.
-        report: Per form, what the record says of them: the events of Ensembl's table, those placed, kept and left
-            out, and the sessions whose recorded releases were corrected.
+    The fields:
+
+    - ``pe_old``: int32 ``[P]``: node number of the old part version.
+    - ``pe_new``: int32 ``[P]``: node number of the new part version.
+    - ``pe_old_release``: int32 ``[P]``: the last release of the old side.
+    - ``pe_new_release``: int32 ``[P]``: the first release of the new side (the next release of the graph).
+    - ``pe_level``: int8 ``[P]``: the level of the event, the form of Ensembl's rows: 0 transcript, 1 translation
+      (:py:data:`PART_LEVELS`).
+    - ``pe_score``: float64 ``[P]``: Ensembl's score; ``NaN`` where Ensembl wrote 0 or nothing, or scored the event twice
+      with different scores.
+    - ``pe_fork``: int32 ``[P]``: the group of the events that leave one old part stable id at one release step.
+    - ``pf_size``: int32 ``[PF]``: distinct new stable ids per fork group.
+    - ``pe_merge``: int32 ``[P]``: the group of the events that enter one new part stable id at one release step.
+    - ``pm_size``: int32 ``[PM]``: distinct old stable ids per merge group.
+    - ``report``: Per form, what the record says of them: the events of Ensembl's table, those placed, kept and left
+      out, and the sessions whose recorded releases were corrected.
     """
 
     pe_old: np.ndarray
@@ -461,12 +463,13 @@ class ServedLinks:
 class PartHolders(NamedTuple):
     """The holders of a part: membership resolved to the gene and the release (graph format, section 1.3).
 
-    Attributes:
-        hp_part: int32 ``[R]``: a transcript or translation version.
-        hp_gene: int32 ``[R]``: the gene version that holds it.
-        hp_via: int32 ``[R]``: for a translation, the transcript version through which the gene holds it; ``-1``
-            for a transcript.
-        hp_mask: uint64 ``[R, W]``: the releases at which it does (for a translation: both memberships count then).
+    The fields:
+
+    - ``hp_part``: int32 ``[R]``: a transcript or translation version.
+    - ``hp_gene``: int32 ``[R]``: the gene version that holds it.
+    - ``hp_via``: int32 ``[R]``: for a translation, the transcript version through which the gene holds it; ``-1``
+      for a transcript.
+    - ``hp_mask``: uint64 ``[R, W]``: the releases at which it does (for a translation: both memberships count then).
     """
 
     hp_part: np.ndarray
@@ -520,25 +523,26 @@ class RecordKeys(NamedTuple):
     Database codes are positions in ``databases`` until :py:func:`key_databases` puts the codes of every table of keys
     in one list (``tables.key_databases``).
 
-    Attributes:
-        kl_label: int32 ``[L]``: the label's external node (a synonym's node for a row of ``external_synonym``).
-        kl_label_db: int32 ``[L]``: the code of the database the label row is filed under.
-        kl_key: int32 ``[L]``: the external node of the row's accession.
-        kl_db: int32 ``[L]``: the code of the accession's database.
-        kl_mask: uint64 ``[L, W]``: the releases at which a cross reference attached to an object of the graph holds both.
-        hk_key: int32 ``[K]``: the accession's external node.
-        hk_db: int32 ``[K]``: the code of its database.
-        hk_object: int32 ``[K]``: the Ensembl node the cross reference attaches; the level of the attachment at a
-            release is the level at which ``hk_gene`` holds it there (:py:func:`part_holders`).
-        hk_gene: int32 ``[K]``: the gene version that holds that object then (the object itself at the gene level).
-        hk_mask: uint64 ``[K, W]``: the releases at which the attachment counts and the gene holds the object.
-        hk_own: uint64 ``[K, W]``: the releases, among those of ``hk_mask``, at which the record is the gene's own.
-        databases: The database names of the codes, sorted.
-        carriers: ``(label, label database code, key, key database code, gene version)`` of the attachments that
-            hold a label with its key, with their releases (``[n, W]``): what :py:func:`meanings` reads.
-        counts: ``keys_named_by_scheme`` (records named by a spelling that Ensembl's rows never wrote),
-            ``rows_label_in_accession_column`` and ``keys_outside_scheme`` (accessions that differ from their label and
-            are not of the database's scheme: kept as keys).
+    The fields:
+
+    - ``kl_label``: int32 ``[L]``: the label's external node (a synonym's node for a row of ``external_synonym``).
+    - ``kl_label_db``: int32 ``[L]``: the code of the database the label row is filed under.
+    - ``kl_key``: int32 ``[L]``: the external node of the row's accession.
+    - ``kl_db``: int32 ``[L]``: the code of the accession's database.
+    - ``kl_mask``: uint64 ``[L, W]``: the releases at which a cross reference attached to an object of the graph holds both.
+    - ``hk_key``: int32 ``[K]``: the accession's external node.
+    - ``hk_db``: int32 ``[K]``: the code of its database.
+    - ``hk_object``: int32 ``[K]``: the Ensembl node the cross reference attaches; the level of the attachment at a
+      release is the level at which ``hk_gene`` holds it there (:py:func:`part_holders`).
+    - ``hk_gene``: int32 ``[K]``: the gene version that holds that object then (the object itself at the gene level).
+    - ``hk_mask``: uint64 ``[K, W]``: the releases at which the attachment counts and the gene holds the object.
+    - ``hk_own``: uint64 ``[K, W]``: the releases, among those of ``hk_mask``, at which the record is the gene's own.
+    - ``databases``: The database names of the codes, sorted.
+    - ``carriers``: ``(label, label database code, key, key database code, gene version)`` of the attachments that
+      hold a label with its key, with their releases (``[n, W]``): what :py:func:`meanings` reads.
+    - ``counts``: ``keys_named_by_scheme`` (records named by a spelling that Ensembl's rows never wrote),
+      ``rows_label_in_accession_column`` and ``keys_outside_scheme`` (accessions that differ from their label and
+      are not of the database's scheme: kept as keys).
     """
 
     kl_label: np.ndarray
@@ -612,7 +616,7 @@ def key_database_names(databases: Iterable[str], label_names: Collection[str]) -
 
 
 def record_nodes(
-    rows_of_release: Iterable[tuple[int, object]],
+    rows_of_release: Iterable[tuple[int, Any]],
     records: Collection[str],
     objects: Collection[str],
     spellings: Mapping[str, Sequence[Mapping]] | None = None,
@@ -663,7 +667,7 @@ def record_nodes(
 
 
 def record_keys(
-    rows_of_release: Iterable[tuple[int, object]],
+    rows_of_release: Iterable[tuple[int, Any]],
     store,
     links: ServedLinks,
     holders: PartHolders,
@@ -704,9 +708,10 @@ def record_keys(
         holders: The holders of the parts (:py:func:`part_holders`).
         label_names: The names of the databases' label rows.
         records: The databases of the records class (nodes and key rows, no link).
-        spellings: Per key database, its measured boundaries (:py:attr:`idtrack.build.continuity.Filing.key_spellings`).
+        spellings: Per key database, its measured boundaries (``key_spellings`` of
+            :py:class:`idtrack.build.continuity.Filing`).
         schemes: Per key database, its accession scheme or ``None``
-            (:py:attr:`idtrack.build.continuity.Filing.key_schemes`).
+            (``key_schemes`` of :py:class:`idtrack.build.continuity.Filing`).
 
     Returns:
         RecordKeys: ``kl`` ordered by ``(label, label database, key, key database)``, ``hk`` by ``(key, database, gene,
@@ -794,8 +799,8 @@ def record_keys(
         for chosen, sink in ((present & repeat, in_column), (present & ~repeat, proper)):
             sink.append((keys[chosen], code_of(key_db[chosen]), objects[chosen], bit[chosen]))
         usable = present & ~repeat
-        key_holds = np.zeros(len(rows), dtype=bool)
-        holds = np.zeros(len(rows), dtype=bool)
+        key_holds = np.zeros(len(rows), dtype=np.bool_)
+        holds = np.zeros(len(rows), dtype=np.bool_)
         for database in sorted(set(label_db[usable & (labels >= 0)].tolist())):
             at = np.flatnonzero(usable & (labels >= 0) & (label_db == database))
             holds[at] = (_edge_masks(links, database, labels[at], objects[at]) & bit[at]).any(axis=1)
@@ -985,16 +990,17 @@ def _rows_to_ints(rows: np.ndarray) -> list[int]:
 class Meanings(NamedTuple):
     """Per label, the releases over which it denotes one entity of its issuer (graph format, section 1.5).
 
-    Attributes:
-        mn_label: int32 ``[N]``: the label's external node.
-        mn_db: int32 ``[N]``: the code of the database its rows are filed under.
-        mn_key: int32 ``[N]``: the key the label denotes in this meaning; ``-1`` for a meaning without a record.
-        mn_key_db: int32 ``[N]``: the key's database code; ``-1`` likewise.
-        mn_gene: int32 ``[N]``: for a meaning without a record, the base gene node of the gene id that carries the label
-            at the meaning's first release (the least where several); ``-1`` for a meaning with a record.
-        mn_mask: uint64 ``[N, W]``: the releases of the meaning.
-        databases: The database names of the codes, sorted.
-        report: Counts: labels, meanings with and without a record, groups that join several keys' meanings.
+    The fields:
+
+    - ``mn_label``: int32 ``[N]``: the label's external node.
+    - ``mn_db``: int32 ``[N]``: the code of the database its rows are filed under.
+    - ``mn_key``: int32 ``[N]``: the key the label denotes in this meaning; ``-1`` for a meaning without a record.
+    - ``mn_key_db``: int32 ``[N]``: the key's database code; ``-1`` likewise.
+    - ``mn_gene``: int32 ``[N]``: for a meaning without a record, the base gene node of the gene id that carries the label
+      at the meaning's first release (the least where several); ``-1`` for a meaning with a record.
+    - ``mn_mask``: uint64 ``[N, W]``: the releases of the meaning.
+    - ``databases``: The database names of the codes, sorted.
+    - ``report``: Counts: labels, meanings with and without a record, groups that join several keys' meanings.
     """
 
     mn_label: np.ndarray
@@ -1122,7 +1128,7 @@ def meanings(
                 continue
             report["labels"] += 1
             key_masks = kl_masks.get((label, database), {})
-            meaning_mask = {k: m for k, m in key_masks.items()}
+            meaning_mask = {**key_masks}
             with_keys = 0
             for m in key_masks.values():
                 with_keys |= m
@@ -1370,16 +1376,16 @@ def identifier_schemes(
         forms = result.get(database, {}).get("forms", {})
         return int(forms.get(shape, 0)) if shape is not None else int(sum(forms.values()))
 
-    for (database, shape, other), found in sorted(prefixed.items()):
-        prefix, members = max(sorted(found.items()), key=lambda item: len(item[1]))
+    for (database, shape, other), by_prefix in sorted(prefixed.items()):
+        prefix, members = max(sorted(by_prefix.items()), key=lambda item: len(item[1]))
         whole = total(database, shape)
         if len(members) > 1 and whole and len(members) >= least * whole:
             result[database]["embeds"].append(
                 {"form": shape, "prefix": prefix, "suffix": "", "database": other, "rows": len(members),
                  "share": round(len(members) / whole, 6)}  # fmt: skip
             )
-    for (database, other), found in sorted(suffixed.items()):
-        suffix, members = max(sorted(found.items()), key=lambda item: len(item[1]))
+    for (database, other), by_suffix in sorted(suffixed.items()):
+        suffix, members = max(sorted(by_suffix.items()), key=lambda item: len(item[1]))
         whole = total(database, None)
         if len(members) > 1 and whole and len(members) >= least * whole:
             result[database]["embeds"].append(
@@ -1400,27 +1406,28 @@ class GeneFactsTable(NamedTuple):
     One row per gene stable id (:py:class:`idtrack.graph.genes.GeneFacts`, every version together), its places as
     segment rows, the names of its whole sequences, and the pairs of ids that Ensembl's history joins.
 
-    Attributes:
-        facts_gene: int32 ``[G]``: the base gene node, ascending.
-        facts_alive: uint64 ``[G, W]``: :py:attr:`GeneFacts.alive`.
-        facts_outside: uint64 ``[G, W]``: :py:attr:`GeneFacts.outside_at`.
-        facts_flags: uint8 ``[G]``: bit 0 ``placed``, bit 1 ``sequences`` is not ``None``, bit 2 ``region_sequences``
-            is not ``None``.
-        facts_seg_gene: int32 ``[S]``: the row of ``facts_gene``, ascending.
-        facts_seg_kind: int8 ``[S]``: 0 a place on the reference sequence (``spans``), 1 a carried place
-            (``carried``), 2 a region a copy stands for (``regions``).
-        facts_seg_assembly: int32 ``[S]``: the assembly key.
-        facts_seg_region: int32 ``[S]``: the region's code in ``regions``.
-        facts_seg_start: int64 ``[S]``: the first base.
-        facts_seg_end: int64 ``[S]``: the last base.
-        facts_seg_strand: int8 ``[S]``: ``1``, ``-1``; ``0`` for kind 2.
-        facts_seg_mask: uint64 ``[S, W]``: kind 0: the releases of the span; else zero.
-        facts_seq_gene: int32 ``[Q]``: the row of ``facts_gene``.
-        facts_seq_kind: int8 ``[Q]``: 0 a name of ``sequences``, 1 of ``region_sequences``.
-        facts_seq_name: int32 ``[Q]``: the name's code in ``regions``.
-        facts_join_a: int32 ``[J]``: the row of one id that an event edge joins to another.
-        facts_join_b: int32 ``[J]``: the row of the other (``a < b``; each pair once).
-        regions: The names of the regions and sequences, sorted (``tables.facts_regions``).
+    The fields:
+
+    - ``facts_gene``: int32 ``[G]``: the base gene node, ascending.
+    - ``facts_alive``: uint64 ``[G, W]``: :py:attr:`GeneFacts.alive`.
+    - ``facts_outside``: uint64 ``[G, W]``: :py:attr:`GeneFacts.outside_at`.
+    - ``facts_flags``: uint8 ``[G]``: bit 0 ``placed``, bit 1 ``sequences`` is not ``None``, bit 2 ``region_sequences``
+      is not ``None``.
+    - ``facts_seg_gene``: int32 ``[S]``: the row of ``facts_gene``, ascending.
+    - ``facts_seg_kind``: int8 ``[S]``: 0 a place on the reference sequence (``spans``), 1 a carried place
+      (``carried``), 2 a region a copy stands for (``regions``).
+    - ``facts_seg_assembly``: int32 ``[S]``: the assembly key.
+    - ``facts_seg_region``: int32 ``[S]``: the region's code in ``regions``.
+    - ``facts_seg_start``: int64 ``[S]``: the first base.
+    - ``facts_seg_end``: int64 ``[S]``: the last base.
+    - ``facts_seg_strand``: int8 ``[S]``: ``1``, ``-1``; ``0`` for kind 2.
+    - ``facts_seg_mask``: uint64 ``[S, W]``: kind 0: the releases of the span; else zero.
+    - ``facts_seq_gene``: int32 ``[Q]``: the row of ``facts_gene``.
+    - ``facts_seq_kind``: int8 ``[Q]``: 0 a name of ``sequences``, 1 of ``region_sequences``.
+    - ``facts_seq_name``: int32 ``[Q]``: the name's code in ``regions``.
+    - ``facts_join_a``: int32 ``[J]``: the row of one id that an event edge joins to another.
+    - ``facts_join_b``: int32 ``[J]``: the row of the other (``a < b``; each pair once).
+    - ``regions``: The names of the regions and sequences, sorted (``tables.facts_regions``).
     """
 
     facts_gene: np.ndarray

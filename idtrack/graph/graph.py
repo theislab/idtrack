@@ -2367,7 +2367,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
                 "display_databases": store.displays.databases,
                 "key_databases": store.key_databases,
                 "authority_sources": store.authority.sources,
-                "facts_regions": store.gene_facts.regions,
+                "facts_regions": store.gene_facts.regions if store.gene_facts is not None else [],
                 "assembly_exceptions": [
                     [
                         row.assembly, row.region, row.start, row.end, row.type, row.ref_region, row.ref_start,

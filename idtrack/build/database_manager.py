@@ -3852,7 +3852,7 @@ class DatabaseManager:
             keys = sorted(self.key_database_names())
             digest = hashlib.sha256(json.dumps(selection).encode("utf-8")).hexdigest()[:16]
             pairs_digest = hashlib.sha256(json.dumps([selection, keys]).encode("utf-8")).hexdigest()[:16]
-            common = {
+            common: dict[str, Any] = {
                 "rules": EXTERNAL_RULES_VERSION,
                 "labels": self._label_names_digest(),
                 "filing": self.database_filing().digest(),

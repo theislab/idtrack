@@ -9,6 +9,7 @@ with the package; its dtypes, shapes and row order are those the graph layer rea
 from __future__ import annotations
 
 import collections
+from typing import Any
 
 import numpy as np
 import pytest
@@ -53,7 +54,7 @@ class Cut:
         self.words = stored.mask_words(self.record.releases)
         self.links = stored.ServedLinks(self.store, self.record.serving_assembly, self.words)
         self.label_names = set(self.record.label_names.values())
-        self._made: dict[str, object] = {}
+        self._made: dict[str, Any] = {}
 
     def made(self, name: str):
         """Return one of the tables (made once)."""
@@ -743,7 +744,8 @@ def test_gene_facts_read_back_are_the_graphs_own(organism, cut):
         carried: dict = {}
         regions: dict = {}
         for i in mine:
-            a, region, start, end, strand = segments[i][2], table.regions[segments[i][3]], *segments[i][4:7]
+            a, region = segments[i][2], table.regions[segments[i][3]]
+            start, end, strand = segments[i][4:7]
             if segments[i][1] == 1:
                 carried.setdefault(a, set()).add((region, start, end, strand))
             elif segments[i][1] == 2:

@@ -627,12 +627,12 @@ def spelling_boundary(
         labels_of.setdefault((v, g), set()).add(label)
     by_g, by_l = set(), set()
     for v, g in leaving:
-        w = _affix_apply(v, side, how, affix)
-        if w is None:
+        respelt = _affix_apply(v, side, how, affix)
+        if respelt is None:
             continue
-        if (w, g) in arriving:
+        if (respelt, g) in arriving:
             by_g.add((v, g))
-        if any((w, label) in labels_new for label in labels_of.get((v, g), ())):
+        if any((respelt, label) in labels_new for label in labels_of.get((v, g), ())):
             by_l.add((v, g))
     moved = by_g | by_l
     reached = {_affix_apply(v, side, how, affix) for v, _g in moved}
