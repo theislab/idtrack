@@ -402,7 +402,7 @@ with its values in angle brackets.
       - the id read is still listed, and one other gene holds strictly more of its transcripts of the release read (a
         release given)
       - <id> is still listed at <r>, but <gene> holds <k> of its <n> transcripts of release <r>: the answer is a tie of
-        the id and that gene, each with its evidence, and Ensembl's record's own answer is the id (record_answer).
+        the id and that gene, each with its evidence, while Ensembl's record names the id.
         Across a change of assembly: ... the answer stays Ensembl's record's gene, and the gene that holds the
         transcripts is a candidate.
     * - ``record_contradicted``

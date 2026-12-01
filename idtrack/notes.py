@@ -1659,7 +1659,7 @@ def _record_stands(row: _Row) -> list[Note]:
     change of assembly; for the record's gene of another id within one assembly (``record_contradicted``), it stands.
     """
     r = row.result
-    named = _record_voting(row)
+    named = _record_named(row)
     if r.read_at_given is None or len(named) != 1 or r.decided_by not in ("record", "tie"):
         return []
     (kept,) = named
@@ -1676,8 +1676,8 @@ def _record_stands(row: _Row) -> list[Note]:
     if str(_stable(kept)) in read:
         if r.decided_by == "tie" and set(row.genes) == {kept, more[0]}:
             answer = (
-                "the answer is a tie of the id and that gene, each with its evidence, and Ensembl's record's own answer "
-                "is the id (record_answer)"
+                "the answer is a tie of the id and that gene, each with its evidence, while Ensembl's record names the "
+                "id"
             )
         elif r.decided_by == "record" and r.assembly_relation not in ("same", None):
             answer = (
@@ -1743,6 +1743,15 @@ def _record_voting(row: _Row) -> list[str]:
     r = row.result
     across = {e.gene for e in r.evidence if not e.votes and e.kind in ("same_id", "gene_record")}
     return [g for g in (r.record_answer or ()) if g not in across]
+
+
+def _record_named(row: _Row) -> list[str]:
+    """The genes the record statement names: the id read's own version listed at the target, else every gene it reaches.
+
+    Read from the record's voting rows: the ``same_id`` rows where there are any, else the ``gene_record`` rows.
+    """
+    own = [e.gene for e in _voting(row) if e.kind == "same_id"]
+    return list(dict.fromkeys(own or [e.gene for e in _voting(row) if e.kind == "gene_record"]))
 
 
 def _record_departed(row: _Row) -> list[Note]:

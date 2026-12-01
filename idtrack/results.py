@@ -328,7 +328,7 @@ NOTE_CODES: dict[str, NoteCode] = {
         "warning",
         "The gene id read is still listed at the target release, but one other gene holds strictly more of the "
         "transcripts it had at the release read: within one assembly, with a release given, the answer is a tie of "
-        "the id and that gene, the id first (the record's own answer is the id); across a change of assembly the id "
+        "the id and that gene, the id first (Ensembl's record names the id); across a change of assembly the id "
         "stands and the other gene is a candidate.",
     ),
     "record_contradicted": NoteCode(

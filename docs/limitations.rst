@@ -132,19 +132,6 @@ numeric Havana translation ids of releases 50 and 51 carry the version 1 and 2,4
 reading reported beside it (``reason="unversioned_database"``); give the release a table was made with, or write the
 NCBI id without a suffix.
 
-A branch is not ranked against the gene's own continuation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-**Where Ensembl maps an id to new ids at a session while the id itself continues without an event of its own there,
-the branch and the id's own continuation are not compared by Ensembl's score**: a score is compared only between the
-branches of one fork, and the continuation is no branch of it. Both lines stay among the successors, and the last
-criterion (the richer annotation at the target release) decides between their genes, or they tie. Pig
-``convert("ENSSSCG00000014532", from_release=56, to_release=98)``: at 66 the id sends two branches off while it lives
-on; the answer ENSSSCG00000042580, one of the id's own successors, is decided by annotation over the branches'
-successors (``view("all")`` lists all six). Of the gene versions that, read at their first release, the record leads
-to several genes at the snapshot release, the forks of pig 164 versions send a branch off beside such a continuation,
-of human 3; mouse and the macaques none.
-
 .. _limitation-moves:
 
 An id that Ensembl moves to another place
@@ -153,13 +140,13 @@ An id that Ensembl moves to another place
 **An id that Ensembl's history carries to another place answers that id.** Where Ensembl keeps a stable id across a
 version event that puts the gene on another chromosome or strand, IDTrack follows the id as Ensembl does; the note
 ``places_apart`` (a warning) says that the history moved it, the explained path marks the step (``PathStep.places`` is
-``"places_apart"``), and ``Candidate.score``, the product of Ensembl's scores along the path, shows how weak the event
+``"places_apart"``), and the record's row of evidence gives the event with Ensembl's score, which shows how weak it
 is.
 
 Ensembl moved human 609, mouse 210 and pig 34 stable gene ids to another chromosome within one assembly, and human 386,
 mouse 113 and pig 226 to the other strand. Human ``convert("ENSG00000115934", from_release=61, to_release=115)`` answers
 ENSG00000115934.11, a processed transcript on chromosome 12 from release 62, although at 61 the id was a protein-coding
-gene on chromosome 19 (Ensembl's score of the event 0.046, ``Candidate.score`` 0.033), with the note "At 61→62
+gene on chromosome 19 (Ensembl's score of the event 0.046), with the note "At 61→62
 Ensembl's history moves ENSG00000115934 to another place; the path follows Ensembl's record." Where a move matters,
 convert with ``explain=True`` and read the ``places`` of the history steps.
 

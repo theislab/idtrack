@@ -262,7 +262,7 @@ The rules, in this order (:py:mod:`idtrack.engine.decide`):
     * - D, stated exceptions
       - Where the id read is still listed at the target, a release was given, and one other gene holds strictly more of
         the transcripts it had at that release, within one assembly the answer is a tie of the id and that gene (the id
-        first, ``record_answer`` the id), and across a change of assembly the id stands; the note
+        first; Ensembl's record names the id), and across a change of assembly the id stands; the note
         ``id_kept_content_moved`` says so. Where the record's one gene is another id and the transcripts went to a third
         gene, the record's gene stands with the note ``record_contradicted``. Where another gene lies at the gene read's
         identical place, the record's gene stands, ``contested``, and that gene is listed beside it
