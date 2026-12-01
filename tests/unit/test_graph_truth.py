@@ -2567,25 +2567,27 @@ def own_copy_world():
     )
 
 
-def test_gene_id_that_exists_at_the_target_release_is_its_own_answer(monkeypatch, tmp_path):
-    """Decision 35: the rule for copies never removes the queried id's own version at the target release."""
+def test_gene_id_that_is_a_copy_at_the_target_release_is_set_apart_beside_the_gene_it_copies(monkeypatch, tmp_path):
+    """The queried id's own version at the target release is set apart as a copy beside the gene it copies.
+
+    ENSG9 lies on a patch of GRCh37 at 75, beside ENSG7 of the reference sequence that its history reaches: the copy
+    rule sets ENSG9.1 apart, as it would any copy, and ENSG7.1 answers, with the note ``read_as_copy``. Asked for the
+    release it is read at, ENSG9 answers itself (rule G).
+    """
+    from idtrack import API
+
     g = build(own_copy_world(), monkeypatch, tmp_path, 38)
     track = Track(g)
     assert g.is_non_reference("ENSG9.1", 75) and g.is_non_reference("ENSG6.1", 75)
     assert not g.is_non_reference("ENSG7.1", 75) and not g.is_non_reference("ENSG9.2", 77)
 
     for query in ("ENSG9", "ENSG9.2"):
-        # every answer: the id's own version first, beside the gene of the reference sequence that its history
-        # reaches; the other copy is reported apart
         every = track.convert(query, from_release=77, to_release=75)
-        assert genes_of(every, best=False) == ["ENSG9.1", "ENSG7.1"], query
-        assert list(every.alternative_locus_genes) == ["ENSG6.1"]
-        # the best answer: the id itself, although another gene has the higher mapping score
-        best = track.convert(query, from_release=77, to_release=75)
-        assert genes_of(best, best=True) == ["ENSG9.1"] and best.tie is False, query
-        assert list(best.alternative_locus_genes) == ["ENSG6.1"]
-        scores = {row.gene: [e[4] for e in row.events] for row in every.evidence if row.statement == "record"}
-        assert max(scores["ENSG7.1"]) > max(scores["ENSG9.1"])  # the score chooses nothing
+        assert genes_of(every, best=False) == ["ENSG7.1"], query
+        assert list(every.alternative_locus_genes) == ["ENSG6.1", "ENSG9.1"]
+        assert genes_of(every, best=True) == ["ENSG7.1"] and every.tie is False, query
+    assert "read_as_copy" in API(g).convert("ENSG9", from_release=77, to_release=75).note_codes()
+    assert genes_of(track.convert("ENSG9", from_release=75, to_release=75), best=False) == ["ENSG9.1"]
     # forward the id is itself as well (two other genes merge into it)
     assert genes_of(track.convert("ENSG9", from_release=75, to_release=77), best=True) == ["ENSG9.2"]
     assert genes_of(track.convert("ENSG9.1", to_release=77), best=False) == ["ENSG9.2"]
@@ -2597,8 +2599,8 @@ def test_gene_id_that_exists_at_the_target_release_is_its_own_answer(monkeypatch
     assert genes_of(named, best=False) == ["ENSG7.1"] and list(named.alternative_locus_genes) == ["ENSG6.1", "ENSG9.1"]
 
 
-def test_api_answers_an_id_that_exists_at_the_target_release_with_itself(monkeypatch, tmp_path):
-    """Decision 35 through the API, for both strategies."""
+def test_api_answers_an_id_that_is_a_copy_at_the_target_release_with_the_gene_it_copies(monkeypatch, tmp_path):
+    """The copy rule for the queried id through the API, for both strategies, and rule G at the release read."""
     from idtrack import API
 
     world = own_copy_world()
@@ -2607,14 +2609,15 @@ def test_api_answers_an_id_that_exists_at_the_target_release_with_itself(monkeyp
     api = API.build("homo_sapiens", 77, str(tmp_path))
 
     best = api.convert("ENSG9", from_release=77, to_release=75)
-    assert list(best.targets("best")) == ["ENSG9.1"] and best.tie is False and (len(best.targets("best")) > 1) is False
-    assert list(best.alternative_locus_genes) == ["ENSG6.1"]
-    every = api.convert("ENSG9", from_release=77, to_release=75)
-    assert list(every.targets("all")) == ["ENSG9.1", "ENSG7.1"] and list(every.alternative_locus_genes) == ["ENSG6.1"]
+    assert list(best.targets("best")) == ["ENSG7.1"] and best.tie is False
+    assert list(best.alternative_locus_genes) == ["ENSG6.1", "ENSG9.1"] and "read_as_copy" in best.note_codes()
+    assert list(best.targets("all")) == ["ENSG7.1"]
+    same = api.convert("ENSG9", from_release=75, to_release=75)
+    assert list(same.targets("best")) == ["ENSG9.1"] and same.decided_by == "same_release"
 
 
 def test_genes_of_the_reference_sequence_that_carry_an_id_equally_are_a_tie(monkeypatch, tmp_path):
-    """Decision 18: the tie is among the genes of the reference sequence, at the target release."""
+    """The tie is among the genes the statements name; a copy is set apart only beside the gene it copies."""
     track = Track(build(copies_world(), monkeypatch, tmp_path, 38))
 
     best = track.convert("TWO")
@@ -2623,10 +2626,11 @@ def test_genes_of_the_reference_sequence_that_carry_an_id_equally_are_a_tie(monk
     # every answer: the same genes, the copy apart
     assert genes_of(track.convert("TWO"), best=False) == ["ENSG1.1", "ENSG3.1"]
 
-    # at release 75 GRCh37 serves, on which ENSG3 lies on a haplotype: there it is the copy
+    # at release 75 GRCh37 serves, on which ENSG3 lies on a haplotype; it is another gene than ENSG1 (on GRCh38 both
+    # lie on the reference sequence, apart), so it copies nothing of the answer and the two tie
     earlier = track.convert("TWO", to_release=75)
-    assert genes_of(earlier, best=True) == ["ENSG1.1"] and earlier.tie is False
-    assert list(earlier.alternative_locus_genes) == ["ENSG3.1"]
+    assert genes_of(earlier, best=True) == ["ENSG1.1", "ENSG3.1"] and earlier.tie is True
+    assert list(earlier.alternative_locus_genes) == []
 
     # the copy leaves before the final conversion: its own symbols are not an answer for the gene
     named = track.convert("TWO", to_database="HGNC Symbol")

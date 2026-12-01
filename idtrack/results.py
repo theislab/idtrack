@@ -394,6 +394,12 @@ NOTE_CODES: dict[str, NoteCode] = {
         "Every gene of the best answer lies outside the reference sequence at the target release (on a haplotype, a "
         "patch or an alternative locus).",
     ),
+    "read_as_copy": NoteCode(
+        "fact",
+        "The gene read's own id is, at the target release, a copy of a gene of the answer (on a patch, a haplotype or "
+        "an LRG record, or the Y copy of a pseudoautosomal gene): it is set apart (`alternative_locus_genes`) and the "
+        "gene it copies answers.",
+    ),
     "listed_as_copy": NoteCode(
         "fact",
         "The best answer is also listed among the copies the result sets apart (`alternative_locus_genes`): code that "

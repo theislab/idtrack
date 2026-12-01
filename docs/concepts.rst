@@ -215,16 +215,27 @@ one release are two genes unless their places overlap; :py:mod:`idtrack.graph.ge
 
 Some genes are **copies** of a gene of the reference sequence, with stable ids of their own: genes on alternative loci
 (haplotypes) and assembly patches (human; mouse GRCm38), LRG records (human), and, from release 110, the Y copy of a
-gene of a pseudoautosomal region. A copy on a patch or a haplotype stands for the region of the reference sequence
-its assembly exception replaces (Ensembl's ``assembly_exception``). When an identifier leads to a gene of the
-reference sequence and to copies, the copies are no part of the answer: they are listed in
-``result.alternative_locus_genes``. When only copies are reached, they are the answer. An LRG record's ids answer the
-gene the record describes (the match prefixed ``lrg:``, the record listed apart). A pseudoautosomal gene's name
-answers its X copy, the Y copy listed apart (the regions are GRC's,
+gene of a pseudoautosomal region. Which gene a copy copies is read by the graph's one rule of places
+(:py:func:`idtrack.graph.genes.relation`): a copy on a patch or a haplotype stands for the region of the reference
+sequence its assembly exception replaces (Ensembl's ``assembly_exception``) and copies a gene of the reference sequence
+that does not lie apart from that region; an LRG record, which no region places, is compared by nothing and copies the
+gene of the reference sequence beside it; the Y copy copies the gene on X at its place.
+
+A copy is set apart only beside the gene it copies, where the statements about the identifier (below) name both: it is
+no candidate and no part of the answer, it is listed in ``result.alternative_locus_genes``, and the gene it copies
+answers for it. A copy and the gene it copies are one gene counted once, and a count matrix made on the reference
+sequence holds the gene of the reference sequence. This holds for the queried id too, so that a gene and its transcripts are answered alike:
+human ``convert("ENSG00000288686", from_release=103)``, a gene that is the Y copy of XGY2 at 115, answers
+ENSG00000290840.2 (XGY2) with ENSG00000288686.1 set apart, as its transcript ENST00000679518 does, and the note
+``read_as_copy`` says so. Asked for the release it is read at, an id answers itself, copy or not (rule G: the table of
+that release answers). Setting a copy apart never silences a statement: where a statement names copies whose genes no
+statement names, the copies speak, and where they are the answer the note ``outside_reference`` says they are copies. An
+LRG record's ids answer the gene the record describes (the match prefixed ``lrg:``, the record listed apart). A
+pseudoautosomal gene's name answers its X copy, the Y copy listed apart (the regions are GRC's,
 :py:data:`idtrack.organisms.PSEUDOAUTOSOMAL_REGIONS`).
 
-A queried Ensembl gene id that exists at the target release is **its own answer**: its own version comes first, is
-never set apart as a copy, and is the best answer whatever else its history reaches.
+A queried Ensembl gene id that exists at the target release is **its own answer**: its own version comes first and is
+the best answer whatever else its history reaches, unless it is a copy beside the gene it copies.
 
 
 .. _concept-ranking:

@@ -337,7 +337,10 @@ def test_gene_id_that_exists_at_the_target_release_is_its_own_answer(real_world,
     Every gene of the tables is asked from its first release to its last, back, and from a release in between
     (also over the changes of assembly): the best answer is the id with its version of the target release, alone
     and not as a tie, or first in the first exception's tie within one assembly; in the view ``"all"`` of the same
-    search it is the first of the genes returned, and every other gene there is one of the target release.
+    search it is the first of the genes returned, and every other gene there is one of the target release. The one
+    exception is the copy rule: where the id lies outside the reference sequence at the target release and the
+    statements name the gene it copies, it is listed apart and is no candidate, and the answer is genes of the target
+    release.
     """
     world = real_world(organism)
     api = world.api
@@ -368,13 +371,23 @@ def test_gene_id_that_exists_at_the_target_release_is_its_own_answer(real_world,
                 and result.assembly_relation == "same"
                 and "id_kept_content_moved" in result.note_codes()
             )
+            if node in result.alternative_locus_genes:
+                # the copy rule: the id is a copy at the target release, beside the gene it copies
+                outside = world.ensembl.non_reference_genes(world.backbone[target], target)
+                if not (
+                    gene in outside
+                    and best
+                    and node not in everyone
+                    and all(there.get(other.rpartition(".")[0]) == int(other.rpartition(".")[2]) for other in everyone)
+                ):
+                    wrong.append((gene, source, target, best, everyone[:3]))
+                continue
             if not (
                 (best == [node] and result.tie is False or best[:1] == [node] and first_exception)
                 and everyone[:1] == [node]
                 and [c.target for c in result.view("best")] == best
                 and [c.target for c in result.view("all")][: len(result.view("best"))] == best
                 and release_read(result) == source
-                and node not in list(result.alternative_locus_genes)
                 # whatever else the history reaches is a gene of the target release
                 and all(there.get(other.rpartition(".")[0]) == int(other.rpartition(".")[2]) for other in everyone)
             ):
@@ -1109,17 +1122,21 @@ def test_copy_asked_by_its_own_id_is_the_answer(real_world, organism):
 
 
 @pytest.mark.parametrize("organism", HUMAN)
-def test_id_that_lay_outside_the_reference_sequence_at_the_target_release_is_still_its_own_answer(real_world, organism):
+def test_id_that_lay_outside_the_reference_sequence_at_the_target_release_is_set_apart_only_beside_its_gene(
+    real_world, organism
+):
     """An id that Ensembl has on a patch of the earlier assembly and on a chromosome today, converted back.
 
-    The mark of a copy counts at the target release, and the queried id's own version there is never taken out as
-    a copy: it is the best answer, the first of all answers, and not listed apart, whatever else its history
-    reaches at that release.
+    The mark of a copy counts at the target release. The queried id's own version there is set apart as a copy only
+    beside the gene it copies among the genes the statements name, as any copy is (so that the gene and its transcripts
+    are answered alike): then it is listed apart and is no candidate, the gene it copies answers, and the note
+    ``read_as_copy`` says so. Elsewhere it is the best answer, the first of all answers, and not listed apart. Asked
+    for its own release, the copy answers itself (rule G).
     """
     world = real_world(organism)
     api = world.api
     today = at(world, SNAPSHOT)
-    asked = 0
+    own, apart = 0, 0
     for release in sorted(world.backbone):
         if world.backbone[release] == world.backbone[SNAPSHOT]:
             continue
@@ -1129,12 +1146,20 @@ def test_id_that_lay_outside_the_reference_sequence_at_the_target_release_is_sti
             if gene.startswith("LRG_"):
                 continue
             node = f"{gene}.{genes[gene]}"
-            best = api.convert(gene, from_release=SNAPSHOT, to_release=release)
-            everyone = api.convert(gene, from_release=SNAPSHOT, to_release=release)
-            assert (list(best.targets("best")), best.tie) == ([node], False), (gene, release)
-            assert list(everyone.targets("all"))[0] == node and node not in list(everyone.alternative_locus_genes)
-            asked += 1
-    assert asked >= 5
+            # rule G: asked for the release read, the copy answers itself (the table of that release)
+            same = api.convert(gene, from_release=release, to_release=release)
+            assert (list(same.targets("best")), same.decided_by) == ([node], "same_release"), (gene, release)
+            result = api.convert(gene, from_release=SNAPSHOT, to_release=release)
+            everyone = list(result.targets("all"))
+            if node in result.alternative_locus_genes:
+                assert node not in everyone and result.genes and node not in result.genes, (gene, release)
+                assert "read_as_copy" in result.note_codes(), (gene, release)
+                apart += 1
+            else:
+                assert (list(result.targets("best")), result.tie) == ([node], False), (gene, release)
+                assert everyone[0] == node, (gene, release)
+                own += 1
+    assert own + apart >= 5 and own >= 1, (own, apart)
 
 
 @pytest.mark.parametrize("organism", HUMAN)

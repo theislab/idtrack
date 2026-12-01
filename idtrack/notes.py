@@ -1261,6 +1261,28 @@ def _outside_reference(row: _Row) -> list[Note]:
     ]
 
 
+def _read_as_copy(row: _Row) -> list[Note]:
+    """The gene read's own id is a copy at the target release, set apart beside the gene it copies, which answers."""
+    r = row.result
+    if not row.bests or r.no_target:
+        return []
+    read = {_stable(c.entry_gene) for c in row.bests if c.entry_gene}
+    copies = [g for g in r.alternative_locus_genes if _stable(g) in read]
+    if not copies:
+        return []
+    answer = [row.label(g, row.to) for g in row.genes]
+    return [
+        _note(
+            "read_as_copy",
+            f"At {row.to}, {_list(copies)}, the gene read's own id, is a copy of a gene of the answer "
+            f"({_list(answer)}): it lies on a patch, a haplotype or an LRG record, or is the Y copy of a pseudoautosomal "
+            "gene, and is set apart (alternative_locus_genes); the gene it copies answers",
+            genes=copies,
+            releases=[row.to],
+        )
+    ]
+
+
 def _listed_as_copy(row: _Row) -> list[Note]:
     r = row.result
     listed = [g for g in row.genes if g in r.alternative_locus_genes]
@@ -2057,6 +2079,7 @@ RULES: tuple[Callable[[_Row], list[Note]], ...] = (
     _places_unknown,
     _history_places_unknown,
     _outside_reference,
+    _read_as_copy,
     _listed_as_copy,
     _number,
     _one_gene,
