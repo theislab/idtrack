@@ -47,8 +47,8 @@ One word per row (:py:data:`idtrack.results.CHANGES`), the first of this order t
       - ``NAA38`` from 75: LSM8; HGNC gives NAA38 to ENSG00000183011 at 115.
     * - ``split``
       - Ensembl's record leads a gene the identifier was read as to genes of several stable ids at the target
-        release, among the candidates reached from it without an inferred link (note ``split``).
-      - ``HIST1H4A`` from 75: a tie of H4C6, H4C13 and H4C4, of 7 genes reached.
+        release: the genes of the record's rows of evidence (note ``split``).
+      - ``HIST1H4A`` from 75: H4C1, the gene at the old place, of 6 genes the record reaches from it.
     * - ``merged``
       - On the best answer's path Ensembl's history passes other genes into its lineage: walking forward, a merge
         into the later id; walking back, the other successors of a split (note ``merged``).
@@ -136,8 +136,8 @@ Why there is no target, or another question was answered
       - At release <r>, <identifier> is attached to no gene.
     * - ``no_path_to_target``
       - fact
-      - ``convert("ENSG00000199004", from_release=84, inference=False)``
-      - ENSG00000199004, read at 84, has no gene at 115: Ensembl's record leads from it to no gene there (inferred
+      - ``convert("ENSG00000072444", from_release=75, inference=False)``
+      - ENSG00000072444, read at 75, has no gene at 115: Ensembl's record leads from it to no gene there (inferred
         links were not allowed).
     * - ``no_id_in_final_database``
       - fact
@@ -303,8 +303,9 @@ What the answer is made of, and what became of the gene
     * - ``split``
       - warning
       - ``convert("HIST1H4A", from_release=75)``
-      - Ensembl's record leads ENSG00000197914.2 (HIST1H4K), read at 75, to 7 genes at 115 (ENSG00000274618.2 (H4C6),
-        ... and 3 more); the answer is a tie of 3 of them.
+      - Ensembl's record leads ENSG00000196176.7 (HIST1H4A), read at 75, to 6 genes at 115 (ENSG00000278637.3 (H4C1),
+        ENSG00000273542.3 (H4C12), ENSG00000274618.2 (H4C6), ENSG00000275126.2 (H4C13) and 2 more); the answer is
+        ENSG00000278637.3.
     * - ``merged``
       - fact
       - ``convert("DHRS3", from_release=75)``
@@ -356,15 +357,15 @@ The links of the path
         gene's bases; the path follows Ensembl's record.
     * - ``shared_identifier``
       - warning
-      - ``convert("ENSG00000199004", from_release=84)``
-      - The best answer is reached through the shared identifier MIR21: where Ensembl's record gives the gene no
+      - ``convert("ENSG00000002079", from_release=113)``
+      - The best answer is reached through the shared identifier MYH16: where Ensembl's record gives the gene no
         successor and no other kind of statement speaks, the path passes to another gene that carried the same
         identifier, where their places overlap or cannot be compared; that is IDTrack's inference, not Ensembl's
         record.
     * - ``shared_identifier_beside``
       - warning
-      - ``convert("ENSG00000199004", from_release=84)``
-      - ENSG00000199004.1 (releases 48–84) and ENSG00000062716.8 (releases 77–78) both exist at 77–78: the link
+      - ``convert("ENSG00000099389", from_release=61)``
+      - ENSG00000099389.3 (releases 50–61) and ENSG00000240108.1 (releases 56–107) both exist at 56–61: the link
         through a shared identifier joins two genes that lived side by side, so the gene it enters is a plausible
         successor at that place, not one Ensembl's record proves.
     * - ``places_unknown``
@@ -422,8 +423,9 @@ with its values in angle brackets.
       - <kind> names <n> genes (<genes>); <kind> names <gene> alone of them, which is the answer.
     * - ``transcript_record``
       - warning
-      - the record is silent or names several genes, and the transcripts of the gene read decided
-      - Ensembl's gene record is silent; <gene> holds <k> of its <n> transcripts of release <r> at <r> (<transcripts>).
+      - a gene read's record names no gene, and its transcripts name genes of the answer (one note per gene read)
+      - Ensembl's gene record of <gene> is silent; at <r> <gene> holds <k> of its <n> transcripts of release <r>
+        (<transcripts>).
     * - ``same_coordinates``
       - warning
       - record and content are silent; the gene at the identical place is the answer
