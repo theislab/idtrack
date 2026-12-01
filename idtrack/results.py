@@ -449,6 +449,19 @@ STEP_REASONS: dict[str, str] = {
         "The history reaches no gene at the target release: the walk leaves the gene through an id it carries."
     ),
     "shared_identifier_in": "The walk enters another gene that carries the same id.",
+    "kept_transcript": "The gene holds, at the target release, transcripts of the gene read by their own stable ids.",
+    "transcript_history": (
+        "Transcripts of the gene read lead, by their own recorded events, to transcripts of the gene."
+    ),
+    "kept_translation": (
+        "The gene holds, at the target release, translations of the gene read by their own stable ids (standing for "
+        "transcripts that cannot be carried)."
+    ),
+    "translation_history": (
+        "Translations of the gene read lead, by their own recorded events, to translations of the gene."
+    ),
+    "same_coordinates": "The gene lies at the identical place of the gene read.",
+    "record_key": "The gene holds, as its own, records of other databases that were the gene read's own.",
     "final": "The gene carries the id in the final database at the target release.",
     "final_other_release": (
         "The id is attached at the target release to a transcript or translation the gene had at another release."
