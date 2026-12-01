@@ -309,7 +309,7 @@ time.
 .. _limitation-split-place:
 
 A split answers every recorded successor
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 **Where Ensembl's history splits a gene, the answer is a tie of the successors the record names** (:ref:`concept-ranking`,
 rule B): no statement chooses among them. Each successor carries, as rows of ``result.evidence`` that decide nothing,

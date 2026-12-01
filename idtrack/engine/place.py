@@ -100,8 +100,8 @@ def nearest(
     return tuple(rows)
 
 
-#: The class of place of the genes listed as parts: each covering at least half of the other. A gene that shares only
-#: a few bases with the gene read (a host gene, a neighbour on the strand) is no candidate.
+#: The classes of place of the genes listed as parts, each covering at least half of the other. A gene that shares
+#: only a few bases with the gene read (a host gene, a neighbour on the strand) is no candidate.
 PART_CLASSES: frozenset[str] = frozenset({"half"})
 
 
