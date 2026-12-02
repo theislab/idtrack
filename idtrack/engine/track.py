@@ -739,15 +739,16 @@ class Track(SharedIdentifierSearch):
     2. **Entry.** An identifier that is not a versioned gene id is replaced by the genes it stands for at the
        starting release: a gene id without version by its version of that release, any other id by the genes that
        Ensembl's cross-references of that release attach it to.
-    3. **Statements.** About each gene read, four kinds of statement are read at the target release, each as rows of
+    3. **Statements.** About each gene read, three kinds of statement are read at the target release, each as rows of
        evidence (:py:class:`idtrack.results.EvidenceRow`): Ensembl's gene record (the walk of its gene-level events
        forward or backward in time, :py:mod:`idtrack.engine.record`; a step between a gene of the mitochondrial
-       genome and a gene of a nuclear sequence is no lineage and is not taken), the content (the genes that hold its
-       transcripts there, :py:mod:`idtrack.engine.content`), the identical place (:py:mod:`idtrack.engine.place`) and
-       the keys (:py:mod:`idtrack.engine.keys`). Every walk and look-up has the call's budget.
+       genome and a gene of a nuclear sequence is walked and marked, and its rows count for nothing), the content (the
+       genes that hold its transcripts there, :py:mod:`idtrack.engine.content`) and the identical place
+       (:py:mod:`idtrack.engine.place`); the records of other databases are rows on the genes these name
+       (:py:mod:`idtrack.engine.keys`). Every walk and look-up has the call's budget.
     4. **Decision.** The rules of :py:mod:`idtrack.engine.decide` give the answer of each gene read: the first kind
-       that names a gene, the kinds below it separating several genes it names, a dissent marked and never a veto, a
-       tie where nothing separates. Among several genes read, the reading takes Ensembl's display name of a gene at
+       that names a gene, a tie of the genes it names (nothing separates them), a dissent marked and never a veto.
+       Among several genes read, the reading takes Ensembl's display name of a gene at
        the starting release first, then the gene more databases attach the identifier to, then the gene whose answer
        the stronger kind of statement gives; what remains equal is a tie of their answers.
     5. **Shared identifiers.** Only where every kind is silent for every gene read, and with ``inference``, the last
@@ -1379,8 +1380,9 @@ class Track(SharedIdentifierSearch):
         id without version stands for its version of the starting release. The rule is the same for Ensembl ids and
         for ids of external databases.
 
-        Decision: about each gene the identifier stands for, the record, the content, the identical place and the
-        keys are read at the target release, and the rules of :py:mod:`idtrack.engine.decide` give the answer
+        Decision: about each gene the identifier stands for, the record, the content and the identical place are read
+        at the target release, with the records of other databases as rows, and the rules of
+        :py:mod:`idtrack.engine.decide` give the answer
         (:py:attr:`Conversion.decided_by`); ``inference=False`` reads the record and the content only. Only where every
         kind is silent, and ``inference`` allows it, the search passes through an external id or transcript that two
         genes carried at the same time or one after the other, with as few such links as possible

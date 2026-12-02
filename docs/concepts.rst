@@ -274,21 +274,23 @@ The rules, in this order (:py:mod:`idtrack.engine.decide`):
         the records of other databases) holds on an organism the rules were not developed on, and the
         records of other databases do not replace a shared identifier as the last kind.
     * - C, dissent
-      - A kind below the deciding one that names only other genes changes nothing; the answer is ``contested`` and the
-        note ``contested`` names the kind and its genes. One exception holds, and holds exactly: the content reads the
-        places of its holders (a holder of another id that lies apart gives no vote, above), so where places are
-        missing or cannot be compared the content is the one in which every holder votes.
+      - A kind below the one that spoke first that names only other genes changes nothing; the answer is
+        ``contested`` and the note ``contested`` names the kind and its genes. One exception holds, and holds exactly:
+        the content reads the places of its holders (a holder of another id that lies apart gives no vote, above), so
+        where places are missing or cannot be compared the content is the one in which every holder votes.
     * - D, stated exceptions
       - Where the id read is still listed at the target, a release was given, and one other gene holds strictly more of
         the transcripts it had at that release, within one assembly the answer is a tie of the id and that gene (the id
         first; Ensembl's record names the id), and across a change of assembly the id stands; the note
-        ``id_kept_content_moved`` says so. Where the record's one gene is another id and the transcripts went to a third
-        gene, the record's gene stands with the note ``record_contradicted``. Where another gene lies at the gene read's
+        ``id_kept_content_moved`` says so. Where, with a release given and within one assembly, the record's one gene
+        is another id and one other gene holds strictly more of the transcripts, the record's gene stands with the note
+        ``record_contradicted``. Where another gene lies at the gene read's
         identical place, the record's gene stands, ``contested``, and that gene is listed beside it
         (``gene_at_old_place``).
     * - E, the score
-      - Ensembl's score orders the genes of a tie (the branch of the higher score at each fork first) and chooses
-        nothing.
+      - Ensembl's score orders the genes of a tie and chooses nothing: the id read first where the first exception
+        makes the tie, then the genes reached through the branch of the highest score at every fork on their way, then
+        by id.
     * - F, parts
       - Where the record, the content and the identical place name no gene, a gene of the target release that covers
         at least half of the gene read's place, and whose place the gene read covers at least half of, is a candidate

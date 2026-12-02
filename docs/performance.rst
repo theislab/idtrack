@@ -119,10 +119,8 @@ How each row was measured, with this version on a Linux server:
 What deciding an answer costs. Every conversion reads, for each gene read, the record, the content and the place at
 the target release, and the records of other databases on the genes they name, and keeps their rows of evidence, so
 that ``result.agreement``, the class and :py:meth:`idtrack.API.verify_evidence` rest on them; an answer that only
-followed Ensembl's history would cost about half. The same samples converted by the engine that chose among a split's
-branches by the product of Ensembl's scores, without rows of evidence, ran at 1,143 (pig), 1,348 (rhesus), 1,603
-(cynomolgus), 784 (mouse) and 763 (human) conversions per second. A list of 30,000 human identifiers (20,000 gene ids
-and 10,000 symbols, the default call) takes 61.9 s (34.4 s with that engine) at a peak of 2.4 GB; of the time of a
+followed Ensembl's history would cost about half. A list of 30,000 human identifiers (20,000 gene ids and 10,000
+symbols, the default call) takes 61.9 s at a peak of 2.4 GB; of the time of a
 conversion, reading the content takes about a third (carrying each transcript to the target release through its own
 recorded events and reading its holder there), walking the record and writing the notes about a tenth each, and the
 records of other databases, the identical place, the nearest places and the parts a few percent each.

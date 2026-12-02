@@ -105,6 +105,11 @@ readings.
   note's text is a sentence with the row's own identifiers, genes and releases (one per gene of a tie), the warnings
   before the facts. A conversion builds the path of every candidate for its notes, whether or not ``explain`` is asked
   (:ref:`known-costs`).
+* **Deciding by kinds of statement, with rows of evidence, costs time** (:ref:`time-and-memory`): on the samples of
+  that page and the graphs of 115, the previous engine, which chose among a split's branches by the product of
+  Ensembl's scores and kept no rows of evidence, converts 1,143 (pig), 1,348 (rhesus), 1,603 (cynomolgus), 784
+  (mouse) and 763 (human) strings per second where this version converts 667, 768, 832, 403 and 323; the list of
+  30,000 human identifiers takes 61.9 s where it took 34.4 s.
 * **Readings offered beside the answer** (:ref:`reading-offered`): a name that is also another gene's synonym at the
   release read (``MCM2``, ``TAZ``), a date a spreadsheet made of a symbol (``1-Mar``) and a Greek letter (``IL-1β``)
   are reported in ``result.other_readings`` with a note; the answer stays that of the string as read.

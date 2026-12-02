@@ -1,8 +1,9 @@
-"""The guarantees of the engine, each as a test: G1 to G9 and G11 of its design.
+"""The guarantees of the engine, each as a test.
 
-On the graphs of real organisms built from the cut tables of ``tests/data/real`` (G1, G2 exhaustive; G3, G4, G7, G8,
-G9, G11 over every gene of a seeded spread of releases) and on graphs generated from a seed (G6, the order of the
-kinds of statement). The truth of G1 and G2 is read from Ensembl's tables by the test's own reading
+On the graphs of real organisms built from the cut tables of ``tests/data/real``: a gene asked at its own release is
+itself and the record's answer is the walk of Ensembl's history, both over every gene; the rows of evidence, batches
+and splits read backward over every gene of a seeded spread of releases. On graphs generated from a seed: the order of
+the kinds of statement. The truth of the first two is read from Ensembl's tables by the test's own reading
 (:py:class:`tests._real_tables.Ensembl`), which shares no code with the engine.
 """
 
@@ -38,8 +39,8 @@ def spread(world, n: int = 3) -> list[int]:
 
 
 @pytest.mark.parametrize("organism", AVAILABLE)
-def test_g1_fixed_point_every_gene_of_a_release_asked_at_its_release_is_itself(real_world, organism):
-    """G1: every gene id of a release's table, asked from that release to that release, returns that gene alone.
+def test_every_gene_of_a_release_asked_at_its_release_is_itself(real_world, organism):
+    """Every gene id of a release's table, asked from that release to that release, returns that gene alone.
 
     Exhaustive over the cut tables' genes and releases (the LRG records answer the gene they describe, by design).
     """
@@ -63,8 +64,8 @@ def record_walk(world, gene: str, release: int) -> set[str]:
 
 
 @pytest.mark.parametrize("organism", AVAILABLE)
-def test_g2_the_record_s_answer_is_the_walk_of_ensembl_s_gene_history(real_world, organism):
-    """G2: ``record_answer`` names exactly the gene ids an independent walk of the history table reaches.
+def test_the_record_s_answer_is_the_walk_of_ensembl_s_gene_history(real_world, organism):
+    """``record_answer`` names exactly the gene ids an independent walk of the history table reaches.
 
     Exhaustive over the gene ids the snapshot no longer lists, read at their last release, with no exception: a step
     between the mitochondrial genome and a nuclear sequence counts for nothing in the decision, never in the record.
@@ -88,13 +89,13 @@ def test_g2_the_record_s_answer_is_the_walk_of_ensembl_s_gene_history(real_world
 
 
 @pytest.mark.parametrize("organism", AVAILABLE)
-def test_g3_g7_g8_g11_rows_are_found_again_and_say_what_an_answer_rests_on(real_world, organism):
+def test_rows_are_found_again_and_say_what_an_answer_rests_on(real_world, organism):
     """Over every gene of a spread of releases, converted to the snapshot and back to the first release.
 
-    G3: with ``inference=False`` every row is a row of Ensembl's tables (the record or the content). G7: every row is
-    found again in the stored tables (:py:func:`idtrack.engine.evidence.verify`). G8: an answer that departs from the
-    record's answer (a gene outside it, or none of its genes where it names some) says on what it rests in a note.
-    G11: the class is computed again from the rows.
+    With ``inference=False`` every row is a row of Ensembl's tables (the record or the content). Every row is found
+    again in the stored tables and the answer is decided again from the rows (:py:func:`idtrack.engine.evidence.verify`).
+    An answer that departs from the record's answer (a gene outside it, or none of its genes where it names some) says
+    on what it rests in a note.
     """
     world = real_world(organism)
     api = world.api
@@ -119,8 +120,8 @@ def test_g3_g7_g8_g11_rows_are_found_again_and_say_what_an_answer_rests_on(real_
 
 
 @pytest.mark.parametrize("organism", AVAILABLE)
-def test_g4_an_answer_is_the_same_alone_and_in_any_batch(real_world, organism):
-    """G4: a batch, shuffled and cut, answers each identifier as it is answered alone."""
+def test_an_answer_is_the_same_alone_and_in_any_batch(real_world, organism):
+    """A batch, shuffled and cut, answers each identifier as it is answered alone."""
     world = real_world(organism)
     api = world.api
     release = spread(world)[0]
@@ -138,8 +139,8 @@ def test_g4_an_answer_is_the_same_alone_and_in_any_batch(real_world, organism):
 
 
 @pytest.mark.parametrize("organism", AVAILABLE)
-def test_g9_a_split_read_backward_is_the_merge(real_world, organism):
-    """G9: every gene the record reaches forward from a gene read reaches that gene back, read backward."""
+def test_a_split_read_backward_is_the_merge(real_world, organism):
+    """Every gene the record reaches forward from a gene read reaches that gene back, read backward."""
     world = real_world(organism)
     api = world.api
     release = sorted(world.backbone)[0]
@@ -181,8 +182,8 @@ def generated(seed: int) -> tuple[GraphBuilder, list[str]]:
 
 
 @pytest.mark.parametrize("seed", range(40))
-def test_g6_a_lower_kind_never_changes_an_answer_decided_above_it(seed, monkeypatch):
-    """G6: a lower kind never changes an answer decided above it, but where the content reads the places of its holders.
+def test_a_lower_kind_never_changes_an_answer_decided_above_it(seed, monkeypatch):
+    """A lower kind never changes an answer decided above it, but where the content reads the places of its holders.
 
     Removing every place (a kind below the record and the content) changes no answer the record or the content decided,
     with one exception that holds exactly: the content withholds the vote of a holder of another id that lies apart
@@ -225,8 +226,8 @@ def test_g6_a_lower_kind_never_changes_an_answer_decided_above_it(seed, monkeypa
         assert [c.gene for c in again.candidates if c.best] == best, (seed, name)
 
 
-def test_g11_the_class_is_a_function_of_the_rows():
-    """G11 on a graph written by hand: the class of an answer is computed again from its rows alone."""
+def test_the_class_is_a_function_of_the_rows():
+    """On a graph written by hand: the class of an answer is computed again from its rows alone."""
     builder = GraphBuilder(range(1, 10))
     builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
     builder.event("A.1", "B.1", 4, 0.5).event("A.1", "C.1", 4, 0.5)
