@@ -581,11 +581,17 @@ def output_plan(table: pd.DataFrame, merge: str, keep_unconverted: bool) -> pd.D
     """
     converted = table["status"].isin(["converted", "converted_no_final_id"])
     groups: dict[str, list[int]] = {}
-    for position, gene in enumerate(table["ensembl_gene"].tolist()):
-        if converted.iloc[position]:
+    for position, (gene, is_converted) in enumerate(zip(table["ensembl_gene"].tolist(), converted.tolist())):
+        if is_converted:
             groups.setdefault(gene, []).append(position)
     names = table.index.tolist()
     statuses = table["status"].tolist()
+    final_ids = table["final_id"].tolist()
+    alternatives = table["final_id_alternatives"].tolist()
+    genes_of = table["ensembl_gene"].tolist()
+    owns = table["own"].tolist()
+    reasons = [_text_or_none(value) for value in table["reason"].tolist()]
+    carried = {column: [_text_or_none(value) for value in table[column].tolist()] for column in CARRIED}
     rows: list[dict[str, Any]] = []
     first_of_gene: dict[str, int] = {}
 
@@ -598,8 +604,8 @@ def output_plan(table: pd.DataFrame, merge: str, keep_unconverted: bool) -> pd.D
             "status": status,
             "reason": reason,
             "ensembl_gene": gene,
-            "final_id": table["final_id"].iloc[first],
-            "final_id_alternatives": table["final_id_alternatives"].iloc[first],
+            "final_id": final_ids[first],
+            "final_id_alternatives": alternatives[first],
             **_carried(sources),
         }
 
@@ -619,18 +625,18 @@ def output_plan(table: pd.DataFrame, merge: str, keep_unconverted: bool) -> pd.D
     def _carried(sources: list[int]) -> dict[str, str | None]:
         found = {}
         for column in CARRIED:
-            values = [_text_or_none(table[column].iloc[s]) for s in sources]
+            values = [carried[column][s] for s in sources]
             found[column] = None if all(v is None for v in values) else ";".join(v or "" for v in values)
         return found
 
     for position in range(len(names)):
         status = statuses[position]
         if status in ("converted", "converted_no_final_id"):
-            gene = table["ensembl_gene"].iloc[position]
+            gene = genes_of[position]
             sources = groups[gene]
             suffix = "" if status == "converted" else "_no_final_id"
             if len(sources) == 1:
-                rows.append(_gene_row(gene, sources, status, _text_or_none(table["reason"].iloc[position])))
+                rows.append(_gene_row(gene, sources, status, reasons[position]))
                 continue
             partners = ";".join(names[s] for s in sources)
             if merge == "sum":
@@ -639,7 +645,7 @@ def output_plan(table: pd.DataFrame, merge: str, keep_unconverted: bool) -> pd.D
                     reason = f"sum of {len(sources)} input features: {partners}"
                     rows.append(_gene_row(gene, sources, f"merged{suffix}", reason))
                 continue
-            own = [s for s in sources if table["own"].iloc[s]]
+            own = [s for s in sources if owns[s]]
             if len(own) == 1 and own[0] == position:
                 rows.append(_gene_row(gene, [position], status, f"kept as the gene itself among: {partners}"))
             else:
@@ -647,7 +653,7 @@ def output_plan(table: pd.DataFrame, merge: str, keep_unconverted: bool) -> pd.D
                 rows.append(_kept_row(position, "unconverted_merge_partner", reason, gene))
         elif keep_unconverted:
             rows.append(
-                _kept_row(position, f"unconverted_{status}", _text_or_none(table["reason"].iloc[position]), None)
+                _kept_row(position, f"unconverted_{status}", reasons[position], None)
             )
 
     plan = pd.DataFrame(rows)

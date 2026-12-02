@@ -438,6 +438,7 @@ class HarmonizeFeatures:
         finally:
             if api is None:
                 self._api = None  # release a graph loaded here
+        self._plans: dict[tuple[str, str, bool], pd.DataFrame] = {}
         self._tables = {
             name: feature_table(
                 self.feature_names[name],
@@ -695,11 +696,18 @@ class HarmonizeFeatures:
             keep_unconverted: Keep the unconverted features (default).
 
         Returns:
-            pandas.DataFrame: One row per output feature.
+            pandas.DataFrame: A new frame, one row per output feature.
         """
+        return self._plan(dataset_name, merge, keep_unconverted).copy()
+
+    def _plan(self, dataset_name: str, merge: str, keep_unconverted: bool) -> pd.DataFrame:
+        """Return the output plan of a dataset, computed once for each *merge* and *keep_unconverted* (not to edit)."""
         if merge not in ("flag", "sum"):
             raise InvalidArgumentError(f"`merge` must be 'flag' or 'sum', got {merge!r}.")
-        return output_plan(self._tables[dataset_name], merge, keep_unconverted)
+        key = (dataset_name, merge, bool(keep_unconverted))
+        if key not in self._plans:
+            self._plans[key] = output_plan(self._tables[dataset_name], merge, keep_unconverted)
+        return self._plans[key]
 
     def provenance(
         self,
@@ -746,7 +754,7 @@ class HarmonizeFeatures:
                 "dating": options.get("dating"),
                 "features": len(table),
                 "by_status": _counted(table["status"]),
-                "output_by_status": _counted(self.output_plan(name, merge, keep_unconverted)["status"]),
+                "output_by_status": _counted(self._plan(name, merge, keep_unconverted)["status"]),
                 "ties_by_rule": _counted(table["tie"]),
                 "ids_kept_content_moved": int((kept & (table["tie"] != "first_exception")).sum()),
                 "taken_by": _counted(table["taken_by"]),
@@ -873,7 +881,7 @@ class HarmonizeFeatures:
             tuple: The harmonised :py:class:`anndata.AnnData`, the number of input features and the number of output
             features.
         """
-        plan = self.output_plan(dataset_name, merge, keep_unconverted)
+        plan = self._plan(dataset_name, merge, keep_unconverted)
         adata = ad.read_h5ad(self.data_h5ad_dict[dataset_name])
         if list(adata.var_names) != self.feature_names[dataset_name]:
             raise InvalidArgumentError(
