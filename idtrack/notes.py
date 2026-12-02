@@ -377,6 +377,14 @@ class _Row:
         return None if read_at is None else read_at.release
 
     @property
+    def read_words(self) -> str:
+        """The release read as a sentence names it: the release, or the releases of a range (``3–6``)."""
+        read_at = self.result.read_at
+        if read_at is None:
+            return "the release read"
+        return str(read_at.release) if read_at.release is not None else f"{read_at.first}–{read_at.last}"
+
+    @property
     def to(self) -> int:
         return self.result.to_release
 
@@ -594,7 +602,7 @@ def _reached_through(row: _Row, links: set[str], entry: str | None) -> str:
     if links & {"same_id", "gene_record"} or not links:
         return f"reached from {entry} through Ensembl's history"
     if links & _CONTENT_KINDS:
-        return f"the gene that holds at {row.to} the transcripts {entry} had at {row.read}"
+        return f"the gene that holds at {row.to} the transcripts {entry} had at {row.read_words}"
     if "same_coordinates" in links:
         return f"the gene at the identical place of {entry}"
     return f"the gene that holds as its own the records of other databases that were {entry}'s own"
@@ -707,7 +715,9 @@ def status_note(code: str, row: _Row) -> Note:
     if code == "never_active":
         return _note(code, f"{r.graph_id or q} is in the graph but never active on the assemblies that serve {span}")
     if code == "no_gene_at_start":
-        return _note(code, f"At release {row.read}, {r.graph_id or q} is attached to no gene", releases=[row.read])
+        return _note(
+            code, f"At release {row.read_words}, {r.graph_id or q} is attached to no gene", releases=[row.read]
+        )
     if code == "no_path_to_target":
         how = (
             "neither Ensembl's record nor an inferred link leads from it to a gene there"
@@ -715,7 +725,9 @@ def status_note(code: str, row: _Row) -> Note:
             else "Ensembl's record leads from it to no gene there (inferred links were not allowed)"
         )
         return _note(
-            code, f"{r.graph_id or q}, read at {row.read}, has no gene at {row.to}: {how}", releases=[row.read, row.to]
+            code,
+            f"{r.graph_id or q}, read at {row.read_words}, has no gene at {row.to}: {how}",
+            releases=[row.read, row.to],
         )
     if code == "no_id_in_final_database":
         genes = row.genes
@@ -790,9 +802,7 @@ def _tie(row: _Row) -> list[Note]:
                 how = f"it is the id read, {r.graph_id}"
             else:
                 databases = _list(list(first.entry_databases)) or "a database"
-                how = (
-                    f"{databases} give{'s' if len(first.entry_databases) == 1 else ''} {row.query} to it at {row.read}"
-                )
+                how = f"{databases} give{'s' if len(first.entry_databases) == 1 else ''} {row.query} to it at {row.read_words}"
         elif _shared_links(row, first):
             through = _list(list(dict.fromkeys(i for _, i, _ in _shared_links(row, first))))
             how = f"it is reached from {first.entry_gene} through the shared identifier {through}"
@@ -809,7 +819,7 @@ def _tie(row: _Row) -> list[Note]:
                 break
         if first.content:
             shown_evidence.append(
-                f"it holds {first.content[0]} of the {first.content[1]} transcripts of release {row.read}"
+                f"it holds {first.content[0]} of the {first.content[1]} transcripts of release {row.read_words}"
             )
         weighed = (
             f"{'; '.join(shown_evidence)}, which decides nothing (Ensembl's record names every gene of the tie)"
@@ -837,7 +847,7 @@ def _tie_by_rows(row: _Row, gene: str, among: int) -> Note:
         how = (
             f"it is the id read, {r.graph_id}"
             if r.graph_id is not None and _stable(r.graph_id) == _stable(gene)
-            else f"{row.query} is read as it at {row.read}"
+            else f"{row.query} is read as it at {row.read_words}"
         )
     elif shared:
         how = f"it is reached from {entry} through the shared identifier {_list(shared)}"
@@ -851,7 +861,7 @@ def _tie_by_rows(row: _Row, gene: str, among: int) -> Note:
             break
     held = {o for e in rows if e.votes and _statement_of(e.kind) == "content" for o in e.objects}
     if held:
-        shown_evidence.append(f"it holds {len(held)} of the transcripts {entry} had at {row.read}")
+        shown_evidence.append(f"it holds {len(held)} of the transcripts {entry} had at {row.read_words}")
     weighed = (
         f"{'; '.join(shown_evidence)}, which decides nothing (Ensembl's record names every gene of the tie)"
         if shown_evidence
@@ -906,7 +916,7 @@ def _name_now_another_gene(row: _Row) -> list[Note]:
         )
     else:
         text = (
-            f"{q} was read at {row.read} and followed with its gene to {row.to}; at {row.to}, {authority} gives "
+            f"{q} was read at {row.read_words} and followed with its gene to {row.to}; at {row.to}, {authority} gives "
             f"{q}{written} to {_list([holder(g) for g in holders])} instead ({carried})"
         )
     return [_note("name_now_another_gene", text, genes=list(holders), releases=[row.read, row.to])]
@@ -931,7 +941,7 @@ def _split(row: _Row) -> list[Note]:
         notes.append(
             _note(
                 "split",
-                f"Ensembl's record leads {row.label(entry, row.read)}, read at {row.read}, to "
+                f"Ensembl's record leads {row.label(entry, row.read)}, read at {row.read_words}, to "
                 f"{_plural(len(genes), 'gene')} at {row.to} ({row.labels(genes)}); " + answer,
                 genes=genes,
                 releases=[row.read, row.to],
@@ -1006,7 +1016,7 @@ def _replaced_note(row: _Row) -> list[Note]:
             if events or kinds & {"same_id", "gene_record"} or not kinds:
                 how = f"by Ensembl's history ({_some(events, 3)})" if events else "by Ensembl's history"
             elif kinds & _CONTENT_KINDS:
-                how = f"as the holder at {row.to} of the transcripts it had at {row.read}"
+                how = f"as the holder at {row.to} of the transcripts it had at {row.read_words}"
             elif "same_coordinates" in kinds:
                 how = "at its identical place (IDTrack's inference)"
             else:
@@ -1014,7 +1024,7 @@ def _replaced_note(row: _Row) -> list[Note]:
         notes.append(
             _note(
                 "replaced",
-                f"{row.label(entry, row.read)}, read at {row.read}, is replaced at {row.to} by "
+                f"{row.label(entry, row.read)}, read at {row.read_words}, is replaced at {row.to} by "
                 f"{'another gene id' if len(genes) == 1 else 'other gene ids'}, {row.labels(genes)}, reached {how}",
                 genes=[entry, *genes],
                 releases=[row.read, row.to],
@@ -1045,7 +1055,7 @@ def _renamed_note(row: _Row) -> list[Note]:
         notes.append(
             _note(
                 "renamed",
-                f"{row.name} named {candidate.entry_gene} at {row.read}; at {row.to} the gene no longer carries it and "
+                f"{row.name} named {candidate.entry_gene} at {row.read_words}; at {row.to} the gene no longer carries it and "
                 f"{named}",
                 genes=[candidate.gene],
                 releases=[row.read, row.to],
@@ -1133,7 +1143,7 @@ def _name_elsewhere(row: _Row) -> list[Note]:
     return [
         _note(
             "name_elsewhere",
-            f"At {row.read}, {row.query} is read through {_some(list(r.from_databases))}, but the best answer only "
+            f"At {row.read_words}, {row.query} is read through {_some(list(r.from_databases))}, but the best answer only "
             f"through {_list(reached)}, and no gene of it has the name from a name authority or as Ensembl's display "
             f"name: {_some(left)} {gives} the name to other genes" + (f" ({_list(where)})" if where else ""),
             releases=[row.read],
@@ -1387,13 +1397,13 @@ def _number(row: _Row) -> list[Note]:
         other_text = f"; read without its version, as {digits}, it answers {_some(genes) or 'no gene'}"
     if old:
         text = (
-            f"{what}, read in every database whose ids are numbers; the graph holds it last at release {row.read}, as "
+            f"{what}, read in every database whose ids are numbers; the graph holds it last at release {row.read_words}, as "
             f"an id of {read}, and read it there (no database holds it at {row.to}), which may not be the database "
             f"meant{other_text}"
         )
     else:
         text = (
-            f"{what}, read as an id of {read} at release {row.read}; a number is read in every database whose ids are "
+            f"{what}, read as an id of {read} at release {row.read_words}; a number is read in every database whose ids are "
             f"numbers{other_text}"
         )
     code = "bare_number" if old or others else "number_read"
@@ -1483,10 +1493,10 @@ def _match(row: _Row) -> list[Note]:
 def _read_at_words(row: _Row) -> str:
     r = row.result
     if r.read_at_given is None:
-        return f"read without a release, it is read as it is at {row.read}"
+        return f"read without a release, it is read as it is at {row.read_words}"
     if not r.read_at_fallback:
-        return f"it was read at {row.read}, as given"
-    return f"it was read at {row.read}, where the graph holds it"
+        return f"it was read at {row.read_words}, as given"
+    return f"it was read at {row.read_words}, where the graph holds it"
 
 
 def _readings(row: _Row) -> list[Note]:
@@ -1595,7 +1605,7 @@ def _synonym_note(row: _Row, reading: Any) -> list[Note]:
     return [
         _note(
             "other_reading",
-            f"{row.query} is also a synonym that {_list(databases)} {record} at {row.read} for "
+            f"{row.query} is also a synonym that {_list(databases)} {record} at {row.read_words} for "
             f"{row.labels(list(by_gene), row.read)}, "
             f"{'another gene' if len(by_gene) == 1 else 'other genes'} than the name's; read as that synonym, it answers "
             f"{row.labels(list(reading.genes)) or 'no gene'} (the name is the answer)",
@@ -1804,12 +1814,12 @@ def _record_stands(row: _Row) -> list[Note]:
                 )
             text = (
                 f"{_stable(entry)} is still listed at {row.to}, but {moved} holds {_content_count(row, other)} "
-                f"of release {row.read}: {answer}"
+                f"of release {row.read_words}: {answer}"
             )
         else:  # "record_contradicted"
             text = (
                 f"Ensembl's gene record names {row.label(kept)}, and {moved} holds {_content_count(row, other)} of "
-                f"release {row.read}: the answer stays the record's gene, and the other is a candidate"
+                f"release {row.read_words}: the answer stays the record's gene, and the other is a candidate"
             )
         notes.append(_note(code, text, genes=[kept, other], releases=[row.read, row.to]))
     return notes
@@ -1869,7 +1879,7 @@ def _decided_by_content(row: _Row) -> list[Note]:
         parts = list(dict.fromkeys(o for e in content if e.gene in held for o in e.objects))
         copies = [g for g in (r.record_answer or ()) if g in set(r.alternative_locus_genes)]
         silent = "names only genes set apart as copies (alternative_locus_genes)" if copies else "is silent"
-        shares = "; ".join(f"{row.label(g)} holds {_content_count(row, g)} of release {row.read}" for g in held)
+        shares = "; ".join(f"{row.label(g)} holds {_content_count(row, g)} of release {row.read_words}" for g in held)
         notes.append(
             _note(
                 "transcript_record",
@@ -1969,7 +1979,7 @@ def _authority_only(row: _Row) -> list[Note]:
         _note(
             "authority_only",
             f"{_list(sources)} pairs {row.name} with {row.labels(row.genes)}; Ensembl attaches {row.name} to no gene at "
-            f"release {row.read}",
+            f"release {row.read_words}",
             genes=row.genes,
         )
     ]

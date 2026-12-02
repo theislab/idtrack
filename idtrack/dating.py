@@ -570,13 +570,14 @@ def _tie_in_range(
 ) -> ConversionResult:
     """Join the results of the releases of a range whose answers differ into one: the tie of every answer.
 
-    As within one release (:py:meth:`idtrack.engine.Track.convert`), a gene without an id in the database asked is no
-    target beside genes that have one: where some releases' answers have targets, the genes that others answer
-    without one are listed in ``no_target_genes``. The record's answer and the evidence rows are those of every release
-    read, joined; the fields that describe the evidence of one best answer (``decided_by``, ``agreement``, the
-    origins, the agreement of the readings, the relation of assemblies) are left empty, since the answers rest on
-    different releases' evidence; ``fork`` is true where it is at one release. The notes of the status are kept for
-    the joined result to be worded again.
+    As within one release (:py:meth:`idtrack.engine.Track.convert`), the answer is of genes and the database asked for
+    does not change it: the genes of every release's answer are the answer's genes (``answer_genes``, with the genes
+    read they rest on), and a gene without an id in the database asked is no target beside genes that have one: where
+    some releases' answers have targets, the genes that others answer without one are listed in ``no_target_genes``.
+    The record's answer and the evidence rows are those of every release read, joined; the fields that describe the
+    evidence of one best answer (``decided_by``, ``agreement``, the origins, the agreement of the readings, the
+    relation of assemblies) are left empty, since the answers rest on different releases' evidence; ``fork`` is true
+    where it is at one release. The notes of the status are kept for the joined result to be worded again.
     """
     results = [result for _, result in held]
     last = results[-1]
@@ -603,9 +604,16 @@ def _tie_in_range(
             else:
                 others.setdefault(key, candidate)
     ordered_best = [best[key] for key in sorted(best)]
+    read_of: dict[str, str] = {}
+    for result in results:
+        for gene in result.genes:
+            entry = result.gene_read_of(gene)
+            if entry is not None:
+                read_of.setdefault(gene, entry)
+    answer_genes = tuple(sorted(read_of))
     rest = [dataclasses.replace(candidate, best=False) for key, candidate in others.items() if key not in best]
     no_target = bool(answering) and not targeted
-    if len(best) > 1:
+    if len(best) > 1 or len(answer_genes) > 1:
         status = "tie"
     elif best:
         status = "no_target" if no_target else "converted"
@@ -649,6 +657,8 @@ def _tie_in_range(
         alternative_locus_genes=tuple(sorted(set().union(*(result.alternative_locus_genes for result in results)))),
         no_target=no_target and status != "tie",
         no_target_genes=tuple(sorted(standing_in.union(*(result.no_target_genes for result in results)))),
+        answer_genes=answer_genes,
+        answer_read=tuple(read_of[gene] for gene in answer_genes),
         other_readings=tuple(other_readings),
         path=joined_path,
     )

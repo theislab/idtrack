@@ -355,8 +355,9 @@ The best answer and ties
 
 When the answer holds more than one (gene, target) pair, the result is a **tie** (``result.tie`` is true,
 ``status == "tie"``): IDTrack returns a tie rather than a guess. Several ids of one gene in ``to_database`` (two
-RefSeq accessions) are a tie too: one gene, several targets. A tie is judged among the genes that can be named in the
-final database (genes without an id there leave the result, ``result.no_target_genes``). ``result.view("all")`` lists
+RefSeq accessions) are a tie too: one gene, several targets. A tie is judged among the genes whatever database is
+asked for: a gene without an id there stays among the tie's genes (``result.genes``) and gives no target
+(``result.no_target_genes``, the note ``answer_gene_without_id``). ``result.view("all")`` lists
 every gene a statement names, the answer first.
 
 The cases, on the mouse graph of 115 (``convert_many`` returns, for each, what ``convert`` returns; the harmonizer's

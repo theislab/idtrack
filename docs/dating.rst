@@ -201,8 +201,10 @@ HGNC gave ``NAA38`` to one gene until release 75 and to another from 76: read at
 ``ENSG00000161570`` (a CCL5 id of GRCh37) exists at 74 and 75 and not at 76: it is read where it is held
 (``read_at`` 74-75; ``read_at_given`` is the range you gave). An identifier held at no release of the range is read as
 without a release, and says so (``read_at_fallback``, the note ``read_at_another_release``). Where some releases'
-answers have an id in the database asked and others' genes have none, the genes without one are listed in
-``no_target_genes``, as within one release, and the note names the releases that give them. A range of one release is
+answers have an id in the database asked and others' genes have none, the answer is still the tie of every release's
+genes (``result.genes``), the targets are the ids that exist, and the genes without one are listed in
+``no_target_genes`` and named by the note ``answer_gene_without_id``, as within one release; the note
+``answers_differ_in_range`` names the releases that give each gene. A range of one release is
 that release; the releases of a range that the graph does not cover are not read.
 
 ``from_release="infer"`` dates first and reads at the range: a batch (:py:meth:`idtrack.API.convert_many`) is dated as

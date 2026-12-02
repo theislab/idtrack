@@ -176,10 +176,12 @@ def test_answers_that_differ_within_a_range_are_a_tie_never_one_release_picked(a
         "SWITCH answers differently inside the range read (at 3–4 ENSG00000000301.1; at 5–6 ENSG00000000302.1): the "
         "answer is the tie of those genes."
     )
-    # as within one release, a gene without an id in the database asked is no target beside one that has an id
+    # as within one release, the answer is of genes whatever database is asked for, and a gene without an id in the
+    # database asked is no target beside one that has an id
     named = api.convert("SWITCH", from_release=ReleaseRange(3, 6), to_database="HGNC Symbol")
-    assert named.status == "converted" and named.targets() == ("SWITCH",) and named.genes == ("ENSG00000000302.1",)
+    assert named.status == "tie" and named.targets() == ("SWITCH",) and named.genes == result.genes
     assert named.no_target_genes == ("ENSG00000000301.1",) and not named.no_target
+    assert "answer_gene_without_id" in named.note_codes()
     differs = [n for n in named.notes if n.code == "answers_differ_in_range"]
     assert len(differs) == 1 and differs[0].genes == ("ENSG00000000301.1", "ENSG00000000302.1")
 

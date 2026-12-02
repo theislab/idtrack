@@ -71,7 +71,8 @@ One word per row (:py:data:`idtrack.results.CHANGES`), the first of this order t
 
 A result without a candidate and without a gene read (not found, an unknown version, an error, an identifier attached
 to no gene) has no change (``None``). The candidates are the genes with an id in the database asked; with a database,
-the genes reached without one are listed apart (``no_target_genes``) and do not count for ``split``.
+the genes of the answer without one are listed apart (``no_target_genes``) and stay genes of the answer, so that
+``split`` counts them as it does without a database.
 
 .. code-block:: python
 
