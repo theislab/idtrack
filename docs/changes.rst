@@ -71,6 +71,15 @@ graphs again: a graph file of 0.1.3 (graph format 6) is not read.
     * - the notes ``split_ranked``, ``own_continuation``, ``unscored``
       - removed with the ranking they described; ``contested``, ``id_kept_content_moved`` and
         ``record_contradicted`` say what decided
+    * - the harmonizer's status ``unconverted_ambiguous``, its report's ``ambiguous``
+      - ``unconverted_tie``, ``tie`` (:ref:`harmonization-ties`)
+    * - the merged object's ``var["intersection"]``
+      - ``varm["idtrack_measured"]``, the features by datasets that measured them
+        (``adata.varm["idtrack_measured"].all(axis=1)`` is the old column)
+    * - ``HarmonizeFeatures(from_release_by_dataset=None)``, a dict of releases; ``harmonizer.matchings[name]`` a list
+      - ``from_release_by_dataset="infer"`` (the default), one reading for every dataset or ``{name: reading}``, a
+        reading being a release, a range, ``"infer"`` or a year of writing; ``harmonizer.matchings[name]`` a
+        :py:class:`idtrack.results.ConversionTable`, and :py:func:`idtrack.harmonize.convert_features` returns one
 
 **Answers that change:** an answer is decided by kinds of statement read at the target release
 (:ref:`concept-ranking`). A gene retired without a recorded successor answers the gene that holds its transcripts at
@@ -80,7 +89,10 @@ path (the score orders the tie and chooses nothing; each branch's place against 
 transcripts are rows of evidence); an id still listed at the target whose transcripts of a release given one other gene
 holds more of is, within one assembly, a tie of the id and that gene; a gene at the identical place answers before a
 shared identifier; the release distance between two carriers of an identifier and the richness of a gene's annotation
-decide nothing. The graphs of human, mouse, pig and the macaques keep their content digests. The texts of the notes are
+decide nothing. The graphs of human, mouse, pig and the macaques keep their content digests. The harmonizer reads each
+dataset at its own date by default (dated from its own features, where 0.1.3 read every feature at the target
+release), and decides a feature's gene as Ensembl genes, so that a tie of a gene with a name in the database of the
+output names and one without stays a tie (0.1.3 converted the feature to the named gene). The texts of the notes are
 sentences about the row (in 0.1.3 the field ``reason`` held a code only), and a result can hold more notes and other
 readings.
 
@@ -181,6 +193,16 @@ readings.
 * **A release without cross references** (:ref:`limitation-no-cross-references`): Ensembl's tables of marmoset release
   105 hold none; the build reads them (empty tables are read as such), says that the release has no cross references
   at Ensembl, and the self-test of external identifiers checks that the graph holds none there.
+* **The harmonizer records what it did** (:doc:`harmonization`): each dataset is read at its own date (a release, a
+  range, ``"infer"`` or a year of writing per dataset); the merged object holds where each feature was measured
+  (``varm["idtrack_measured"]``) and the provenance (``uns["idtrack"]``: the version, the graph's digest, each
+  dataset's reading and counts, the options); ``var`` holds each feature's conversion columns (``idtrack_read_at``,
+  ``idtrack_route``, ``idtrack_change``, ``idtrack_decided_by``, ``idtrack_agreement``, ``idtrack_class``,
+  ``idtrack_record_answer``, ``idtrack_candidates``, ``idtrack_notes``) and the rule of a tie (``idtrack_tie``);
+  two options, off by default, take one gene of a tie by a written rule (``take_transcript_holder``,
+  ``take_nearest_successor``); :py:meth:`~idtrack.harmonize.HarmonizeFeatures.report` counts the features by status,
+  tie, option and route, by features and by counts; ``idtrack harmonize`` takes ``infer``, ranges, ``--from-year``,
+  the options and ``--report``. The result cache's format rises: earlier caches are converted again.
 
 
 0.1.3 (2026-11-30)
