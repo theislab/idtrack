@@ -383,11 +383,10 @@ How the answer is chosen:
 * **Ensembl's display name of a gene ranks before the number of databases** that name it (:ref:`concept-ranking`);
   genes that numbering schemes attach one number to tie rather than being ranked by how many databases attach it;
   Ensembl's score 0 is no score (0.0.5 counted it as 1, the best).
-* **Copies of genes** on alternative loci, patches and LRG records are set apart (``alternative_locus_genes``) only
-  beside the gene they copy, where the statements name both, and that gene answers for them; every id of an LRG
-  record answers the gene it describes; a queried gene id that exists at the target release is its own answer unless
-  it is a copy beside that gene (the note ``read_as_copy``), and asked for the release it is read at it answers itself;
-  the X copy of a pseudoautosomal gene answers its name, the Y copy set apart (0.0.5: a tie).
+* **Copies of genes** on alternative loci, patches and LRG records are set apart (``alternative_locus_genes``) when a
+  gene of the reference sequence is reached, and every id of an LRG record answers the gene it describes; a queried
+  gene id that exists at the target release is its own answer, and the gene a transcript or translation id is read as
+  is never set apart; the X copy of a pseudoautosomal gene answers its name, the Y copy set apart (0.0.5: a tie).
 
 How the history is followed:
 

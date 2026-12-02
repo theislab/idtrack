@@ -328,12 +328,6 @@ What the answer is made of, and what became of the gene
       - ``convert("ENSG00000204513")``
       - At 115, ENSG00000279195.2, the best answer, lies outside the reference sequence (HG1342_HG2282_PATCH), on a
         haplotype, a patch or an alternative locus: the answer holds no gene of the reference sequence.
-    * - ``read_as_copy``
-      - fact
-      - ``convert("ENSG00000288686", from_release=103)``
-      - At 115, ENSG00000288686.1, the gene read's own id, is a copy of a gene of the answer (ENSG00000290840.2
-        (XGY2)): it lies on a patch, a haplotype or an LRG record, or is the Y copy of a pseudoautosomal gene, and is
-        set apart (alternative_locus_genes); the gene it copies answers.
     * - ``listed_as_copy``
       - fact
       - ``convert("LRG_7_g1")``

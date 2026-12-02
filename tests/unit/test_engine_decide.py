@@ -473,75 +473,54 @@ def test_among_genes_read_alike_the_higher_kind_of_statement_answers():
     assert (genes(result, best=True), result.decided_by) == (["H1.1"], "record")
 
 
-def copies_world(beside: str, shared: bool = False) -> GraphBuilder:
-    """A (1-4) on chromosome 1 leads to P (5-9) on a patch that stands for A's region, and to another gene.
+def copies_world(beside: str) -> GraphBuilder:
+    """A (1-4) on chromosome 1 leads to P (5-9), a gene outside the reference sequence (a patch), and to another gene.
 
-    ``beside`` says how: ``"R"``, the record leads to R too, the gene at A's place that P copies; ``"C"``, the record
-    leads to C (5-9) on chromosome 5 too, a gene P does not copy; ``"content"``, A's transcript goes to C. R lies at
-    A's place only with ``"R"``. With ``shared``, the committee record HGNC:1 is P's own from 5 to 8 and R's at 9.
+    ``beside`` says how: ``"C"``, the record leads to C (5-9) on chromosome 5 too; ``"none"``, the record leads to P
+    alone; ``"keys"``, P holds the committee record HGNC:1 as its own from 5 to 8 and C at 9, and P holds T2.
     """
-    from idtrack.graph.types import AssemblyException, ReleaseSet
-
     builder = GraphBuilder(ALL)
-    builder.gene("A", [(1, 1, 4)]).gene("P", [(1, 5, 9)]).gene("R", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
+    builder.gene("A", [(1, 1, 4)]).gene("P", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
     builder.event("A.1", "P.1", 4, 0.9)
-    if beside == "content":
-        builder.transcript("T1.1", "A.1", EARLY).transcript("T1.1", "C.1", LATE)
-    else:
-        builder.event("A.1", f"{beside}.1", 4, 0.9)
+    if beside == "C":
+        builder.event("A.1", "C.1", 4, 0.9)
     builder.place("A.1", "1", 1000, 2000, 1, EARLY).place("P.1", "PATCH_1", 100, 1100, 1, LATE)
     builder.place("C.1", "5", 1000, 2000, 1, LATE)
-    if beside == "R":
-        builder.place("R.1", "1", 1000, 2000, 1, LATE)
     builder.outside("P.1", LATE)
-    if shared:
-        builder.xref("HGNC:1", "P.1", "HGNC", range(5, 9)).xref("HGNC:1", "R.1", "HGNC", [9])
+    if beside == "keys":
+        builder.transcript("T2.1", "P.1", LATE)
+        builder.xref("HGNC:1", "P.1", "HGNC", range(5, 9)).xref("HGNC:1", "C.1", "HGNC", [9])
     builder.track()
-    if shared:
+    if beside == "keys":
         with_keys(
-            builder, {("HGNC:1", "P.1"): (range(5, 9), range(5, 9)), ("HGNC:1", "R.1"): (range(9, 10), range(9, 10))}
+            builder, {("HGNC:1", "P.1"): (range(5, 9), range(5, 9)), ("HGNC:1", "C.1"): (range(9, 10), range(9, 10))}
         )
-    store = builder.graph._frozen()
-    store.exceptions = (
-        AssemblyException(
-            38, "PATCH_1", 1, 5000, "PATCH_FIX", "1", 500, 4500, "chromosome", ReleaseSet.from_mask(mask(LATE)), ()
-        ),
-    )
-    builder.graph.__dict__.pop("_c_exceptions", None)
     return builder
 
 
-def test_a_copy_is_set_apart_only_beside_the_gene_it_copies():
-    """P stands for R's region: beside R among the genes named it is set apart; beside C, elsewhere, it answers.
+def test_a_gene_outside_the_reference_sequence_stands_apart_where_a_gene_of_it_is_named():
+    """The record leads A to P, on a patch, and to C, on chromosome 5: C answers and P is set apart.
 
-    Setting a copy apart never silences a statement: where the record names only the copy and the content another gene
-    of the reference sequence, which the copy does not copy, the record speaks with the copy; the note says the answer
-    is a copy. Fails where any gene of the reference sequence sets a copy apart.
+    Where the statements name only P, P answers and the note says it lies outside the reference sequence. Fails where a
+    gene outside the reference sequence stays beside a gene of it, or where a statement that names only such genes is
+    silenced.
     """
-    beside = API(copies_world("R").graph).convert("A.1", from_release=2, to_release=9)
-    assert (beside.genes, beside.decided_by, list(beside.alternative_locus_genes)) == (("R.1",), "record", ["P.1"])
-    elsewhere = API(copies_world("C").graph).convert("A.1", from_release=2, to_release=9)
-    assert (set(elsewhere.genes), elsewhere.decided_by, list(elsewhere.alternative_locus_genes)) == (
-        {"C.1", "P.1"},
-        "tie",
-        [],
-    )
-    alone = API(copies_world("content").graph).convert("A.1", from_release=2, to_release=9)
+    beside = API(copies_world("C").graph).convert("A.1", from_release=2, to_release=9)
+    assert (beside.genes, beside.decided_by, list(beside.alternative_locus_genes)) == (("C.1",), "record", ["P.1"])
+    alone = API(copies_world("none").graph).convert("A.1", from_release=2, to_release=9)
     assert (alone.genes, alone.decided_by, list(alone.alternative_locus_genes)) == (("P.1",), "record", [])
     assert "outside_reference" in alone.note_codes()
 
 
-def test_a_copy_asked_at_its_own_release_answers_itself(monkeypatch):
-    """Rule G holds for a copy: asked for the release read, the queried copy answers itself, as that release's table.
+def test_the_gene_read_s_own_id_is_never_set_apart(monkeypatch):
+    """P, on a patch, asked by its own id or its transcript's, answers itself though the keys name C beside it.
 
-    P (a copy of R's region) holds the committee record HGNC:1 as its own from 5 to 8, R at 9. Asked from 9 to 9, P
-    answers P (the table of release 9); asked from 5 to 9, the keys name R, the copy rule sets P apart beside it, R
-    answers, and the note ``read_as_copy`` says so.
+    The keys are made a kind on this made-up graph so that a statement names C, a gene of the reference sequence. Fails
+    where the gene read's own id is set apart as a copy, for the gene id or for the id of its transcript.
     """
-    monkeypatch.setattr(defaults, "KEYS_ARE_A_KIND", True)  # the keys name R (a made-up graph's keys as a kind)
-    api = API(copies_world("R", shared=True).graph)
-    same = api.convert("P.1", from_release=9, to_release=9)
-    assert (same.genes, same.decided_by, list(same.alternative_locus_genes)) == (("P.1",), "same_release", [])
-    later = api.convert("P.1", from_release=5, to_release=9)
-    assert (later.genes, later.decided_by, list(later.alternative_locus_genes)) == (("R.1",), "keys", ["P.1"])
-    assert "read_as_copy" in later.note_codes() and "read_as_copy" not in same.note_codes()
+    monkeypatch.setattr(defaults, "KEYS_ARE_A_KIND", True)
+    api = API(copies_world("keys").graph)
+    for identifier in ("P.1", "T2.1"):
+        result = api.convert(identifier, from_release=5, to_release=9)
+        assert (result.genes, list(result.alternative_locus_genes)) == (("P.1",), []), identifier
+        assert "C.1" in {c.gene for c in result.candidates}, identifier

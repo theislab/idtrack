@@ -1397,12 +1397,11 @@ class Track(SharedIdentifierSearch):
         assembly patches, and LRG records (``LRG_<number>``, fixed reference sequences of single genes), each with
         a stable id of its own and with the names and accessions of the gene it is a copy of. Which genes these
         are is Ensembl's statement, kept in the graph (:py:meth:`idtrack.graph.TheGraph.is_non_reference` at the
-        target release); nothing is read off an id. A copy is set apart only beside the gene it copies (the gene of the
-        reference sequence its region stands for, or the gene on X of a Y copy) among the genes the statements name:
-        it is listed in ``alternative_locus_genes`` and is no candidate. Where the statements name copies without the
-        genes they copy (the identifier is such a gene or an LRG record, or a name that only they carry), they are
-        the answer; setting a copy apart never silences a statement. The queried gene id is set apart on the same
-        terms, so that a gene and its transcripts are answered alike.
+        target release); nothing is read off an id. When the statements name a gene of the reference sequence and
+        such copies, the copies are not candidates; they are listed in ``alternative_locus_genes``. When they name
+        copies only (the identifier is such a gene or an LRG record, or a name that only they carry), they are the
+        answer. The gene read's own id is never set apart: for an Ensembl gene, transcript or translation id, each gene
+        it is read as.
 
         Identity: asked for the release it is read at, a gene id is its own answer (rule G). The candidates come best
         first (a tie in the order of Ensembl's score inside each fork, then by id), the targets of one gene together;
@@ -1600,7 +1599,9 @@ class Track(SharedIdentifierSearch):
             for gene, _ in entries
         }
         record_answer = tuple(sorted({row.gene for said in stated.values() for row in said.record}))
-        stated, alternative_locus_genes = self._copies_apart(stated, target)
+        # the gene read's own id is never set apart: for an Ensembl id (gene, transcript or translation), each gene read
+        own_ids = {reader.base_id(gene) for gene, _ in entries} if reader.node_type(node) in _ENSEMBL_TYPES else set()
+        stated, alternative_locus_genes = self._copies_apart(own_ids, stated, target)
         decisions = {gene: decide.decide(said) for gene, said in stated.items()}
         spoken = {gene: decision for gene, decision in decisions.items() if decision is not None}
         steps_of = dict(entries)
@@ -1628,7 +1629,7 @@ class Track(SharedIdentifierSearch):
             if inference and defaults.SHARED_IDENTIFIER_KIND:
                 shared_found = self._search_paths(memory, entries, start, target, True)
                 shared_found = {g: r for g, r in shared_found.items() if r["external_jump"]}
-                shared_found, alternative_locus_genes = self._without_copies(shared_found, target)
+                shared_found, alternative_locus_genes = self._without_copies(own_ids, shared_found, target)
             if not shared_found:
                 explained = self._explained_nothing(memory, start, target, explain)
                 kind_order = list(EVIDENCE_KINDS)
@@ -1869,24 +1870,25 @@ class Track(SharedIdentifierSearch):
             return None  # a graph made in memory that names no assembly serving a release
 
     def _copies_apart(
-        self, stated: dict[str, decide.Statements], target: int
+        self, own_ids: set[str], stated: dict[str, decide.Statements], target: int
     ) -> tuple[dict[str, decide.Statements], list[str]]:
-        """Set a copy apart only beside the gene it copies among the genes the statements name.
+        """Set the genes outside the reference sequence apart from statements that name a gene of the reference sequence.
 
-        A statement names the genes of its voting rows. Where they hold a copy and the gene it copies
-        (:py:meth:`_without_copies`), the copy loses every row: that gene answers for it. A copy whose gene no
-        statement names stays, so that setting a copy apart never silences a statement that names only copies. The
-        queried gene id is set apart on the same terms, so that a gene and its transcripts are answered alike. At the
-        release it is read at no statement names another gene beside it (its record names its own id, its parts and
-        keys only what it holds alone, its place no other gene), so the table of that release answers (rule G).
+        A statement names the genes of its voting rows; the copies set apart lose every row (:py:meth:`_without_copies`).
+        Where no gene of the reference sequence is named, the copies are the answer.
+
+        Args:
+            own_ids: The stable ids of the genes read, never set apart (empty for a name or another external id).
+            stated: The statements of each gene read.
+            target: The target release.
 
         Returns:
             tuple: The statements without the copies' rows, and the copies set apart, ascending.
         """
         # a candidate that never votes (a part, a place that is not identical, a gene across the two genomes) makes no
-        # copy a copy beside the gene it copies
+        # copy a copy beside a gene of the reference sequence
         named = {row.gene for said in stated.values() for row in said.rows if row.votes}
-        _, copies = self._without_copies({gene: {} for gene in sorted(named)}, target)
+        _, copies = self._without_copies(own_ids, {gene: {} for gene in sorted(named)}, target)
         if not copies:
             return stated, copies
         apart = set(copies)
@@ -1943,36 +1945,32 @@ class Track(SharedIdentifierSearch):
         builder.refused(search.refused_steps)
         return builder.result()
 
-    def _without_copies(self, found: dict[str, dict], target: int) -> tuple[dict[str, dict], list[str]]:
-        """Take a copy out of a set of genes only beside the gene it copies in the same set.
+    def _without_copies(
+        self, own_ids: set[str], found: dict[str, dict], target: int
+    ) -> tuple[dict[str, dict], list[str]]:
+        """Set the genes outside the reference sequence apart from a set of genes that holds a gene of the reference sequence.
 
-        A copy outside the reference sequence (the graph's mark) is taken out where the set holds a gene of the
-        reference sequence that its region stands for: a gene that does not lie apart from it by the graph's one rule
-        of places (:py:func:`idtrack.graph.genes.relation`; a copy on a patch or a haplotype is compared by the region
-        of the reference sequence its assembly exception replaces, an LRG record by nothing); the Y copy of a
-        pseudoautosomal gene (a gene in a pseudoautosomal region of Y at the place of its gene on X,
-        :py:meth:`idtrack.graph.TheGraph.y_copies`) beside that gene. A copy whose gene is not in the set stays.
+        The graph's mark says which genes these are (:py:meth:`idtrack.graph.TheGraph.is_non_reference` at the target
+        release); the Y copy of a pseudoautosomal gene (a gene in a pseudoautosomal region of Y at the place of its gene
+        on X, :py:meth:`idtrack.graph.TheGraph.y_copies`) is set apart likewise beside that gene. A gene read's own id is
+        never set apart.
 
         Args:
+            own_ids: The stable ids never set apart.
             found: The genes, with their records.
             target: The target release.
 
         Returns:
-            tuple: The genes kept, and the copies taken out, ascending.
+            tuple: The genes kept, and the genes set apart, ascending.
         """
-        graph = self.graph
-        outside = [gene for gene in found if graph.is_non_reference(gene, target)]
-        reference = [gene for gene in found if gene not in set(outside)]
-        copies: set[str] = set()
-        if outside and reference:
-            facts = {gene: genes.facts_of_nodes(graph, [gene]) for gene in (*outside, *reference)}
-            # the graph's one rule of where two genes lie: a copy whose region shares no base with the gene's place is no
-            # copy of it; an LRG record, which no region places, is compared by nothing
-            copies = {
-                c for c in outside if any(genes.relation(facts[c], facts[r]) != "places_apart" for r in reference)
-            }
-        copies |= graph.y_copies([gene for gene in found if gene not in copies], target)
-        return {gene: record for gene, record in found.items() if gene not in copies}, sorted(copies)
+        reader, graph = self._reader, self.graph
+        own = {gene for gene in found if reader.base_id(gene) in own_ids}
+        outside = {gene for gene in found if gene not in own and graph.is_non_reference(gene, target)}
+        apart: set[str] = set()
+        if outside and any(not graph.is_non_reference(gene, target) for gene in found):
+            apart = outside
+        apart |= graph.y_copies([gene for gene in found if gene not in apart], target) - own
+        return {gene: record for gene, record in found.items() if gene not in apart}, sorted(apart)
 
     def _finals(
         self,
@@ -2115,6 +2113,9 @@ def _renamed_note(graph: Any, database: Any) -> str:
     new = renamed.get(database) if isinstance(database, str) else None
     return f" It is named {new!r} in this graph." if new else ""
 
+
+#: The node types of Ensembl's ids, versioned or not: the strings whose genes read are their own ids.
+_ENSEMBL_TYPES = frozenset({*ids.ENSEMBL_TYPE.values(), *ids.BASE_ENSEMBL_TYPE.values()})
 
 #: The order in which the genes read are taken where the reading leaves several equal: the kind that spoke first.
 _KIND_RANK: dict[str, int] = {

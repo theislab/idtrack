@@ -1535,8 +1535,7 @@ def verdict(query: dict[str, Any], result: Any) -> str | None:
     (``record_answer``), and the answer may rest on another kind of statement where the record is silent (the content,
     the identical place, the keys): there the record's answer is judged, and it must be what the truth expects. With
     ``strategy="all"`` for gene ids, every candidate the record names is judged (the view also lists the genes other
-    kinds of statement name). Where the truth expects a copy that the record names beside the gene it copies, that
-    gene answers and the copy must be listed apart.
+    kinds of statement name).
     """
     record = getattr(result, "record_answer", None)
     if (
@@ -1548,19 +1547,6 @@ def verdict(query: dict[str, Any], result: Any) -> str | None:
         and result.genes[0] in set(query["expect"])
     ):
         # the first exception: the id the truth expects, first in a tie with the gene that holds its transcripts
-        return None
-    apart_ids = {without_version(gene) if query["cmp"] == "base" else gene for gene in result.alternative_locus_genes}
-    if (
-        record is not None
-        and query["strategy"] == "best"
-        and query["final_database"] is None
-        and query["expect"]
-        and set(query["expect"]) <= apart_ids
-        and result.genes
-        and set(result.genes) <= set(record)
-    ):
-        # the copy rule: the truth expects a copy (on a patch or a haplotype at the target release) that the record
-        # names beside the gene it copies; that gene answers, and the copy is listed apart
         return None
     if (
         record is not None

@@ -513,9 +513,7 @@ def changed_only_by_stated_rules(world, got, expected, conversion_of) -> None:
     engine's word for it), every gene it gained is reached through a bridge, and it lost or gained at least one gene;
     or every gene it lost or gained is one that Ensembl's gene events reach from the genes read
     (:py:func:`record_reach`), where a rule chose among the record's genes, or a gene gained is a candidate that only
-    overlaps the place of a gene read (rule F: listed, never voting); or the gene read's own id is a copy at the target
-    set apart beside the gene it copies (the note ``read_as_copy``), every gene lost is set apart and every gene gained
-    is the answer's. A changed order or class alone is
+    overlaps the place of a gene read (rule F: listed, never voting). A changed order or class alone is
     explained only where every gene of both records is one the record reaches (another best inside a fork).
 
     Args:
@@ -548,10 +546,6 @@ def changed_only_by_stated_rules(world, got, expected, conversion_of) -> None:
         } - taken
         bridged = {unversioned(c.gene) for c in result.candidates if shared_identifier_links(result, c)[0]}
         if lost <= refused and gained <= bridged:
-            continue
-        # the copy rule: the gene read's own id is a copy at the target beside the gene it copies, which answers
-        apart = {unversioned(g) for g in result.alternative_locus_genes}
-        if "read_as_copy" in result.note_codes() and lost <= apart and gained <= {unversioned(g) for g in result.genes}:
             continue
         read = {unversioned(c.entry_gene) for c in result.candidates}
         reach = record_reach(world, read, result.read_at.first if result.read_at is not None else SNAPSHOT)
