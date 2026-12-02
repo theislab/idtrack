@@ -230,30 +230,40 @@ class Filing:
     key_schemes: dict[str, str | None] = dataclasses.field(default_factory=dict)
 
     def to_tables(self) -> tuple[pd.DataFrame, pd.DataFrame]:
-        """Return the filing as two tables (to store it): what it decides, and the links of the identifier schemes."""
+        """Return the filing as two tables (to store it): what it decides, and the links of the identifier schemes.
+
+        The rows are written in one order whatever the order in which the filing was found (each part by its names,
+        the databases of a name and the links of a scheme sorted), so that two builds from the same tables store the
+        same tables. A list the filing keeps in its own order (the releases, runs and spellings of a name, the
+        evidence) keeps it.
+        """
         rows = [
             ("renamed", unit, form, target, -1)
-            for unit, forms in self.renamed.items()
-            for form, target in forms.items()
+            for unit, forms in sorted(self.renamed.items())
+            for form, target in sorted(forms.items())
         ]
-        rows += [("release", name, "", "", int(r)) for name, found in self.releases.items() for r in found]
-        rows += [("scheme", name, form, "", -1) for name, form in self.schemes.items()]
-        rows += [("database", name, "", database, -1) for name, found in self.databases.items() for database in found]
+        rows += [("release", name, "", "", int(r)) for name, found in sorted(self.releases.items()) for r in found]
+        rows += [("scheme", name, form, "", -1) for name, form in sorted(self.schemes.items())]
+        rows += [
+            ("database", name, "", database, -1)
+            for name, found in sorted(self.databases.items())
+            for database in sorted(found)
+        ]
         rows += [("evidence", str(e[0]), json.dumps(list(e[1:])), "", -1) for e in self.evidence]
-        rows += [("run", unit, str(a), str(b), -1) for unit, found in self.runs.items() for a, b in found]
+        rows += [("run", unit, str(a), str(b), -1) for unit, found in sorted(self.runs.items()) for a, b in found]
         rows += [
             ("spelling", name, json.dumps(entry, sort_keys=True), "", -1)
-            for name, found in self.key_spellings.items()
+            for name, found in sorted(self.key_spellings.items())
             for entry in found
         ]
-        rows += [("key_scheme", name, form or "", "", -1) for name, form in self.key_schemes.items()]
+        rows += [("key_scheme", name, form or "", "", -1) for name, form in sorted(self.key_schemes.items())]
         decided = pd.DataFrame(rows, columns=["kind", "name", "form", "target", "release"]).astype(
             {"release": np.int64}
         )
         links = [
             (name, int(i), int(g), int(first), int(last))
-            for name, held in self.scheme_links.items()
-            for (i, g), (first, last) in held.items()
+            for name, held in sorted(self.scheme_links.items())
+            for (i, g), (first, last) in sorted(held.items())
         ]
         table = pd.DataFrame(links, columns=["name", "identifier", "gene", "first", "last"])
         table = table.astype({"identifier": np.uint64, "gene": np.uint64, "first": np.int16, "last": np.int16})

@@ -390,3 +390,87 @@ def test_rows_are_filed_under_the_database_they_are():
         ("Smurf1", "HGNC Symbol"),
         ("Xkr4", "MGI Symbol"),
     }
+
+
+def test_a_filing_is_stored_in_one_order_whatever_the_order_it_was_found_in():
+    """Two filings of one content, their parts found in other orders, store the same two tables row for row.
+
+    Fails if a part is written in the order its dictionary or set was filled (two builds then store the same rows in
+    another order, and their records name other source tables).
+    """
+    parts = {
+        "renamed": [("RefSeq_dna", {"*": "RefSeq_mRNA", "NR_#": "RefSeq_ncRNA"}), ("HGNC (curated)", {"*": "HGNC Symbol"})],
+        "schemes": [("RefSeq_mRNA", "NM_#"), ("RFAM", "RF#"), ("EntrezGene", "#")],
+        "databases": [("MGI Symbol", ["MGI", "MGI (curated)"]), ("Havana gene", ["OTTG", "Havana"])],
+        "scheme_links": [("RFAM", [((3, 4), (57, 75)), ((1, 2), (60, 61))]), ("EntrezGene", [((9, 9), (48, 115))])],
+        "runs": [("RFAM@transcript", ((56, 62),)), ("Clone_based", ((48, 50),))],
+    }  # fmt: skip
+
+    def made(order: int) -> continuity.Filing:
+        def arranged(items: list) -> list:
+            return items if order == 0 else list(reversed(items))
+
+        return continuity.Filing(
+            renamed={name: dict(arranged(list(forms.items()))) for name, forms in arranged(parts["renamed"])},
+            schemes=dict(arranged(parts["schemes"])),
+            databases={name: frozenset(arranged(found)) for name, found in arranged(parts["databases"])},
+            scheme_links={name: dict(arranged(held)) for name, held in arranged(parts["scheme_links"])},
+            runs=dict(arranged(parts["runs"])),
+        )
+
+    first, second = made(0).to_tables(), made(1).to_tables()
+    assert first[0].equals(second[0]) and first[1].equals(second[1])
+    again = continuity.Filing.from_tables(*first)
+    assert again.schemes == made(1).schemes and again.databases == made(1).databases
+
+
+_FILING_OF_A_BUILD = r"""
+import json, sys
+import pytest
+sys.path.insert(0, sys.argv[3])
+import idtrack
+from idtrack.build import authority
+from idtrack.build.database_manager import DatabaseManager
+from tests._real_tables import RealTables
+authority.MANIFEST_FILE = sys.argv[4]
+tables = RealTables.load(sys.argv[1])
+with pytest.MonkeyPatch.context() as monkeypatch:
+    monkeypatch.setattr(DatabaseManager, "_core_db_index_cache", {})
+    tables.install(monkeypatch, sys.argv[2])
+    api = idtrack.API.build(sys.argv[1], 115, sys.argv[2])
+print(json.dumps(api.graph.record.source_tables, sort_keys=True))
+"""
+
+
+def test_two_builds_record_the_same_source_tables(tmp_path):
+    """Two builds of the cut pig tables in two processes of other hash seeds store tables of one content digest.
+
+    The record of a graph names the tables it was built from by their content (``source_tables``); a table written in
+    the order of a set (the filing's databases and schemes) differs between processes. Fails if any stored table does.
+    """
+    import os
+    import subprocess  # noqa: S404
+    import sys
+    from pathlib import Path
+
+    from idtrack.build import authority
+    from tests._real_tables import tables_path
+
+    if not tables_path("sus_scrofa").is_file():
+        pytest.skip("the cut pig tables are not available")
+    script = tmp_path / "filing.py"
+    script.write_text(_FILING_OF_A_BUILD)
+    root = str(Path(__file__).resolve().parents[2])
+    recorded = []
+    for seed in ("0", "1"):
+        environment = dict(os.environ, PYTHONHASHSEED=seed, PYTHONDONTWRITEBYTECODE="1")
+        environment["PYTHONPATH"] = os.pathsep.join([root, *filter(None, [environment.get("PYTHONPATH")])])
+        repository = tmp_path / f"build_{seed}"
+        repository.mkdir()
+        completed = subprocess.run(  # noqa: S603
+            [sys.executable, str(script), "sus_scrofa", str(repository), root, authority.MANIFEST_FILE],
+            capture_output=True, text=True, env=environment, check=False,
+        )  # fmt: skip
+        assert completed.returncode == 0, completed.stderr[-2000:]
+        recorded.append(completed.stdout.strip().splitlines()[-1])
+    assert recorded[0] == recorded[1]
