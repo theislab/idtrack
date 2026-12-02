@@ -93,7 +93,8 @@ jobs:
         name: Test the installed wheel (py${{ matrix.python-version }}${{ matrix.extra && format(' / {0}', matrix.extra) || '' }})
         needs: build
         runs-on: ubuntu-22.04
-        timeout-minutes: 45
+        # The test suite takes about half an hour.
+        timeout-minutes: 90
         strategy:
             fail-fast: false
             matrix:
