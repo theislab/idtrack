@@ -37,11 +37,13 @@ from idtrack.harmonize.core import (
     convert_features,
     feature_table,
     output_plan,
+    reading_of,
 )
-from idtrack.results import ConversionResult, ConversionTable
+from idtrack.releases import ReleaseRange
+from idtrack.results import ConversionResult, ConversionTable, Provenance
 from idtrack.settings import RULES_VERSION
 
-_CACHE_FORMAT = 6
+_CACHE_FORMAT = 7
 
 
 def read_feature_names(path: str) -> list[str]:
@@ -124,9 +126,11 @@ class HarmonizeFeatures:
     """Convert the features of several single-cell datasets to one Ensembl release and merge the datasets.
 
     For every dataset, each feature name (Ensembl gene id with or without version, symbol or other external id) is
-    converted with :py:meth:`idtrack.API.convert_many` to its Ensembl gene at
-    *to_release*. The conversion of a dataset depends only on that dataset (its feature names and its
-    *from_release_by_dataset* and *from_database_by_dataset* entries), never on the other datasets.
+    converted with :py:meth:`idtrack.API.convert_many` to its Ensembl gene at *to_release*, read at the dataset's own
+    date: by default the dataset is dated from its own features (:py:meth:`idtrack.API.date_list`) and every feature is
+    read at the range of releases found (*from_release_by_dataset*). The conversion of a dataset depends only on that
+    dataset (its feature names and its *from_release_by_dataset* and *from_database_by_dataset* entries), never on the
+    other datasets.
 
     **Output features.** Each converted gene is one feature, named by the gene id at the target release (with
     version); its final-database name (default: the organism's symbol database) is in the column named after the
@@ -149,7 +153,7 @@ class HarmonizeFeatures:
       error that concerns it alone, a search over its budget);
     * ``"idtrack_reason"``: why (missing for a plain conversion; the text of the conversion's first note,
       :py:class:`idtrack.results.Note`, for a feature without a conversion; for a feature that the graph does not
-      hold at its dataset's source release and that was therefore read at another release, that release; for a
+      hold at the releases given and that was therefore read at another release, that release; for a
       feature that is another feature of the dataset with a suffix a single-cell tool appends to repeated names, the
       feature it copies);
     * ``"Query ID"``: the input name(s), ``";"``-joined for a merged feature;
@@ -168,11 +172,12 @@ class HarmonizeFeatures:
     merging) is renamed ``"unconverted:<name>"``, so that converted and unconverted measurements never share a row.
 
     **Result cache.** The conversions of each dataset are stored in *project_local_repository* as one JSON file per
-    dataset (written to a temporary file and renamed). A stored file is used only if it was written under the same
-    rules of conversion (:py:data:`idtrack.settings.RULES_VERSION`, raised with every change of an answer) for the same
-    graph (its content digest, read from the graph file's record or from the loaded graph) and the same feature
-    names, organism, final database, target and source release and graph snapshot; an unreadable or mismatching file
-    is recomputed and replaced. Conversions with a graph that records no digest (made in memory) are not cached.
+    dataset (written to a temporary file and renamed). A stored file is used only if it was written in this cache
+    format under the same rules of conversion (:py:data:`idtrack.settings.RULES_VERSION`, raised with every change of
+    an answer) for the same graph (its content digest, read from the graph file's record or from the loaded graph) and
+    the same feature names, organism, final database, target release, reading of the dataset (as given: a release, a
+    range, ``"infer"`` or a time of writing) and graph snapshot; an unreadable or mismatching file is recomputed and
+    replaced. Conversions with a graph that records no digest (made in memory) are not cached.
 
     Args:
         project_name (str): Label used in log messages and cache file names.
@@ -189,11 +194,17 @@ class HarmonizeFeatures:
         snapshot_release (Optional[int]): Snapshot release of the graph. If ``None``, the newest graph of
             the organism in *idtrack_local_repository* (built by :py:meth:`idtrack.API.build`) is used, or the
             latest Ensembl release of the organism when there is none.
-        from_release_by_dataset (Optional[dict[str, int]]): The Ensembl release each dataset was annotated with, by dataset
-            name. A dataset with a release is converted with ``from_release``; a feature that the graph does not hold
-            at that release is read where the graph holds it (the rule without a release, below), and its
-            ``"idtrack_reason"`` says so. Without a release, each feature is read at the target release if it is
-            active there, else at the latest release in which it is active.
+        from_release_by_dataset (str | dict): How each dataset's features are read: one reading for every dataset
+            (``"infer"``, the default), or ``{dataset name: reading}`` (a dataset not named is ``"infer"``). A reading
+            is ``"infer"`` (the dataset dated from its own features, :py:meth:`idtrack.API.date_list`, every feature
+            read at the range found; a dataset that cannot be dated is read as without a release: each feature at the
+            target release if it is active there, else at the latest release in which it is active), a release
+            (``100``), a range (:py:class:`idtrack.releases.ReleaseRange`, or ``"74-75"``) or the year or month the
+            dataset was written (``"2014"``, ``"2014-06"``: dated within the releases in use then,
+            :py:func:`idtrack.releases.in_use`, and read at those releases where it fits none of them). At a range,
+            each feature is read at every release of it, and where the releases answer differently the answer is
+            their tie (:py:mod:`idtrack.dating`). A feature that the graph does not hold at any release given is read
+            where the graph holds it (the rule without a release), and its ``"idtrack_reason"`` says so.
         from_database_by_dataset (Optional[dict[str, str]]): The external database the feature names of a dataset are ids
             of, by dataset name (``{"study_a": "HGNC Symbol"}``; one of
             :py:meth:`idtrack.API.external_databases`). A dataset with a database is converted with
@@ -212,9 +223,11 @@ class HarmonizeFeatures:
 
     Attributes:
         feature_names (dict[str, list[str]]): The feature names of each dataset, in file order.
-        matchings (dict[str, list[idtrack.results.ConversionResult]]): The conversion of each feature of each
-            dataset, one result per feature in file order (:py:meth:`idtrack.API.convert_many`, or read back from the
-            result cache).
+        readings (dict[str, int | ReleaseRange | str]): How each dataset is read, checked (a release, a range,
+            ``"infer"`` or a time of writing).
+        matchings (dict[str, idtrack.results.ConversionTable]): The conversion of each feature of each dataset, one
+            result per feature in file order, with the provenance of the conversion (the releases read and the
+            dating) (:py:meth:`idtrack.API.convert_many`, or read back from the result cache).
         gene_names (dict[str, dict[str, list[str]]]): Per dataset, the final-database names of each gene reached.
     """
 
@@ -233,7 +246,7 @@ class HarmonizeFeatures:
         to_database: str | None = None,
         organism: str | None = None,
         snapshot_release: int | None = None,
-        from_release_by_dataset: dict[str, int] | None = None,
+        from_release_by_dataset: str | dict[str, int | ReleaseRange | str] = "infer",
         from_database_by_dataset: dict[str, str] | None = None,
         api: API | None = None,
         verbosity: Literal[0, 1, 2, 3] = 2,
@@ -254,7 +267,7 @@ class HarmonizeFeatures:
             to_database (Optional[str]): See :py:class:`HarmonizeFeatures`.
             organism (Optional[str]): See :py:class:`HarmonizeFeatures`.
             snapshot_release (Optional[int]): See :py:class:`HarmonizeFeatures`.
-            from_release_by_dataset (Optional[dict[str, int]]): See :py:class:`HarmonizeFeatures`.
+            from_release_by_dataset (str | dict): See :py:class:`HarmonizeFeatures`.
             from_database_by_dataset (Optional[dict[str, str]]): See :py:class:`HarmonizeFeatures`.
             api (Optional[idtrack.API]): See :py:class:`HarmonizeFeatures`.
             verbosity (Literal[0, 1, 2, 3]): See :py:class:`HarmonizeFeatures`.
@@ -264,7 +277,8 @@ class HarmonizeFeatures:
             idtrack.errors.ArgumentTypeError: If a release is not an integer.
             idtrack.errors.InvalidArgumentError: If *verbosity* is not 0 to 3; if *data_h5ad_dict* is empty, names a
                 missing file or a dataset whose feature names are empty, not strings or repeated; if
-                *from_release_by_dataset* or *from_database_by_dataset* names an unknown dataset; if a source database
+                *from_release_by_dataset* or *from_database_by_dataset* names an unknown dataset; if a reading of
+                *from_release_by_dataset* is no release, range, ``"infer"`` or time of writing; if a source database
                 is not a string, or *to_release* is after the graph snapshot; if *organism* is ``None`` and the graphs
                 in *idtrack_local_repository* do not name exactly one organism; if *to_database* is ``None`` and the
                 organism declares no symbol database. Also the errors of :py:meth:`idtrack.API.convert_many` (e.g. a
@@ -291,18 +305,23 @@ class HarmonizeFeatures:
         self.idtrack_local_repository = idtrack_local_repository
         self.converted_id_column = converted_id_column
         self.to_release = _arguments.release(to_release, "to_release")
-        self.from_release_by_dataset = {
-            k: _arguments.release(v, f"from_release_by_dataset[{k!r}]")
-            for k, v in (from_release_by_dataset or {}).items()
-            if v is not None
+        if isinstance(from_release_by_dataset, dict):
+            unknown = sorted(set(from_release_by_dataset) - set(self.data_h5ad_dict))
+            if unknown:
+                raise InvalidArgumentError(
+                    f"`from_release_by_dataset` names datasets that are not in `data_h5ad_dict`: {unknown}.",
+                    argument="from_release_by_dataset",
+                    value=unknown,
+                )
+            given = {name: from_release_by_dataset.get(name, "infer") for name in self.data_h5ad_dict}
+        else:
+            given = dict.fromkeys(self.data_h5ad_dict, from_release_by_dataset)
+        self.readings: dict[str, int | ReleaseRange | str] = {
+            name: reading_of(value, f"from_release_by_dataset[{name!r}]") for name, value in given.items()
         }
-        unknown = sorted(set(self.from_release_by_dataset) - set(self.data_h5ad_dict))
-        if unknown:
-            raise InvalidArgumentError(
-                f"`from_release_by_dataset` names datasets that are not in `data_h5ad_dict`: {unknown}.",
-                argument="from_release_by_dataset",
-                value=unknown,
-            )
+        for name, reading in self.readings.items():
+            if isinstance(reading, int):
+                _arguments.release(reading, f"from_release_by_dataset[{name!r}]")
         self.from_database_by_dataset = {k: v for k, v in (from_database_by_dataset or {}).items() if v is not None}
         unknown = sorted(set(self.from_database_by_dataset) - set(self.data_h5ad_dict))
         if unknown:
@@ -359,13 +378,13 @@ class HarmonizeFeatures:
             name: _validated_feature_names(name, read_feature_names(path)) for name, path in self.data_h5ad_dict.items()
         }
         self._api = api
-        self.matchings: dict[str, list[ConversionResult]] = {}
+        self.matchings: dict[str, ConversionTable] = {}
         self.gene_names: dict[str, dict[str, list[str]]] = {}
         try:
             for name in self.data_h5ad_dict:
                 self.matchings[name], self.gene_names[name] = self._dataset_conversions(name)
                 if self.verbosity > 1:
-                    counts = ConversionTable(tuple(self.matchings[name])).summary()["status"]
+                    counts = self.matchings[name].summary()["status"]
                     summary = ", ".join(f"{status} {count}" for status, count in counts.items() if count)
                     self.log.info(f"Dataset {name!r}: {summary}")
         finally:
@@ -518,15 +537,15 @@ class HarmonizeFeatures:
             "organism": self.organism,
             "to_database": self.to_database,
             "target_ensembl_release": self.to_release,
-            "source_release": self.from_release_by_dataset.get(dataset_name),
+            "source_release": str(self.readings[dataset_name]),
             "source_database": self.from_database_by_dataset.get(dataset_name),
             "graph_snapshot": self.snapshot_release,
             "graph_content_digest": self._graph_identity(),
             "feature_names_sha256": hashlib.sha256("\n".join(names).encode()).hexdigest(),
         }
 
-    def _dataset_conversions(self, dataset_name: str) -> tuple[list[ConversionResult], dict[str, list[str]]]:
-        """Return the matchings and gene names of a dataset, from a valid result cache or computed."""
+    def _dataset_conversions(self, dataset_name: str) -> tuple[ConversionTable, dict[str, list[str]]]:
+        """Return the conversions and gene names of a dataset, from a valid result cache or computed."""
         path = self.result_cache_path(dataset_name)
         header = self._cache_header(dataset_name)
         try:
@@ -535,7 +554,8 @@ class HarmonizeFeatures:
             with open(path) as handle:
                 stored = json.load(handle)
             if stored.get("header") == header:
-                return [ConversionResult.from_dict(m) for m in stored["matchings"]], stored["gene_names"]
+                results = tuple(ConversionResult.from_dict(m) for m in stored["matchings"])
+                return ConversionTable(results, Provenance.from_dict(stored["provenance"])), stored["gene_names"]
             self.log.info(f"Dataset {dataset_name!r}: the cached conversions are of other inputs; recomputing.")
         except FileNotFoundError:
             pass
@@ -548,7 +568,13 @@ class HarmonizeFeatures:
         matchings, gene_names = self._convert_dataset(api, dataset_name)
         if header["graph_content_digest"] is not None:
             _write_json_atomically(
-                path, {"header": header, "matchings": [m.to_dict() for m in matchings], "gene_names": gene_names}
+                path,
+                {
+                    "header": header,
+                    "provenance": matchings.provenance.to_dict(),
+                    "matchings": [m.to_dict() for m in matchings],
+                    "gene_names": gene_names,
+                },
             )
         return matchings, gene_names
 
@@ -558,7 +584,7 @@ class HarmonizeFeatures:
             self._api = API.build(self.organism, self.snapshot_release, self.idtrack_local_repository)
         return self._api
 
-    def _convert_dataset(self, api: API, dataset_name: str) -> tuple[list[ConversionResult], dict[str, list[str]]]:
+    def _convert_dataset(self, api: API, dataset_name: str) -> tuple[ConversionTable, dict[str, list[str]]]:
         """Convert the features of one dataset and name every gene reached (:py:func:`idtrack.harmonize.convert_features`).
 
         Args:
@@ -566,14 +592,14 @@ class HarmonizeFeatures:
             dataset_name: Key of :py:attr:`data_h5ad_dict`.
 
         Returns:
-            tuple: The results (one per feature, in file order) and ``{gene: final-database names}``.
+            tuple: The conversions (one result per feature, in file order) and ``{gene: final-database names}``.
         """
         return convert_features(
             api,
             self.feature_names[dataset_name],
             to_release=self.to_release,
             to_database=self.to_database,
-            from_release=self.from_release_by_dataset.get(dataset_name),
+            from_release=self.readings[dataset_name],
             from_database=self.from_database_by_dataset.get(dataset_name),
             progress=self.verbosity > 0,
         )

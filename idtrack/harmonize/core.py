@@ -8,6 +8,8 @@ list of names; :py:class:`idtrack.harmonize.HarmonizeFeatures` applies them to `
 
 from __future__ import annotations
 
+import dataclasses
+import re
 from collections.abc import Sequence
 from typing import Any
 
@@ -15,8 +17,9 @@ import numpy as np
 import pandas as pd
 
 from idtrack import ids
-from idtrack.errors import IntegrityError
-from idtrack.results import NOTE_CODES, ConversionResult
+from idtrack.errors import IntegrityError, InvalidArgumentError
+from idtrack.releases import ReleaseRange
+from idtrack.results import NOTE_CODES, ConversionResult, ConversionTable
 
 #: Status of an output feature (``var["idtrack_status"]``); see :py:class:`HarmonizeFeatures`.
 STATUSES = (
@@ -31,6 +34,44 @@ STATUSES = (
     "unconverted_missing_value",
     "unconverted_error",
 )
+
+
+_PERIOD = re.compile(r"^\s*[0-9]{4}(?:-[0-9]{1,2})?\s*$")
+
+
+def reading_of(value: Any, where: str) -> int | ReleaseRange | str:
+    """Return how a dataset is read, checked: a release, a range of releases, ``"infer"`` or a time of writing.
+
+    Args:
+        value: An integer release, a :py:class:`idtrack.releases.ReleaseRange`, ``"infer"``, a year or a month
+            (``"2014"``, ``"2014-06"``: the time the dataset was written), or a range written as text (``"74-75"``).
+        where: The name of the argument, for the error.
+
+    Returns:
+        int | ReleaseRange | str: The release, the range, ``"infer"``, or the year or month as written.
+
+    Raises:
+        idtrack.errors.InvalidArgumentError: For anything else.
+    """
+    if isinstance(value, ReleaseRange) or value == "infer":
+        return value
+    if isinstance(value, str) and _PERIOD.match(value):
+        return value.strip()
+    if isinstance(value, int) and not isinstance(value, bool):
+        return int(value)
+    if isinstance(value, str):
+        try:
+            found = ReleaseRange.parse(value)
+        except InvalidArgumentError:
+            found = None
+        if found is not None:
+            return found if found.first != found.last else found.first
+    raise InvalidArgumentError(
+        f"`{where}`={value!r} is no release, range of releases, 'infer', or year or month of writing "
+        '(115, ReleaseRange(74, 75), "74-75", "infer", "2014", "2014-06").',
+        argument=where,
+        value=value,
+    )
 
 
 def _is_text(series: pd.Series) -> bool:
@@ -79,15 +120,56 @@ def _missing_like(template: pd.Series, index: pd.Index) -> pd.Series:
     return pd.Series(index=index, dtype=_holding_missing(template.iloc[:0]).dtype)
 
 
+def _read_dataset(
+    api: Any,
+    feature_names: list[str],
+    reading: int | ReleaseRange | str,
+    to_release: int,
+    from_database: str | None,
+    progress: bool,
+) -> ConversionTable:
+    """Convert a dataset's features to Ensembl genes at *to_release*, read as *reading* says: the one reading of a list.
+
+    ``"infer"`` dates the dataset from its own features (:py:meth:`idtrack.API.date_list`) and reads every feature at
+    the range found (:py:meth:`idtrack.API.convert_many`); a year or a month dates it within the releases in use then
+    and, where it fits none of them, reads it at those releases (as ``idtrack convert --from-year``); a release or a
+    range is read as given. The provenance of the table names what was given, the releases read and the dating.
+
+    Args:
+        api: An :py:class:`idtrack.API` with the graph.
+        feature_names: The feature names.
+        reading: A checked reading (:py:func:`reading_of`).
+        to_release: The target release.
+        from_database: The external database the names are meant as; ``None``: any.
+        progress: Show a progress bar.
+
+    Returns:
+        ConversionTable: One result per feature, in order, with its provenance.
+    """
+    if not isinstance(reading, str) or reading == "infer":
+        return api.convert_many(
+            feature_names, reading, to_release, ids.GENE, from_database=from_database, progress=progress
+        )
+    from idtrack.releases import in_use
+
+    dated = api.date_list(feature_names, written=reading)
+    releases = dated.range if dated.range is not None else in_use(reading)
+    table = api.convert_many(
+        feature_names, releases, to_release, ids.GENE, from_database=from_database, progress=progress
+    )
+    options = {**table.provenance.options, "written": reading, "read_at": str(releases), "dating": dated.sentence}
+    return ConversionTable(table.results, dataclasses.replace(table.provenance, options=options))
+
+
 def convert_features(
     api: Any,
     feature_names: list[str],
     to_release: int,
     to_database: str,
-    from_release: int | None = None,
+    from_release: int | ReleaseRange | str = "infer",
     from_database: str | None = None,
     progress: bool = False,
-) -> tuple[list[ConversionResult], dict[str, list[str]]]:
+) -> tuple[ConversionTable, dict[str, list[str]]]:
     """Convert the feature names of one dataset to Ensembl genes, then name every gene of every answer.
 
     Which gene a feature is, is decided as Ensembl genes (the conversion asks for no other database), so the database
@@ -100,26 +182,24 @@ def convert_features(
         feature_names: The feature names.
         to_release: The target release.
         to_database: The database of the output names.
-        from_release: The release the names come from; ``None``: read each where the graph holds it.
+        from_release: How the names are read (:py:func:`reading_of`): ``"infer"`` (default) dates the dataset from its
+            own features and reads every feature at the range found; a year or a month (``"2014"``) dates it within
+            the releases in use then; a release or a range reads it there. A feature the graph does not hold at any
+            release read is read as without a release (``read_at_fallback``).
         from_database: The external database the names are meant as; ``None``: any.
         progress: Show a progress bar.
 
     Returns:
-        tuple: The results (one per feature, in order) and ``{gene: final-database names}`` (sorted; empty for a gene
-        without an id in the final database).
+        tuple: The conversions (:py:class:`idtrack.results.ConversionTable`, one result per feature, in order; its
+        provenance names the releases read and the dating) and ``{gene: final-database names}`` (sorted; empty for a
+        gene without an id in the final database).
     """
-    results = api.convert_many(
-        feature_names,
-        from_release=from_release,
-        from_database=from_database,
-        to_release=to_release,
-        to_database=ids.GENE,
-        progress=progress,
-    )
+    reading = reading_of(from_release, "from_release")
+    results = _read_dataset(api, feature_names, reading, to_release, from_database, progress)
     genes = sorted({gene for result in results for gene in result.genes})
     if to_database == ids.GENE:
-        return list(results), {gene: [gene] for gene in genes}
-    return list(results), {gene: api.gene_to_database(gene, to_database, to_release)[0] for gene in genes}
+        return results, {gene: [gene] for gene in genes}
+    return results, {gene: api.gene_to_database(gene, to_database, to_release)[0] for gene in genes}
 
 
 def feature_table(
@@ -141,7 +221,7 @@ def feature_table(
         ``"converted"``, ``"converted_no_final_id"``, ``"ambiguous"``, ``"unresolved"``, ``"not_in_graph"``,
         ``"missing_value"``, ``"error"``), ``reason`` (the text of the conversion's first note,
         :py:data:`idtrack.results.NOTE_CODES`; for ``"converted"`` missing, unless the feature had to be read at another
-        release than the dataset's source release because the graph does not hold it there, or is a copy of another
+        release than the releases given because the graph does not hold it there, or is a copy of another
         feature made unique by a single-cell tool), ``ensembl_gene`` (the gene at the target release
         when there is exactly one), ``final_id`` (the gene's final-database name: the first in sorted order of
         *gene_names*), ``final_id_alternatives`` (the gene's other names, ``";"``-joined) and ``own`` (the input
@@ -185,7 +265,7 @@ def feature_table(
             if copied is not None:
                 notes.append(f"a copy of the feature {copied.group(1)!r} made unique by a single-cell tool")
             if m.read_at_fallback:
-                notes.append(f"not in the graph at release {m.read_at_given}; read at release {m.read_at}")
+                notes.append(f"not in the graph at the releases given ({m.read_at_given}); read at {m.read_at}")
             row["reason"] = "; ".join(notes) or None
             if names:
                 row["status"] = "converted"
@@ -315,4 +395,4 @@ def output_plan(table: pd.DataFrame, merge: str, keep_unconverted: bool) -> pd.D
     return plan
 
 
-__all__ = ["STATUSES", "convert_features", "feature_table", "output_plan"]
+__all__ = ["STATUSES", "convert_features", "feature_table", "output_plan", "reading_of"]

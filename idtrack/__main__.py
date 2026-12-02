@@ -351,7 +351,14 @@ def _build_parser() -> argparse.ArgumentParser:
         action="append",
         default=[],
         metavar="NAME=RELEASE",
-        help="The release a dataset was annotated with (repeat per dataset; infer: dated from its features).",
+        help="How a dataset is read: a release, a range (74-75) or infer, the default (repeat per dataset).",
+    )
+    harmonize.add_argument(
+        "--from-year",
+        action="append",
+        default=[],
+        metavar="NAME=YEAR",
+        help="The year (or year-month) a dataset was written: dated within the releases in use then.",
     )
     harmonize.add_argument("--merge", choices=("flag", "sum"), default="flag", help="Several features on one gene.")
     harmonize.add_argument(
@@ -816,18 +823,18 @@ def _harmonize(args: argparse.Namespace) -> int:
     if repeated:
         raise InvalidArgumentError(f"Two inputs have one name: {repeated}; each dataset is named by its file's name.")
     datasets = dict(zip(names, args.inputs))
-    releases: dict[str, int] = {}
-    for item in args.from_release:
-        name, _, value = item.partition("=")
-        if value == "infer" or item == "infer":
-            _needs("dating each dataset from its features (from_release_by_dataset='infer')", False)
-        if not value.isdigit() or name not in datasets:
-            raise InvalidArgumentError(
-                f"--from-release {item!r} is not NAME=RELEASE of a dataset ({', '.join(datasets)}).",
-                argument="from_release",
-                value=item,
-            )
-        releases[name] = int(value)
+    readings: dict[str, Any] = {}
+    for option, items in (("--from-release", args.from_release), ("--from-year", args.from_year)):
+        for item in items:
+            name, _, value = item.partition("=")
+            if name not in datasets or not value.strip() or name in readings:
+                raise InvalidArgumentError(
+                    f"{option} {item!r} is not NAME={option[7:].upper()} of a dataset ({', '.join(datasets)}), "
+                    "given once.",
+                    argument=option[2:].replace("-", "_"),
+                    value=item,
+                )
+            readings[name] = _from_release(value) if option == "--from-release" else value.strip()
     from idtrack.harmonize import HarmonizeFeatures
 
     api = _open(args)
@@ -841,7 +848,7 @@ def _harmonize(args: argparse.Namespace) -> int:
         to_database=args.to_database,
         organism=api.graph.organism,
         snapshot_release=api.graph.snapshot_release,
-        from_release_by_dataset=releases or None,
+        from_release_by_dataset=readings,
         api=api,
         verbosity=0,
     )

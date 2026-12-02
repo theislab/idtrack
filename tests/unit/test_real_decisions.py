@@ -604,7 +604,8 @@ def test_harmonizer_reads_a_dataset_in_the_database_it_is_told(real_world, organ
     named, the gene that the database gives the symbol to (the best supported, should it give it to several);
     without, the best of all genes that carry the string (I151: the answer is a gene before it is an id of the target
     database, ``converted_no_final_id`` where it has none), and ``ambiguous`` when two are equal, whether or not each
-    has a symbol there (the database of the output names never decides the gene).
+    has a symbol there (the database of the output names never decides the gene). The dataset is read at the
+    snapshot release, the release its symbols are of.
     """
     ad = pytest.importorskip("anndata")
     pytest.importorskip("scipy")
@@ -623,7 +624,7 @@ def test_harmonizer_reads_a_dataset_in_the_database_it_is_told(real_world, organ
     def harmonized(folder, **more):
         harmonizer = HarmonizeFeatures(
             "real", {"study": str(path)}, str(tmp_path / folder), world.repository, SNAPSHOT,
-            to_database=database, api=world.api, verbosity=0, **more,
+            to_database=database, api=world.api, verbosity=0, from_release_by_dataset=SNAPSHOT, **more,
         )  # fmt: skip
         table = harmonizer.feature_table("study")
         return {name: (row["status"], row["ensembl_gene"]) for name, row in table.iterrows()}

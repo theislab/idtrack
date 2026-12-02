@@ -536,7 +536,9 @@ def test_harmonize_merges_datasets_into_one_file(pig_graph, tmp_path, capsys) ->
     assert capsys.readouterr().out == f"{out}\t4 cells\t6 features\t2 datasets\n"
     merged = ad.read_h5ad(out)
     assert merged.n_obs == 4 and set(merged.var["idtrack_status_first"].dropna()) == {"converted"}
-    assert idtrack_main.main([*argv, "--from-release", "first=infer"]) == 1
-    assert "does not offer it yet" in capsys.readouterr().err
+    assert idtrack_main.main([*argv, "--from-release", "first=100", "--from-year", "second=2020"]) == 0
+    capsys.readouterr()
     assert idtrack_main.main([*argv, "--from-release", "third=100"]) == 1
     assert "is not NAME=RELEASE of a dataset" in capsys.readouterr().err
+    assert idtrack_main.main([*argv, "--from-release", "first=soon"]) == 1
+    assert "no release and no range" in capsys.readouterr().err

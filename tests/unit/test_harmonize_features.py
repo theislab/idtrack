@@ -258,7 +258,7 @@ def test_the_source_release_of_a_dataset_is_used(tmp_path):
     assert {("GENEA", 100), ("OLDNAME", None)} <= queries and ("OLDNAME", 100) not in queries
     # the feature is converted from the release at which the graph holds it, and the row says so
     assert h.feature_table("d").loc["OLDNAME", "status"] == "converted"
-    assert h.feature_table("d").loc["OLDNAME", "reason"] == "not in the graph at release 100; read at release 101"
+    assert h.feature_table("d").loc["OLDNAME", "reason"] == "not in the graph at the releases given (100); read at 101"
     assert pd.isna(h.feature_table("d").loc["GENEA", "reason"])
     assert h.feature_table("e").loc["OLDNAME", "status"] == "converted"
     assert pd.isna(h.feature_table("e").loc["OLDNAME", "reason"])
@@ -549,7 +549,10 @@ def test_harmonizer_works_for_every_symbol_database(tmp_path, organism, symbol_d
     answers = {"GENE": {"ENSX.1": {symbol_database: ["SYMB"]}}, "ENSX.1": {"ENSX.1": {symbol_database: ["SYMB"]}}}
     api = fake_api(tmp_path, answers, databases={symbol_database}, organism=organism)
     paths = {"d": _write(tmp_path, "d", ["GENE"])}
-    h = HarmonizeFeatures("p", paths, str(tmp_path / "p"), str(tmp_path), 101, symbol_database, api=api, verbosity=0)
+    h = HarmonizeFeatures(
+        "p", paths, str(tmp_path / "p"), str(tmp_path), 101, symbol_database, api=api, verbosity=0,
+        from_release_by_dataset=101,  # the fake places every organism on one assembly, which only human has
+    )  # fmt: skip
     assert h.organism == organism
     adata = h.unify_multiple_anndatas(features="intersect")
     assert adata.var_names.tolist() == ["ENSX.1"] and adata.var["converted_id"].tolist() == ["SYMB"]
@@ -617,7 +620,7 @@ def test_result_cache_header_holds_organism_database_and_releases(tmp_path):
     header = json.loads(pathlib.Path(h.result_cache_path("d1")).read_text())["header"]
     assert header["organism"] == "homo_sapiens" and header["to_database"] == HGNC
     assert header["target_ensembl_release"] == 101 and header["graph_snapshot"] == 101
-    assert header["source_release"] is None
+    assert header["source_release"] == "infer"
     api = _api(tmp_path)
     _harmonizer(tmp_path, {"d1": ["GENEA"]}, api=api, to_release=100)
     assert len(api.engine.calls) > 0

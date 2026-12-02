@@ -66,6 +66,51 @@ The constructor converts every feature of every dataset (the long part: :doc:`pe
 the methods after it read them.
 
 
+.. _harmonization-dates:
+
+Each dataset at its own date
+----------------------------
+
+``from_release_by_dataset`` says how each dataset's features are read; a dataset it does not name is read by the
+default, ``"infer"``. It takes one reading for every dataset (``from_release_by_dataset=93``) or ``{name: reading}``:
+
+.. list-table::
+    :header-rows: 1
+    :widths: 30 70
+
+    * - Reading
+      - The dataset's features are read
+    * - ``"infer"`` (default)
+      - at the range of releases the dataset's own features date it to (:py:meth:`idtrack.API.date_list`,
+        :ref:`dating-a-list`); a dataset that cannot be dated is read as without a release (each feature at the target
+        release where it is active there, else at the latest release where it is).
+    * - a release, ``93``
+      - at that release.
+    * - a range, ``ReleaseRange(74, 75)`` or ``"74-75"``
+      - at every release of the range (:ref:`dating-at-a-range`).
+    * - a year or a month of writing, ``"2014"`` or ``"2014-06"``
+      - at the range the dataset's features date it to within the releases in use then
+        (:py:func:`idtrack.releases.in_use`), or, where it fits none of them, at those releases.
+
+**When to give a release.** Give a release (or a range) when the features are one release's gene models, the features
+of a count matrix made with that release's annotation: they are then read as that release wrote them and followed as
+its models to the target, and an id still listed whose transcripts of that release are now mostly another gene's is
+the first exception's tie (rule D of :ref:`concept-ranking`). A release is never chosen for you: without one, the
+dataset is read by the default.
+
+At a range, each feature is read at every release of the range at which the graph holds it; where the releases give
+the same answer that is the answer, and where they differ the answer is their tie (the note ``answers_differ_in_range``
+says which release gives which gene), never one release picked. A feature that the graph holds at no release given is
+read where the graph holds it, and ``idtrack_reason`` says so. Each dataset is read on its own, so a dataset is
+harmonised the same alone and together with others. The provenance records, per dataset, the reading
+given, the releases read and the dating's sentence (:py:attr:`idtrack.harmonize.HarmonizeFeatures.matchings`, the
+provenance of each dataset's conversions).
+
+``from_database_by_dataset={"study_a": "HGNC Symbol"}`` reads a dataset's features as ids of that database (a symbol
+that another database gives to another gene is then that database's gene, not a tie). Nothing is inferred on your
+behalf: without it, a symbol that two databases give to two genes stands for both and is a tie.
+
+
 The rules of the output
 -----------------------
 
@@ -89,13 +134,6 @@ The rules of the output
   methods): ``merge="sum"`` adds them up (right for counts; status ``merged``); ``merge="flag"`` (default, for
   normalised data, where a sum has no meaning) keeps the feature that names the gene itself as the gene's feature
   and flags the others (``unconverted_merge_partner``).
-* **Each dataset is converted on its own:** a dataset is harmonised the same alone and together with others. A
-  feature that is a gene id existing at the target release is that gene.
-  ``from_release_by_dataset={"study_a": 100}`` reads a dataset's features at the release it was annotated with (a
-  feature the graph does not hold there is read where it does, and ``idtrack_reason`` says so);
-  ``from_database_by_dataset={"study_a": "HGNC Symbol"}`` reads them as ids of that database (a symbol that another
-  database gives to another gene is then that database's gene, not a tie). Nothing is inferred on your behalf:
-  without them, a symbol that two databases give to two genes is ``unconverted_ambiguous`` (:ref:`concept-ties`).
 * **Names made unique by single-cell tools** (``SRF.1`` beside ``SRF`` in one dataset) are copies of the name they
   repeat (:ref:`reading-rules`); ``idtrack_reason`` names the feature copied.
 * ``api=`` passes an :py:class:`idtrack.API` whose graph is already loaded; without it, the graph is loaded only
