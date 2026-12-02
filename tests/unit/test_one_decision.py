@@ -180,3 +180,27 @@ def test_the_one_reading_of_the_rows_is_the_decision_s():
     result = api.convert("A.1", to_release=9, from_release=2)
     said = decide.named(result.evidence, result.assembly_relation)
     assert (said["record"], said["content"]) == (("X.1",), ("Y.1",))
+
+
+def test_each_gene_of_the_answer_rests_on_the_gene_read_that_decided_it():
+    """``SY2`` is G1 and G2 at one step; G1's record leads to X and its transcripts to G2; G2's record names G2 itself.
+
+    The answer is the tie of X and G2; G2 rests on G2, the gene read whose decision names it, not on G1, whose content
+    only dissents. Fails where a gene of the answer is attributed to the first gene read whose rows name it, so that its
+    path and notes tell another reading's story and the check of the result decides the answer again without G2.
+    """
+    builder = GraphBuilder(ALL)
+    builder.graph.graph["organism"] = "homo_sapiens"
+    builder.gene("G1", [(1, 1, 4)]).gene("G2", [(1, 1, 9)]).gene("X", [(1, 5, 9)])
+    builder.event("G1.1", "X.1", 4, 0.9)
+    builder.transcript("T1.1", "G1.1", EARLY).transcript("T1.1", "G2.1", LATE)
+    builder.transcript("T2.1", "G2.1", ALL)
+    builder.xref("SY2", "G1.1", "Clone_based_ensembl_gene", EARLY).xref(
+        "SY2", "G2.1", "Clone_based_ensembl_gene", EARLY
+    )
+    builder.track()
+    api = API(builder.graph)
+    result = api.convert("SY2", from_release=2, to_release=9)
+    assert set(result.genes) == {"X.1", "G2.1"} and result.tie
+    assert {c.gene: c.entry_gene for c in result.best} == {"X.1": "G1.1", "G2.1": "G2.1"}
+    assert api.verify_evidence(result) == ()

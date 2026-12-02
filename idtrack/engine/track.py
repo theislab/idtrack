@@ -1678,7 +1678,12 @@ class Track(SharedIdentifierSearch):
                 else (1, strength.get(g, 99), -votes.get(g, 0), g)
             ),
         )
+        # each gene of the answer rests on a gene read whose decision names it; the other genes on the first gene read
+        # whose rows name them
         entry_of: dict[str, str] = {}
+        for gene in leading if spoken else ():
+            for other in spoken[gene].genes:
+                entry_of.setdefault(other, gene)
         for gene in ranked_read if spoken else leading:
             for row in stated[gene].rows:
                 entry_of.setdefault(row.gene, gene)
