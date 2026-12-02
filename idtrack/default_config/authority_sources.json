@@ -2,5 +2,1484 @@
     "manifest_format": 1,
     "about": "The files of the databases whose identifiers IDTrack reads, cut to each organism, that a build of this version reads (idtrack.build.authority). Written by tools/make_authority_sources.py; a cut file is read only when its sha256 is the entry's filtered_sha256.",
     "addresses": [],
-    "files": []
+    "files": [
+        {
+            "organism": "callithrix_jacchus",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene2ensembl",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:03Z",
+            "bytes": 315788638,
+            "sha256": "3f3c4f42349d1e4c50c3adcf874e4dfbdb23e18428198b637fa12134bce03307",
+            "cut": {
+                "taxon": 9483
+            },
+            "file": "callithrix_jacchus__gene2ensembl.gz",
+            "filtered_bytes": 123634,
+            "filtered_sha256": "17d8416730693604e38452257504af973dd2784206ec45815fb87a3e8cb87c48",
+            "rows": 11014
+        },
+        {
+            "organism": "callithrix_jacchus",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_history",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_history.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:58:55Z",
+            "bytes": 165133747,
+            "sha256": "652595cb8405842f1a0092dd7d4d3c1eb41cfafc32a9a11689d4bf1881d5063d",
+            "cut": {
+                "taxon": 9483
+            },
+            "file": "callithrix_jacchus__gene_history.gz",
+            "filtered_bytes": 197417,
+            "filtered_sha256": "3b9d88b31b1f3ec6e0d6c883d42cb156c629a4cc24af8fdfae6a0c9c6210f353",
+            "rows": 29522
+        },
+        {
+            "organism": "callithrix_jacchus",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_info",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/All_Mammalia.gene_info.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:15Z",
+            "bytes": 234537949,
+            "sha256": "4dac951a818162ad3d01468295e3ea60baf874fc57f6be112ee0ea14e862e8c5",
+            "cut": {
+                "taxon": 9483
+            },
+            "file": "callithrix_jacchus__All_Mammalia.gene_info.gz",
+            "filtered_bytes": 1089456,
+            "filtered_sha256": "b23dca92b8062c14326d84ec84e8bb8f0b41263f11f9e16862d7649e144e187c",
+            "rows": 44893
+        },
+        {
+            "organism": "callithrix_jacchus",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_sp.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:59Z",
+            "bytes": 14879,
+            "sha256": "6875327ed63b844262a74929a8fb2505e18234c969007e0005d3e08e7510c5a0",
+            "cut": {
+                "nodes": true
+            },
+            "file": "callithrix_jacchus__delac_sp.txt.gz",
+            "filtered_bytes": 504,
+            "filtered_sha256": "103d3414ad784f8682435036d908ff42a0c8c182325c1d44016a64ef49bd4449",
+            "rows": 0
+        },
+        {
+            "organism": "callithrix_jacchus",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_tr.txt.gz",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:19:35Z",
+            "bytes": 765531356,
+            "sha256": "13fee532a75be9fa8e76cc3e3cf3959c4471b91c8f7c850f555f75b3797270b3",
+            "cut": {
+                "nodes": true
+            },
+            "file": "callithrix_jacchus__delac_tr.txt.gz",
+            "filtered_bytes": 82601,
+            "filtered_sha256": "69ee81d12bce1bbb340a45e72608ef3347da6177a02ccb083c689780442e3e20",
+            "rows": 31957
+        },
+        {
+            "organism": "callithrix_jacchus",
+            "source": "UniProtKB",
+            "kind": "uniprot_secondary",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/sec_ac.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:57Z",
+            "bytes": 49092994,
+            "sha256": "e44845f877015c96d428d0e304ab58d5e2f57d86c4c061e19860310e3931a13c",
+            "cut": {
+                "nodes": true
+            },
+            "file": "callithrix_jacchus__sec_ac.txt.gz",
+            "filtered_bytes": 43648,
+            "filtered_sha256": "490ec6c219b67bdf25cb24c42ef759ec1698d14767c0e850b2c2a362b819301a",
+            "rows": 6154
+        },
+        {
+            "organism": "callithrix_jacchus",
+            "source": "VGNC",
+            "kind": "committee_set",
+            "address": "https://storage.googleapis.com/public-download-files/vgnc/tsv/marmoset/marmoset_vgnc_gene_set_All.tsv",
+            "date": "2026-11-29",
+            "retrieved": "2026-12-02T16:58:39Z",
+            "bytes": 8722,
+            "sha256": "8dfc6b8e50cf27882c5f275057ef2f9cb6e18df59164ed8fb47d0e4d461943be",
+            "cut": {},
+            "file": "callithrix_jacchus__marmoset_vgnc_gene_set_All.tsv.gz",
+            "filtered_bytes": 1575,
+            "filtered_sha256": "b358979902706512f3051f42c277285fadea81b43ccb2f71b3e59864bd0d6ec9",
+            "rows": 30
+        },
+        {
+            "organism": "callithrix_jacchus",
+            "source": "VGNC",
+            "kind": "committee_withdrawn",
+            "address": "https://storage.googleapis.com/public-download-files/vgnc/tsv/all/all_vgnc_withdrawn.tsv",
+            "date": "2026-11-29",
+            "retrieved": "2026-12-02T16:58:31Z",
+            "bytes": 267,
+            "sha256": "00df9e9bc215c99ba7a82afa8773c0f8987682d2653833219ea1003a965b4c65",
+            "cut": {
+                "nodes": true
+            },
+            "file": "callithrix_jacchus__all_vgnc_withdrawn.tsv.gz",
+            "filtered_bytes": 80,
+            "filtered_sha256": "4c93657022b4390bfa57a115b1356b5b77366e944822dd055e85bb33327cb346",
+            "rows": 0
+        },
+        {
+            "organism": "danio_rerio",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene2ensembl",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:03Z",
+            "bytes": 315788638,
+            "sha256": "3f3c4f42349d1e4c50c3adcf874e4dfbdb23e18428198b637fa12134bce03307",
+            "cut": {
+                "taxon": 7955
+            },
+            "file": "danio_rerio__gene2ensembl.gz",
+            "filtered_bytes": 662430,
+            "filtered_sha256": "6284fd4a6f3279e30f34ac4b223b56d76baa108d009a01eb573d463db94167f2",
+            "rows": 35167
+        },
+        {
+            "organism": "danio_rerio",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_history",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_history.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:58:55Z",
+            "bytes": 165133747,
+            "sha256": "652595cb8405842f1a0092dd7d4d3c1eb41cfafc32a9a11689d4bf1881d5063d",
+            "cut": {
+                "taxon": 7955
+            },
+            "file": "danio_rerio__gene_history.gz",
+            "filtered_bytes": 534271,
+            "filtered_sha256": "de99368fde7002ce850b2859fe71996074055818c2ff8401271bdae382466aae",
+            "rows": 71923
+        },
+        {
+            "organism": "danio_rerio",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_info",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Non-mammalian_vertebrates/Danio_rerio.gene_info.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:58:45Z",
+            "bytes": 2160820,
+            "sha256": "14762a0beba3923966e6b240fa3891d486f092d1af21937b09ef7226097b9368",
+            "cut": {
+                "taxon": 7955
+            },
+            "file": "danio_rerio__Danio_rerio.gene_info.gz",
+            "filtered_bytes": 2126982,
+            "filtered_sha256": "10bd1b110350684bdc45af19cc5dbd2a2919ed0b3c3324784521c6c6865fdeea",
+            "rows": 69827
+        },
+        {
+            "organism": "danio_rerio",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_sp.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:59Z",
+            "bytes": 14879,
+            "sha256": "6875327ed63b844262a74929a8fb2505e18234c969007e0005d3e08e7510c5a0",
+            "cut": {
+                "nodes": true
+            },
+            "file": "danio_rerio__delac_sp.txt.gz",
+            "filtered_bytes": 518,
+            "filtered_sha256": "b5288cfe5ddd8aec1af7cc8af446330c32279dcaca7b424dbb356158f4eeae3b",
+            "rows": 2
+        },
+        {
+            "organism": "danio_rerio",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_tr.txt.gz",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:19:35Z",
+            "bytes": 765531356,
+            "sha256": "13fee532a75be9fa8e76cc3e3cf3959c4471b91c8f7c850f555f75b3797270b3",
+            "cut": {
+                "nodes": true
+            },
+            "file": "danio_rerio__delac_tr.txt.gz",
+            "filtered_bytes": 148968,
+            "filtered_sha256": "b2d6d101cd5f6b95e750414fefd233da81eedc6fabdfa11522bd48e8148956ee",
+            "rows": 62587
+        },
+        {
+            "organism": "danio_rerio",
+            "source": "UniProtKB",
+            "kind": "uniprot_secondary",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/sec_ac.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:57Z",
+            "bytes": 49092994,
+            "sha256": "e44845f877015c96d428d0e304ab58d5e2f57d86c4c061e19860310e3931a13c",
+            "cut": {
+                "nodes": true
+            },
+            "file": "danio_rerio__sec_ac.txt.gz",
+            "filtered_bytes": 125625,
+            "filtered_sha256": "9aebb250797922de383db6bc4b5919bd01e548f27eaa3bea0eee635b805b05a4",
+            "rows": 18561
+        },
+        {
+            "organism": "gorilla_gorilla",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene2ensembl",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:03Z",
+            "bytes": 315788638,
+            "sha256": "3f3c4f42349d1e4c50c3adcf874e4dfbdb23e18428198b637fa12134bce03307",
+            "cut": {
+                "taxon": 9595
+            },
+            "file": "gorilla_gorilla__gene2ensembl.gz",
+            "filtered_bytes": 674114,
+            "filtered_sha256": "fe016fa759a328f9c8dddf5023e6092ad9dcbb18e50107be8312504048a28f97",
+            "rows": 34905
+        },
+        {
+            "organism": "gorilla_gorilla",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_history",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_history.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:58:55Z",
+            "bytes": 165133747,
+            "sha256": "652595cb8405842f1a0092dd7d4d3c1eb41cfafc32a9a11689d4bf1881d5063d",
+            "cut": {
+                "taxon": 9595
+            },
+            "file": "gorilla_gorilla__gene_history.gz",
+            "filtered_bytes": 120710,
+            "filtered_sha256": "471eeb0f4641eafa10320096b2c3cbb3abbce7618493f4800f91a335346c91cf",
+            "rows": 17495
+        },
+        {
+            "organism": "gorilla_gorilla",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_info",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/All_Mammalia.gene_info.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:15Z",
+            "bytes": 234537949,
+            "sha256": "4dac951a818162ad3d01468295e3ea60baf874fc57f6be112ee0ea14e862e8c5",
+            "cut": {
+                "taxon": 9595
+            },
+            "file": "gorilla_gorilla__All_Mammalia.gene_info.gz",
+            "filtered_bytes": 1025389,
+            "filtered_sha256": "081a6dbb4a8b0f8fdeda79d4d4cc9d30d72f4441539daf87a139cb9b369180db",
+            "rows": 41180
+        },
+        {
+            "organism": "gorilla_gorilla",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_sp.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:59Z",
+            "bytes": 14879,
+            "sha256": "6875327ed63b844262a74929a8fb2505e18234c969007e0005d3e08e7510c5a0",
+            "cut": {
+                "nodes": true
+            },
+            "file": "gorilla_gorilla__delac_sp.txt.gz",
+            "filtered_bytes": 504,
+            "filtered_sha256": "103d3414ad784f8682435036d908ff42a0c8c182325c1d44016a64ef49bd4449",
+            "rows": 0
+        },
+        {
+            "organism": "gorilla_gorilla",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_tr.txt.gz",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:19:35Z",
+            "bytes": 765531356,
+            "sha256": "13fee532a75be9fa8e76cc3e3cf3959c4471b91c8f7c850f555f75b3797270b3",
+            "cut": {
+                "nodes": true
+            },
+            "file": "gorilla_gorilla__delac_tr.txt.gz",
+            "filtered_bytes": 15679,
+            "filtered_sha256": "5f917bbd89f884106dcaec35d8d74fd26845493582a298f7541125f76ead21a5",
+            "rows": 6075
+        },
+        {
+            "organism": "gorilla_gorilla",
+            "source": "UniProtKB",
+            "kind": "uniprot_secondary",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/sec_ac.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:57Z",
+            "bytes": 49092994,
+            "sha256": "e44845f877015c96d428d0e304ab58d5e2f57d86c4c061e19860310e3931a13c",
+            "cut": {
+                "nodes": true
+            },
+            "file": "gorilla_gorilla__sec_ac.txt.gz",
+            "filtered_bytes": 1404,
+            "filtered_sha256": "0bd520a10c1ffb7ba5a223f03ba6d23ae5860f4047ea112b32b64edd15a2fdfa",
+            "rows": 94
+        },
+        {
+            "organism": "homo_sapiens",
+            "source": "HGNC",
+            "kind": "committee_set",
+            "address": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+            "date": "2026-11-19",
+            "retrieved": "2026-11-19T09:03:43Z",
+            "bytes": 17007798,
+            "sha256": "6df77ac3cbaeb86a6dce5e17d851ebb27b6b3cdcd2471a211a3d8464f00c54c4",
+            "cut": {},
+            "file": "homo_sapiens__hgnc_complete_set.txt.gz",
+            "filtered_bytes": 4066465,
+            "filtered_sha256": "c66961f1095f872c93fe9aa1ab15b3034a4baa55da265e5729a088cb610ca843",
+            "rows": 45395
+        },
+        {
+            "organism": "homo_sapiens",
+            "source": "HGNC",
+            "kind": "committee_withdrawn",
+            "address": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/withdrawn.txt",
+            "date": "2026-11-19",
+            "retrieved": "2026-11-19T09:03:43Z",
+            "bytes": 259101,
+            "sha256": "51fedd10e711edc9abc9111e856ec558ce18b75b3c854e255a550f84e96b65ce",
+            "cut": {},
+            "file": "homo_sapiens__withdrawn.txt.gz",
+            "filtered_bytes": 58735,
+            "filtered_sha256": "fbc19f873aaf0346498bdb5b18805aecd792a4fd6c7d9e559fdca8bed8ecc2b0",
+            "rows": 5293
+        },
+        {
+            "organism": "homo_sapiens",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene2ensembl",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:03Z",
+            "bytes": 315788638,
+            "sha256": "3f3c4f42349d1e4c50c3adcf874e4dfbdb23e18428198b637fa12134bce03307",
+            "cut": {
+                "taxon": 9606
+            },
+            "file": "homo_sapiens__gene2ensembl.gz",
+            "filtered_bytes": 1671443,
+            "filtered_sha256": "882ac9db476c810d76e55041947d21523755149d84347707ed4c2382b283dde3",
+            "rows": 95802
+        },
+        {
+            "organism": "homo_sapiens",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_history",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_history.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:58:55Z",
+            "bytes": 165133747,
+            "sha256": "652595cb8405842f1a0092dd7d4d3c1eb41cfafc32a9a11689d4bf1881d5063d",
+            "cut": {
+                "taxon": 9606
+            },
+            "file": "homo_sapiens__gene_history.gz",
+            "filtered_bytes": 1078645,
+            "filtered_sha256": "281acb8d3211aeff67570474df3381cb09f423b753cdae2deb1b792239426e6e",
+            "rows": 166648
+        },
+        {
+            "organism": "homo_sapiens",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_info",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/All_Mammalia.gene_info.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:15Z",
+            "bytes": 234537949,
+            "sha256": "4dac951a818162ad3d01468295e3ea60baf874fc57f6be112ee0ea14e862e8c5",
+            "cut": {
+                "taxon": 9606
+            },
+            "file": "homo_sapiens__All_Mammalia.gene_info.gz",
+            "filtered_bytes": 5001713,
+            "filtered_sha256": "22d6fb56721598001aac5a0d010f5ab858ec02e4db6bf00e432093ece94fbc37",
+            "rows": 194062
+        },
+        {
+            "organism": "homo_sapiens",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_sp.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:59Z",
+            "bytes": 14879,
+            "sha256": "6875327ed63b844262a74929a8fb2505e18234c969007e0005d3e08e7510c5a0",
+            "cut": {
+                "nodes": true
+            },
+            "file": "homo_sapiens__delac_sp.txt.gz",
+            "filtered_bytes": 2742,
+            "filtered_sha256": "80c8a8dcd44d593f8a9695e48d4ae2195556eb44e4500cd0bc28cc9f017bb889",
+            "rows": 701
+        },
+        {
+            "organism": "homo_sapiens",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_tr.txt.gz",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:19:35Z",
+            "bytes": 765531356,
+            "sha256": "13fee532a75be9fa8e76cc3e3cf3959c4471b91c8f7c850f555f75b3797270b3",
+            "cut": {
+                "nodes": true
+            },
+            "file": "homo_sapiens__delac_tr.txt.gz",
+            "filtered_bytes": 125477,
+            "filtered_sha256": "ea94ac0e54bb8b9862c28819b41e2534615d1175ed66909ff87f97e5b44ed51f",
+            "rows": 51486
+        },
+        {
+            "organism": "homo_sapiens",
+            "source": "UniProtKB",
+            "kind": "uniprot_secondary",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/sec_ac.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:57Z",
+            "bytes": 49092994,
+            "sha256": "e44845f877015c96d428d0e304ab58d5e2f57d86c4c061e19860310e3931a13c",
+            "cut": {
+                "nodes": true
+            },
+            "file": "homo_sapiens__sec_ac.txt.gz",
+            "filtered_bytes": 457823,
+            "filtered_sha256": "cafdeaebd55d4018953ada354b1d8b8b4be3ff45830582bdf7498c1439e5e8da",
+            "rows": 72267
+        },
+        {
+            "organism": "macaca_fascicularis",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene2ensembl",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:03Z",
+            "bytes": 315788638,
+            "sha256": "3f3c4f42349d1e4c50c3adcf874e4dfbdb23e18428198b637fa12134bce03307",
+            "cut": {
+                "taxon": 9541
+            },
+            "file": "macaca_fascicularis__gene2ensembl.gz",
+            "filtered_bytes": 132242,
+            "filtered_sha256": "d97e4d1601e809964075953d9b0f088c8a876f2cbde811fb35c45d0d036f2eb4",
+            "rows": 13514
+        },
+        {
+            "organism": "macaca_fascicularis",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_history",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_history.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:58:55Z",
+            "bytes": 165133747,
+            "sha256": "652595cb8405842f1a0092dd7d4d3c1eb41cfafc32a9a11689d4bf1881d5063d",
+            "cut": {
+                "taxon": 9541
+            },
+            "file": "macaca_fascicularis__gene_history.gz",
+            "filtered_bytes": 136527,
+            "filtered_sha256": "0c03f07ad4faa308d253d7ba3a410b9b205df0bb2ab153e68475ceec86b365bb",
+            "rows": 21481
+        },
+        {
+            "organism": "macaca_fascicularis",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_info",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/All_Mammalia.gene_info.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:15Z",
+            "bytes": 234537949,
+            "sha256": "4dac951a818162ad3d01468295e3ea60baf874fc57f6be112ee0ea14e862e8c5",
+            "cut": {
+                "taxon": 9541
+            },
+            "file": "macaca_fascicularis__All_Mammalia.gene_info.gz",
+            "filtered_bytes": 1031335,
+            "filtered_sha256": "5d2202173115703dc7657e8adeb15770d9678bbe51ece26d5e0d73fc7bb4e985",
+            "rows": 40657
+        },
+        {
+            "organism": "macaca_fascicularis",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_sp.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:59Z",
+            "bytes": 14879,
+            "sha256": "6875327ed63b844262a74929a8fb2505e18234c969007e0005d3e08e7510c5a0",
+            "cut": {
+                "nodes": true
+            },
+            "file": "macaca_fascicularis__delac_sp.txt.gz",
+            "filtered_bytes": 504,
+            "filtered_sha256": "103d3414ad784f8682435036d908ff42a0c8c182325c1d44016a64ef49bd4449",
+            "rows": 0
+        },
+        {
+            "organism": "macaca_fascicularis",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_tr.txt.gz",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:19:35Z",
+            "bytes": 765531356,
+            "sha256": "13fee532a75be9fa8e76cc3e3cf3959c4471b91c8f7c850f555f75b3797270b3",
+            "cut": {
+                "nodes": true
+            },
+            "file": "macaca_fascicularis__delac_tr.txt.gz",
+            "filtered_bytes": 43293,
+            "filtered_sha256": "e172259789293fb0733eda8aa1083a7d1dac42927ab4166fcce748d896223206",
+            "rows": 16858
+        },
+        {
+            "organism": "macaca_fascicularis",
+            "source": "UniProtKB",
+            "kind": "uniprot_secondary",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/sec_ac.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:57Z",
+            "bytes": 49092994,
+            "sha256": "e44845f877015c96d428d0e304ab58d5e2f57d86c4c061e19860310e3931a13c",
+            "cut": {
+                "nodes": true
+            },
+            "file": "macaca_fascicularis__sec_ac.txt.gz",
+            "filtered_bytes": 20615,
+            "filtered_sha256": "37183e7a9bf8006fa2b1594e85a97095522a40d32027a406d1f3b544c3a30b8f",
+            "rows": 2956
+        },
+        {
+            "organism": "macaca_fascicularis",
+            "source": "VGNC",
+            "kind": "committee_set",
+            "address": "https://storage.googleapis.com/public-download-files/vgnc/tsv/crab-eating_macaque/crab-eating_macaque_vgnc_gene_set_All.tsv",
+            "date": "2026-11-18",
+            "retrieved": "2026-11-18T02:26:28Z",
+            "bytes": 16739,
+            "sha256": "8396e9c80d84c7302a0dbf86d5d18d1e41209e4bfca4e08befa3fb129c92d736",
+            "cut": {},
+            "file": "macaca_fascicularis__crab-eating_macaque_vgnc_gene_set_All.tsv.gz",
+            "filtered_bytes": 2773,
+            "filtered_sha256": "dacd4337e529e5222195825eda115be65aa86f7c337fee70fd3590e3e6a2fd9c",
+            "rows": 63
+        },
+        {
+            "organism": "macaca_fascicularis",
+            "source": "VGNC",
+            "kind": "committee_withdrawn",
+            "address": "https://storage.googleapis.com/public-download-files/vgnc/tsv/all/all_vgnc_withdrawn.tsv",
+            "date": "2026-11-29",
+            "retrieved": "2026-12-02T16:58:31Z",
+            "bytes": 267,
+            "sha256": "00df9e9bc215c99ba7a82afa8773c0f8987682d2653833219ea1003a965b4c65",
+            "cut": {
+                "nodes": true
+            },
+            "file": "macaca_fascicularis__all_vgnc_withdrawn.tsv.gz",
+            "filtered_bytes": 80,
+            "filtered_sha256": "4c93657022b4390bfa57a115b1356b5b77366e944822dd055e85bb33327cb346",
+            "rows": 0
+        },
+        {
+            "organism": "macaca_mulatta",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene2ensembl",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:03Z",
+            "bytes": 315788638,
+            "sha256": "3f3c4f42349d1e4c50c3adcf874e4dfbdb23e18428198b637fa12134bce03307",
+            "cut": {
+                "taxon": 9544
+            },
+            "file": "macaca_mulatta__gene2ensembl.gz",
+            "filtered_bytes": 314585,
+            "filtered_sha256": "b1c10bc270b8e7e2d2c75281ceeb817855d0f56ec24a025cbc3350d00d067b44",
+            "rows": 23992
+        },
+        {
+            "organism": "macaca_mulatta",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_history",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_history.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:58:55Z",
+            "bytes": 165133747,
+            "sha256": "652595cb8405842f1a0092dd7d4d3c1eb41cfafc32a9a11689d4bf1881d5063d",
+            "cut": {
+                "taxon": 9544
+            },
+            "file": "macaca_mulatta__gene_history.gz",
+            "filtered_bytes": 164719,
+            "filtered_sha256": "44c9b8cd688dd3eda6c9a805561284691132d65dfde4f64bae1ddde10c420e6c",
+            "rows": 25141
+        },
+        {
+            "organism": "macaca_mulatta",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_info",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/All_Mammalia.gene_info.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:15Z",
+            "bytes": 234537949,
+            "sha256": "4dac951a818162ad3d01468295e3ea60baf874fc57f6be112ee0ea14e862e8c5",
+            "cut": {
+                "taxon": 9544
+            },
+            "file": "macaca_mulatta__All_Mammalia.gene_info.gz",
+            "filtered_bytes": 1310693,
+            "filtered_sha256": "26b0d6298ce5db8b4fcecfdfa7b4820a180147df776e462afe9b9fb296ab78cb",
+            "rows": 44895
+        },
+        {
+            "organism": "macaca_mulatta",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_sp.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:59Z",
+            "bytes": 14879,
+            "sha256": "6875327ed63b844262a74929a8fb2505e18234c969007e0005d3e08e7510c5a0",
+            "cut": {
+                "nodes": true
+            },
+            "file": "macaca_mulatta__delac_sp.txt.gz",
+            "filtered_bytes": 644,
+            "filtered_sha256": "2f4ff7f512b911aa0450459414a19a1c5b92bb9ba09028d2da4fd8e0fc67bc56",
+            "rows": 29
+        },
+        {
+            "organism": "macaca_mulatta",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_tr.txt.gz",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:19:35Z",
+            "bytes": 765531356,
+            "sha256": "13fee532a75be9fa8e76cc3e3cf3959c4471b91c8f7c850f555f75b3797270b3",
+            "cut": {
+                "nodes": true
+            },
+            "file": "macaca_mulatta__delac_tr.txt.gz",
+            "filtered_bytes": 79504,
+            "filtered_sha256": "6ad4717025d7bc7f15afbef1e50505a5e470b76ebfb79e98a2073c3b00097fd0",
+            "rows": 30557
+        },
+        {
+            "organism": "macaca_mulatta",
+            "source": "UniProtKB",
+            "kind": "uniprot_secondary",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/sec_ac.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:57Z",
+            "bytes": 49092994,
+            "sha256": "e44845f877015c96d428d0e304ab58d5e2f57d86c4c061e19860310e3931a13c",
+            "cut": {
+                "nodes": true
+            },
+            "file": "macaca_mulatta__sec_ac.txt.gz",
+            "filtered_bytes": 73820,
+            "filtered_sha256": "ee53f60630b47f7e647075f004ae9c27b067337081fc2cafa5d41e09436e1001",
+            "rows": 10763
+        },
+        {
+            "organism": "macaca_mulatta",
+            "source": "VGNC",
+            "kind": "committee_set",
+            "address": "https://storage.googleapis.com/public-download-files/vgnc/tsv/macaque/macaque_vgnc_gene_set_All.tsv",
+            "date": "2026-11-18",
+            "retrieved": "2026-11-18T02:26:27Z",
+            "bytes": 3208405,
+            "sha256": "91c9a3e8048b87321d4c4b9ba277424b84a6986f82e3ea541acbc1af16629d80",
+            "cut": {},
+            "file": "macaca_mulatta__macaque_vgnc_gene_set_All.tsv.gz",
+            "filtered_bytes": 638475,
+            "filtered_sha256": "6073d5a56218b7ea0d963ef231ff14bd336d415b3046187d7241bdaf9dbe6bb1",
+            "rows": 15720
+        },
+        {
+            "organism": "macaca_mulatta",
+            "source": "VGNC",
+            "kind": "committee_withdrawn",
+            "address": "https://storage.googleapis.com/public-download-files/vgnc/tsv/all/all_vgnc_withdrawn.tsv",
+            "date": "2026-11-29",
+            "retrieved": "2026-12-02T16:58:31Z",
+            "bytes": 267,
+            "sha256": "00df9e9bc215c99ba7a82afa8773c0f8987682d2653833219ea1003a965b4c65",
+            "cut": {
+                "nodes": true
+            },
+            "file": "macaca_mulatta__all_vgnc_withdrawn.tsv.gz",
+            "filtered_bytes": 115,
+            "filtered_sha256": "61dbce770ca4f86ce51c3b25fd2ae792f0c80e11a049dc3c388e285da6a3e74e",
+            "rows": 1
+        },
+        {
+            "organism": "microcebus_murinus",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene2ensembl",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:03Z",
+            "bytes": 315788638,
+            "sha256": "3f3c4f42349d1e4c50c3adcf874e4dfbdb23e18428198b637fa12134bce03307",
+            "cut": {
+                "taxon": 30608
+            },
+            "file": "microcebus_murinus__gene2ensembl.gz",
+            "filtered_bytes": 153627,
+            "filtered_sha256": "3e56489ce999794ed4886edf2a0f8213734fc5020121d1677626b77aea3cf830",
+            "rows": 14473
+        },
+        {
+            "organism": "microcebus_murinus",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_history",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_history.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:58:55Z",
+            "bytes": 165133747,
+            "sha256": "652595cb8405842f1a0092dd7d4d3c1eb41cfafc32a9a11689d4bf1881d5063d",
+            "cut": {
+                "taxon": 30608
+            },
+            "file": "microcebus_murinus__gene_history.gz",
+            "filtered_bytes": 62503,
+            "filtered_sha256": "e93f7b14205bde7ffca29480916c5268e870e9bd549e285d1e8b84a34cf57fcd",
+            "rows": 9787
+        },
+        {
+            "organism": "microcebus_murinus",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_info",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/All_Mammalia.gene_info.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:15Z",
+            "bytes": 234537949,
+            "sha256": "4dac951a818162ad3d01468295e3ea60baf874fc57f6be112ee0ea14e862e8c5",
+            "cut": {
+                "taxon": 30608
+            },
+            "file": "microcebus_murinus__All_Mammalia.gene_info.gz",
+            "filtered_bytes": 856901,
+            "filtered_sha256": "27711b8a16799e34c568657443899a3f5ee974867d317a4eb5b59e5b1283e364",
+            "rows": 40027
+        },
+        {
+            "organism": "microcebus_murinus",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_sp.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:59Z",
+            "bytes": 14879,
+            "sha256": "6875327ed63b844262a74929a8fb2505e18234c969007e0005d3e08e7510c5a0",
+            "cut": {
+                "nodes": true
+            },
+            "file": "microcebus_murinus__delac_sp.txt.gz",
+            "filtered_bytes": 596,
+            "filtered_sha256": "fb9f4e2ea11367e03f0f676f557f1cdc5d84892e3394ece9eb6e97c128c440e8",
+            "rows": 19
+        },
+        {
+            "organism": "microcebus_murinus",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_tr.txt.gz",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:19:35Z",
+            "bytes": 765531356,
+            "sha256": "13fee532a75be9fa8e76cc3e3cf3959c4471b91c8f7c850f555f75b3797270b3",
+            "cut": {
+                "nodes": true
+            },
+            "file": "microcebus_murinus__delac_tr.txt.gz",
+            "filtered_bytes": 1115,
+            "filtered_sha256": "ae89bd6e7072479d137df25c1f3027740791b0cd053131c526afe7f0681855f8",
+            "rows": 141
+        },
+        {
+            "organism": "microcebus_murinus",
+            "source": "UniProtKB",
+            "kind": "uniprot_secondary",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/sec_ac.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:57Z",
+            "bytes": 49092994,
+            "sha256": "e44845f877015c96d428d0e304ab58d5e2f57d86c4c061e19860310e3931a13c",
+            "cut": {
+                "nodes": true
+            },
+            "file": "microcebus_murinus__sec_ac.txt.gz",
+            "filtered_bytes": 5862,
+            "filtered_sha256": "19fd1cb367e75b01d1802f353a095838a528acea39320192d7dc2490011cc191",
+            "rows": 768
+        },
+        {
+            "organism": "microcebus_murinus",
+            "source": "VGNC",
+            "kind": "committee_set",
+            "address": "https://storage.googleapis.com/public-download-files/vgnc/tsv/mouse_lemur/mouse_lemur_vgnc_gene_set_All.tsv",
+            "date": "2026-11-29",
+            "retrieved": "2026-12-02T16:58:42Z",
+            "bytes": 15200,
+            "sha256": "eabb25c8568b05c868fc2e0959351eaef6f3e1c1aa32d2ed199a504d5eb732e6",
+            "cut": {},
+            "file": "microcebus_murinus__mouse_lemur_vgnc_gene_set_All.tsv.gz",
+            "filtered_bytes": 2420,
+            "filtered_sha256": "c312043d2c17bba6bccd046ad6686db0821d95838559e7c15599aedcaa20f33b",
+            "rows": 61
+        },
+        {
+            "organism": "microcebus_murinus",
+            "source": "VGNC",
+            "kind": "committee_withdrawn",
+            "address": "https://storage.googleapis.com/public-download-files/vgnc/tsv/all/all_vgnc_withdrawn.tsv",
+            "date": "2026-11-29",
+            "retrieved": "2026-12-02T16:58:31Z",
+            "bytes": 267,
+            "sha256": "00df9e9bc215c99ba7a82afa8773c0f8987682d2653833219ea1003a965b4c65",
+            "cut": {
+                "nodes": true
+            },
+            "file": "microcebus_murinus__all_vgnc_withdrawn.tsv.gz",
+            "filtered_bytes": 80,
+            "filtered_sha256": "4c93657022b4390bfa57a115b1356b5b77366e944822dd055e85bb33327cb346",
+            "rows": 0
+        },
+        {
+            "organism": "mus_musculus",
+            "source": "MGI",
+            "kind": "mgi_ensembl",
+            "address": "https://www.informatics.jax.org/downloads/reports/MRK_ENSEMBL.rpt",
+            "date": "2026-11-19",
+            "retrieved": "2026-11-19T09:03:59Z",
+            "bytes": 16192673,
+            "sha256": "39c260219e43c9016bd5d958eca9fab8461dce68657d821dc1037254bf0c0d67",
+            "cut": {},
+            "file": "mus_musculus__MRK_ENSEMBL.rpt.gz",
+            "filtered_bytes": 3568755,
+            "filtered_sha256": "e9295c680a51e3a1024868832c053408bda982ec5c04dd0f67f0eda0761e0efa",
+            "rows": 77645
+        },
+        {
+            "organism": "mus_musculus",
+            "source": "MGI",
+            "kind": "mgi_markers",
+            "address": "https://www.informatics.jax.org/downloads/reports/MRK_List1.rpt",
+            "date": "2026-11-19",
+            "retrieved": "2026-11-19T09:03:54Z",
+            "bytes": 86331808,
+            "sha256": "e824e173cb6942c5e6591dbe91d3c951ab9822a68e87120a97132f9f0d88e3eb",
+            "cut": {
+                "marker_types": ["Gene", "Pseudogene"]
+            },
+            "file": "mus_musculus__MRK_List1.rpt.gz",
+            "filtered_bytes": 3533263,
+            "filtered_sha256": "2f77ddf515841d1e5dd3c4648cdb3ad0a5ef936e1c4fa3ca2f58f83b16176340",
+            "rows": 165711
+        },
+        {
+            "organism": "mus_musculus",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene2ensembl",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:03Z",
+            "bytes": 315788638,
+            "sha256": "3f3c4f42349d1e4c50c3adcf874e4dfbdb23e18428198b637fa12134bce03307",
+            "cut": {
+                "taxon": 10090
+            },
+            "file": "mus_musculus__gene2ensembl.gz",
+            "filtered_bytes": 1302752,
+            "filtered_sha256": "e40bb3661dbf12bd5728068429bc2dde24fe0d5377ec1308df252dc9c2edf245",
+            "rows": 71607
+        },
+        {
+            "organism": "mus_musculus",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_history",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_history.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:58:55Z",
+            "bytes": 165133747,
+            "sha256": "652595cb8405842f1a0092dd7d4d3c1eb41cfafc32a9a11689d4bf1881d5063d",
+            "cut": {
+                "taxon": 10090
+            },
+            "file": "mus_musculus__gene_history.gz",
+            "filtered_bytes": 1012971,
+            "filtered_sha256": "d2c948073c3792d95d6edb1d244035f37c2870166176a21bc401c76f470cae1d",
+            "rows": 139508
+        },
+        {
+            "organism": "mus_musculus",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_info",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/All_Mammalia.gene_info.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:15Z",
+            "bytes": 234537949,
+            "sha256": "4dac951a818162ad3d01468295e3ea60baf874fc57f6be112ee0ea14e862e8c5",
+            "cut": {
+                "taxon": 10090
+            },
+            "file": "mus_musculus__All_Mammalia.gene_info.gz",
+            "filtered_bytes": 3853420,
+            "filtered_sha256": "23623e858298b9a510c8eca27440540ee76845645ab3b2c36354553f28e2dbd9",
+            "rows": 112257
+        },
+        {
+            "organism": "mus_musculus",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_sp.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:59Z",
+            "bytes": 14879,
+            "sha256": "6875327ed63b844262a74929a8fb2505e18234c969007e0005d3e08e7510c5a0",
+            "cut": {
+                "nodes": true
+            },
+            "file": "mus_musculus__delac_sp.txt.gz",
+            "filtered_bytes": 625,
+            "filtered_sha256": "a4491a4e4d31bc23548f59bed25f0ca719c877c2c2c604951a5b375161c860b2",
+            "rows": 25
+        },
+        {
+            "organism": "mus_musculus",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_tr.txt.gz",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:19:35Z",
+            "bytes": 765531356,
+            "sha256": "13fee532a75be9fa8e76cc3e3cf3959c4471b91c8f7c850f555f75b3797270b3",
+            "cut": {
+                "nodes": true
+            },
+            "file": "mus_musculus__delac_tr.txt.gz",
+            "filtered_bytes": 39965,
+            "filtered_sha256": "14a720d422c44186b36ce9602cf07667f199920fb73969d8ac1f57a57455a035",
+            "rows": 15391
+        },
+        {
+            "organism": "mus_musculus",
+            "source": "UniProtKB",
+            "kind": "uniprot_secondary",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/sec_ac.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:57Z",
+            "bytes": 49092994,
+            "sha256": "e44845f877015c96d428d0e304ab58d5e2f57d86c4c061e19860310e3931a13c",
+            "cut": {
+                "nodes": true
+            },
+            "file": "mus_musculus__sec_ac.txt.gz",
+            "filtered_bytes": 213949,
+            "filtered_sha256": "a8f8e53695e3669172f8e4bb0e6ff6f4e657f2f5ece8eb73a4cf6518b3c7d03c",
+            "rows": 32795
+        },
+        {
+            "organism": "oryctolagus_cuniculus",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene2ensembl",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:03Z",
+            "bytes": 315788638,
+            "sha256": "3f3c4f42349d1e4c50c3adcf874e4dfbdb23e18428198b637fa12134bce03307",
+            "cut": {
+                "taxon": 9986
+            },
+            "file": "oryctolagus_cuniculus__gene2ensembl.gz",
+            "filtered_bytes": 119839,
+            "filtered_sha256": "7407aade762fba578b217cf54a413b7212d0476e71fa54df8d740faf6bdac82e",
+            "rows": 10597
+        },
+        {
+            "organism": "oryctolagus_cuniculus",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_history",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_history.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:58:55Z",
+            "bytes": 165133747,
+            "sha256": "652595cb8405842f1a0092dd7d4d3c1eb41cfafc32a9a11689d4bf1881d5063d",
+            "cut": {
+                "taxon": 9986
+            },
+            "file": "oryctolagus_cuniculus__gene_history.gz",
+            "filtered_bytes": 153581,
+            "filtered_sha256": "8c4c9930787abb38ff31f5b54caa1be844628e4f00c57c3c8cfb03d61e871b61",
+            "rows": 22396
+        },
+        {
+            "organism": "oryctolagus_cuniculus",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_info",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/All_Mammalia.gene_info.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:15Z",
+            "bytes": 234537949,
+            "sha256": "4dac951a818162ad3d01468295e3ea60baf874fc57f6be112ee0ea14e862e8c5",
+            "cut": {
+                "taxon": 9986
+            },
+            "file": "oryctolagus_cuniculus__All_Mammalia.gene_info.gz",
+            "filtered_bytes": 1060518,
+            "filtered_sha256": "ecdb8823891754fda7f13848a556a45f422ce323df38bbfd248dc899537d3538",
+            "rows": 42099
+        },
+        {
+            "organism": "oryctolagus_cuniculus",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_sp.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:59Z",
+            "bytes": 14879,
+            "sha256": "6875327ed63b844262a74929a8fb2505e18234c969007e0005d3e08e7510c5a0",
+            "cut": {
+                "nodes": true
+            },
+            "file": "oryctolagus_cuniculus__delac_sp.txt.gz",
+            "filtered_bytes": 568,
+            "filtered_sha256": "d46a95e0365d1a523202bb5189b1e0883fe8759553d87f7d4cda7df0a58cd36e",
+            "rows": 13
+        },
+        {
+            "organism": "oryctolagus_cuniculus",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_tr.txt.gz",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:19:35Z",
+            "bytes": 765531356,
+            "sha256": "13fee532a75be9fa8e76cc3e3cf3959c4471b91c8f7c850f555f75b3797270b3",
+            "cut": {
+                "nodes": true
+            },
+            "file": "oryctolagus_cuniculus__delac_tr.txt.gz",
+            "filtered_bytes": 17922,
+            "filtered_sha256": "03935e1c0c3ef859ea21d9cdc6ecd51250beb4bcf026ea7b4fb0d7e07559de77",
+            "rows": 6929
+        },
+        {
+            "organism": "oryctolagus_cuniculus",
+            "source": "UniProtKB",
+            "kind": "uniprot_secondary",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/sec_ac.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:57Z",
+            "bytes": 49092994,
+            "sha256": "e44845f877015c96d428d0e304ab58d5e2f57d86c4c061e19860310e3931a13c",
+            "cut": {
+                "nodes": true
+            },
+            "file": "oryctolagus_cuniculus__sec_ac.txt.gz",
+            "filtered_bytes": 7426,
+            "filtered_sha256": "ef53f109e5cbdf49cc2432049f70857bb161b0a700045f4f036158ed19321295",
+            "rows": 944
+        },
+        {
+            "organism": "pan_troglodytes",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene2ensembl",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:03Z",
+            "bytes": 315788638,
+            "sha256": "3f3c4f42349d1e4c50c3adcf874e4dfbdb23e18428198b637fa12134bce03307",
+            "cut": {
+                "taxon": 9598
+            },
+            "file": "pan_troglodytes__gene2ensembl.gz",
+            "filtered_bytes": 726060,
+            "filtered_sha256": "ccf5331bff7bc7ff522df15b81b0ba3665bc4901a70ff2895787d9c1cd82162f",
+            "rows": 39377
+        },
+        {
+            "organism": "pan_troglodytes",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_history",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_history.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:58:55Z",
+            "bytes": 165133747,
+            "sha256": "652595cb8405842f1a0092dd7d4d3c1eb41cfafc32a9a11689d4bf1881d5063d",
+            "cut": {
+                "taxon": 9598
+            },
+            "file": "pan_troglodytes__gene_history.gz",
+            "filtered_bytes": 315157,
+            "filtered_sha256": "b8b19f2d68abda5cf3a5e15f14f0db71ae7ecdf11afdedbe3aa6cba1cc30546d",
+            "rows": 47281
+        },
+        {
+            "organism": "pan_troglodytes",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_info",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/All_Mammalia.gene_info.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:15Z",
+            "bytes": 234537949,
+            "sha256": "4dac951a818162ad3d01468295e3ea60baf874fc57f6be112ee0ea14e862e8c5",
+            "cut": {
+                "taxon": 9598
+            },
+            "file": "pan_troglodytes__All_Mammalia.gene_info.gz",
+            "filtered_bytes": 1395041,
+            "filtered_sha256": "fd16426912c9d35bc6114267ce90366255e0b1a0e3f7a56268f709fd58e7efd1",
+            "rows": 41931
+        },
+        {
+            "organism": "pan_troglodytes",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_sp.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:59Z",
+            "bytes": 14879,
+            "sha256": "6875327ed63b844262a74929a8fb2505e18234c969007e0005d3e08e7510c5a0",
+            "cut": {
+                "nodes": true
+            },
+            "file": "pan_troglodytes__delac_sp.txt.gz",
+            "filtered_bytes": 795,
+            "filtered_sha256": "aac5f2d4581c82379074dc85770e7441e4022171fbfcab0227bd3e6bdd3e6916",
+            "rows": 68
+        },
+        {
+            "organism": "pan_troglodytes",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_tr.txt.gz",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:19:35Z",
+            "bytes": 765531356,
+            "sha256": "13fee532a75be9fa8e76cc3e3cf3959c4471b91c8f7c850f555f75b3797270b3",
+            "cut": {
+                "nodes": true
+            },
+            "file": "pan_troglodytes__delac_tr.txt.gz",
+            "filtered_bytes": 68843,
+            "filtered_sha256": "807a2162a0a3c59db26b137187d2578730b416f5d8fb0ffec50308f9639c4616",
+            "rows": 28273
+        },
+        {
+            "organism": "pan_troglodytes",
+            "source": "UniProtKB",
+            "kind": "uniprot_secondary",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/sec_ac.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:57Z",
+            "bytes": 49092994,
+            "sha256": "e44845f877015c96d428d0e304ab58d5e2f57d86c4c061e19860310e3931a13c",
+            "cut": {
+                "nodes": true
+            },
+            "file": "pan_troglodytes__sec_ac.txt.gz",
+            "filtered_bytes": 183203,
+            "filtered_sha256": "5a487ca997a98e105cfa6ecd1e1efff37f1cc4287d3bfb35158cacb470c12dad",
+            "rows": 28511
+        },
+        {
+            "organism": "pan_troglodytes",
+            "source": "VGNC",
+            "kind": "committee_set",
+            "address": "https://storage.googleapis.com/public-download-files/vgnc/tsv/chimpanzee/chimpanzee_vgnc_gene_set_All.tsv",
+            "date": "2026-11-29",
+            "retrieved": "2026-12-02T16:58:35Z",
+            "bytes": 3604841,
+            "sha256": "8ba3084a566b93215c489148a3244cff563449e88baced8e4d14ea8cb5ddbf01",
+            "cut": {},
+            "file": "pan_troglodytes__chimpanzee_vgnc_gene_set_All.tsv.gz",
+            "filtered_bytes": 767687,
+            "filtered_sha256": "0c6e847a614335cf66e01e259a3360b57ce2329df6ff496f1da79fdbb929c423",
+            "rows": 17113
+        },
+        {
+            "organism": "pan_troglodytes",
+            "source": "VGNC",
+            "kind": "committee_withdrawn",
+            "address": "https://storage.googleapis.com/public-download-files/vgnc/tsv/all/all_vgnc_withdrawn.tsv",
+            "date": "2026-11-29",
+            "retrieved": "2026-12-02T16:58:31Z",
+            "bytes": 267,
+            "sha256": "00df9e9bc215c99ba7a82afa8773c0f8987682d2653833219ea1003a965b4c65",
+            "cut": {
+                "nodes": true
+            },
+            "file": "pan_troglodytes__all_vgnc_withdrawn.tsv.gz",
+            "filtered_bytes": 153,
+            "filtered_sha256": "f2dd85761aee6723a2f37173b3b4dbfa40f2f15dd1e27cddfe85fa233d98c888",
+            "rows": 3
+        },
+        {
+            "organism": "rattus_norvegicus",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene2ensembl",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:03Z",
+            "bytes": 315788638,
+            "sha256": "3f3c4f42349d1e4c50c3adcf874e4dfbdb23e18428198b637fa12134bce03307",
+            "cut": {
+                "taxon": 10116
+            },
+            "file": "rattus_norvegicus__gene2ensembl.gz",
+            "filtered_bytes": 738551,
+            "filtered_sha256": "032965ea214a7b0649074dbef97ab978d4717b8ab6c152145ec0b8b341393f86",
+            "rows": 36316
+        },
+        {
+            "organism": "rattus_norvegicus",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_history",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_history.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:58:55Z",
+            "bytes": 165133747,
+            "sha256": "652595cb8405842f1a0092dd7d4d3c1eb41cfafc32a9a11689d4bf1881d5063d",
+            "cut": {
+                "taxon": 10116
+            },
+            "file": "rattus_norvegicus__gene_history.gz",
+            "filtered_bytes": 520290,
+            "filtered_sha256": "0e796b23d30afae53717d8521768e380ca158524cfff389b9c80eaab9e0d0ee0",
+            "rows": 73878
+        },
+        {
+            "organism": "rattus_norvegicus",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_info",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/All_Mammalia.gene_info.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:15Z",
+            "bytes": 234537949,
+            "sha256": "4dac951a818162ad3d01468295e3ea60baf874fc57f6be112ee0ea14e862e8c5",
+            "cut": {
+                "taxon": 10116
+            },
+            "file": "rattus_norvegicus__All_Mammalia.gene_info.gz",
+            "filtered_bytes": 2625222,
+            "filtered_sha256": "50a843f3350e5e8559ec1b021fbd518a8bb4f9d99e0a6e3fbd840e6c04d86cb4",
+            "rows": 62192
+        },
+        {
+            "organism": "rattus_norvegicus",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_sp.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:59Z",
+            "bytes": 14879,
+            "sha256": "6875327ed63b844262a74929a8fb2505e18234c969007e0005d3e08e7510c5a0",
+            "cut": {
+                "nodes": true
+            },
+            "file": "rattus_norvegicus__delac_sp.txt.gz",
+            "filtered_bytes": 512,
+            "filtered_sha256": "ffb781e8031a4f6aafd7fa510afe5e845d5e1f73333a53ffc3681c03d8f3107d",
+            "rows": 1
+        },
+        {
+            "organism": "rattus_norvegicus",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_tr.txt.gz",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:19:35Z",
+            "bytes": 765531356,
+            "sha256": "13fee532a75be9fa8e76cc3e3cf3959c4471b91c8f7c850f555f75b3797270b3",
+            "cut": {
+                "nodes": true
+            },
+            "file": "rattus_norvegicus__delac_tr.txt.gz",
+            "filtered_bytes": 89052,
+            "filtered_sha256": "4b1583976cf5fe1217002c635145acad84131a78a60231d55b667771ea3a5be9",
+            "rows": 36173
+        },
+        {
+            "organism": "rattus_norvegicus",
+            "source": "UniProtKB",
+            "kind": "uniprot_secondary",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/sec_ac.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:57Z",
+            "bytes": 49092994,
+            "sha256": "e44845f877015c96d428d0e304ab58d5e2f57d86c4c061e19860310e3931a13c",
+            "cut": {
+                "nodes": true
+            },
+            "file": "rattus_norvegicus__sec_ac.txt.gz",
+            "filtered_bytes": 43732,
+            "filtered_sha256": "efe9ca3b4bbb33b20d180665cc4790cb5a8a5bb9b5089829baba34a1d62e00f8",
+            "rows": 6245
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene2ensembl",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:03Z",
+            "bytes": 315788638,
+            "sha256": "3f3c4f42349d1e4c50c3adcf874e4dfbdb23e18428198b637fa12134bce03307",
+            "cut": {
+                "taxon": 9823
+            },
+            "file": "sus_scrofa__gene2ensembl.gz",
+            "filtered_bytes": 613237,
+            "filtered_sha256": "7fca18824bff6e29e1405734ac51f87b0ead86542b4f5d83295e3b0cb346fb26",
+            "rows": 31214
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_history",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_history.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:58:55Z",
+            "bytes": 165133747,
+            "sha256": "652595cb8405842f1a0092dd7d4d3c1eb41cfafc32a9a11689d4bf1881d5063d",
+            "cut": {
+                "taxon": 9823
+            },
+            "file": "sus_scrofa__gene_history.gz",
+            "filtered_bytes": 259567,
+            "filtered_sha256": "b07740fdcac1b88f4f2b71adfb969f2c6b2dc3b17addb5020e460128b59fbccb",
+            "rows": 35730
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_info",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/All_Mammalia.gene_info.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:15Z",
+            "bytes": 234537949,
+            "sha256": "4dac951a818162ad3d01468295e3ea60baf874fc57f6be112ee0ea14e862e8c5",
+            "cut": {
+                "taxon": 9823
+            },
+            "file": "sus_scrofa__All_Mammalia.gene_info.gz",
+            "filtered_bytes": 1568704,
+            "filtered_sha256": "e5d577e4dfc4f249c4109193268ca0241a1f7316548dcb403c6efa100352b0f7",
+            "rows": 54048
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_sp.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:59Z",
+            "bytes": 14879,
+            "sha256": "6875327ed63b844262a74929a8fb2505e18234c969007e0005d3e08e7510c5a0",
+            "cut": {
+                "nodes": true
+            },
+            "file": "sus_scrofa__delac_sp.txt.gz",
+            "filtered_bytes": 504,
+            "filtered_sha256": "103d3414ad784f8682435036d908ff42a0c8c182325c1d44016a64ef49bd4449",
+            "rows": 0
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_tr.txt.gz",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:19:35Z",
+            "bytes": 765531356,
+            "sha256": "13fee532a75be9fa8e76cc3e3cf3959c4471b91c8f7c850f555f75b3797270b3",
+            "cut": {
+                "nodes": true
+            },
+            "file": "sus_scrofa__delac_tr.txt.gz",
+            "filtered_bytes": 164497,
+            "filtered_sha256": "f082338659b5d28a21290e6f73acb00999497474374e17fbf1920b225853476e",
+            "rows": 62684
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "UniProtKB",
+            "kind": "uniprot_secondary",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/sec_ac.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:57Z",
+            "bytes": 49092994,
+            "sha256": "e44845f877015c96d428d0e304ab58d5e2f57d86c4c061e19860310e3931a13c",
+            "cut": {
+                "nodes": true
+            },
+            "file": "sus_scrofa__sec_ac.txt.gz",
+            "filtered_bytes": 74292,
+            "filtered_sha256": "4ab794e82ca1d49b8ea356545d25846df2f1066f0e366116b8bf4aa8189f628f",
+            "rows": 10149
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "VGNC",
+            "kind": "committee_set",
+            "address": "https://storage.googleapis.com/public-download-files/vgnc/tsv/pig/pig_vgnc_gene_set_All.tsv",
+            "date": "2026-11-18",
+            "retrieved": "2026-11-18T02:26:26Z",
+            "bytes": 3180782,
+            "sha256": "7b2fd5b84f8f0c65a13423a48df903217a20fd108bf35a3fe56f5282373373de",
+            "cut": {},
+            "file": "sus_scrofa__pig_vgnc_gene_set_All.tsv.gz",
+            "filtered_bytes": 611797,
+            "filtered_sha256": "d5209b8e2b1f7f53c300430c2ce3171449f186f8385ddb51dd6fa734553bb11b",
+            "rows": 15059
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "VGNC",
+            "kind": "committee_withdrawn",
+            "address": "https://storage.googleapis.com/public-download-files/vgnc/tsv/all/all_vgnc_withdrawn.tsv",
+            "date": "2026-11-29",
+            "retrieved": "2026-12-02T16:58:31Z",
+            "bytes": 267,
+            "sha256": "00df9e9bc215c99ba7a82afa8773c0f8987682d2653833219ea1003a965b4c65",
+            "cut": {
+                "nodes": true
+            },
+            "file": "sus_scrofa__all_vgnc_withdrawn.tsv.gz",
+            "filtered_bytes": 80,
+            "filtered_sha256": "4c93657022b4390bfa57a115b1356b5b77366e944822dd055e85bb33327cb346",
+            "rows": 0
+        }
+    ]
 }
