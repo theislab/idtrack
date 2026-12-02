@@ -115,10 +115,13 @@ def forked(rows: Iterable[EvidenceRow], genes: Iterable[str]) -> bool:
     return any(event[5] is not None for row in rows if row.gene in genes for event in row.events)
 
 
-def _event_found(graph: TheGraph, event: tuple, part: bool) -> bool:
-    """Whether an event of a row is a stored event, with its score and group, of a gene or of a part."""
+def _event_found(graph: TheGraph, event: tuple, form: str | None) -> bool:
+    """Whether an event of a row is a stored event, with its score and group, of a gene or of a part at its level.
+
+    ``form`` is ``None`` for a gene, ``"transcript"`` or ``"translation"`` for a part.
+    """
     old, new, old_release, new_release, score, group = event
-    stored = graph.part_events(old) if part else graph.gene_events(old)
+    stored = graph.part_events(old, form=form) if form else graph.gene_events(old)
     for found in stored:
         if (found.new, found.old_release, found.new_release) != (new, old_release, new_release):
             continue
@@ -164,7 +167,7 @@ def _check_row(graph: TheGraph, row: EvidenceRow) -> str | None:
             return "it votes across the mitochondrial genome and a nuclear sequence"
         return None
     if row.kind == "gene_record":
-        if not all(_event_found(graph, event, part=False) for event in row.events):
+        if not all(_event_found(graph, event, None) for event in row.events):
             return "an event is no stored event of the gene history"
         if not _chained(row.events, entry, row.gene, reverse):
             return "the events do not lead to the gene"
@@ -181,7 +184,7 @@ def _check_row(graph: TheGraph, row: EvidenceRow) -> str | None:
         parts = {ids.split(part)[0] for part in graph.parts_of(entry, read, form)}
         if not set(row.objects) <= parts:
             return f"an object is no {form} the gene read holds at the release read"
-        if not all(_event_found(graph, event, part=True) for event in row.events):
+        if not all(_event_found(graph, event, form) for event in row.events):
             return "an event is no stored event of a part"
         if row.votes and _apart(graph, entry, read, row.gene, held):
             return "it votes across the mitochondrial genome and a nuclear sequence"

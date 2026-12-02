@@ -16,13 +16,13 @@ from tests.unit.test_graph_evidence import ranks, translation
 
 
 def _with_part_events(w: _Writer, events: list[tuple[str, str, int, float]]):
-    """Freeze a hand-written graph and store its part events ``(old, new, old release, score)``."""
+    """Freeze a hand-written graph and store its transcripts' events ``(old, new, old release, score)``."""
     graph = w.graph.freeze()
     store = graph._frozen()
     n = store.index
     names = sorted({name for old, new, _, _ in events for name in (old, new)})
     store.part_events = _PartEvents.of(
-        [(n[old], n[new], release, release + 1, score) for old, new, release, score in events], ranks(graph, names)
+        [(n[old], n[new], release, release + 1, 0, score) for old, new, release, score in events], ranks(graph, names)
     )
     store.check_tables()
     return graph

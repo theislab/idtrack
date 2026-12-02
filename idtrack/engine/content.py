@@ -93,20 +93,23 @@ class _Carrier:
         self.graph = graph
         self.target = target
         self.spend = spend
-        self._memo: dict[tuple[str, int], tuple[_Branch, ...]] = {}
+        self._memo: dict[tuple[str, int, str], tuple[_Branch, ...]] = {}
 
-    def carry(self, stable_id: str, release: int) -> tuple[_Branch, ...]:
+    def carry(self, stable_id: str, release: int, form: str) -> tuple[_Branch, ...]:
         """Return the ids listed at the target release that a part's stable id read at a release leads to.
+
+        The events followed are those of the part's own level (Ensembl's transcript or translation events).
 
         Args:
             stable_id: A transcript or translation stable id, listed at ``release``.
             release: The release from which it is carried.
+            form: ``"transcript"`` or ``"translation"``: the level whose events carry it.
 
         Returns:
             tuple[_Branch, ...]: Each id reached with the events that carried it, ordered by id; ``(stable_id, ())``
             where its own id is listed at the target release; empty where its record reaches nothing there.
         """
-        key = (stable_id, release)
+        key = (stable_id, release, form)
         found = self._memo.get(key)
         if found is not None:
             return found
@@ -120,7 +123,7 @@ class _Carrier:
             reverse = release > target
             branches: dict[tuple[str, tuple[Event, ...]], _Branch] = {}
             for version in graph.versions_of(stable_id):
-                for event in graph.part_events(version, reverse=reverse):
+                for event in graph.part_events(version, reverse=reverse, form=form):
                     if reverse:
                         if not (target < event.new_release <= release):
                             continue
@@ -129,7 +132,7 @@ class _Carrier:
                         if not (release <= event.old_release < target):
                             continue
                         following, at = ids.split(event.new)[0], event.new_release
-                    for branch in self.carry(following, at):
+                    for branch in self.carry(following, at, form):
                         events = (event, *branch.events) if not reverse else (*branch.events, event)
                         branches.setdefault((branch.stable_id, events), _Branch(branch.stable_id, events))
             found = tuple(branches[key] for key in sorted(branches, key=lambda k: (k[0], _events_key(k[1]))))
@@ -239,11 +242,11 @@ def content(
     relation = _relation(graph, read_release, target)
     for transcript in transcripts:
         stable = ids.split(transcript)[0]
-        form, carried_as, branches = "transcript", stable, carrier.carry(stable, read_release)
+        form, carried_as, branches = "transcript", stable, carrier.carry(stable, read_release, "transcript")
         if not branches:
             for translation in sorted(translations_of.get(transcript, ())):
                 translation_id = ids.split(translation)[0]
-                found = carrier.carry(translation_id, read_release)
+                found = carrier.carry(translation_id, read_release, "translation")
                 if found:
                     form, carried_as, branches = "translation", translation_id, found
                     break
