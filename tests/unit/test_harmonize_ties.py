@@ -205,18 +205,30 @@ def test_a_dataset_read_by_its_year_is_dated_within_the_releases_in_use_then(tmp
     assert h.provenance()["datasets"]["d"]["from_release"] == "2020"
 
 
-@pytest.mark.parametrize("reading", [None, "soon", "74-", 2.5, ["infer"]])
-def test_a_reading_that_is_none_of_the_four_is_refused_before_any_conversion(tmp_path, reading):
-    """Not a release, a range, ``"infer"`` or a time of writing: the error names the dataset."""
+def _refused(tmp_path, **arguments):
+    """Construct a harmonizer with *arguments* and return the fake engine (it must not have been asked)."""
     api = fake_api(tmp_path / "repository", {"G": {"ENSG1.1": {GENE: ["ENSG1.1"]}}})
     paths = {"d": _write(tmp_path / "data", "d", ["G"])}
+    HarmonizeFeatures("y", paths, str(tmp_path / "p"), str(tmp_path / "r"), 101, to_database=GENE, api=api,
+                      verbosity=0, **arguments)  # fmt: skip
+    return api
+
+
+@pytest.mark.parametrize("reading", ["soon", "74-", "2014-6-1"])
+def test_a_reading_that_is_none_of_the_four_is_refused_before_any_conversion(tmp_path, reading):
+    """Not a release, a range, ``"infer"`` or a time of writing: the error names the dataset."""
     with pytest.raises(InvalidArgumentError, match=r"from_release_by_dataset\['d'\]"):
-        HarmonizeFeatures("y", paths, str(tmp_path / "p"), str(tmp_path / "r"), 101, to_database=GENE, api=api,
-                          verbosity=0, from_release_by_dataset={"d": reading})  # fmt: skip
-    assert api.engine.calls == []
+        _refused(tmp_path, from_release_by_dataset={"d": reading})
+
+
+@pytest.mark.wrong_argument_type
+@pytest.mark.parametrize("reading", [None, 2.5, ["infer"]])
+def test_a_reading_of_another_type_is_refused(tmp_path, reading):
+    """A reading of another type is refused with the dataset named; an option of ties must be a boolean."""
+    with pytest.raises(InvalidArgumentError, match=r"from_release_by_dataset\['d'\]"):
+        _refused(tmp_path, from_release_by_dataset={"d": reading})
     with pytest.raises(ArgumentTypeError, match="take_transcript_holder"):
-        HarmonizeFeatures("y", paths, str(tmp_path / "p"), str(tmp_path / "r"), 101, to_database=GENE, api=api,
-                          verbosity=0, take_transcript_holder="yes")  # fmt: skip
+        _refused(tmp_path / "option", take_transcript_holder="yes")
 
 
 # ---------------------------------------------------------------------------------------------------------------------

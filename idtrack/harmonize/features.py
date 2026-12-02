@@ -230,7 +230,7 @@ class HarmonizeFeatures:
         snapshot_release (Optional[int]): Snapshot release of the graph. If ``None``, the newest graph of
             the organism in *idtrack_local_repository* (built by :py:meth:`idtrack.API.build`) is used, or the
             latest Ensembl release of the organism when there is none.
-        from_release_by_dataset (str | dict): How each dataset's features are read: ``"infer"`` (default) for every
+        from_release_by_dataset (int | ReleaseRange | str | dict): How each dataset's features are read: ``"infer"`` (default) for every
             dataset, or ``{dataset name: reading}`` (a dataset not named is ``"infer"``). A reading is ``"infer"``
             (the dataset dated from its own features, :py:meth:`idtrack.API.date_list`, every feature read at the
             range found; a dataset that cannot be dated is read as without a release), a release (``100``), a range
@@ -288,7 +288,7 @@ class HarmonizeFeatures:
         to_database: str | None = None,
         organism: str | None = None,
         snapshot_release: int | None = None,
-        from_release_by_dataset: str | dict[str, int | ReleaseRange | str] = "infer",
+        from_release_by_dataset: int | ReleaseRange | str | dict[str, int | ReleaseRange | str] = "infer",
         from_database_by_dataset: dict[str, str] | None = None,
         api: API | None = None,
         verbosity: Literal[0, 1, 2, 3] = 2,
@@ -311,7 +311,7 @@ class HarmonizeFeatures:
             to_database (Optional[str]): See :py:class:`HarmonizeFeatures`.
             organism (Optional[str]): See :py:class:`HarmonizeFeatures`.
             snapshot_release (Optional[int]): See :py:class:`HarmonizeFeatures`.
-            from_release_by_dataset (str | dict): See :py:class:`HarmonizeFeatures`.
+            from_release_by_dataset (int | ReleaseRange | str | dict): See :py:class:`HarmonizeFeatures`.
             from_database_by_dataset (Optional[dict[str, str]]): See :py:class:`HarmonizeFeatures`.
             api (Optional[idtrack.API]): See :py:class:`HarmonizeFeatures`.
             verbosity (Literal[0, 1, 2, 3]): See :py:class:`HarmonizeFeatures`.
