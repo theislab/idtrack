@@ -8,6 +8,7 @@ import json
 import logging
 import os
 import re
+import time
 from typing import Any, Literal
 
 try:
@@ -30,6 +31,7 @@ from idtrack.errors import IntegrityError, InvalidArgumentError
 from idtrack.graph import files
 from idtrack.graph.files import list_graph_files
 from idtrack.harmonize.core import (
+    CARRIED,
     STATUSES,
     _holding_missing,
     _is_text,
@@ -44,6 +46,12 @@ from idtrack.results import ConversionResult, ConversionTable, Provenance
 from idtrack.settings import RULES_VERSION
 
 _CACHE_FORMAT = 7
+
+#: The key of the merged object's ``varm`` that says where each feature was measured (features by datasets).
+MEASURED_KEY = "idtrack_measured"
+
+#: The key of ``uns`` that holds the provenance of a harmonised object.
+UNS_KEY = "idtrack"
 
 
 def read_feature_names(path: str) -> list[str]:
@@ -92,6 +100,18 @@ def _slug(text: str) -> str:
     return f"{readable}-{hashlib.sha256(text.encode()).hexdigest()[:8]}"
 
 
+def _counted(values: pd.Series) -> dict[str, int]:
+    """Return how often each value of a column occurs (missing values left out), in the order first met."""
+    return {str(value): int(count) for value, count in values.dropna().value_counts(sort=False).items()}
+
+
+def _without_none(value: Any) -> Any:
+    """Return JSON data with every ``None`` left out of its dictionaries (an ``.h5ad`` file holds no ``None``)."""
+    if isinstance(value, dict):
+        return {key: _without_none(item) for key, item in value.items() if item is not None}
+    return value
+
+
 def _write_json_atomically(path: str, content: Any) -> None:
     """Write *content* as JSON to a temporary file beside *path* and rename it, so a reader never sees a part."""
     write_text(path, json.dumps(content))
@@ -137,27 +157,42 @@ class HarmonizeFeatures:
     final database. That name is a property of the gene, not of the query: the gene's ids in the final database at
     the target release (:py:meth:`idtrack.engine.Track.gene_to_database`: read from the gene, no search), the first in
     sorted order when there are several (the others in ``"<final database>_alternatives"``). A gene without an id in
-    the final database keeps the gene id as its feature name and a missing final-database name (status ``"converted_no_final_id"``):
-    the final-database column never holds an Ensembl id. Which gene a feature is, is decided as Ensembl genes
-    (:py:meth:`idtrack.API.convert`: a target in a final database is an id of the gene answered), so a feature whose
-    gene has no name there is that gene, never another gene that has one, and a tie of a gene with a name there and
-    one without stays a tie. Features that are not converted keep their
-    input name; no feature is dropped silently. Every output feature has, in ``var``:
+    the final database keeps the gene id as its feature name and a missing final-database name (status
+    ``"converted_no_final_id"``): the final-database column never holds an Ensembl id. Which gene a feature is, is
+    decided as Ensembl genes (:py:attr:`idtrack.results.ConversionResult.genes`; the conversion asks for no other
+    database), so the final database never changes it: a feature whose gene has no name there is that gene, and a
+    tie of a gene with a name and one without stays a tie. Features that are not converted keep their input name; no
+    feature is dropped silently. Every output feature has, in ``var``:
 
     * ``"idtrack_status"``: ``"converted"``, ``"converted_no_final_id"``, ``"merged"``, ``"merged_no_final_id"``
       (with ``merge="sum"``, the sum of several input features), ``"unconverted_merge_partner"`` (with
-      ``merge="flag"``, an input feature that shares its gene with others), ``"unconverted_ambiguous"`` (several
-      genes), ``"unconverted_unresolved"`` (in the graph, but no gene at the target release),
+      ``merge="flag"``, an input feature that shares its gene with others), ``"unconverted_tie"`` (several genes),
+      ``"unconverted_unresolved"`` (in the graph, but no gene at the target release),
       ``"unconverted_not_in_graph"``, ``"unconverted_missing_value"`` (a spelling of a missing value, ``nan`` or
       ``NA``, which is never a gene) or ``"unconverted_error"`` (the conversion of this feature raised an
       error that concerns it alone, a search over its budget);
     * ``"idtrack_reason"``: why (missing for a plain conversion; the text of the conversion's first note,
-      :py:class:`idtrack.results.Note`, for a feature without a conversion; for a feature that the graph does not
-      hold at the releases given and that was therefore read at another release, that release; for a
-      feature that is another feature of the dataset with a suffix a single-cell tool appends to repeated names, the
-      feature it copies);
+      :py:class:`idtrack.results.Note`, for a feature without a gene; the genes and the rule of a tie; for a feature
+      that the graph does not hold at the releases given and that was therefore read at another release, that
+      release; for a feature that is another feature of the dataset with a suffix a single-cell tool appends to
+      repeated names, the feature it copies; for a gene an option took from a tie, the option and why);
     * ``"Query ID"``: the input name(s), ``";"``-joined for a merged feature;
-    * ``"matching_ensembl_gene"``: the gene (also for a merge partner; missing for the other unconverted features).
+    * ``"matching_ensembl_gene"``: the gene (also for a merge partner; missing for the other unconverted features);
+    * ``"idtrack_tie"`` (the rule that made a tie, :py:data:`idtrack.harmonize.TIE_RULES`), ``"idtrack_taken_by"``
+      (the option that took a gene of it, :py:data:`idtrack.harmonize.TIE_OPTIONS`), and the columns of the
+      conversion, as a conversion table writes them (:py:data:`idtrack.results.STANDARD_COLUMNS`):
+      ``"idtrack_read_at"``, ``"idtrack_route"``, ``"idtrack_change"``, ``"idtrack_decided_by"``,
+      ``"idtrack_agreement"``, ``"idtrack_class"``, ``"idtrack_record_answer"``, ``"idtrack_candidates"`` and
+      ``"idtrack_notes"``; text, for a merged feature each input's value in the order of ``"Query ID"``,
+      ``";"``-joined.
+
+    **Ties, by a written rule.** A feature whose answer is a tie of several genes is kept unconverted
+    (``"unconverted_tie"``) and ``"idtrack_tie"`` names the rule that made the tie. Two options, off by default, each
+    a function of the conversion's rows of evidence (never a second search) and recorded in the provenance
+    (:py:meth:`provenance`) and the report (:py:meth:`report`): *take_transcript_holder* takes, of the tie of an id
+    still listed and the gene that holds more of its transcripts (the first exception), the gene that holds the
+    transcripts; *take_nearest_successor* takes, of a tie of recorded successors, the one at the old gene's nearest
+    place. The documentation's page on harmonization gives what is measured of each.
 
     **Several input features of one dataset on one gene** (an Ensembl merge, or two aliases): with ``merge="sum"``
     (right for counts) they become one feature whose values in ``X`` and every layer are the sum of theirs; with
@@ -177,7 +212,8 @@ class HarmonizeFeatures:
     an answer) for the same graph (its content digest, read from the graph file's record or from the loaded graph) and
     the same feature names, organism, final database, target release, reading of the dataset (as given: a release, a
     range, ``"infer"`` or a time of writing) and graph snapshot; an unreadable or mismatching file is recomputed and
-    replaced. Conversions with a graph that records no digest (made in memory) are not cached.
+    replaced. Conversions with a graph that records no digest (made in memory) are not cached. The options of ties
+    are applied to the conversions and need none again.
 
     Args:
         project_name (str): Label used in log messages and cache file names.
@@ -194,25 +230,25 @@ class HarmonizeFeatures:
         snapshot_release (Optional[int]): Snapshot release of the graph. If ``None``, the newest graph of
             the organism in *idtrack_local_repository* (built by :py:meth:`idtrack.API.build`) is used, or the
             latest Ensembl release of the organism when there is none.
-        from_release_by_dataset (str | dict): How each dataset's features are read: one reading for every dataset
-            (``"infer"``, the default), or ``{dataset name: reading}`` (a dataset not named is ``"infer"``). A reading
-            is ``"infer"`` (the dataset dated from its own features, :py:meth:`idtrack.API.date_list`, every feature
-            read at the range found; a dataset that cannot be dated is read as without a release: each feature at the
-            target release if it is active there, else at the latest release in which it is active), a release
-            (``100``), a range (:py:class:`idtrack.releases.ReleaseRange`, or ``"74-75"``) or the year or month the
-            dataset was written (``"2014"``, ``"2014-06"``: dated within the releases in use then,
-            :py:func:`idtrack.releases.in_use`, and read at those releases where it fits none of them). At a range,
-            each feature is read at every release of it, and where the releases answer differently the answer is
-            their tie (:py:mod:`idtrack.dating`). A feature that the graph does not hold at any release given is read
-            where the graph holds it (the rule without a release), and its ``"idtrack_reason"`` says so.
+        from_release_by_dataset (str | dict): How each dataset's features are read: ``"infer"`` (default) for every
+            dataset, or ``{dataset name: reading}`` (a dataset not named is ``"infer"``). A reading is ``"infer"``
+            (the dataset dated from its own features, :py:meth:`idtrack.API.date_list`, every feature read at the
+            range found; a dataset that cannot be dated is read as without a release), a release (``100``), a range
+            (:py:class:`idtrack.releases.ReleaseRange`, or ``"74-75"``) or the year or month the dataset was written
+            (``"2014"``, ``"2014-06"``: dated within the releases in use then, :py:func:`idtrack.releases.in_use`, and
+            read at those releases where it fits none of them). At a range, each feature is read at every release of
+            it, and where the releases answer differently the answer is their tie (:py:mod:`idtrack.dating`). A feature that the
+            graph does not hold at any release given is read where the graph holds it (the rule without a release:
+            at the target release if it is active there, else at the latest release in which it is active), and its
+            ``"idtrack_reason"`` says so.
         from_database_by_dataset (Optional[dict[str, str]]): The external database the feature names of a dataset are ids
             of, by dataset name (``{"study_a": "HGNC Symbol"}``; one of
             :py:meth:`idtrack.API.external_databases`). A dataset with a database is converted with
             ``from_database``: every feature is read as an id of that database, so a symbol that another database
             gives to another gene is not a tie, and a feature that is no id of that database (an Ensembl id among
             symbols) is not converted. Without one, nothing is assumed about where a name comes from: a name that
-            two databases give to two genes stands for both (status ``"unconverted_ambiguous"``), whether or not
-            each has a name in *to_database*. Nothing is inferred from the names on the caller's behalf.
+            two databases give to two genes stands for both (status ``"unconverted_tie"``). Nothing is inferred
+            from the names on the caller's behalf.
         api (Optional[idtrack.API]): An :py:class:`idtrack.API` with the graph already loaded, to use instead of
             loading the graph again. Without it, the harmonizer loads the graph only if some dataset is not in the
             result cache, and releases it when the conversions are done.
@@ -220,6 +256,10 @@ class HarmonizeFeatures:
             conversions (logged at INFO by the ``"idtrack"`` loggers; see :py:meth:`idtrack.API.configure_logger`),
             3 also debug messages. The harmonizer never configures logging itself.
         converted_id_column (str): Name of the merged final-database column of :py:meth:`unify_multiple_anndatas`.
+        take_transcript_holder (bool): For the tie of the first exception, take the gene that holds the transcripts
+            (default ``False``: the tie is kept unconverted).
+        take_nearest_successor (bool): For a tie of recorded successors, take the successor at the old gene's
+            nearest place where exactly one lies nearest (default ``False``: the tie is kept unconverted).
 
     Attributes:
         feature_names (dict[str, list[str]]): The feature names of each dataset, in file order.
@@ -228,13 +268,15 @@ class HarmonizeFeatures:
         matchings (dict[str, idtrack.results.ConversionTable]): The conversion of each feature of each dataset, one
             result per feature in file order, with the provenance of the conversion (the releases read and the
             dating) (:py:meth:`idtrack.API.convert_many`, or read back from the result cache).
-        gene_names (dict[str, dict[str, list[str]]]): Per dataset, the final-database names of each gene reached.
+        gene_names (dict[str, dict[str, list[str]]]): Per dataset, the final-database names of every gene of every
+            answer.
     """
 
     _ENSEMBL_GENE_COLUMN = "matching_ensembl_gene"
     _QUERY_COLUMN = "Query ID"
     _STATUS_COLUMN = "idtrack_status"
     _REASON_COLUMN = "idtrack_reason"
+    _CARRIED_COLUMNS = tuple(f"idtrack_{column}" for column in CARRIED)
 
     def __init__(
         self,
@@ -251,6 +293,8 @@ class HarmonizeFeatures:
         api: API | None = None,
         verbosity: Literal[0, 1, 2, 3] = 2,
         converted_id_column: str = "converted_id",
+        take_transcript_holder: bool = False,
+        take_nearest_successor: bool = False,
     ):
         """Validate the arguments, read the feature names and convert every feature of every dataset.
 
@@ -272,9 +316,11 @@ class HarmonizeFeatures:
             api (Optional[idtrack.API]): See :py:class:`HarmonizeFeatures`.
             verbosity (Literal[0, 1, 2, 3]): See :py:class:`HarmonizeFeatures`.
             converted_id_column (str): See :py:class:`HarmonizeFeatures`.
+            take_transcript_holder (bool): See :py:class:`HarmonizeFeatures`.
+            take_nearest_successor (bool): See :py:class:`HarmonizeFeatures`.
 
         Raises:
-            idtrack.errors.ArgumentTypeError: If a release is not an integer.
+            idtrack.errors.ArgumentTypeError: If a release is not an integer, or an option of ties is not a boolean.
             idtrack.errors.InvalidArgumentError: If *verbosity* is not 0 to 3; if *data_h5ad_dict* is empty, names a
                 missing file or a dataset whose feature names are empty, not strings or repeated; if
                 *from_release_by_dataset* or *from_database_by_dataset* names an unknown dataset; if a reading of
@@ -305,6 +351,8 @@ class HarmonizeFeatures:
         self.idtrack_local_repository = idtrack_local_repository
         self.converted_id_column = converted_id_column
         self.to_release = _arguments.release(to_release, "to_release")
+        self.take_transcript_holder = _arguments.boolean(take_transcript_holder, "take_transcript_holder")
+        self.take_nearest_successor = _arguments.boolean(take_nearest_successor, "take_nearest_successor")
         if isinstance(from_release_by_dataset, dict):
             unknown = sorted(set(from_release_by_dataset) - set(self.data_h5ad_dict))
             if unknown:
@@ -391,7 +439,13 @@ class HarmonizeFeatures:
             if api is None:
                 self._api = None  # release a graph loaded here
         self._tables = {
-            name: feature_table(self.feature_names[name], self.matchings[name], self.gene_names[name])
+            name: feature_table(
+                self.feature_names[name],
+                self.matchings[name],
+                self.gene_names[name],
+                self.take_transcript_holder,
+                self.take_nearest_successor,
+            )
             for name in self.data_h5ad_dict
         }
 
@@ -647,6 +701,150 @@ class HarmonizeFeatures:
             raise InvalidArgumentError(f"`merge` must be 'flag' or 'sum', got {merge!r}.")
         return output_plan(self._tables[dataset_name], merge, keep_unconverted)
 
+    def provenance(
+        self,
+        merge: Literal["flag", "sum"] = "flag",
+        keep_unconverted: bool = True,
+        features: Literal["union", "intersect"] | None = None,
+        datasets: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Return the provenance of a harmonisation, as ``uns["idtrack"]`` holds it.
+
+        Args:
+            merge: The *merge* of the output (:py:meth:`feature_harmonizer`).
+            keep_unconverted: The *keep_unconverted* of the output.
+            features: The *features* of a merged output (:py:meth:`unify_multiple_anndatas`); ``None`` for one dataset.
+            datasets: The datasets of the output; ``None``: all of :py:attr:`data_h5ad_dict`.
+
+        Returns:
+            dict: ``package_version`` (of the package writing it), ``graph`` (its ``organism``, ``first_release``,
+            ``snapshot_release``, ``format`` and content ``digest``), ``to_release``, ``to_database``, ``options``
+            (*merge*, *keep_unconverted*, *features*, ``take_transcript_holder``, ``take_nearest_successor``) and
+            ``datasets``: per dataset ``from_release`` (as given: a release, a range, ``"infer"`` or a time of
+            writing), ``from_database``, ``read_at`` (the releases read: a release or a range), ``dating`` (the
+            dating's sentence), ``features`` (the number of input features), ``by_status`` (the input features by the
+            status of :py:func:`idtrack.harmonize.feature_table`), ``output_by_status`` (the output features by
+            ``var["idtrack_status"]``), ``ties_by_rule`` and ``taken_by`` (the features of a tie by its rule, and those
+            an option took a gene of) and ``ids_kept_content_moved`` (the ids that answer themselves with the note
+            ``id_kept_content_moved``, not in a tie). A key without a value is left out (an ``.h5ad`` file holds no
+            ``None``).
+        """
+        from idtrack import __version__
+
+        names = list(self.data_h5ad_dict) if datasets is None else list(datasets)
+        source = self.matchings[names[0]].provenance
+        per_dataset: dict[str, Any] = {}
+        for name in names:
+            options = self.matchings[name].provenance.options
+            table = self._tables[name]
+            kept = table["notes"].fillna("").str.split(";").map(lambda codes: "id_kept_content_moved" in codes)
+            read_at = options.get("read_at", options.get("from_release"))
+            per_dataset[name] = {
+                "from_release": str(self.readings[name]),
+                "from_database": self.from_database_by_dataset.get(name),
+                "read_at": None if read_at is None else str(read_at),
+                "dating": options.get("dating"),
+                "features": len(table),
+                "by_status": _counted(table["status"]),
+                "output_by_status": _counted(self.output_plan(name, merge, keep_unconverted)["status"]),
+                "ties_by_rule": _counted(table["tie"]),
+                "ids_kept_content_moved": int((kept & (table["tie"] != "first_exception")).sum()),
+                "taken_by": _counted(table["taken_by"]),
+            }
+        found = {
+            "package_version": __version__,
+            "graph": {
+                "organism": source.organism,
+                "first_release": source.first_release,
+                "snapshot_release": source.snapshot_release,
+                "format": source.graph_format,
+                "digest": source.graph_digest,
+            },
+            "to_release": self.to_release,
+            "to_database": self.to_database,
+            "options": {
+                "merge": merge,
+                "keep_unconverted": bool(keep_unconverted),
+                "features": features,
+                "take_transcript_holder": self.take_transcript_holder,
+                "take_nearest_successor": self.take_nearest_successor,
+            },
+            "datasets": per_dataset,
+            "written": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }
+        return _without_none(found)
+
+    def report(self, counts: str | None = None) -> pd.DataFrame:
+        """Return the counts of a harmonisation's input features, per dataset and over all datasets.
+
+        Args:
+            counts: Also sum each group's values: ``"X"`` for the matrix, or the name of a layer (raw counts give
+                molecules). Each dataset's file is then read whole. ``None``: features only.
+
+        Returns:
+            pandas.DataFrame: One row per ``dataset`` (missing for the rows of all datasets together), ``section`` and
+            ``value``, with ``features`` (the number of input features) and, with *counts*, ``counts`` (their sum).
+            The sections: ``status`` (:py:func:`idtrack.harmonize.feature_table`'s status), ``tie`` (the features
+            whose answer is a tie, by the rule that made it, :py:data:`idtrack.harmonize.TIE_RULES`),
+            ``first_exception`` (the ids still listed whose transcripts are now mostly another gene's: ``tie``, the
+            first exception's tie of a release given; ``id_kept_content_moved``, an id that answers itself with that
+            note), ``taken_by`` (the features an option took a gene of, by option,
+            :py:data:`idtrack.harmonize.TIE_OPTIONS`) and ``route`` (the features with a gene, by what the answer rests
+            on, :py:data:`idtrack.results.ROUTES`; ``none`` where the result states no route).
+
+        Raises:
+            idtrack.errors.InvalidArgumentError: If *counts* names a layer that a dataset does not have.
+        """
+        frames = []
+        for name, table in self._tables.items():
+            moved = table["notes"].fillna("").str.split(";").map(lambda codes: "id_kept_content_moved" in codes)
+            first = np.where(
+                table["tie"].to_numpy() == "first_exception", "tie", np.where(moved, "id_kept_content_moved", None)
+            )
+            frame = pd.DataFrame(
+                {
+                    "dataset": name,
+                    "status": table["status"].to_numpy(),
+                    "tie": table["tie"].to_numpy(),
+                    "first_exception": first,
+                    "taken_by": table["taken_by"].to_numpy(),
+                    "route": np.where(
+                        table["ensembl_gene"].notna().to_numpy(), table["route"].fillna("none").to_numpy(), None
+                    ),
+                }
+            )
+            if counts is not None:
+                frame["counts"] = self._feature_sums(name, counts)
+            frames.append(frame)
+        every = pd.concat(frames, ignore_index=True)
+        rows = []
+        for dataset, part in [*((name, every[every["dataset"] == name]) for name in self._tables), (None, every)]:
+            for section in ("status", "tie", "first_exception", "taken_by", "route"):
+                held = part[part[section].notna()]
+                for value, group in held.groupby(section, sort=False):
+                    row = {"dataset": dataset, "section": section, "value": value, "features": len(group)}
+                    if counts is not None:
+                        row["counts"] = float(group["counts"].sum())
+                    rows.append(row)
+        columns = ["dataset", "section", "value", "features", *(["counts"] if counts is not None else [])]
+        return pd.DataFrame(rows, columns=columns)
+
+    def _feature_sums(self, dataset_name: str, counts: str) -> np.ndarray:
+        """Return the sum of each input feature's values over the cells of one dataset (``X`` or a layer)."""
+        adata = ad.read_h5ad(self.data_h5ad_dict[dataset_name])
+        if counts == "X":
+            matrix = adata.X
+        elif counts in adata.layers:
+            matrix = adata.layers[counts]
+        else:
+            raise InvalidArgumentError(
+                f"`counts`={counts!r} is neither 'X' nor a layer of dataset {dataset_name!r} "
+                f"(layers: {list(adata.layers)}).",
+                argument="counts",
+                value=counts,
+            )
+        return np.asarray(matrix.sum(axis=0), dtype=np.float64).ravel()
+
     # ----------------------------------------------------------------------------------------------------------------
     # Matrices
 
@@ -659,9 +857,12 @@ class HarmonizeFeatures:
         (columns selected, merged ones summed); ``obs``, ``obsm``, ``obsp`` and ``uns`` are kept as they are; ``varm``
         and ``varp`` are subset to the output features, or left out when features were summed. ``var`` holds the
         columns ``<final database>``, ``"<final database>_alternatives"``, ``"Query ID"``, ``"matching_ensembl_gene"``,
-        ``"idtrack_status"``, ``"idtrack_reason"`` and then the input's own columns (an input column with one of those
-        names gets the suffix ``"_input"``; for a merged feature, an input value is kept where all its input features
-        agree and is missing otherwise). ``raw`` is dropped with a warning, because its features are not converted.
+        ``"idtrack_status"``, ``"idtrack_reason"``, the columns of the conversion (``"idtrack_tie"``,
+        ``"idtrack_taken_by"``, ``"idtrack_read_at"``, ...: :py:class:`HarmonizeFeatures`) and then the input's own
+        columns (an input column with one of those names gets the suffix ``"_input"``; for a merged feature, an input
+        value is kept where all its input features agree and is missing otherwise). ``uns["idtrack"]`` holds the
+        provenance of the dataset's harmonisation (:py:meth:`provenance`), in place of any entry of that name the input
+        had. ``raw`` is dropped with a warning, because its features are not converted.
 
         Args:
             dataset_name (str): Key of :py:attr:`data_h5ad_dict`.
@@ -690,11 +891,13 @@ class HarmonizeFeatures:
                 f"Dataset {dataset_name!r}: `varm` and `varp` are left out, because input features were summed."
             )
         var = self._harmonized_var(adata.var, plan)
+        uns = dict(adata.uns)
+        uns[UNS_KEY] = self.provenance(merge=merge, keep_unconverted=keep_unconverted, datasets=[dataset_name])
         out = ad.AnnData(
             X=None if adata.X is None else _aggregate(adata.X, plan, t0),
             obs=adata.obs,
             var=var,
-            uns=adata.uns,
+            uns=uns,
             obsm=adata.obsm,
             obsp=adata.obsp,
             layers={k: _aggregate(v, plan, t0) for k, v in adata.layers.items() if k is not None},  # None is X
@@ -718,6 +921,7 @@ class HarmonizeFeatures:
                 self._ENSEMBL_GENE_COLUMN: plan["ensembl_gene"].astype(object),
                 self._STATUS_COLUMN: pd.Categorical(plan["status"], categories=list(STATUSES)),
                 self._REASON_COLUMN: plan["reason"].astype(object),
+                **{f"idtrack_{column}": plan[column].astype(object) for column in CARRIED},
             },
             index=plan.index,
         )
@@ -771,16 +975,25 @@ class HarmonizeFeatures:
 
         * **.var.** ``converted_id_column`` holds the final-database name of each feature (missing for features
           without one), ``"matching_ensembl_gene"`` its gene. Per dataset: ``f"{column}_{handle}"`` for ``"Query
-          ID"``, ``"idtrack_status"`` and ``"idtrack_reason"`` (missing where the dataset lacks the feature). In
-          ``"union"`` also ``f"{converted_id_column}_{handle}"`` and an integer ``"intersection"`` column (1 if
-          the feature is in every dataset, by presence, whatever its name). Every other ``var`` column of the inputs is
-          kept: as **one** column when, for every feature, the datasets that have a value for it agree; otherwise
-          **per dataset** as ``f"{column}_{handle}"`` for each dataset that has it. Columns in *numeric_var_columns*
-          are converted to ``float``; other text columns become categorical (values unchanged).
+          ID"``, ``"idtrack_status"``, ``"idtrack_reason"`` and the columns of the conversion (``"idtrack_tie"``,
+          ``"idtrack_taken_by"``, ``"idtrack_read_at"``, ...: :py:class:`HarmonizeFeatures`), missing where the dataset
+          lacks the feature. In ``"union"`` also ``f"{converted_id_column}_{handle}"``. Every other ``var`` column of
+          the inputs is kept: as **one** column when, for every feature, the datasets that have a value for it agree;
+          otherwise **per dataset** as ``f"{column}_{handle}"`` for each dataset that has it. Columns in
+          *numeric_var_columns* are converted to ``float``; other text columns become categorical (values unchanged).
+
+        * **Where each feature was measured.** ``varm["idtrack_measured"]`` is a table of features by datasets (a
+          column per dataset, in the order of :py:attr:`data_h5ad_dict`), ``True`` where the dataset has the feature,
+          so that its values there are measured; ``False`` where the merged object fills it (zeros in ``"union"``).
+
+        * **Provenance.** ``uns["idtrack"]`` (:py:meth:`provenance`): the package's version, the graph and its digest,
+          the target, the options of the call (*merge*, *features*, *keep_unconverted* and the options of ties), and
+          per dataset how it was read (what was given, the releases read, the dating) and its features counted by
+          status.
 
         * **layers, obsm, obsp, uns.** Handled by :py:func:`anndata.concat`: a layer or ``obsm`` entry present in
           every dataset is concatenated (``obsp`` block-diagonally), and an ``uns`` entry is kept when it is the same
-          in every dataset. ``varm``, ``varp`` and ``raw`` are not carried into the merged object.
+          in every dataset. The inputs' ``varm``, ``varp`` and ``raw`` are not carried into the merged object.
 
         ``X`` keeps the common dtype of the inputs (e.g. ``float32`` stays ``float32``).
 
@@ -885,6 +1098,10 @@ class HarmonizeFeatures:
         adata.obs[handle_anndata_key] = pd.Categorical(adata.obs[handle_anndata_key], categories=handles)
 
         adata.var = self._merge_harmonized_var(var_frames, adata.var_names, features)
+        adata.varm[MEASURED_KEY] = pd.DataFrame(
+            {h: adata.var_names.isin(v.index) for h, v in var_frames.items()}, index=adata.var_names
+        )
+        adata.uns[UNS_KEY] = self.provenance(merge=merge, keep_unconverted=keep_unconverted, features=features)
 
         for frame, columns, where in ((adata.obs, numeric_obs_columns, "obs"), (adata.var, numeric_var_columns, "var")):
             missing = sorted(set(columns) - set(frame.columns))
@@ -1009,23 +1226,15 @@ class HarmonizeFeatures:
             for h, g in genes.items():
                 _add(f"{self._ENSEMBL_GENE_COLUMN}_{h}", g)
         _add(alternatives, _same_everywhere(alternatives))
-        for column in (self._QUERY_COLUMN, self._STATUS_COLUMN, self._REASON_COLUMN):
+        per_dataset_columns = (self._QUERY_COLUMN, self._STATUS_COLUMN, self._REASON_COLUMN, *self._CARRIED_COLUMNS)
+        for column in per_dataset_columns:
             for h, a in aligned.items():
                 _add(f"{column}_{h}", a[column])
         if features == "union":
             for h, s in names.items():
                 _add(f"{self.converted_id_column}_{h}", s)
-            present = pd.DataFrame({h: var_names.isin(v.index) for h, v in var_frames.items()}, index=var_names)
-            _add("intersection", present.all(axis=1).astype(int))
 
-        generated = {
-            self.to_database,
-            alternatives,
-            self._QUERY_COLUMN,
-            self._ENSEMBL_GENE_COLUMN,
-            self._STATUS_COLUMN,
-            self._REASON_COLUMN,
-        }
+        generated = {self.to_database, alternatives, self._ENSEMBL_GENE_COLUMN, *per_dataset_columns}
         input_columns: list[str] = []
         for v in var_frames.values():
             input_columns += [c for c in v.columns if c not in generated and c not in input_columns]

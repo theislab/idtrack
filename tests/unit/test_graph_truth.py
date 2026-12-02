@@ -2742,17 +2742,17 @@ def test_symbol_that_two_databases_give_to_two_genes_is_one_gene_when_the_databa
         return harmonizer.feature_table("study")["status"].to_dict()
 
     assert statuses("unnamed", to_database="MGI Symbol") == {
-        "Rik1": "ambiguous",
+        "Rik1": "tie",
         "Gm2": "converted",
         "Arh1": "converted",
-        "Both1": "ambiguous",
+        "Both1": "tie",
     }
     # with the database named only the true tie is left
     assert statuses("named", to_database="MGI Symbol", from_database_by_dataset={"study": "MGI Symbol"}) == {
         "Rik1": "converted",
         "Gm2": "converted",
         "Arh1": "converted",
-        "Both1": "ambiguous",
+        "Both1": "tie",
     }
     # named as NCBI's names, `Rik1` is the other gene, and `Gm2` and `Both1` are no names of NCBI
     assert statuses("ncbi", to_database="MGI Symbol", from_database_by_dataset={"study": "EntrezGene"}) == {

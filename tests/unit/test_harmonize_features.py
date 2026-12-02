@@ -143,7 +143,9 @@ def test_a_dataset_is_harmonized_the_same_alone_and_with_others(tmp_path):
     assert _column(merged, "ENSG_TP53.1", "d2") == [1.0, 3.0]  # d2's P53, measured
     assert _column(merged, "ENSG_TP53.1", "d1") == [1.0, 4.0]  # d1's TP53, the gene itself
     assert merged.var.loc["P53", "idtrack_status_d1"] == "unconverted_merge_partner"
-    assert merged.var.loc["ENSG_TP53.1", "intersection"] == 1
+    measured = merged.varm["idtrack_measured"]
+    assert list(measured.columns) == ["d1", "d2"] and measured.loc["ENSG_TP53.1"].tolist() == [True, True]
+    assert measured.loc["P53"].tolist() == [True, False]  # d2's P53 is the gene's feature there
 
 
 def test_the_gene_itself_is_converted_when_another_id_merges_into_it(tmp_path):
@@ -158,13 +160,14 @@ def test_the_gene_itself_is_converted_when_another_id_merges_into_it(tmp_path):
     assert adata.var.loc["P53", "idtrack_status"] == "unconverted_merge_partner"  # an alias is not
 
 
-def test_an_ambiguous_query_does_not_block_a_clean_one(tmp_path):
-    """api_harmonize-18: only queries with one gene take part in the n-to-1 grouping."""
+def test_a_tie_does_not_block_a_clean_query(tmp_path):
+    """api_harmonize-18: only queries with one gene take part in the n-to-1 grouping; a tie is kept and named."""
     adata, _, _ = _harmonizer(tmp_path, {"d": ["AMB", "OLDNAME"]}).feature_harmonizer("d")
     assert adata.var_names.tolist() == ["AMB", "ENSG01.1"]
     assert adata.var.loc["ENSG01.1", "idtrack_status"] == "converted"
-    assert adata.var.loc["AMB", "idtrack_status"] == "unconverted_ambiguous"
-    assert adata.var.loc["AMB", "idtrack_reason"] == "maps to 2 genes: ENSG01.1;ENSG02.1"
+    assert adata.var.loc["AMB", "idtrack_status"] == "unconverted_tie"
+    assert adata.var.loc["AMB", "idtrack_reason"] == "a tie of 2 genes (readings): ENSG01.1;ENSG02.1"
+    assert adata.var.loc["AMB", "idtrack_tie"] == "readings" and pd.isna(adata.var.loc["ENSG01.1", "idtrack_tie"])
 
 
 def test_merged_features_are_summed_on_request_and_flagged_otherwise(tmp_path):
@@ -452,7 +455,7 @@ def test_pure_functions_classify_and_plan(tmp_path):
     names = ["ENSG_OLD_A", "ENSG_OLD_B", "AMB"]
     matchings = api.convert_many(names, to_database=HGNC)
     table = feature_table(names, matchings, {"ENSG_NEW.1": ["NEW"]})
-    assert table["status"].tolist() == ["converted", "converted", "ambiguous"]
+    assert table["status"].tolist() == ["converted", "converted", "tie"]
     plan = output_plan(table, "sum", keep_unconverted=False)
     assert plan.index.tolist() == ["ENSG_NEW.1"] and plan["sources"].tolist() == [[0, 1]]
 
@@ -514,8 +517,9 @@ def test_unify_union_keeps_every_feature_with_its_status(harmonizer):
     assert adata.n_obs == 4 and adata.obs["age"].dtype.kind == "f"
     assert adata.obs["handle"].dtype.name == "category"
     assert set(adata.var.index) == UNION
-    assert adata.var["intersection"].dtype.kind in {"i", "u"}
-    assert set(adata.var.index[adata.var["intersection"] == 1]) == {
+    measured = adata.varm["idtrack_measured"]
+    assert measured.dtypes.tolist() == [np.dtype(bool), np.dtype(bool)] and "intersection" not in adata.var.columns
+    assert set(adata.var.index[measured.all(axis=1)]) == {
         "ENSG00000000001",
         "ENSG00000141510",
         "FAIL_ALL",
@@ -537,7 +541,7 @@ def test_unify_intersect_keeps_shared_features(harmonizer):
     """Intersect mode keeps only shared features."""
     adata = harmonizer.unify_multiple_anndatas(features="intersect")
     assert set(adata.var.index) == {"ENSG00000000001", "ENSG00000141510", "FAIL_ALL", "TP53_ALIAS"}
-    assert "intersection" not in adata.var.columns
+    assert adata.varm["idtrack_measured"].all(axis=None)
 
 
 @pytest.mark.parametrize(
@@ -756,8 +760,8 @@ def test_unify_keeps_layers_obsm_obsp_uns_and_var_columns(rich_harmonizer):
     assert adata.var.loc["ENSG00000000001", "length"] == 100 and adata.var["length"].notna().all()
     assert pd.isna(adata.var.loc["ENSG00000000002", "chrom_d2"])
     assert adata.var.loc["ENSG00000000001", "converted_id"] == "G1"
-    assert adata.var.loc["ENSG00000000002", "intersection"] == 0
-    assert adata.var.loc["ENSG00000000001", "intersection"] == 1
+    assert adata.varm["idtrack_measured"].loc["ENSG00000000002"].tolist() == [True, False]
+    assert adata.varm["idtrack_measured"].loc["ENSG00000000001"].tolist() == [True, True]
     col = adata.var_names.get_loc("ENSG00000000003")
     assert adata.X[:3, col].toarray().sum() == 0 and adata.layers["counts"][:3, col].toarray().sum() == 0
 
@@ -773,6 +777,17 @@ def test_feature_harmonizer_keeps_the_dataset_elements(rich_harmonizer):
         "matching_ensembl_gene",
         "idtrack_status",
         "idtrack_reason",
+        "idtrack_tie",
+        "idtrack_taken_by",
+        "idtrack_read_at",
+        "idtrack_route",
+        "idtrack_change",
+        "idtrack_decided_by",
+        "idtrack_agreement",
+        "idtrack_class",
+        "idtrack_record_answer",
+        "idtrack_candidates",
+        "idtrack_notes",
         "feature_type",
         "chrom",
         "length",
@@ -804,9 +819,9 @@ def test_unify_var_conflicts_are_kept_per_dataset_and_clashes_raise(rich_harmoni
     path = rich_harmonizer.data_h5ad_dict["d2"]
     d2 = ad.read_h5ad(path)
     d2.var["length"] = d2.var["length"] + 1
-    d2.var["intersection"] = "x"
+    d2.var["converted_id_d1"] = "x"
     d2.write_h5ad(path)
-    with pytest.raises(InvalidArgumentError, match="'intersection' twice"):
+    with pytest.raises(InvalidArgumentError, match="'converted_id_d1' twice"):
         rich_harmonizer.unify_multiple_anndatas(features="union")
     adata = rich_harmonizer.unify_multiple_anndatas(features="intersect")
     assert "length" not in adata.var.columns

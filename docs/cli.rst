@@ -321,16 +321,23 @@ the standard columns as text cells (a spreadsheet does not turn ``MARCHF1`` or `
 .. code-block:: text
 
     idtrack harmonize --out OUT [--to-release TO_RELEASE] [--to-database TO_DATABASE]
-                      [--from-release NAME=RELEASE] [--merge {flag,sum}] [--features {union,intersect}]
-                      [--cache CACHE] [-r REPOSITORY] graph inputs [inputs ...]
+                      [--from-release NAME=RELEASE] [--from-year NAME=YEAR] [--merge {flag,sum}]
+                      [--features {union,intersect}] [--take-transcript-holder] [--take-nearest-successor]
+                      [--report REPORT] [--counts COUNTS] [--cache CACHE] [-r REPOSITORY] graph inputs [inputs ...]
 
 Converts the features of each ``.h5ad`` dataset to the target release and merges the datasets into one ``.h5ad``
 file (:py:class:`idtrack.harmonize.HarmonizeFeatures` and its
-:py:meth:`~idtrack.harmonize.HarmonizeFeatures.unify_multiple_anndatas`; :doc:`harmonization`). Each dataset is named
-by its file's name without the extension; ``--from-release NAME=RELEASE`` (repeated) gives the release a dataset was
-annotated with; ``--merge`` and ``--features`` are the harmonizer's ``merge`` and ``features``; the conversions are
-cached per dataset in ``--cache`` (default: the folder ``harmonize`` in the repository). It needs the ``harmonize``
-extra (:doc:`installation`) and prints the file, the cells, the features and the datasets.
+:py:meth:`~idtrack.harmonize.HarmonizeFeatures.unify_multiple_anndatas`; :doc:`harmonization`), with where each
+feature was measured (``varm["idtrack_measured"]``) and the provenance (``uns["idtrack"]``). Each dataset is named
+by its file's name without the extension and read by the harmonizer's default unless ``--from-release NAME=RELEASE``
+(repeated; a release, a range ``74-75`` or ``infer``) or ``--from-year NAME=YEAR`` (a year or a month of writing)
+names it; ``--merge`` and ``--features`` are the harmonizer's ``merge`` and ``features``;
+``--take-transcript-holder`` and ``--take-nearest-successor`` are its two options of ties (both off by default:
+:ref:`harmonization-ties`); ``--report`` writes the report (:py:meth:`~idtrack.harmonize.HarmonizeFeatures.report`)
+as a tab-separated table after the provenance's comment lines, by counts too with ``--counts X`` or ``--counts
+<layer>``; the conversions are cached per dataset in ``--cache`` (default: the folder ``harmonize`` in the
+repository). It needs the ``harmonize`` extra (:doc:`installation`) and prints the file, the cells, the features and
+the datasets.
 
 
 ``idtrack date``

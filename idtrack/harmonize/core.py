@@ -2,8 +2,10 @@
 
 Functions of their arguments alone (no files, no AnnData): :py:func:`convert_features` converts feature names with an
 :py:class:`idtrack.API` and names every gene reached; :py:func:`feature_table` classifies each input feature by its
-conversion; :py:func:`output_plan` says which output feature each input becomes. A web service can serve them for a
-list of names; :py:class:`idtrack.harmonize.HarmonizeFeatures` applies them to ``.h5ad`` files.
+conversion; :py:func:`output_plan` says which output feature each input becomes; :py:func:`tie_rule` and
+:py:func:`taken_gene` say which rule made a tie and which gene of it an option takes, from the result's rows of
+evidence alone. A web service can serve them for a list of names; :py:class:`idtrack.harmonize.HarmonizeFeatures`
+applies them to ``.h5ad`` files.
 """
 
 from __future__ import annotations
@@ -16,10 +18,12 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from idtrack import ids
+from idtrack import ids, output
+from idtrack.engine import defaults
+from idtrack.engine.decide import first_exception, named
 from idtrack.errors import IntegrityError, InvalidArgumentError
 from idtrack.releases import ReleaseRange
-from idtrack.results import NOTE_CODES, ConversionResult, ConversionTable
+from idtrack.results import NOTE_CODES, PLACE_CLASSES, ConversionResult, ConversionTable, EvidenceRow
 
 #: Status of an output feature (``var["idtrack_status"]``); see :py:class:`HarmonizeFeatures`.
 STATUSES = (
@@ -28,13 +32,58 @@ STATUSES = (
     "merged",
     "merged_no_final_id",
     "unconverted_merge_partner",
-    "unconverted_ambiguous",
+    "unconverted_tie",
     "unconverted_unresolved",
     "unconverted_not_in_graph",
     "unconverted_missing_value",
     "unconverted_error",
 )
 
+#: The rule that made a feature's answer a tie of several genes (the column ``tie`` of :py:func:`feature_table`,
+#: ``var["idtrack_tie"]``): rule to meaning. Read from the result's rows of evidence by :py:func:`tie_rule`.
+TIE_RULES: dict[str, str] = {
+    "first_exception": (
+        "The id read is still listed at the target release and one other gene holds strictly more of the transcripts it "
+        "had at the release read (rule D): the tie of the id and that gene."
+    ),
+    "record": "Ensembl's gene record names several genes, the recorded successors (rule B).",
+    "content": "The record names no gene and the transcripts of the gene read name several genes alike (rule B).",
+    "place": "The record and the transcripts name no gene, and several genes lie at the identical place (rule B).",
+    "shared_identifier": "Every kind of statement is silent and shared identifiers lead to several genes (rule J).",
+    "readings": "The string is read as several genes at the release read, and their answers are joined.",
+    "range": "Read at a range of releases, the releases give different answers (the note answers_differ_in_range).",
+    "unstated": "The result states no rows of evidence from which the rule can be read.",
+}
+
+#: The options that take one gene of a tie (each off by default; :py:func:`taken_gene`): option to what it does.
+TIE_OPTIONS: dict[str, str] = {
+    "take_transcript_holder": (
+        "For an id still listed whose transcripts of the release read are now mostly another gene's, within one "
+        "assembly, take the gene that holds the transcripts: of the first exception's tie (a release given), and of an "
+        "id that answers itself with the note id_kept_content_moved (a dataset dated from its own features)."
+    ),
+    "take_nearest_successor": (
+        "For a tie of recorded successors, take the successor that lies at the old gene's nearest place, where exactly "
+        "one lies nearest (identical before half before overlap)."
+    ),
+}
+
+#: The columns of a conversion that :py:func:`feature_table` carries for each feature, as ``var`` carries them with
+#: the prefix ``idtrack_`` (:py:data:`idtrack.results.STANDARD_COLUMNS` and the two words of a result's decision).
+CONVERSION_COLUMNS: tuple[str, ...] = (
+    "read_at",
+    "route",
+    "change",
+    "decided_by",
+    "agreement",
+    "class",
+    "record_answer",
+    "candidates",
+    "notes",
+)
+
+#: The columns of :py:func:`feature_table` that :py:func:`output_plan` carries onto each output feature, as text.
+CARRIED: tuple[str, ...] = ("tie", "taken_by", *CONVERSION_COLUMNS)
 
 _PERIOD = re.compile(r"^\s*[0-9]{4}(?:-[0-9]{1,2})?\s*$")
 
@@ -202,56 +251,249 @@ def convert_features(
     return results, {gene: api.gene_to_database(gene, to_database, to_release)[0] for gene in genes}
 
 
+def _genes_read(result: ConversionResult) -> set[str]:
+    """Return the genes read the answer of a result rests on (those of its best candidates)."""
+    return {candidate.entry_gene for candidate in result.best}
+
+
+def _rows_of(result: ConversionResult, gene_read: str) -> list[EvidenceRow]:
+    """Return the rows of evidence of one gene read."""
+    return [row for row in result.evidence if row.entry_gene == gene_read]
+
+
+def tie_rule(result: ConversionResult) -> str | None:
+    """Return the rule that made a result's answer a tie of several genes (a key of :py:data:`TIE_RULES`).
+
+    A function of the result's fields and rows of evidence alone: a tie of the answers of a range's releases is
+    ``range``; one of several genes read, ``readings``; for one gene read, the first exception where the record names
+    one gene and the tie is the id's and the holder's (:py:func:`idtrack.engine.decide.first_exception`), else the
+    first kind of statement in rule A's order (record, content, place, then a shared identifier) that names several
+    genes (:py:func:`idtrack.engine.decide.named`).
+
+    Args:
+        result: A conversion.
+
+    Returns:
+        str | None: The rule; ``None`` where the answer is not a tie of several genes.
+    """
+    if len(result.genes) < 2:
+        return None
+    if "answers_differ_in_range" in result.note_codes():
+        return "range"
+    read = _genes_read(result)
+    if len(read) > 1:
+        return "readings"
+    if not read:
+        return "unstated"
+    said = named(_rows_of(result, next(iter(read))), result.assembly_relation)
+    if len(said.get("record", ())) == 1 and _first_exception_pair(result) is not None:
+        return "first_exception"
+    for kind in ("record", "content", "place", "shared_identifier"):
+        if len(said.get(kind, ())) > 1:
+            return kind
+    return "unstated"
+
+
+def _first_exception_pair(result: ConversionResult) -> tuple[str, str] | None:
+    """Return ``(the id read, the gene that holds its transcripts)`` where a result is the first exception's tie.
+
+    The decision made the tie only with a release given and the identifier read there, so the rows are read so.
+    """
+    read = _genes_read(result)
+    if len(read) != 1 or len(result.genes) != 2:
+        return None
+    (gene_read,) = read
+    found = first_exception(_rows_of(result, gene_read), gene_read, True, result.assembly_relation)
+    if found is None or found[0] != "id_kept_content_moved" or {found[1], found[2]} != set(result.genes):
+        return None
+    return found[1], found[2]
+
+
+def _kept_moved(result: ConversionResult) -> tuple[str, str] | None:
+    """Return ``(the id read, the gene that holds its transcripts)`` where an id answers itself and its content moved.
+
+    The answer is the id read alone and the result carries the note ``id_kept_content_moved``; the rows of content
+    name the gene that holds strictly more of the id's transcripts (:py:func:`idtrack.engine.decide.first_exception`).
+    """
+    read = _genes_read(result)
+    if len(read) != 1 or len(result.genes) != 1 or "id_kept_content_moved" not in result.note_codes():
+        return None
+    (gene_read,) = read
+    found = first_exception(_rows_of(result, gene_read), gene_read, True, result.assembly_relation)
+    if found is None or found[0] != "id_kept_content_moved" or found[1] != result.genes[0]:
+        return None
+    return found[1], found[2]
+
+
+def _nearest(result: ConversionResult) -> tuple[str, str] | None:
+    """Return ``(gene, place class)`` of the one gene of a result's answer nearest the place of the gene read.
+
+    The class of a gene is the nearest of its rows of place (``same_coordinates`` is identical; ``nearest_place``
+    gives its class, :py:data:`idtrack.results.PLACE_CLASSES`); ``None`` where two genes are equally near or no gene
+    of the answer has a row of place.
+    """
+    read = _genes_read(result)
+    if len(read) != 1:
+        return None
+    order = list(PLACE_CLASSES)
+    classes: dict[str, int] = {}
+    for row in _rows_of(result, next(iter(read))):
+        if row.gene not in result.genes:
+            continue
+        if row.kind == "same_coordinates":
+            place = "identical"
+        elif row.kind == "nearest_place" and row.place is not None:
+            place = row.place
+        else:
+            continue
+        classes[row.gene] = min(classes.get(row.gene, len(order)), order.index(place))
+    if not classes:
+        return None
+    nearest = min(classes.values())
+    genes = [gene for gene, rank in classes.items() if rank == nearest]
+    return (genes[0], order[nearest]) if len(genes) == 1 else None
+
+
+def taken_gene(
+    result: ConversionResult, take_transcript_holder: bool = False, take_nearest_successor: bool = False
+) -> tuple[str, str, str] | None:
+    """Return the gene an option takes of a result's tie, by the option's written rule (:py:data:`TIE_OPTIONS`).
+
+    A function of the result's notes and rows of evidence (the rows of content and of place that such an answer
+    carries), never a second search: ``take_transcript_holder`` takes the gene that holds more of the transcripts the
+    id read had at the release read, of the first exception's tie and, within one assembly
+    (:py:data:`idtrack.engine.defaults.FIRST_EXCEPTION_RELATIONS`), of an id that answers itself with the note
+    ``id_kept_content_moved``; ``take_nearest_successor`` takes, of a tie of recorded successors, the one gene that lies
+    nearest the old gene's place (identical before half before overlap), and nothing where two lie equally near or
+    none has a place compared. No option applies to any other answer.
+
+    Args:
+        result: A conversion.
+        take_transcript_holder: Apply the first option.
+        take_nearest_successor: Apply the second option.
+
+    Returns:
+        tuple | None: ``(gene, option, why)``, *why* a sentence; ``None`` where no option given takes a gene.
+    """
+    rule = tie_rule(result)
+    if rule == "first_exception" and take_transcript_holder:
+        pair = _first_exception_pair(result)
+        if pair is not None:
+            kept, moved = pair
+            return (
+                moved,
+                "take_transcript_holder",
+                f"the tie of the id {kept} and {moved}, which holds more of its transcripts; take_transcript_holder "
+                f"took {moved}",
+            )
+    if rule is None and take_transcript_holder and result.assembly_relation in defaults.FIRST_EXCEPTION_RELATIONS:
+        pair = _kept_moved(result)
+        if pair is not None:
+            kept, moved = pair
+            return (
+                moved,
+                "take_transcript_holder",
+                f"the id {kept} is still listed and {moved} holds more of its transcripts; take_transcript_holder "
+                f"took {moved}",
+            )
+    if rule == "record" and take_nearest_successor:
+        found = _nearest(result)
+        if found is not None:
+            gene, place = found
+            return (
+                gene,
+                "take_nearest_successor",
+                f"a tie of the recorded successors {';'.join(result.genes)}; take_nearest_successor took {gene}, "
+                f"the one nearest the old gene's place ({place})",
+            )
+    return None
+
+
+#: The columns of :py:func:`feature_table`, in order.
+FEATURE_COLUMNS: tuple[str, ...] = (
+    "status",
+    "reason",
+    "ensembl_gene",
+    "final_id",
+    "final_id_alternatives",
+    "own",
+    "tie",
+    "taken_by",
+    *CONVERSION_COLUMNS,
+)
+
+
+def _conversion_columns(result: ConversionResult) -> dict[str, Any]:
+    """Return the columns of :py:data:`CONVERSION_COLUMNS` of one result, as a conversion table writes them."""
+    standard = output.row(result)
+    return {
+        **{column: standard[column] or None for column in CONVERSION_COLUMNS if column in standard},
+        "decided_by": result.decided_by,
+        "agreement": result.agreement,
+        "candidates": standard["candidates"],
+    }
+
+
 def feature_table(
     feature_names: list[str],
     matchings: Sequence[ConversionResult],
     gene_names: dict[str, list[str]],
+    take_transcript_holder: bool = False,
+    take_nearest_successor: bool = False,
 ) -> pd.DataFrame:
     """Classify each input feature of one dataset by its conversion; a pure function of that dataset alone.
 
+    A feature's gene is the gene of its conversion's answer (:py:attr:`idtrack.results.ConversionResult.genes`, the
+    decision as Ensembl genes). An answer of several genes is a tie, kept unconverted, unless an option takes one of
+    its genes by its written rule (:py:func:`taken_gene`, :py:data:`TIE_OPTIONS`; both off by default);
+    ``take_transcript_holder`` also takes, for an id that answers itself with the note ``id_kept_content_moved``, the
+    gene that holds its transcripts.
+
     Args:
         feature_names: The dataset's feature names, in file order.
-        matchings: :py:meth:`idtrack.API.convert` results, one per feature, in the same order (the genes of their
-            answers count, :py:attr:`idtrack.results.ConversionResult.genes`): a list of them, or the table
-            :py:meth:`idtrack.API.convert_many` returns.
+        matchings: :py:meth:`idtrack.API.convert` results, one per feature, in the same order: a list of them, or the
+            table :py:meth:`idtrack.API.convert_many` returns.
         gene_names: ``{ensembl_gene: names}``: the final-database names of every gene of every answer (empty: none).
+        take_transcript_holder: For the first exception's tie, take the gene that holds the transcripts.
+        take_nearest_successor: For a tie of recorded successors, take the one at the old gene's nearest place.
 
     Returns:
         pandas.DataFrame: Indexed by the input names, in file order, with the columns ``status`` (one of
-        ``"converted"``, ``"converted_no_final_id"``, ``"ambiguous"``, ``"unresolved"``, ``"not_in_graph"``,
-        ``"missing_value"``, ``"error"``), ``reason`` (the text of the conversion's first note,
-        :py:data:`idtrack.results.NOTE_CODES`; for ``"converted"`` missing, unless the feature had to be read at another
-        release than the releases given because the graph does not hold it there, or is a copy of another
-        feature made unique by a single-cell tool), ``ensembl_gene`` (the gene at the target release
-        when there is exactly one), ``final_id`` (the gene's final-database name: the first in sorted order of
-        *gene_names*), ``final_id_alternatives`` (the gene's other names, ``";"``-joined) and ``own`` (the input
-        names the gene itself: its stable id, or one of its final-database names, compared without case).
+        ``"converted"``, ``"converted_no_final_id"``, ``"tie"``, ``"unresolved"``, ``"not_in_graph"``,
+        ``"missing_value"``, ``"error"``), ``reason`` (for a feature without a gene, the text of the conversion's
+        first note, :py:data:`idtrack.results.NOTE_CODES`; for a tie, its genes and its rule; for ``"converted"``
+        missing, unless the feature had to be read at another release than the releases given because the graph does
+        not hold it there, is a copy of another feature made unique by a single-cell tool, or was taken from a tie by
+        an option), ``ensembl_gene`` (the gene at the target release when there is exactly one, or the one an option
+        took), ``final_id`` (the gene's final-database name: the first in sorted order of *gene_names*),
+        ``final_id_alternatives`` (the gene's other names, ``";"``-joined), ``own`` (the input names the gene itself:
+        its stable id, or one of its final-database names, compared without case), ``tie`` (the rule that made a tie,
+        :py:data:`TIE_RULES`; missing for an answer of one gene), ``taken_by`` (the option that took a gene of the
+        tie, :py:data:`TIE_OPTIONS`; else missing), and the columns of :py:data:`CONVERSION_COLUMNS` (as a conversion
+        table writes them, :py:data:`idtrack.results.STANDARD_COLUMNS`; missing where empty).
     """
     rows = []
-    for name, m in zip(feature_names, matchings):
+    for name, m in zip(feature_names, matchings, strict=True):
         if m.query_id != name:
             raise IntegrityError(f"Matching of {m.query_id!r} given for feature {name!r}.")
         genes = list(m.genes)
-        row: dict[str, Any] = {
-            "status": None,
-            "reason": None,
-            "ensembl_gene": None,
-            "final_id": None,
-            "final_id_alternatives": None,
-            "own": False,
-        }
+        row: dict[str, Any] = dict.fromkeys(FEATURE_COLUMNS)
+        row.update(own=False, **_conversion_columns(m))
+        if len(genes) > 1:
+            row["tie"] = tie_rule(m)
+        taken = taken_gene(m, take_transcript_holder, take_nearest_successor) if genes else None
         if m.error is not None and m.error.type == "MissingValueError":
             row.update(status="missing_value", reason=f"{m.error.message}")
         elif m.error is not None:
             row.update(status="error", reason=f"{m.error.type}: {m.error.message}")
         elif m.graph_id is None:
             row.update(status="not_in_graph", reason=_first_note(m, "not_in_graph"))
-        elif not m.candidates or not genes:
+        elif not genes:
             row.update(status="unresolved", reason=_first_note(m, "no_path_to_target"))
-        elif len(genes) > 1:
-            row.update(status="ambiguous", reason=f"maps to {len(genes)} genes: {';'.join(genes)}")
+        elif len(genes) > 1 and taken is None:
+            row.update(status="tie", reason=f"a tie of {len(genes)} genes ({row['tie']}): {';'.join(genes)}")
         else:
-            gene = genes[0]
+            gene = genes[0] if taken is None else taken[0]
             names = sorted(gene_names.get(gene, []))
             resolved = ids.stable_id_of(m.graph_id or name).casefold()
             row.update(
@@ -261,6 +503,9 @@ def feature_table(
                 own=resolved in {ids.stable_id_of(gene).casefold(), *(n.casefold() for n in names)},
             )
             notes = []
+            if taken is not None:
+                row["taken_by"] = taken[1]
+                notes.append(taken[2])
             copied = ids.NUMBERED_SUFFIX.match(name) if (m.match or "").startswith("copy:") else None
             if copied is not None:
                 notes.append(f"a copy of the feature {copied.group(1)!r} made unique by a single-cell tool")
@@ -275,7 +520,7 @@ def feature_table(
                     status="converted_no_final_id", reason=f"{no_name}; {row['reason']}" if row["reason"] else no_name
                 )
         rows.append(row)
-    return pd.DataFrame(rows, index=pd.Index(feature_names, dtype=object), columns=list(rows[0]) if rows else None)
+    return pd.DataFrame(rows, index=pd.Index(feature_names, dtype=object), columns=list(FEATURE_COLUMNS))
 
 
 def _first_note(result: ConversionResult, code: str) -> str:
@@ -300,9 +545,8 @@ def output_plan(table: pd.DataFrame, merge: str, keep_unconverted: bool) -> pd.D
       one of them names the gene itself (``own``) it becomes the gene's feature and the others stay under their
       input names as ``"unconverted_merge_partner"``; otherwise all stay under their input names as
       ``"unconverted_merge_partner"`` and the gene has no output feature.
-    * Every other input feature stays under its input name (``"unconverted_ambiguous"``,
-      ``"unconverted_unresolved"``, ``"unconverted_not_in_graph"``, ``"unconverted_missing_value"``,
-      ``"unconverted_error"``) when
+    * Every other input feature stays under its input name (``"unconverted_tie"``, ``"unconverted_unresolved"``,
+      ``"unconverted_not_in_graph"``, ``"unconverted_missing_value"``, ``"unconverted_error"``) when
       *keep_unconverted*, and is left out otherwise; merge partners are always kept.
     * An input name kept unconverted that equals the name of a converted output feature is renamed
       ``"unconverted:<name>"``.
@@ -315,7 +559,10 @@ def output_plan(table: pd.DataFrame, merge: str, keep_unconverted: bool) -> pd.D
     Returns:
         pandas.DataFrame: One row per output feature, in the order of its first input feature, indexed by the output
         name, with the columns ``sources`` (list of input positions), ``query_ids`` (``";"``-joined input names),
-        ``status``, ``reason``, ``ensembl_gene``, ``final_id``, ``final_id_alternatives``.
+        ``status``, ``reason``, ``ensembl_gene``, ``final_id``, ``final_id_alternatives``, and :py:data:`CARRIED`
+        (``tie``, ``taken_by`` and the columns of :py:data:`CONVERSION_COLUMNS`) as text: the input feature's value,
+        or for a feature of several inputs each input's value in the order of ``query_ids``, ``";"``-joined (an empty
+        place where an input has none); missing where no input has one.
     """
     converted = table["status"].isin(["converted", "converted_no_final_id"])
     groups: dict[str, list[int]] = {}
@@ -338,6 +585,7 @@ def output_plan(table: pd.DataFrame, merge: str, keep_unconverted: bool) -> pd.D
             "ensembl_gene": gene,
             "final_id": table["final_id"].iloc[first],
             "final_id_alternatives": table["final_id_alternatives"].iloc[first],
+            **_carried(sources),
         }
 
     def _kept_row(position: int, status: str, reason: str | None, gene: str | None) -> dict[str, Any]:
@@ -350,7 +598,15 @@ def output_plan(table: pd.DataFrame, merge: str, keep_unconverted: bool) -> pd.D
             "ensembl_gene": gene,
             "final_id": None,
             "final_id_alternatives": None,
+            **_carried([position]),
         }
+
+    def _carried(sources: list[int]) -> dict[str, str | None]:
+        found = {}
+        for column in CARRIED:
+            values = [_text_or_none(table[column].iloc[s]) for s in sources]
+            found[column] = None if all(v is None for v in values) else ";".join(v or "" for v in values)
+        return found
 
     for position in range(len(names)):
         status = statuses[position]
@@ -379,12 +635,15 @@ def output_plan(table: pd.DataFrame, merge: str, keep_unconverted: bool) -> pd.D
                 _kept_row(position, f"unconverted_{status}", _text_or_none(table["reason"].iloc[position]), None)
             )
 
-    plan = pd.DataFrame(rows, columns=list(_kept_row(0, "", None, None)) if not rows else None)
+    plan = pd.DataFrame(rows)
     if plan.empty:
         return pd.DataFrame(
-            columns=["sources", "query_ids", "status", "reason", "ensembl_gene", "final_id", "final_id_alternatives"],
+            columns=[
+                "sources", "query_ids", "status", "reason", "ensembl_gene", "final_id", "final_id_alternatives",
+                *CARRIED,
+            ],
             index=pd.Index([], dtype=object),
-        )
+        )  # fmt: skip
     gene_names_out = set(plan.loc[~plan["status"].str.startswith("unconverted"), "name"])
     clash = plan["status"].str.startswith("unconverted") & plan["name"].isin(gene_names_out)
     plan.loc[clash, "name"] = "unconverted:" + plan.loc[clash, "name"]
@@ -395,4 +654,17 @@ def output_plan(table: pd.DataFrame, merge: str, keep_unconverted: bool) -> pd.D
     return plan
 
 
-__all__ = ["STATUSES", "convert_features", "feature_table", "output_plan", "reading_of"]
+__all__ = [
+    "CARRIED",
+    "CONVERSION_COLUMNS",
+    "FEATURE_COLUMNS",
+    "STATUSES",
+    "TIE_OPTIONS",
+    "TIE_RULES",
+    "convert_features",
+    "feature_table",
+    "output_plan",
+    "reading_of",
+    "taken_gene",
+    "tie_rule",
+]

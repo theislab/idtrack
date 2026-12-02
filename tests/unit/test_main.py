@@ -536,8 +536,23 @@ def test_harmonize_merges_datasets_into_one_file(pig_graph, tmp_path, capsys) ->
     assert capsys.readouterr().out == f"{out}\t4 cells\t6 features\t2 datasets\n"
     merged = ad.read_h5ad(out)
     assert merged.n_obs == 4 and set(merged.var["idtrack_status_first"].dropna()) == {"converted"}
-    assert idtrack_main.main([*argv, "--from-release", "first=100", "--from-year", "second=2020"]) == 0
+    assert merged.varm["idtrack_measured"].sum(axis=0).tolist() == [4, 4]
+    readings = {name: merged.uns["idtrack"]["datasets"][name]["from_release"] for name in ("first", "second")}
+    assert readings == {"first": "infer", "second": "infer"}  # each dataset dated from its own features
+    report = tmp_path / "report.tsv"
+    given = [*argv, "--from-release", "first=100", "--from-year", "second=2020", "--take-transcript-holder"]
+    assert idtrack_main.main([*given, "--report", str(report), "--counts", "X"]) == 0
     capsys.readouterr()
+    merged = ad.read_h5ad(out)
+    datasets = merged.uns["idtrack"]["datasets"]
+    assert (datasets["first"]["from_release"], datasets["second"]["from_release"]) == ("100", "2020")
+    assert merged.uns["idtrack"]["options"]["take_transcript_holder"] is True
+    lines = report.read_text().splitlines()
+    assert lines[0].startswith("# IDTrack ") and any(line.startswith("# command idtrack harmonize") for line in lines)
+    table = pd.read_csv(report, sep="\t", comment="#")
+    assert list(table.columns) == ["dataset", "section", "value", "features", "counts"]
+    every = table[table["dataset"].isna()].set_index(["section", "value"])
+    assert every.loc[("status", "converted"), "features"] == 8 and every.loc[("status", "converted"), "counts"] == 16
     assert idtrack_main.main([*argv, "--from-release", "third=100"]) == 1
     assert "is not NAME=RELEASE of a dataset" in capsys.readouterr().err
     assert idtrack_main.main([*argv, "--from-release", "first=soon"]) == 1

@@ -603,9 +603,9 @@ def test_harmonizer_reads_a_dataset_in_the_database_it_is_told(real_world, organ
     converted to the same symbol database. Each feature's gene is compared with the tables: with the database
     named, the gene that the database gives the symbol to (the best supported, should it give it to several);
     without, the best of all genes that carry the string (I151: the answer is a gene before it is an id of the target
-    database, ``converted_no_final_id`` where it has none), and ``ambiguous`` when two are equal, whether or not each
-    has a symbol there (the database of the output names never decides the gene). The dataset is read at the
-    snapshot release, the release its symbols are of.
+    database, ``converted_no_final_id`` where it has none), and ``tie`` when two are equal, whether or not each has a
+    symbol there (the database of the output names never decides the gene). The dataset is read at the snapshot
+    release, the release its symbols are of.
     """
     ad = pytest.importorskip("anndata")
     pytest.importorskip("scipy")
@@ -637,7 +637,7 @@ def test_harmonizer_reads_a_dataset_in_the_database_it_is_told(real_world, organ
         named = {node for node in best if view.ids_of_gene.get((base[node], database))}
         if len(best) == 1:
             return ("converted" if named else "converted_no_final_id", next(iter(best)))
-        return ("ambiguous", None)
+        return ("tie", None)
 
     without = harmonized("unnamed")
     named = harmonized("named", from_database_by_dataset={"study": database})

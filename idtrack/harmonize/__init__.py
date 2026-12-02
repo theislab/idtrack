@@ -1,7 +1,7 @@
 """Harmonization: the features of several datasets converted to one Ensembl release and database.
 
-The pure core (:py:func:`convert_features`, :py:func:`feature_table`, :py:func:`output_plan`, :py:data:`STATUSES`)
-needs pandas only. :py:class:`HarmonizeFeatures`, which reads and writes ``.h5ad`` files, needs the ``harmonize``
+The pure core (:py:func:`convert_features`, :py:func:`feature_table`, :py:func:`output_plan`, :py:func:`tie_rule`,
+:py:func:`taken_gene`, :py:data:`STATUSES`, :py:data:`TIE_RULES`, :py:data:`TIE_OPTIONS`) needs pandas only. :py:class:`HarmonizeFeatures`, which reads and writes ``.h5ad`` files, needs the ``harmonize``
 extra (``pip install 'idtrack[harmonize]'``: anndata and scipy); without it, using the name raises an ImportError
 that says so; it is left out of ``__all__``, so that ``from idtrack.harmonize import *`` works without the extra.
 """
@@ -9,9 +9,27 @@ that says so; it is left out of ``__all__``, so that ``from idtrack.harmonize im
 import importlib
 from typing import Any
 
-from idtrack.harmonize.core import STATUSES, convert_features, feature_table, output_plan
+from idtrack.harmonize.core import (
+    STATUSES,
+    TIE_OPTIONS,
+    TIE_RULES,
+    convert_features,
+    feature_table,
+    output_plan,
+    taken_gene,
+    tie_rule,
+)
 
-__all__ = ["STATUSES", "convert_features", "feature_table", "output_plan"]
+__all__ = [
+    "STATUSES",
+    "TIE_OPTIONS",
+    "TIE_RULES",
+    "convert_features",
+    "feature_table",
+    "output_plan",
+    "taken_gene",
+    "tie_rule",
+]
 
 
 def __getattr__(name: str) -> Any:

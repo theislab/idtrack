@@ -336,9 +336,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "harmonize",
         help="Convert and merge .h5ad datasets to one release and database.",
         description=(
-            "Convert the features of each .h5ad dataset to the target release (idtrack.harmonize.HarmonizeFeatures) "
-            "and merge the datasets into one .h5ad file. Each dataset is named by its file's name without the "
-            "extension. The conversions are cached per dataset in --cache."
+            "Convert the features of each .h5ad dataset to the target release (idtrack.harmonize.HarmonizeFeatures), "
+            "each dataset read at its own date (by default dated from its own features), and merge the datasets "
+            "into one .h5ad file with where each feature was measured (varm['idtrack_measured']) and the provenance "
+            "(uns['idtrack']). Each dataset is named by its file's name without the extension. A feature whose "
+            "answer is a tie stays unconverted unless an option takes a gene of it. The conversions are cached per "
+            "dataset in --cache."
         ),
     )
     harmonize.add_argument("graph", help=_GRAPH_HELP)
@@ -364,6 +367,18 @@ def _build_parser() -> argparse.ArgumentParser:
     harmonize.add_argument(
         "--features", choices=("union", "intersect"), default="union", help="Which features to keep."
     )
+    harmonize.add_argument(
+        "--take-transcript-holder",
+        action="store_true",
+        help="For the tie of an id still listed and the gene that holds more of its transcripts, take that gene.",
+    )
+    harmonize.add_argument(
+        "--take-nearest-successor",
+        action="store_true",
+        help="For a tie of recorded successors, take the one at the old gene's nearest place.",
+    )
+    harmonize.add_argument("--report", help="Write the report (features by status, tie, option and route) here (.tsv).")
+    harmonize.add_argument("--counts", help="Also count the report by the values of X or of this layer (raw counts).")
     harmonize.add_argument("--cache", help="The folder of the conversions' cache (default: <repository>/harmonize).")
     _repository_option(harmonize)
 
@@ -813,7 +828,7 @@ def _convert_status(args: argparse.Namespace, table: Any, listed: Any) -> int:
 # harmonize, and the commands whose functions this version may not have
 
 
-def _harmonize(args: argparse.Namespace) -> int:
+def _harmonize(args: argparse.Namespace, argv: list[str]) -> int:
     """Run ``idtrack harmonize``."""
     from idtrack import catalogue
     from idtrack.errors import InvalidArgumentError
@@ -851,9 +866,22 @@ def _harmonize(args: argparse.Namespace) -> int:
         from_release_by_dataset=readings,
         api=api,
         verbosity=0,
+        take_transcript_holder=args.take_transcript_holder,
+        take_nearest_successor=args.take_nearest_successor,
     )
     merged = harmonizer.unify_multiple_anndatas(features=args.features, merge=args.merge)
     merged.write_h5ad(args.out)
+    if args.report is not None:
+        from idtrack import output
+
+        report = harmonizer.report(counts=args.counts)
+        options = {key: value for key, value in merged.uns["idtrack"]["options"].items()}
+        options["from_release"] = {name: str(reading) for name, reading in harmonizer.readings.items()}
+        provenance = dataclasses.replace(api.provenance(options), command=_command_line(argv))
+        with open(args.report, "w", encoding="utf-8", newline="") as handle:
+            for line in output.header_lines(provenance):
+                handle.write(line + "\n")
+            report.to_csv(handle, sep="\t", index=False, lineterminator="\n")
     print(f"{args.out}\t{merged.n_obs} cells\t{merged.n_vars} features\t{len(datasets)} datasets")
     return 0
 
@@ -1039,7 +1067,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     command = _COMMANDS[args.command]
     try:
-        if args.command in ("convert", "date", "join", "crosswalk", "vocab"):
+        if args.command in ("convert", "date", "join", "crosswalk", "vocab", "harmonize"):
             return int(command(args, argv))
         return int(command(args))
     except _NotOffered as missing:
