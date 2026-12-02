@@ -152,8 +152,11 @@ def test_no_target_says_that_the_genes_have_no_id_in_the_database(api):
     assert [(c.gene, c.target) for c in result.candidates] == [("C.1", "C.1")]
     assert first_note(result) == "no_id_in_final_database"
     assert "C.1" in result.notes[0].text and "HGNC Symbol" in result.notes[0].text
+    # A.1 is a tie of B.1 and C.1, of which only B.1 has an HGNC Symbol: the tie stands, the target is B.1's, and
+    # C.1 is named by its note, not by a note of the status
     named = api.convert("A.1", to_database="HGNC Symbol")
-    assert named.status == "converted" and not set(named.note_codes()) & set(STATUS_NOTE_CODES)
+    assert (named.status, named.genes, named.targets()) == ("tie", ("B.1", "C.1"), ("SYM",))
+    assert "answer_gene_without_id" in named.note_codes() and not set(named.note_codes()) & set(STATUS_NOTE_CODES)
 
 
 @pytest.mark.parametrize(

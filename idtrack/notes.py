@@ -397,7 +397,8 @@ class _Row:
 
     @property
     def genes(self) -> list[str]:
-        return list(dict.fromkeys(c.gene for c in self.bests))
+        """The genes of the answer: the gene-level decision, a gene without an id in the database asked for included."""
+        return list(self.result.genes)
 
     def steps_of(self, candidate: Candidate) -> list[PathStep]:
         path = self.result.path
@@ -766,6 +767,8 @@ def _tie(row: _Row) -> list[Note]:
     notes = []
     for gene in genes:
         mine = [c for c in row.bests if c.gene == gene]
+        if not mine:
+            continue  # a gene of the answer without an id in the database asked for: its own note says so
         first = mine[0]
         targets = list(dict.fromkeys(c.target for c in mine if c.target != gene))
         if len(genes) == 1:
@@ -1257,6 +1260,28 @@ def _outside_reference(row: _Row) -> list[Note]:
             f"At {row.to}, {whose} outside the reference sequence{shown}, on a haplotype, a patch or an alternative "
             "locus: the answer holds no gene of the reference sequence",
             genes=genes,
+            releases=[row.to],
+        )
+    ]
+
+
+def _answer_gene_without_id(row: _Row) -> list[Note]:
+    """A gene of the answer has no id in the database asked for; the decision keeps it, the targets are the others'."""
+    r = row.result
+    if r.no_target or r.final_database in (None, ids.GENE):
+        return []
+    with_target = {c.gene for c in r.best}
+    missing = [gene for gene in r.answer_genes if gene not in with_target]
+    if not missing or not with_target:
+        return []
+    database = ids.public_name(str(r.final_database))
+    return [
+        _note(
+            "answer_gene_without_id",
+            f"{row.labels(missing)}, of the answer, {'has' if len(missing) == 1 else 'have'} no id in {database} at "
+            f"{row.to}: {'it stays' if len(missing) == 1 else 'they stay'} in the answer's genes and its evidence, and "
+            f"the targets are those of {row.labels(sorted(with_target))}",
+            genes=missing,
             releases=[row.to],
         )
     ]
@@ -1915,6 +1940,7 @@ RULES: tuple[Callable[[_Row], list[Note]], ...] = (
     _places_unknown,
     _history_places_unknown,
     _outside_reference,
+    _answer_gene_without_id,
     _listed_as_copy,
     _number,
     _one_gene,

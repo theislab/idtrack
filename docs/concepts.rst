@@ -302,7 +302,9 @@ The rules, in this order (:py:mod:`idtrack.engine.decide`):
         a fork).
     * - I, no release
       - An identifier given without a release is read as the target release holds it, where it labels itself; the
-        exception of rule D needs a release given.
+        exception of rule D needs a release given. A release counts as given where the identifier is read there: one
+        the graph does not hold it at is set aside (``read_at_fallback``) and counts as none, for the decision and the
+        notes alike.
     * - J, silence
       - Where no kind names a gene, the last kind is asked: a link through an identifier two genes carried
         (:ref:`below <concept-bridges>`); where it too is silent, the result is ``unresolved``.
@@ -334,7 +336,10 @@ With ``to_database`` the answer is first a gene, and a target is an id that the 
 release to a gene of that answer. Where no gene of the answer has one, the result is the genes themselves
 (``status == "no_target"``), never an id of another gene: pig ``PSME1`` is ENSSSCG00000002006 (its display name),
 which has no VGNC symbol, so ``convert("PSME1", to_database="VGNC Symbol")`` answers that gene, not ``DCAF11``, the
-symbol of another gene that UniProt names PSME1.
+symbol of another gene that UniProt names PSME1. The database asked for does not change the decision: where some
+genes of the answer have an id and others do not, the targets are those ids, while ``result.genes``,
+``decided_by``, ``tie``, the agreement, the rows of evidence and the notes stay those of the genes, and the note
+``answer_gene_without_id`` names the genes without one (``result.answer_genes`` holds every gene of the answer).
 
 
 .. _concept-ties:

@@ -328,6 +328,11 @@ What the answer is made of, and what became of the gene
       - ``convert("ENSG00000204513")``
       - At 115, ENSG00000279195.2, the best answer, lies outside the reference sequence (HG1342_HG2282_PATCH), on a
         haplotype, a patch or an alternative locus: the answer holds no gene of the reference sequence.
+    * - ``answer_gene_without_id``
+      - warning
+      - ``convert("ENSG00000240466", from_release=57, to_release=105, to_database="HGNC Symbol")``
+      - ENSG00000278785.1, of the answer, has no id in HGNC Symbol at 105: it stays in the answer's genes and its
+        evidence, and the targets are those of ENSG00000277582.1 (RN7SL428P) and ENSG00000278422.1 (RN7SL331P).
     * - ``listed_as_copy``
       - fact
       - ``convert("LRG_7_g1")``

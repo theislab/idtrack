@@ -116,9 +116,11 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
     whose answer rests on the strongest kind of statement among them (:py:attr:`idtrack.engine.Conversion.first`: a
     reading answered by Ensembl's record before one answered by a shared identifier) belongs to the answer; a tie when
     that holds more than one pair. The first conversion's own fields stay; the candidates follow, each pair once (best
-    where one reading has it best), the best first (in ascending order of gene id and target id) and the others in the
-    order of the readings, with their explained paths joined into one (nodes, steps, and the links through a shared
-    identifier each search considered, each pair of genes once), their rows of evidence and their record's answers.
+    where one reading has it best), the best first (in the order of the readings, each reading's own order kept) and
+    the others in the order of the readings, with their explained paths joined into one (nodes, steps, and the links
+    through a shared identifier each search considered, each pair of genes once), their rows of evidence and their
+    record's answers. The agreement is computed over the rows of the genes read the best answer rests on, and the
+    fork over every row, as :py:func:`idtrack.engine.evidence.verify` reads them.
     Only readings whose answer is of the same kind as the first's (targets in the final database, or genes standing in
     for them) join it.
 
@@ -178,12 +180,13 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
                 if conversion.path is not None
                 else dataclasses.replace(candidate, best=best)
             )
-    candidates = tuple(
-        sorted((c for c in found.values() if c.best), key=lambda c: (c.gene, c.target))
-        + [c for c in found.values() if not c.best]
-    )
-    best_genes = sorted({c.gene for c in candidates if c.best})
-    tie = len({(c.gene, c.target) for c in candidates if c.best}) > 1
+    # the best in the order of the readings, each reading's own order kept (the id read first in the first exception's
+    # tie, then Ensembl's score, then id), then the others
+    candidates = tuple([c for c in found.values() if c.best] + [c for c in found.values() if not c.best])
+    answer_genes = tuple(dict.fromkeys(g for c in leading for g in c.answer_genes))
+    best_genes = list(answer_genes) or list(dict.fromkeys(c.gene for c in candidates if c.best))
+    tie = len(best_genes) > 1 or len({(c.gene, c.target) for c in candidates if c.best}) > 1
+    evidence = tuple(dict.fromkeys(row for c in joined for row in c.evidence))
     if len(leading) == 1:
         decided_by, agreed = leading[0].decided_by, (
             leading[0].agreement,
@@ -191,11 +194,13 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
             leading[0].origins_against,
         )
     else:
+        # the agreement over the rows of the genes read the answer rests on, as evidence.verify reads them
         decided_by = "tie" if len(best_genes) > 1 else leading[0].decided_by
+        read = {c.entry_gene for c in candidates if c.best}
         agreed = engine_evidence.agreement(
-            engine_decide.named((row for c in leading for row in c.evidence), leading[0].assembly_relation), best_genes
+            engine_decide.named((row for row in evidence if row.entry_gene in read), leading[0].assembly_relation),
+            best_genes,
         )
-    evidence = tuple(dict.fromkeys(row for c in joined for row in c.evidence))
     stated = [c.record_answer for c in conversions if c.record_answer is not None]
     return dataclasses.replace(
         first,
@@ -209,6 +214,7 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
         origins_against=agreed[2],
         first=leading[0].first,
         evidence=evidence,
+        answer_genes=answer_genes,
         fork=engine_evidence.forked(evidence, best_genes),
         route=engine_evidence.route(evidence, best_genes),
         alternative_locus_genes=tuple(sorted(set().union(*(c.alternative_locus_genes for c in joined)))),
@@ -1144,6 +1150,7 @@ class API:
             alternative_locus_genes=hit.alternative_locus_genes if hit is not None else (),
             no_target=hit.no_target if hit is not None else False,
             no_target_genes=hit.no_target_genes if hit is not None else (),
+            answer_genes=hit.answer_genes if hit is not None else (),
             other_readings=tuple(others),
             evidence=hit.evidence if hit is not None else (conversion.evidence if conversion is not None else ()),
             error=None,

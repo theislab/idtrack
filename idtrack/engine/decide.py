@@ -97,7 +97,8 @@ def first_exception(
     Args:
         rows: The rows of evidence about the gene read.
         gene_read: The gene read.
-        release_given: The release read was given or dated (rule I), not chosen by the engine.
+        release_given: The release read was given (by the caller, or by the dating of a list) and the identifier
+            read there (rule I), not chosen by the engine.
         assembly_relation: How the assemblies of the release read and the target relate.
 
     Returns:
@@ -135,7 +136,8 @@ class Statements:
         target: The target release.
         assembly_relation: How the assemblies of the release read and the target relate, a key of
             :py:data:`idtrack.results.ASSEMBLY_RELATIONS` (``None`` where a graph names no assembly of a release).
-        release_given: The release read was given or dated (rule I), not chosen by the engine.
+        release_given: The release read was given (by the caller, or by the dating of a list) and the identifier
+            read there (rule I), not chosen by the engine.
         record: The record's rows (``same_id``, ``gene_record``).
         preferred: The record's genes reached through the highest-scored branch of every fork on their way.
         content: The content's rows.

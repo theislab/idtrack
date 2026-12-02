@@ -690,6 +690,8 @@ class Conversion:
             (:py:func:`idtrack.engine.evidence.agreement`); ``None`` without an answer.
         origins_for (tuple[str, ...]): The origins for the best answer.
         origins_against (tuple[str, ...]): The origins against it.
+        answer_genes (tuple[str, ...]): The genes of the answer as Ensembl genes, best first, those without an id in
+            the database asked for included.
         first (str | None): The kind of statement that spoke first for the genes read the answer rests on
             (:py:data:`idtrack.results.DECIDED_BY`'s kinds, ``same_release`` and ``shared_identifier`` among them); it
             orders several readings of one string (:py:meth:`idtrack.API.convert`).
@@ -719,6 +721,7 @@ class Conversion:
     origins_for: tuple[str, ...] = ()
     origins_against: tuple[str, ...] = ()
     first: str | None = None
+    answer_genes: tuple[str, ...] = ()
     assembly_relation: str | None = None
     fork: bool | None = None
     route: str | None = None
@@ -1746,15 +1749,15 @@ class Track(SharedIdentifierSearch):
                     )
                 )
         candidates.sort(key=lambda c: not c.best)  # the best first, the rest in the order of genes_named
-        kept_genes = {c.gene for c in candidates}
-        stated_rows = tuple(_ordered_rows([row for row in rows if row.gene in kept_genes], candidates))
-        # agreement by origin, from the rows of the genes read the answer rests on (evidence.verify computes it again)
-        read = {c.entry_gene for c in candidates if c.best}
+        # the decision is of genes, and the database asked for does not change it: every field below is the
+        # gene-level decision's, a gene of the answer without an id in the database included; the targets hold what
+        # exists (evidence.verify computes the agreement, the fork and the decision again from the same rows)
+        answer_genes = tuple(gene for gene in genes_named if gene in set(best_genes))
+        stated_rows = tuple(_ordered_rows([row for row in rows if row.gene in set(genes_named)], genes_named))
+        relation = self._assembly_relation(start, target)
+        read = {entry_of[gene] for gene in answer_genes}
         agreed, origins_for, origins_against = evidence.agreement(
-            decide.named(
-                (row for row in stated_rows if row.entry_gene in read), self._assembly_relation(start, target)
-            ),
-            best_genes,
+            decide.named((row for row in stated_rows if row.entry_gene in read), relation), best_genes
         )
         return Conversion(
             graph_id=node,
@@ -1764,8 +1767,9 @@ class Track(SharedIdentifierSearch):
             to_release=target,
             final_database=final_name,
             candidates=tuple(candidates),
-            tie=len({(c.gene, c.target) for c in candidates if c.best}) > 1,
+            tie=len(best_genes) > 1 or len({(c.gene, c.target) for c in candidates if c.best}) > 1,
             decided_by=decided,
+            answer_genes=answer_genes,
             alternative_locus_genes=tuple(alternative_locus_genes),
             no_target=no_target,
             no_target_genes=tuple(without_target),
@@ -1777,9 +1781,9 @@ class Track(SharedIdentifierSearch):
             origins_for=origins_for,
             origins_against=origins_against,
             first=first,
-            assembly_relation=self._assembly_relation(start, target),
-            fork=evidence.forked(rows, best_genes),
-            route=evidence.route(rows, best_genes),
+            assembly_relation=relation,
+            fork=evidence.forked(stated_rows, best_genes),
+            route=evidence.route(stated_rows, best_genes),
         )
 
     def _statements(
@@ -1801,8 +1805,9 @@ class Track(SharedIdentifierSearch):
             gene: The gene read.
             start: The release read.
             target: The target release.
-            given: The release read was given (rule I).
-            inference: Read the place and the keys (rule K: without inference, the record and the content only).
+            given: The release read was given and the identifier read there (rule I).
+            inference: Read the place and the records of other databases (rule K: without inference, the record and the
+                content only).
 
         Returns:
             decide.Statements: The statements.
@@ -1900,7 +1905,7 @@ class Track(SharedIdentifierSearch):
                     EVIDENCE_KINDS[row.kind].step
                     for kind_name in EVIDENCE_KINDS
                     for row in said.rows
-                    if row.kind == kind_name and row.gene == gene and EVIDENCE_KINDS[row.kind].step
+                    if row.kind == kind_name and row.gene == gene and row.votes and EVIDENCE_KINDS[row.kind].step
                 ),
                 None,
             )
@@ -2146,11 +2151,11 @@ def _shared_row(reader: _GraphReader, gene: str, found: dict, start: int, target
     )
 
 
-def _ordered_rows(rows: list[EvidenceRow], candidates: list[Candidate]) -> list[EvidenceRow]:
-    """The rows of a result in the interface's order: by candidate, gene read, kind, the voting rows first."""
+def _ordered_rows(rows: list[EvidenceRow], genes: list[str]) -> list[EvidenceRow]:
+    """The rows of a result in the interface's order: by gene (best first), gene read, kind, the voting rows first."""
     position: dict[str, int] = {}
-    for candidate in candidates:
-        position.setdefault(candidate.gene, len(position))
+    for gene in genes:
+        position.setdefault(gene, len(position))
     kinds = list(EVIDENCE_KINDS)
     unique = list(dict.fromkeys(rows))
     return sorted(

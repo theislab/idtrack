@@ -318,7 +318,9 @@ def _with_evidence(api, rows, **fields):
     """A result of ``A.1`` from 2 (best B.1, runner C.1) given rows of evidence and the fields of the kinds."""
     base = api.convert("A.1", from_release=2, to_release=9, explain=True)
     kept = tuple(dataclasses.replace(c, best=c.gene == "B.1") for c in base.candidates if c.gene in ("B.1", "C.1"))
-    return dataclasses.replace(base, candidates=kept, status="converted", tie=False, evidence=tuple(rows), **fields)
+    return dataclasses.replace(
+        base, candidates=kept, answer_genes=("B.1",), status="converted", tie=False, evidence=tuple(rows), **fields
+    )
 
 
 def _row(kind, gene, objects=(), votes=True, place=None):

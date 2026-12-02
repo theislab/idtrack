@@ -384,6 +384,11 @@ NOTE_CODES: dict[str, NoteCode] = {
         "Every gene of the best answer lies outside the reference sequence at the target release (on a haplotype, a "
         "patch or an alternative locus).",
     ),
+    "answer_gene_without_id": NoteCode(
+        "warning",
+        "A gene of the answer has no id in the database asked for at the target release: it stays in the answer's "
+        "genes and its evidence, and the targets are those of the other genes of the answer.",
+    ),
     "listed_as_copy": NoteCode(
         "fact",
         "The best answer is also listed among the copies the result sets apart (`alternative_locus_genes`): code that "
@@ -1643,6 +1648,9 @@ class ConversionResult(_Result):
             genes (their :py:attr:`Candidate.target` is the gene itself; :py:attr:`target` is ``None``).
         no_target_genes (tuple[str, ...]): Genes reached without an id in the requested database while others have
             one; not candidates.
+        answer_genes (tuple[str, ...]): The genes of the answer as Ensembl genes, best first: the decision, which the
+            database asked for does not change. A gene of it without an id in that database has no candidate, and
+            the note ``answer_gene_without_id`` names it.
         other_readings (tuple[OtherReading, ...]): The other nodes the identifier was read as: those a rule of name
             resolution put after :py:attr:`graph_id`, with what they would answer, those read by the same step,
             whose candidates are part of a tie, and those the string has at other releases only, with those releases
@@ -1688,6 +1696,7 @@ class ConversionResult(_Result):
     no_target: bool
     no_target_genes: tuple[str, ...]
     other_readings: tuple[OtherReading, ...] = ()
+    answer_genes: tuple[str, ...] = ()
     evidence: tuple[EvidenceRow, ...] = ()
     written_by: str | None = None
     error: ErrorInfo | None = None
@@ -1745,8 +1754,13 @@ class ConversionResult(_Result):
 
     @property
     def genes(self) -> tuple[str, ...]:
-        """The genes of the best answer, each once, in rank order (empty without an answer)."""
-        return tuple(dict.fromkeys(c.gene for c in self.best))
+        """The genes of the best answer, each once, in rank order (empty without an answer).
+
+        Those of the best candidates, then the genes of the answer without an id in the database asked for
+        (:py:attr:`answer_genes`).
+        """
+        found = dict.fromkeys(c.gene for c in self.best)
+        return (*found, *(gene for gene in self.answer_genes if gene not in found))
 
     @property
     def gene(self) -> str | None:
