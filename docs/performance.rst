@@ -68,22 +68,22 @@ Other pages give ranges and point here; these tables are the one place that hold
       - 1.30 GB
       - 1.99 GB
     * - Single conversions per second
-      - 755
-      - 881
-      - 760
-      - 459
-      - 331
+      - 667
+      - 768
+      - 832
+      - 403
+      - 323
     * - Per conversion: median / 99th percentile
-      - 1.31 / 3.4 ms
-      - 1.12 / 2.4 ms
-      - 1.16 / 2.2 ms
-      - 1.79 / 5.3 ms
-      - 2.36 / 8.6 ms
+      - 1.44 / 3.9 ms
+      - 1.24 / 2.7 ms
+      - 1.06 / 1.9 ms
+      - 1.91 / 5.9 ms
+      - 2.41 / 9.0 ms
     * - Slowest conversion
-      - 0.02 s
-      - 0.05 s
-      - 0.94 s
-      - 0.37 s
+      - 0.08 s
+      - 0.33 s
+      - 1.01 s
+      - 1.08 s
       - 3.58 s
 
 How each row was measured, with this version on a Linux server:
@@ -116,15 +116,16 @@ How each row was measured, with this version on a Linux server:
   thousands of genes takes seconds (:ref:`known-costs`). :py:meth:`idtrack.API.convert_many` converts each distinct
   string of a batch once.
 
-What deciding an answer costs. Every conversion reads, for each gene read, all four kinds of statement at the target
-release (the record, the content, the place, the keys) and keeps their rows of evidence, so that ``result.agreement``,
-the class and :py:meth:`idtrack.API.verify_evidence` rest on all of them; an answer that only followed Ensembl's history
-would cost about half. The same samples converted by the engine that chose among a split's branches by the product of
-Ensembl's scores, without rows of evidence, ran at 1,180 (pig), 1,313 (rhesus), 1,611 (cynomolgus), 850 (mouse) and 786
-(human) conversions per second. A list of 30,000 human identifiers (20,000 gene ids and 10,000 symbols, the default
-call) takes 58.7 s (31.7 s with that engine) at a peak of 2.7 GB; of the time of a conversion, reading the content
-takes about a third (carrying each transcript to the target release and reading its holder there), walking the record
-about a tenth, the notes about a seventh, and the identical place, the nearest places and the parts a few percent.
+What deciding an answer costs. Every conversion reads, for each gene read, the record, the content and the place at
+the target release, and the records of other databases on the genes they name, and keeps their rows of evidence, so
+that ``result.agreement``, the class and :py:meth:`idtrack.API.verify_evidence` rest on them; an answer that only
+followed Ensembl's history would cost about half. The same samples converted by the engine that chose among a split's
+branches by the product of Ensembl's scores, without rows of evidence, ran at 1,143 (pig), 1,348 (rhesus), 1,603
+(cynomolgus), 784 (mouse) and 763 (human) conversions per second. A list of 30,000 human identifiers (20,000 gene ids
+and 10,000 symbols, the default call) takes 61.9 s (34.4 s with that engine) at a peak of 2.4 GB; of the time of a
+conversion, reading the content takes about a third (carrying each transcript to the target release through its own
+recorded events and reading its holder there), walking the record and writing the notes about a tenth each, and the
+records of other databases, the identical place, the nearest places and the parts a few percent each.
 
 Each conversion has a budget (:py:class:`idtrack.settings.SearchSettings`: 200,000 search states and 30 s by default;
 ``API.load(path, search=SearchSettings(...))`` sets other defaults for an API, and ``budget_states=`` /
@@ -214,29 +215,29 @@ organism's first release and the shipped externals configurations:
       - 0.29 GB
       - 0.30 GB
     * - Single conversions per second
-      - 483
-      - 297
-      - 666
-      - 685
-      - 847
-      - 728
-      - 864
+      - 529
+      - 237
+      - 737
+      - 791
+      - 967
+      - 774
+      - 935
     * - Per conversion: median / 99th percentile
-      - 1.35 / 11.7 ms
-      - 1.61 / 13.5 ms
-      - 1.35 / 4.5 ms
-      - 1.18 / 4.1 ms
-      - 1.11 / 2.9 ms
-      - 1.16 / 2.8 ms
-      - 1.08 / 2.9 ms
+      - 1.42 / 6.5 ms
+      - 1.59 / 16.7 ms
+      - 1.33 / 3.5 ms
+      - 1.19 / 2.9 ms
+      - 1.05 / 2.1 ms
+      - 1.21 / 2.7 ms
+      - 1.08 / 2.3 ms
     * - Slowest conversion
-      - 0.12 s
-      - 0.68 s
-      - 0.03 s
-      - 0.12 s
+      - 1.64 s
+      - 2.16 s
       - 0.02 s
-      - 0.11 s
       - 0.02 s
+      - 0.01 s
+      - 0.09 s
+      - 0.01 s
 
 How each row was measured, with this version on a Linux server, one process each:
 
