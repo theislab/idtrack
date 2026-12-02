@@ -49,6 +49,18 @@ Other pages give ranges and point here; these tables are the one place that hold
       - 27.8 MB
       - 131.9 MB
       - 204.7 MB
+    * - The databases' own records: statements (nodes they add)
+      - 198,526 (83,300)
+      - 167,571 (67,543)
+      - 97,019 (60,195)
+      - 706,559 (414,045)
+      - 757,197 (582,710)
+    * - Their cut files; the graph file with them
+      - 3.3 MB; 53.3 MB
+      - 2.6 MB; 44.6 MB
+      - 1.4 MB; 28.9 MB
+      - 13.5 MB; 140.4 MB
+      - 12.5 MB; 215.5 MB
     * - Fetch from a mirror folder
       - 2.4 s
       - 2.1 s
@@ -99,6 +111,12 @@ How each row was measured, with this version on a Linux server:
   reads and the tables derived from them.
 * **Graph file**: the files of the graphs of 115. Two builds give files whose sizes differ by a few bytes (the
   record holds the build's date) and the same content digest.
+* **The databases' own records** (:ref:`graphs-sources`): the rows of the graph's table of statements and the nodes
+  of the strings that only they name, from the files pinned in this version; their cut files are what a build reads
+  (fetched once from the release's assets). The graph file with them is that of a first build of the same tables that
+  holds them, and the rows above (build, load, memory) are measured without them. Reading the files and making the
+  table add 2 to 17 s to a build (mouse lemur 1.9 s, mouse 16.4 s, human 17.4 s) and 2.6 to 6.4 % to the graph file
+  (marmoset 2.6 %, human 5.3 %, mouse 6.4 %).
 * **Fetch**: ``idtrack fetch <organism> --from <folder>`` into an empty repository, the folder and the repository on a
   networked file system: the copy of the file, the load of the graph and the computation of its content digest (the
   check that accepts it), the median of three runs of the time the command reports. A download from the release's
@@ -196,6 +214,22 @@ organism's first release and the shipped externals configurations:
       - 29.4 MB
       - 27.1 MB
       - 27.2 MB
+    * - The databases' own records: statements (nodes they add)
+      - 228,075 (154,376)
+      - 270,524 (165,388)
+      - 125,799 (68,892)
+      - 185,707 (79,039)
+      - 67,303 (55,539)
+      - 85,192 (67,667)
+      - 64,806 (55,030)
+    * - Their cut files; the graph file with them
+      - 4.0 MB; 73.9 MB
+      - 3.6 MB; 77.2 MB
+      - 1.5 MB; 52.2 MB
+      - 3.5 MB; 45.6 MB
+      - 1.8 MB; 30.4 MB
+      - 1.4 MB; 28.3 MB
+      - 1.1 MB; 28.2 MB
     * - Load of the graph file
       - 2.30 s
       - 2.37 s
@@ -246,6 +280,7 @@ How each row was measured, with this version on a Linux server, one process each
   content digest.
 * **Load** and **memory**: :py:meth:`idtrack.API.load` in a new process with the file in the operating system's cache,
   the lower median of three runs, and the process's resident memory after it.
+* **The databases' own records**: as for the five organisms above.
 * **Conversions**: one call of :py:meth:`idtrack.API.convert` with its defaults per string of a fixed, seeded sample of
   1,000 distinct identifiers drawn from the graph itself (Ensembl gene, transcript and translation ids with and
   without version, ids and names of the external databases it holds; synonyms left out), in the process of the load
