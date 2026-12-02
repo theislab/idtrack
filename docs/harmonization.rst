@@ -55,15 +55,35 @@ Two toy datasets, one with symbols and an Ensembl id, one with a name that is no
     adata = harmonizer.unify_multiple_anndatas(features="union")   # or features="intersect"
     print(adata.var[["converted_id", "idtrack_status_study_a", "idtrack_status_study_b"]].to_string())
     print(adata.varm["idtrack_measured"].to_string())
-    print({name: d["read_at"] for name, d in adata.uns["idtrack"]["datasets"].items()})
+    print(adata.uns["idtrack"]["datasets"]["study_a"]["dating"])
 
 .. code-block:: text
 
-    OUTPUT_SMALL
+       dataset         query_id        status        ensembl_gene final_id read_at
+    0  study_a             TP53     converted  ENSG00000141510.20     TP53     115
+    1  study_a            BRCA1     converted  ENSG00000012048.27    BRCA1     115
+    2  study_a  ENSG00000146648     converted  ENSG00000146648.22     EGFR     115
+    3  study_b             TP53     converted  ENSG00000141510.20     TP53     115
+    4  study_b             KRAS     converted  ENSG00000133703.15     KRAS     115
+    5  study_b       NOT_A_GENE  not_in_graph                 NaN      NaN     NaN
+                       converted_id idtrack_status_study_a    idtrack_status_study_b
+    ENSG00000012048.27        BRCA1              converted                       NaN
+    ENSG00000133703.15         KRAS                    NaN                 converted
+    ENSG00000141510.20         TP53              converted                 converted
+    ENSG00000146648.22         EGFR              converted                       NaN
+    NOT_A_GENE                  NaN                    NaN  unconverted_not_in_graph
+                        study_a  study_b
+    ENSG00000012048.27     True    False
+    ENSG00000133703.15    False     True
+    ENSG00000141510.20     True     True
+    ENSG00000146648.22     True    False
+    NOT_A_GENE            False     True
+    cannot tell when it was written: its gene ids and symbols fit every release from 48 (December 2007) to 115 (September 2025) alike (two assemblies); 3 of 3 identifiers found
 
 The constructor converts every feature of every dataset (the long part: :doc:`performance`) and caches the results;
-the methods after it read them. The two toy datasets are too short to tell their release: each is read at every release
-its features fit (:ref:`harmonization-dates`).
+the methods after it read them. The two toy datasets are too short to tell their release (their features fit every
+release from 48 to 115 alike), so each is read as without a release: every feature at the target release, where it is
+active (:ref:`harmonization-dates`).
 
 
 .. _harmonization-dates:
@@ -268,7 +288,7 @@ name the features it moved. No option acts on any other tie.
 
 .. code-block:: text
 
-    OUTPUT_OPTIONS
+    {'merge': 'flag', 'keep_unconverted': True, 'take_transcript_holder': True, 'take_nearest_successor': False}
 
 
 .. _harmonization-columns:
@@ -326,8 +346,8 @@ measurement: mask it (``adata.varm["idtrack_measured"]["study_b"]``) before comp
 reading given, the releases read, the dating, and its features counted by status (input features, ``by_status``, and
 output features, ``output_by_status``), by the rule of each tie (``ties_by_rule``), by the option that took a gene
 (``taken_by``), and the ids converted to themselves with the note ``id_kept_content_moved``
-(``ids_kept_content_moved``). Each harmonised dataset of :py:meth:`~idtrack.harmonize.HarmonizeFeatures.feature_harmonizer` holds its
-own.
+(``ids_kept_content_moved``). Each harmonised dataset of
+:py:meth:`~idtrack.harmonize.HarmonizeFeatures.feature_harmonizer` holds its own.
 
 
 .. _harmonization-report:
@@ -337,11 +357,11 @@ The report
 
 :py:meth:`idtrack.harmonize.HarmonizeFeatures.report` counts the input features per dataset and over all datasets (the
 rows whose ``dataset`` is missing): by status; the ties by the rule that made them; the ids still listed whose
-transcripts are now mostly another gene's (section ``first_exception``: ``tie``, the first exception's tie of a release
-given, and ``id_kept_content_moved``, an id converted to itself with that note); the features each option took a gene
-of; and the features with a gene by route. With ``counts="X"`` or the name of a layer that holds raw counts, it also sums each row's values over the cells
-(each dataset's file is then read whole), so that a reader sees how many molecules each class holds, not only how
-many features.
+transcripts are now mostly another gene's (section ``first_exception``: ``tie``, the first exception's tie of a
+release given, and ``id_kept_content_moved``, an id converted to itself with that note); the features each option took
+a gene of; and the features with a gene by route. With ``counts="X"`` or the name of a layer that holds raw counts, it
+also sums each row's values over the cells (each dataset's file is then read whole), so that a reader sees how many
+molecules each class holds, not only how many features.
 
 .. code-block:: python
 
@@ -349,7 +369,15 @@ many features.
 
 .. code-block:: text
 
-    OUTPUT_REPORT
+       dataset section         value  features  counts
+    0  study_a  status     converted         3   435.0
+    1  study_a   route       same_id         3   435.0
+    2  study_b  status     converted         2   280.0
+    3  study_b  status  not_in_graph         1   155.0
+    4  study_b   route       same_id         2   280.0
+    5      NaN  status     converted         5   715.0
+    6      NaN  status  not_in_graph         1   155.0
+    7      NaN   route       same_id         5   715.0
 
 
 Three public datasets
@@ -362,7 +390,72 @@ each read as an AnnData by its gene ids and, apart, by its symbols (repeated sym
 harmonised to 115 on the human graph, once with the releases of their references given (75, 93 and 98) and once read
 by the default:
 
-OUTPUT_PUBLIC
+.. list-table::
+    :header-rows: 1
+    :widths: 16 10 16 14 26 10 8
+
+    * - Dataset, by
+      - Features
+      - Read at (the default)
+      - With a gene (no symbol)
+      - Ties, by rule
+      - Unresolved
+      - Molecules kept
+    * - ``pbmc3k``, ids
+      - 32,738
+      - 74-75
+      - 31,767 (6,716)
+      - 102: record 50, shared identifier 50, content 2
+      - 869
+      - 99.67 %
+    * - ``pbmc_1k_v3``, ids
+      - 33,538
+      - 92-93
+      - 33,283 (7,509)
+      - 107: first exception 88, record 14, shared identifier 5
+      - 148
+      - 98.44 %
+    * - ``500_PBMC_3p_LT``, ids
+      - 36,601
+      - 98
+      - 36,397 (10,239)
+      - 67: first exception 54, record 12, shared identifier 1
+      - 137
+      - 98.79 %
+    * - ``pbmc3k``, symbols
+      - 32,738
+      - 75
+      - 31,780 (6,656)
+      - 132: record 51, readings 45, shared identifier 33, content 3
+      - 826
+      - 99.66 %
+    * - ``pbmc_1k_v3``, symbols
+      - 33,538
+      - 93
+      - 33,268 (7,499)
+      - 122: first exception 88, readings 16, record 14, shared identifier 4
+      - 148
+      - 98.43 %
+    * - ``500_PBMC_3p_LT``, symbols
+      - 36,601
+      - 98
+      - 36,386 (10,232)
+      - 78: first exception 56, record 12, readings 10
+      - 137
+      - 98.78 %
+
+The answers are the same with the releases given and by the default: each dataset dates itself to its reference's
+release (by its ids, ``pbmc3k`` fits 74 and 75 alike and ``pbmc_1k_v3`` 92 and 93, which answer alike). "Molecules
+kept" is the share of each dataset's molecules in the merged object of ``features="intersect"``, ``merge="sum"`` and
+``keep_unconverted=False`` (29,741 genes by ids, 29,695 by symbols). The first exception's ties (88 and 54 ids by ids,
+8,190 molecules) arise in the two GRCh38 datasets only: ``pbmc3k`` is read on GRCh37, across a change of assembly,
+where the id stands and the note ``id_kept_content_moved`` marks it (217 ids by ids, 3,961 molecules; the report's
+section ``first_exception``). ``take_transcript_holder=True`` takes the gene that holds the transcripts for exactly
+those ties (88 and 54); ``take_nearest_successor=True`` takes a successor for 46, 12 and 10 ties of the record. The
+union holds 37,550 features by ids, 29,836 of them measured in all three datasets (``varm["idtrack_measured"]``).
+Each harmonizer was constructed in 328 s (releases given) and 485 s (the default, which dates each dataset and reads
+the two-release ranges at both releases) by ids, 414 s and 472 s by symbols, with the graph loaded once
+(``api=``); the process's peak was 6.5 GB, the graph's share of it 3.8 GB.
 
 
 .. _harmonization-command-line:
