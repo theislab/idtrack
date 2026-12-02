@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from idtrack import ids, organisms
+from idtrack.engine import decide, defaults
 from idtrack.results import (
     CHANGES,
     EVIDENCE_KINDS,
@@ -1611,7 +1612,7 @@ _STATEMENT_WORDS = {
     "record": "Ensembl's gene record",
     "content": "the transcripts of the gene read",
     "place": "the gene's place",
-    "keys": "the records of other databases that were the gene's own",
+    "keys": "the records of other databases the gene read held",
     "shared_identifier": "a shared identifier",
 }
 
@@ -1627,17 +1628,23 @@ def _statement_of(kind: str) -> str:
     return EVIDENCE_KINDS[kind].statement
 
 
-def _voting(row: _Row) -> list[EvidenceRow]:
-    """The rows of the result's evidence that count for their statement."""
-    return [e for e in row.result.evidence if e.votes]
+def _read_rows(row: _Row) -> list[EvidenceRow]:
+    """The rows of evidence about the genes read the best answer rests on."""
+    read = {c.entry_gene for c in row.bests}
+    return [e for e in row.result.evidence if e.entry_gene in read]
 
 
 def _named_by(row: _Row, statement: str) -> list[str]:
-    """The genes the voting rows of one kind of statement name about the genes read the best answer rests on."""
-    read = {c.entry_gene for c in row.bests}
-    return list(
-        dict.fromkeys(e.gene for e in _voting(row) if _statement_of(e.kind) == statement and e.entry_gene in read)
-    )
+    """The genes one kind of statement names about the genes read the best answer rests on.
+
+    Read by :py:func:`idtrack.engine.decide.named`, the one reading of the rows that the decision and the agreement use.
+    """
+    return list(decide.named(_read_rows(row), row.result.assembly_relation).get(statement, ()))
+
+
+def _release_given(row: _Row) -> bool:
+    """A release was given and the identifier read there: the meaning the engine's rules give the words."""
+    return row.result.read_at_given is not None and not row.result.read_at_fallback
 
 
 def _contested(row: _Row) -> list[Note]:
@@ -1677,68 +1684,44 @@ def _content_count(row: _Row, gene: str) -> str:
 
 
 def _record_stands(row: _Row) -> list[Note]:
-    """The first exception and its kin as notes, per gene read: the record names one gene, another holds more.
+    """The first exception and its kin as notes, per gene read of the best answer (:py:func:`decide.first_exception`).
 
-    With a release given (the user said which model the id labelled), where one other gene holds strictly more of the
-    transcripts the gene read had at the release read than the record's gene does: for the id read itself
-    (``id_kept_content_moved``), the answer of that gene read is a tie of the two within one assembly and the record's
-    gene across a change of assembly; for the record's gene of another id within one assembly (``record_contradicted``),
-    it stands.
+    With a release given, where the record names one gene and one other gene holds strictly more of the transcripts the
+    gene read had at the release read: for the id read itself (``id_kept_content_moved``, in every relation), the answer
+    of that gene read is a tie of the two in the relations of
+    :py:data:`idtrack.engine.defaults.FIRST_EXCEPTION_RELATIONS` and the id elsewhere; for the record's gene of another
+    id (``record_contradicted``, in those relations), it stands.
     """
     r = row.result
-    if r.read_at_given is None or r.decided_by not in ("record", "tie"):
+    if not _release_given(row) or not row.bests:
         return []
     notes = []
     for entry in dict.fromkeys(c.entry_gene for c in row.bests):
-        mine = [e for e in _voting(row) if e.entry_gene == entry]
-        own = [e.gene for e in mine if e.kind == "same_id"]
-        named = list(dict.fromkeys(own or [e.gene for e in mine if e.kind == "gene_record"]))
-        named = [g for g in named if g not in set(r.alternative_locus_genes)]
-        if len(named) != 1:
+        found = decide.first_exception(
+            [e for e in r.evidence if e.entry_gene == entry], entry, True, r.assembly_relation
+        )
+        if found is None:
             continue
-        (kept,) = named
-        held: dict[str, int] = {}
-        for e in mine:
-            if _statement_of(e.kind) == "content":
-                held[e.gene] = held.get(e.gene, 0) + len(e.objects)
-        top = max(held.values(), default=0)
-        more = [gene for gene, n in held.items() if gene != kept and n == top and n > held.get(kept, 0)]
-        if len(more) != 1:
-            continue
-        answered = {c.gene for c in row.bests if c.entry_gene == entry}
-        moved = row.label(more[0])
-        if _stable(kept) == _stable(entry):
-            if r.decided_by == "tie" and answered == {kept, more[0]}:
-                answer = (
-                    "it answers a tie of the id and that gene, each with its evidence, while Ensembl's record names the "
-                    "id"
-                )
-            elif r.decided_by == "record" and r.assembly_relation not in ("same", None):
-                answer = (
-                    "the releases lie on two assemblies, so the answer stays Ensembl's record's gene, and the gene that "
-                    "holds the transcripts is a candidate"
-                )
+        code, kept, other = found
+        moved = row.label(other)
+        if code == "id_kept_content_moved":
+            if r.assembly_relation in defaults.FIRST_EXCEPTION_RELATIONS:
+                answer = "it answers a tie of the id and that gene, each with its evidence, while Ensembl's record names the id"
             else:
-                continue
-            notes.append(
-                _note(
-                    "id_kept_content_moved",
-                    f"{_stable(entry)} is still listed at {row.to}, but {moved} holds {_content_count(row, more[0])} "
-                    f"of release {row.read}: {answer}",
-                    genes=[kept, more[0]],
-                    releases=[row.read, row.to],
+                answer = (
+                    "the releases do not lie on one assembly, so the answer stays Ensembl's record's gene, and the gene "
+                    "that holds the transcripts is a candidate"
                 )
+            text = (
+                f"{_stable(entry)} is still listed at {row.to}, but {moved} holds {_content_count(row, other)} "
+                f"of release {row.read}: {answer}"
             )
-        elif r.decided_by == "record" and r.assembly_relation == "same":
-            notes.append(
-                _note(
-                    "record_contradicted",
-                    f"Ensembl's gene record names {row.label(kept)}, and {moved} holds {_content_count(row, more[0])} "
-                    f"of release {row.read}: the answer stays the record's gene, and the other is a candidate",
-                    genes=[kept, more[0]],
-                    releases=[row.read, row.to],
-                )
+        else:  # "record_contradicted"
+            text = (
+                f"Ensembl's gene record names {row.label(kept)}, and {moved} holds {_content_count(row, other)} of "
+                f"release {row.read}: the answer stays the record's gene, and the other is a candidate"
             )
+        notes.append(_note(code, text, genes=[kept, other], releases=[row.read, row.to]))
     return notes
 
 
@@ -1772,109 +1755,34 @@ def _across_genomes(row: _Row) -> list[Note]:
     ]
 
 
-def _record_voting(row: _Row) -> list[str]:
-    """The genes of the record's own answer that count: not named only across the two genomes, nor set apart as copies.
-
-    A copy outside the reference sequence, or the Y copy of a pseudoautosomal gene, that the record names beside a gene
-    of the reference sequence is reported in ``alternative_locus_genes``, not decided on.
-    """
-    r = row.result
-    across = {e.gene for e in r.evidence if not e.votes and e.kind in ("same_id", "gene_record")}
-    apart = set(r.alternative_locus_genes)
-    return [g for g in (r.record_answer or ()) if g not in across and g not in apart]
-
-
 def _record_named(row: _Row) -> list[str]:
-    """The genes the record statement names of the genes read the best answer rests on.
-
-    The id read's own version listed at the target, else every gene it reaches: read from the record's voting rows of
-    those genes read, the ``same_id`` rows where there are any, else the ``gene_record`` rows.
-    """
-    read = {c.entry_gene for c in row.bests}
-    mine = [e for e in _voting(row) if e.entry_gene in read]
-    own = [e.gene for e in mine if e.kind == "same_id"]
-    return list(dict.fromkeys(own or [e.gene for e in mine if e.kind == "gene_record"]))
-
-
-def _record_departed(row: _Row) -> list[Note]:
-    """Rule D: the answer departs from Ensembl's gene record (D1, D2); the record's own answer is said beside it."""
-    r = row.result
-    named = [g for g in _record_named(row) if g not in set(r.alternative_locus_genes)]
-    if not named or not row.bests or r.decided_by in (None, "record", "tie"):
-        return []
-    best = set(row.genes)
-    if best & set(named):
-        return []
-    record = row.labels(named)
-    answer = row.labels(row.genes)
-    read = {str(_stable(c.entry_gene)) for c in row.bests}
-    if {str(_stable(g)) for g in named} & read:
-        return [
-            _note(
-                "id_kept_content_moved",
-                f"{_list(sorted(read))} is still listed at {row.to} ({record}), but {answer} holds "
-                f"{_content_count(row, row.genes[0])} of release {row.read}: the answer is that gene, and Ensembl's "
-                "record's own answer is shown beside it (record_answer)",
-                genes=[*row.genes, *named],
-                releases=[row.read, row.to],
-            )
-        ]
-    return [
-        _note(
-            "record_contradicted",
-            f"Ensembl's gene record names {record}, and {_names(str(r.decided_by))} {answer}: the answer is that gene, "
-            "and the record's "
-            "own answer is shown beside it (record_answer)",
-            genes=[*row.genes, *named],
-            releases=[row.read, row.to],
-        )
-    ]
-
-
-def _fork_separated(row: _Row) -> list[Note]:
-    """Rule B: the first kind of statement to speak named several genes and a kind below separated them."""
-    r = row.result
-    if r.decided_by in (None, "tie", "same_release") or len(row.genes) != 1:
-        return []
-    first = next((k for k in STATEMENTS if _named_by(row, k)), None)
-    if first is None or first == r.decided_by or len(_named_by(row, first)) < 2:
-        return []
-    return [
-        _note(
-            "fork_separated",
-            f"{_names(first)} {_plural(len(_named_by(row, first)), 'gene')} "
-            f"({row.labels(_named_by(row, first))}); {_names(str(r.decided_by))} "
-            f"{row.label(row.genes[0])} alone of them, which is the answer",
-            genes=_named_by(row, first),
-        )
-    ]
+    """The genes the record statement names of the genes read the best answer rests on (:py:func:`decide.named`)."""
+    return _named_by(row, "record")
 
 
 def _decided_by_content(row: _Row) -> list[Note]:
-    """The transcripts of a gene read answer: its record is silent (or names several genes the content separated).
+    """The transcripts of a gene read answer: its record is silent.
 
     One note per gene read of the best answer whose genes the content's voting rows name, where that gene read's record
-    rows name no gene, or name several and the content decided; a tie of the content's genes is said as such.
+    names no gene (:py:func:`decide.named`).
     """
     r = row.result
     notes = []
     for entry in dict.fromkeys(c.entry_gene for c in row.bests):
-        mine = [e for e in _voting(row) if e.entry_gene == entry]
-        named = list(dict.fromkeys(e.gene for e in mine if e.kind in ("same_id", "gene_record")))
+        rows = [e for e in r.evidence if e.entry_gene == entry]
+        if decide.named(rows, r.assembly_relation).get("record"):
+            continue
+        content = [e for e in rows if e.votes and _statement_of(e.kind) == "content"]
         held = [
             g
             for g in dict.fromkeys(c.gene for c in row.bests if c.entry_gene == entry)
-            if any(e.gene == g and _statement_of(e.kind) == "content" for e in mine)
+            if g in {e.gene for e in content}
         ]
-        if not held or (named and not (r.decided_by == "content" and len(named) > 1)):
+        if not held:
             continue
-        parts = list(
-            dict.fromkeys(o for e in mine if e.gene in held and _statement_of(e.kind) == "content" for o in e.objects)
-        )
+        parts = list(dict.fromkeys(o for e in content if e.gene in held for o in e.objects))
         copies = [g for g in (r.record_answer or ()) if g in set(r.alternative_locus_genes)]
-        silent = "is silent" if not named else f"names {_plural(len(named), 'gene')}"
-        if not named and copies:
-            silent = "names only genes set apart as copies (alternative_locus_genes)"
+        silent = "names only genes set apart as copies (alternative_locus_genes)" if copies else "is silent"
         shares = "; ".join(f"{row.label(g)} holds {_content_count(row, g)} of release {row.read}" for g in held)
         notes.append(
             _note(
@@ -1888,60 +1796,26 @@ def _decided_by_content(row: _Row) -> list[Note]:
     return notes
 
 
-def _answered_below(row: _Row, statement: str) -> list[tuple[str, list[str], list[EvidenceRow]]]:
-    """Per gene read of the best answer whose record and content name no gene, the answer's genes one kind names.
-
-    ``(gene read, genes, rows)`` where the voting rows of that kind of statement about the gene read name genes of the
-    answer: what the place or the keys answer once the record and the transcripts are silent.
-    """
-    found = []
-    for entry in dict.fromkeys(c.entry_gene for c in row.bests):
-        mine = [e for e in _voting(row) if e.entry_gene == entry]
-        if any(_statement_of(e.kind) in ("record", "content") for e in mine):
-            continue
-        rows = [e for e in mine if _statement_of(e.kind) == statement and e.kind != "nearest_place"]
-        genes = [
-            g for g in dict.fromkeys(c.gene for c in row.bests if c.entry_gene == entry) if g in {e.gene for e in rows}
-        ]
-        if genes:
-            found.append((entry, genes, rows))
-    return found
-
-
 def _decided_by_place(row: _Row) -> list[Note]:
     """Record and content are silent; the gene at the identical place answers (IDTrack's inference), per gene read."""
-    return [
-        _note(
-            "same_coordinates",
-            f"Ensembl's record of {entry} and of its transcripts ends; {row.labels(genes)} "
-            f"{'lies' if len(genes) == 1 else 'lie'} at exactly the same place (IDTrack's inference)",
-            genes=[entry, *genes],
-        )
-        for entry, genes, _ in _answered_below(row, "place")
-    ]
-
-
-def _decided_by_keys(row: _Row) -> list[Note]:
-    """Record, content and place are silent; the gene that holds the records of other databases answers, per gene read."""
+    r = row.result
     notes = []
-    for entry, genes, rows in _answered_below(row, "keys"):
-        if any(
-            _statement_of(e.kind) == "place" and e.kind != "nearest_place" and e.entry_gene == entry
-            for e in _voting(row)
-        ):
+    for entry in dict.fromkeys(c.entry_gene for c in row.bests):
+        said = decide.named([e for e in r.evidence if e.entry_gene == entry], r.assembly_relation)
+        if said.get("record") or said.get("content"):
             continue
-        keys = list(dict.fromkeys(o for e in rows if e.gene in genes for o in e.objects))
-        notes.append(
-            _note(
-                "record_key",
-                f"Ensembl's record of {entry} and of its transcripts ends and no gene lies at its place; "
-                f"{row.labels(genes)} {'holds' if len(genes) == 1 else 'hold'} as {'its' if len(genes) == 1 else 'their'} "
-                "own the records that were the gene's own"
-                + (f" ({_some(keys)})" if keys else "")
-                + " (IDTrack's inference)",
-                genes=genes,
+        genes = [
+            g for g in dict.fromkeys(c.gene for c in row.bests if c.entry_gene == entry) if g in said.get("place", ())
+        ]
+        if genes:
+            notes.append(
+                _note(
+                    "same_coordinates",
+                    f"Ensembl's record of {entry} and of its transcripts ends; {row.labels(genes)} "
+                    f"{'lies' if len(genes) == 1 else 'lie'} at exactly the same place (IDTrack's inference)",
+                    genes=[entry, *genes],
+                )
             )
-        )
     return notes
 
 
@@ -1951,29 +1825,16 @@ def _old_place(row: _Row) -> list[Note]:
     best = set(row.genes)
     if r.decided_by != "record":
         return []
-    listed = [
-        c.gene
-        for c in r.candidates
-        if not c.best
-        and c.gene not in best
-        and "same_coordinates" in {e.kind for e in r.evidence_of(c.gene) if e.votes}
-    ]
+    listed = [gene for gene in _named_by(row, "place") if gene not in best]
     named = _record_named(row)
     if not listed or not named:
         return []
     read = list(dict.fromkeys(c.entry_gene for c in row.bests)) or [str(r.graph_id)]
-    keys = [g for g in listed if "record_key" in {e.kind for e in r.evidence_of(g) if e.votes}]
-    held = (
-        f"; {row.labels(keys)} also {'holds' if len(keys) == 1 else 'hold'} the records of other databases that were "
-        "its own"
-        if keys
-        else ""
-    )
     return [
         _note(
             "gene_at_old_place",
             f"Ensembl's gene record names {row.labels(named)}, which is the answer, while {row.labels(listed)} lies at "
-            f"the identical place of {_list(read)}{held}: it is listed as another candidate",
+            f"the identical place of {_list(read)}: it is listed as another candidate",
             genes=listed,
         )
     ]
@@ -2035,7 +1896,6 @@ def _authority_only(row: _Row) -> list[Note]:
 RULES: tuple[Callable[[_Row], list[Note]], ...] = (
     _tie,
     _across_genomes,
-    _record_departed,
     _record_stands,
     _contested,
     _writers,
@@ -2047,9 +1907,7 @@ RULES: tuple[Callable[[_Row], list[Note]], ...] = (
     _renamed_note,
     _decided_by_content,
     _decided_by_place,
-    _decided_by_keys,
     _old_place,
-    _fork_separated,
     _shared_identifier,
     _shared_identifier_beside,
     _name_elsewhere,

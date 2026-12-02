@@ -31,7 +31,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from idtrack import ids
-from idtrack.engine import defaults, place, record
+from idtrack.engine import defaults, place
 from idtrack.errors import UnknownReleaseError
 from idtrack.graph import genes
 from idtrack.results import EvidenceRow
@@ -68,14 +68,6 @@ class Content:
     transcripts: int
     rows: tuple[EvidenceRow, ...]
     votes: dict[str, int]
-
-    @property
-    def named(self) -> tuple[str, ...]:
-        """The genes with the most votes, ascending; empty where no transcript votes."""
-        if not self.votes:
-            return ()
-        most = max(self.votes.values())
-        return tuple(sorted(gene for gene, count in self.votes.items() if count == most))
 
 
 @dataclass(frozen=True)
@@ -150,44 +142,6 @@ def _event_row(event: Event, reverse: bool) -> tuple[str, str, int, int, float |
     return (event.old, event.new, event.old_release, event.new_release, event.score, group if size > 1 else None)
 
 
-def _first_holder(
-    graph: TheGraph,
-    branch: _Branch,
-    read_release: int,
-    target: int,
-    form: str,
-    spend: Callable[[int], None] | None,
-    gene: str,
-) -> tuple[str, ...] | None:
-    """The genes of the target release that the record walks to from the first gene of another stable id to hold a part.
-
-    The part is the id a branch ends on, held from the release after the read one (or after its last event); the first
-    release at which a gene of another stable id than the gene read holds it gives that gene, whose record is walked to
-    the target release. ``None`` where no other gene holds it before the target release.
-    """
-    step = 1 if target >= read_release else -1
-    if not branch.events:
-        begin = read_release
-    else:  # the id the branch ends on is held from the far side of its last event
-        begin = branch.events[-1].new_release - step if step > 0 else branch.events[0].old_release - step
-    own = ids.split(gene)[0]
-    for release in sorted(graph.releases, reverse=step < 0):
-        if (release - begin) * step <= 0 or (target - release) * step < 0:
-            continue
-        found = sorted(
-            {
-                holder.gene
-                for holder in graph.holders_of_part(branch.stable_id, release)
-                if (holder.via is None) == (form == "transcript") and ids.split(holder.gene)[0] != own
-            }
-        )
-        if found:
-            walked = [record.walk(graph, held, release, target, spend) for held in found]
-            reached = {g for w in walked for g in w.genes if g not in w.across}
-            return tuple(sorted(reached))
-    return None
-
-
 def _relation(graph: TheGraph, read_release: int, target: int) -> str | None:
     """How the assemblies of two releases relate (``None`` where a graph names no assembly of a release)."""
     try:
@@ -209,7 +163,6 @@ def content(
     read_release: int,
     target: int,
     spend: Callable[[int], None] | None = None,
-    at_target: bool = True,
 ) -> Content:
     """Read the content of a gene read at a release at a target release.
 
@@ -219,12 +172,9 @@ def content(
         read_release: The release at which it was read.
         target: The target release (later, earlier or the same).
         spend: Counts each id carried against the budget of the conversion; ``None``: no budget.
-        at_target: Read the holder of each transcript at the target release (``True``); else the first gene of
-            another stable id that holds it after the release read, and Ensembl's gene record walked on from there
-            (:py:data:`idtrack.engine.defaults.HOLDER_AT_TARGET`).
 
     Returns:
-        Content: The rows, the votes and the genes named.
+        Content: The rows and the votes.
     """
     reverse = read_release > target
     carrier = _Carrier(graph, target, spend)
@@ -252,10 +202,6 @@ def content(
                     break
         holders: list[tuple[_Branch, str]] = []
         for branch in branches:
-            first = None if at_target else _first_holder(graph, branch, read_release, target, form, spend, gene)
-            if first is not None:
-                holders.extend((branch, reached) for reached in first)
-                continue
             for holder in graph.holders_of_part(branch.stable_id, target):
                 if (holder.via is None) == (form == "transcript"):
                     holders.append((branch, holder.gene))

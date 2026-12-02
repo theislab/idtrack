@@ -693,8 +693,6 @@ class Conversion:
         first (str | None): The kind of statement that spoke first for the genes read the answer rests on
             (:py:data:`idtrack.results.DECIDED_BY`'s kinds, ``same_release`` and ``shared_identifier`` among them); it
             orders several readings of one string (:py:meth:`idtrack.API.convert`).
-        rules (tuple[tuple[str, tuple[str, ...]], ...]): The rules of :py:mod:`idtrack.engine.decide` that applied, as
-            ``(note code, genes)``.
         assembly_relation (str | None): How the assembly of the release read relates to that of the target release
             (:py:meth:`idtrack.graph.TheGraph.assembly_relation`); ``None`` where the graph does not say.
         fork (bool | None): An event of the rows of the answer's genes belongs to a group that names several ids.
@@ -721,7 +719,6 @@ class Conversion:
     origins_for: tuple[str, ...] = ()
     origins_against: tuple[str, ...] = ()
     first: str | None = None
-    rules: tuple[tuple[str, tuple[str, ...]], ...] = ()
     assembly_relation: str | None = None
     fork: bool | None = None
     route: str | None = None
@@ -1624,7 +1621,6 @@ class Track(SharedIdentifierSearch):
             if len(best_genes) == 1 and len(leading) > 1:
                 decided = next(spoken[gene].decided_by for gene in leading)
             first = spoken[leading[0]].first if decided != "same_release" else "same_release"
-            rules = tuple(rule for gene in leading for rule in spoken[gene].rules)
         else:
             if inference and defaults.SHARED_IDENTIFIER_KIND:
                 shared_found = self._search_paths(memory, entries, start, target, True)
@@ -1648,7 +1644,7 @@ class Track(SharedIdentifierSearch):
             leading = [g for g in ranked_read if (display[g], -support[g]) == lead]
             best_genes = sorted(g for g, r in shared_found.items() if set(r["entry_genes"]) & set(leading))
             decided = "shared_identifier" if len(best_genes) == 1 else "tie"
-            first, rules = "shared_identifier", ()
+            first = "shared_identifier"
 
         # every gene a statement names about a gene read is a candidate; the best answer's genes first
         rows = [row for gene in sorted(stated) for row in stated[gene].rows]
@@ -1704,8 +1700,6 @@ class Track(SharedIdentifierSearch):
             if gene in per_gene and gene in answered
             for target_id in sorted(per_gene[gene][0])
         ]
-        if not best_pairs:  # the genes of the answer have no id where other candidates have one: theirs answer
-            best_pairs = [(gene, t) for gene in genes_named if gene in per_gene for t in sorted(per_gene[gene][0])]
         best_set = set(best_pairs)
         candidates: list[Candidate] = []
         seen: set[tuple[str, str]] = set()
@@ -1757,7 +1751,10 @@ class Track(SharedIdentifierSearch):
         # agreement by origin, from the rows of the genes read the answer rests on (evidence.verify computes it again)
         read = {c.entry_gene for c in candidates if c.best}
         agreed, origins_for, origins_against = evidence.agreement(
-            evidence.named_by_rows(row for row in stated_rows if row.entry_gene in read), best_genes
+            decide.named(
+                (row for row in stated_rows if row.entry_gene in read), self._assembly_relation(start, target)
+            ),
+            best_genes,
         )
         return Conversion(
             graph_id=node,
@@ -1780,7 +1777,6 @@ class Track(SharedIdentifierSearch):
             origins_for=origins_for,
             origins_against=origins_against,
             first=first,
-            rules=rules,
             assembly_relation=self._assembly_relation(start, target),
             fork=evidence.forked(rows, best_genes),
             route=evidence.route(rows, best_genes),
@@ -1827,18 +1823,14 @@ class Track(SharedIdentifierSearch):
             )
             for named in walk.genes
         )
-        said = content.content(graph, gene, start, target, budget.spend, at_target=defaults.HOLDER_AT_TARGET)
+        said = content.content(graph, gene, start, target, budget.spend)
         same: tuple[EvidenceRow, ...] = ()
-        keyed = keys.Keys((), {})
+        keyed: tuple[EvidenceRow, ...] = ()
         if inference:
             same = place.identical(graph, gene, start, target)
-            if defaults.KEYS_ARE_A_KIND:
-                keyed = keys.keys(graph, gene, start, target, budget.spend, memory.same_gene)
-            else:
-                # the records are evidence rows only, on the genes another kind names: they name no gene, never vote
-                others = {row.gene for row in (*record_rows, *said.rows, *same)}
-                keyed = keys.held_by(graph, gene, start, target, others)
-        named_any = {row.gene for row in (*record_rows, *said.rows, *same, *keyed.rows)}
+            # the records of other databases are evidence rows only, on the genes another kind names
+            keyed = keys.held_by(graph, gene, start, target, {row.gene for row in (*record_rows, *said.rows, *same)})
+        named_any = {row.gene for row in (*record_rows, *said.rows, *same, *keyed)}
         near = place.nearest(graph, gene, start, target, named_any) if inference else ()
         # rule F: a gene that only overlaps is listed where the place is asked as the deciding kind (the record, the
         # content and the identical place name no gene), never at the release read (rule G)
@@ -1856,8 +1848,7 @@ class Track(SharedIdentifierSearch):
             content_votes=said.votes,
             place=same,
             nearest=near,
-            keys=keyed.rows,
-            key_votes=keyed.votes,
+            keys=keyed,
             transcripts=said.transcripts,
             parts=apart,
         )
@@ -2123,8 +2114,7 @@ _KIND_RANK: dict[str, int] = {
     "record": 1,
     "content": 2,
     "place": 3,
-    "keys": 4,
-    "shared_identifier": 5,
+    "shared_identifier": 4,
 }
 
 

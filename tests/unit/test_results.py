@@ -208,11 +208,20 @@ class TestVocabulary:
             "keys": "attachment",
             "shared_identifier": "attachment",
         }
-        assert {name for name, kind in EVIDENCE_KINDS.items() if kind.step is None} == {"nearest_place", "part"}
+        # the rows that select among genes, list a gene that never votes, or show a record that decides nothing take
+        # no step of a path
+        assert {name for name, kind in EVIDENCE_KINDS.items() if kind.step is None} == {
+            "nearest_place",
+            "part",
+            "record_key",
+        }
 
     def test_what_decides_an_answer_is_a_statement_the_same_release_or_a_tie(self):
-        """``decided_by`` has one word per kind of statement, one for the release's own table and one for a tie."""
-        assert list(DECIDED_BY) == ["same_release", *STATEMENTS, "tie"]
+        """``decided_by`` has one word per kind of statement that decides, one for the release's own table and a tie.
+
+        The records of other databases (the statement ``keys``) are evidence that decides nothing.
+        """
+        assert list(DECIDED_BY) == ["same_release", *(s for s in STATEMENTS if s != "keys"), "tie"]
         assert list(AGREEMENTS) == ["corroborated", "single", "contested"]
         assert list(PLACE_CLASSES) == ["identical", "half", "overlap", "apart"]
         assert list(ASSEMBLY_RELATIONS) == ["same", "chain", "none"]
@@ -236,7 +245,7 @@ class TestVocabulary:
         """The link through an identifier two genes carried is ``shared_identifier`` everywhere, without a gap."""
         words = set(STEP_KINDS) | set(STEP_REASONS) | set(NOTE_CODES) | set(EVIDENCE_KINDS) | set(DECIDED_BY)
         assert not [word for word in words if "bridge" in word or "gap" in word]
-        assert "shared_identifier" in STEP_KINDS and "record_key" in STEP_KINDS
+        assert "shared_identifier" in STEP_KINDS and "record_key" not in STEP_KINDS
         assert {"shared_identifier_out", "shared_identifier_in"} <= set(STEP_REASONS)
         assert {"shared_identifier", "shared_identifier_beside", "places_unknown"} <= set(NOTE_CODES)
         fields = {field.name for field in dataclasses.fields(Candidate)}
@@ -258,7 +267,6 @@ class TestVocabulary:
             "id_kept_content_moved",
             "record_contradicted",
             "gene_at_old_place",
-            "record_key",
             "several_meanings",
             "alias_only",
             "content_elsewhere",
@@ -267,7 +275,7 @@ class TestVocabulary:
             "withdrawn_by_database",
             "last_attached",
         }
-        facts = {"fork_separated", "authority_agrees", "authority_only", "replaced_by_database"}
+        facts = {"authority_agrees", "authority_only", "replaced_by_database"}
         assert {code: NOTE_CODES[code].tone for code in warnings | facts} == {
             **dict.fromkeys(warnings, "warning"),
             **dict.fromkeys(facts, "fact"),

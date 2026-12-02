@@ -346,7 +346,7 @@ def test_the_kinds_of_statement_say_how_the_answer_was_decided(api):
         )
     )["contested"]
     assert "C.1" in contested.text and "1:1" in contested.text and contested.tone == "warning"
-    # D1: the id read (A) is still listed, its transcripts are B's
+    # the first exception: the id read (A) is still listed, its transcripts are B's
     kept = _with_evidence(
         api,
         [_row("same_id", "A.2"), _row("kept_transcript", "B.1", ["T.1", "T.2"])],
@@ -358,46 +358,40 @@ def test_the_kinds_of_statement_say_how_the_answer_was_decided(api):
         kept, candidates=tuple(dataclasses.replace(c, content=(2, 3)) if c.best else c for c in kept.candidates)
     )
     assert "2 of its 3 transcripts" in made(kept)["id_kept_content_moved"].text
-    # D2: the record names C, content and place name B
+    # the record names another id, C; with a release given, one assembly, its transcripts went to B: C stands
     other = made(
         _with_evidence(
             api,
-            [_row("gene_record", "C.1"), _row("kept_transcript", "B.1", ["T.1"]), _row("same_coordinates", "B.1")],
-            decided_by="content",
+            [_row("gene_record", "C.1"), _row("kept_transcript", "B.1", ["T.1"])],
+            decided_by="record",
             record_answer=("C.1",),
             agreement="contested",
+            assembly_relation="same",
         )
     )
     assert "C.1" in other["record_contradicted"].text
-    # rule B: the record names B and C, the content B alone
-    fork = made(
+    # the place
+    place = made(
         _with_evidence(
             api,
-            [_row("gene_record", "B.1"), _row("gene_record", "C.1"), _row("kept_transcript", "B.1", ["T.1"])],
-            decided_by="content",
-            record_answer=("B.1", "C.1"),
-            agreement="single",
+            [_row("same_coordinates", "B.1", place="identical")],
+            decided_by="place",
+            record_answer=(),
+            assembly_relation="same",
         )
     )
-    assert "2 genes" in fork["fork_separated"].text and "transcript_record" in fork
-    # place and keys
-    place = made(
-        _with_evidence(api, [_row("same_coordinates", "B.1", place="identical")], decided_by="place", record_answer=())
-    )
     assert "exactly the same place" in place["same_coordinates"].text
-    keys = made(_with_evidence(api, [_row("record_key", "B.1", ["HGNC:5"])], decided_by="keys"))
-    assert "HGNC:5" in keys["record_key"].text
-    # D3 off: C at the old place with the keys, the record names B: C is listed, not best
+    # C at the old place, the record names B: C is listed, not best
     old = made(
         _with_evidence(
             api,
             [
                 _row("gene_record", "B.1"),
                 _row("same_coordinates", "C.1", place="identical"),
-                _row("record_key", "C.1", ["HGNC:6"]),
             ],
             decided_by="record",
             record_answer=("B.1",),
+            assembly_relation="same",
         )
     )
     assert "C.1" in old["gene_at_old_place"].text

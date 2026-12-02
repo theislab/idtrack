@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from idtrack import API
 from idtrack.engine import content
+from idtrack.engine.decide import named
 from idtrack.graph.store import _PartEvents
 from tests.unit.test_explained_path import _Writer
 from tests.unit.test_graph_evidence import ranks, translation
@@ -41,7 +42,7 @@ def test_content_is_read_at_the_target_not_at_the_first_holder():
     w.transcript("T1.1", "B.1", range(7, 10))
     graph = w.graph.freeze()
     said = content.content(graph, "A.1", 3, 9)
-    assert said.named == ("B.1",)
+    assert named(said.rows, None)["content"] == ("B.1",)
     assert said.votes == {"B.1": 1}
     result = API(graph).convert("A.1", from_release=3, explain=True)
     assert result.genes == ("B.1",)
@@ -67,7 +68,7 @@ def test_one_transcript_one_vote_and_the_counts_are_shown():
     graph = w.graph.freeze()
     said = content.content(graph, "A.1", 2, 9)
     assert said.votes == {"B.1": 2, "C.1": 1}
-    assert said.named == ("B.1",)
+    assert named(said.rows, None)["content"] == ("B.1",)
     assert [(row.kind, row.gene, row.objects, row.votes) for row in said.rows] == [
         ("kept_transcript", "B.1", ("T1", "T2"), True),
         ("kept_transcript", "C.1", ("T3",), True),
@@ -99,7 +100,7 @@ def test_a_transcript_is_carried_by_its_own_recorded_events():
     w.transcript("T1.1", "A.1", range(1, 5)).transcript("T5.1", "B.1", range(5, 10))
     graph = _with_part_events(w, [("T1.1", "T5.1", 4, 0.9)])
     said = content.content(graph, "A.1", 2, 9)
-    assert said.named == ("B.1",)
+    assert named(said.rows, None)["content"] == ("B.1",)
     (row,) = said.rows
     assert (row.kind, row.objects, row.events) == ("transcript_record", ("T1",), (("T1.1", "T5.1", 4, 5, 0.9, None),))
 
@@ -118,7 +119,7 @@ def test_a_fork_in_a_parts_record_votes_for_none():
     graph = _with_part_events(w, [("T1.1", "T5.1", 4, 0.9), ("T1.1", "T6.1", 4, 0.2)])
     said = content.content(graph, "A.1", 2, 9)
     assert said.votes == {"C.1": 1}
-    assert said.named == ("C.1",)
+    assert named(said.rows, None)["content"] == ("C.1",)
     assert {(row.gene, row.kind, row.votes) for row in said.rows} == {
         ("B.1", "transcript_record", False),
         ("C.1", "transcript_record", False),
@@ -138,7 +139,7 @@ def test_a_translation_stands_only_for_a_transcript_that_cannot_be_carried():
     translation(w, "P1.1", "T1.1", range(1, 5))
     translation(w, "P1.1", "T9.1", range(5, 10))
     said = content.content(w.graph.freeze(), "A.1", 2, 9)
-    assert said.named == ("B.1",)
+    assert named(said.rows, None)["content"] == ("B.1",)
     assert [(row.kind, row.objects) for row in said.rows] == [("kept_translation", ("P1",))]
 
 

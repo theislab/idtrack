@@ -69,7 +69,7 @@ graphs again: a graph file of 0.1.3 (graph format 6) is not read.
       - removed: the rules of :ref:`concept-ranking` decide; Ensembl's scores are in the rows of evidence
         (``result.evidence``), each with its fork
     * - the notes ``split_ranked``, ``own_continuation``, ``unscored``
-      - removed with the ranking they described; ``fork_separated``, ``contested``, ``id_kept_content_moved`` and
+      - removed with the ranking they described; ``contested``, ``id_kept_content_moved`` and
         ``record_contradicted`` say what decided
 
 **Answers that change:** an answer is decided by kinds of statement read at the target release

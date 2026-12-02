@@ -1,11 +1,12 @@
 """What every answer carries beside its genes: its rows of evidence in order, and how many independent origins agree.
 
-**Agreement.** A kind of statement **speaks** where it names a gene (the record its genes, the content and the keys the
-genes of the most votes, the place the genes at the identical place, a shared identifier the genes it reaches); it is
-**for** the answer where it names a gene of the best answer, **against** where it speaks and names none of them. An
-origin (:py:data:`idtrack.results.ORIGINS`: Ensembl's mapping behind the record and the content, the coordinates behind
-the place, the attachment of another database's record behind the keys and a shared identifier) is for where one of its
-statements is for, against where one of its statements is against; the mapping can be both. The agreement is
+**Agreement.** A kind of statement **speaks** where it names a gene (:py:func:`idtrack.engine.decide.named`, the one
+reading of the rows: the record its genes, the content the genes of the most votes, the place the genes at the
+identical place, a shared identifier the genes it reaches; the records of other databases name none); it is **for** the
+answer where it names a gene of the best answer, **against** where it speaks and names none of them. An origin
+(:py:data:`idtrack.results.ORIGINS`: Ensembl's mapping behind the record and the content, the coordinates behind the
+place, the attachment of another database's record behind a shared identifier) is for where one of its statements is
+for, against where one of its statements is against; the mapping can be both. The agreement is
 ``contested`` where an origin is against, ``corroborated`` where two or three are for and none against, ``single``
 where one is for.
 """
@@ -16,7 +17,7 @@ from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
 
 from idtrack import ids
-from idtrack.engine import defaults
+from idtrack.engine import decide
 from idtrack.graph import genes
 from idtrack.results import EVIDENCE_KINDS, ORIGINS, EvidenceRow, class_of, route_of
 
@@ -59,45 +60,6 @@ def agreement(
     if origins_against:
         return "contested", origins_for, origins_against
     return ("corroborated" if len(origins_for) > 1 else "single"), origins_for, origins_against
-
-
-def named_by_rows(rows: Iterable[EvidenceRow]) -> dict[str, set[str]]:
-    """Return, per kind of statement, the genes it names, from its rows of evidence alone.
-
-    The record names the gene read's own id where a ``same_id`` row holds it, else every gene of its voting rows; the
-    content and the keys the genes of the most objects among their voting rows (one transcript, one key: one vote); the
-    place the genes of its voting rows of identical place; a shared identifier the genes of its rows.
-
-    Args:
-        rows: The rows of evidence about the genes read an answer rests on.
-
-    Returns:
-        dict[str, set[str]]: Statement to the genes it names (absent where it is silent).
-    """
-    votes: dict[str, dict[str, int]] = {}
-    same_id: set[str] = set()
-    for row in rows:
-        statement = EVIDENCE_KINDS[row.kind].statement
-        if statement == "keys" and not defaults.KEYS_IN_AGREEMENT:
-            continue  # the keys count in no agreement
-        if not row.votes and not (statement == "keys" and defaults.KEYS_IN_AGREEMENT):
-            continue
-        if row.kind == "same_id":
-            same_id.add(row.gene)
-        if row.kind == "nearest_place":
-            continue  # it selects among genes named; the identical place speaks through its own rows
-        held = votes.setdefault(statement, {})
-        held[row.gene] = held.get(row.gene, 0) + max(1, len(row.objects))
-    named: dict[str, set[str]] = {}
-    for statement, held in votes.items():
-        if statement == "record" and same_id:
-            named[statement] = same_id
-        elif statement in ("content", "keys"):
-            most = max(held.values())
-            named[statement] = {gene for gene, n in held.items() if n == most}
-        else:
-            named[statement] = set(held)
-    return named
 
 
 def links_of(rows: Iterable[EvidenceRow], gene: str) -> tuple[str, ...]:
@@ -220,7 +182,7 @@ def verify(graph: TheGraph, result: ConversionResult) -> tuple[str, ...]:
     the kinds of content: each object is a part the gene read holds at the release read, held by the gene at the target
     release by its own id, or reached by stored part events;
     the kinds of place: the class of place of the two genes; ``record_key``: each record is the gene read's own at the
-    release read. The agreement and the fork are computed again from the rows (:py:func:`named_by_rows`,
+    release read. The agreement and the fork are computed again from the rows (:py:func:`idtrack.engine.decide.named`,
     :py:func:`agreement`, :py:func:`forked`) and the class from them (:py:func:`idtrack.results.class_of`).
 
     Args:
@@ -239,7 +201,7 @@ def verify(graph: TheGraph, result: ConversionResult) -> tuple[str, ...]:
     if result.agreement is not None:
         read = {c.entry_gene for c in result.best}
         rows = [row for row in result.evidence if row.entry_gene in read]
-        found = agreement(named_by_rows(rows), best)
+        found = agreement(decide.named(rows, result.assembly_relation), best)
         if (result.agreement, result.origins_for, result.origins_against) != found:
             problems.append(f"the agreement is not the rows': {found}")
     if result.fork is not None and result.fork != forked(result.evidence, best):
@@ -249,4 +211,4 @@ def verify(graph: TheGraph, result: ConversionResult) -> tuple[str, ...]:
     return tuple(problems)
 
 
-__all__ = ["ORIGIN_OF", "agreement", "forked", "links_of", "named_by_rows", "route", "verify"]
+__all__ = ["ORIGIN_OF", "agreement", "forked", "links_of", "route", "verify"]

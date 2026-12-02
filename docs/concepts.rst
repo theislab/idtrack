@@ -247,9 +247,7 @@ each as **rows of evidence** a program can check (``result.evidence``, :py:class
   protein or transcript entry, a family's accession) and that a gene another kind names holds at the target release.
   These records travel with an answer as rows of evidence (``record_key``) on those genes, with their databases, and
   decide nothing: they name no gene, never vote, mark no answer ``contested``, separate nothing and count in no
-  agreement
-  (:py:data:`idtrack.engine.defaults.KEYS_ARE_A_KIND`, :py:data:`idtrack.engine.defaults.KEYS_SEPARATE`,
-  :py:data:`idtrack.engine.defaults.KEYS_IN_AGREEMENT`). Where such records alone name a gene, judged by sequence,
+  agreement. Where such records alone name a gene, judged by sequence,
   those of every database but Ensembl's clone-based names are right for 90 to 100 % of the judged ids and the
   clone-based names (``Clone_based_ensembl_gene``) for 7 to 29 %; a family's record (Rfam) is held by many genes at
   once (the benchmark repository's experiment ``contests``, ``tables/keys_by_database.tsv``).
@@ -271,7 +269,10 @@ The rules, in this order (:py:mod:`idtrack.engine.decide`):
         overlap: :py:data:`idtrack.results.PLACE_CLASSES`) and how many of the old gene's transcripts it holds;
         Ensembl's score orders the listing and chooses nothing. No statement separates recorded successors: which
         successor is "the" gene depends on the notion a judge holds (where it lies, which copy a nomenclature
-        committee pairs it with, which holds the transcripts), and the answer shows each.
+        committee pairs it with, which holds the transcripts), and the answer shows each. Measured in the benchmark
+        repository's experiment ``contests``, no separator of recorded successors (the nearest place, the content or
+        the records of other databases) holds on an organism the rules were not developed on, and the
+        records of other databases do not replace a shared identifier as the last kind.
     * - C, dissent
       - A kind below the deciding one that names only other genes changes nothing; the answer is ``contested`` and the
         note ``contested`` names the kind and its genes. One exception holds, and holds exactly: the content reads the
@@ -314,8 +315,7 @@ of :py:data:`idtrack.results.DECIDED_BY`: ``same_release``, a kind of statement,
 what the record alone gives (``result.record_answer``, beside every answer, so that an answer that departs from the
 record never does so silently), and how many independent **origins** agree on it (``result.agreement``, with
 ``result.origins_for`` and ``result.origins_against``: Ensembl's mapping behind the record and the content, the
-coordinates behind the place, the attachment of another database's record behind a shared identifier (and the keys,
-where :py:data:`idtrack.engine.defaults.KEYS_IN_AGREEMENT` counts them);
+coordinates behind the place, the attachment of another database's record behind a shared identifier;
 ``corroborated`` where two or three are for and none against, ``single`` where one is, ``contested`` where one that
 speaks names only other genes). A candidate's ``content`` gives its share of the transcripts (``(7, 8)``), its
 ``links`` the kinds of evidence that name its gene and its ``route`` the strongest of them; ``result.fork`` says

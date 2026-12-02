@@ -24,7 +24,6 @@ RECORD_KINDS = {kind for kind, k in EVIDENCE_KINDS.items() if k.statement in ("r
 DEPARTURES = {
     "transcript_record",
     "same_coordinates",
-    "record_key",
     "record_contradicted",
     "mitochondrial_genome",
     "id_kept_content_moved",

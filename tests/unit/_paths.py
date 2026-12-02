@@ -27,7 +27,6 @@ def raw_steps(path: ExplainedPath, indices: tuple[int, ...]) -> list[list]:
             "kept_translation",
             "translation_history",
             "same_coordinates",
-            "record_key",
         ):
             out.append([step.source, step.target, step.kind])
         else:

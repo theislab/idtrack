@@ -333,14 +333,9 @@ NOTE_CODES: dict[str, NoteCode] = {
     ),
     "record_contradicted": NoteCode(
         "warning",
-        "Ensembl's gene record names one gene, and the transcripts of the gene read (alone within one assembly, or "
-        "with a second independent origin) name another; the note says which gene the answer is, and the record's own "
-        "answer is shown beside it.",
-    ),
-    "fork_separated": NoteCode(
-        "fact",
-        "The kind of statement that speaks first names several genes; a kind below it names exactly one of them, "
-        "which is the answer.",
+        "Ensembl's gene record names one gene of another id, and, with a release given and within one assembly, one "
+        "other gene holds strictly more of the transcripts the gene read had: the record's gene stands, and the other "
+        "is a candidate.",
     ),
     "history_places_unknown": NoteCode(
         "fact",
@@ -362,11 +357,6 @@ NOTE_CODES: dict[str, NoteCode] = {
         "warning",
         "Ensembl's record of the gene and of its transcripts ends; the answer lies at exactly the same place "
         "(IDTrack's inference).",
-    ),
-    "record_key": NoteCode(
-        "warning",
-        "Ensembl's record of the gene and of its transcripts ends and no gene lies at its place; the answer holds the "
-        "records of other databases that the gene held (IDTrack's inference, only where the keys are a kind).",
     ),
     "shared_identifier": NoteCode(
         "warning",
@@ -468,7 +458,6 @@ STEP_REASONS: dict[str, str] = {
         "Translations of the gene read lead, by their own recorded events, to translations of the gene."
     ),
     "same_coordinates": "The gene lies at the identical place of the gene read.",
-    "record_key": "The gene holds records of other databases that the gene read held.",
     "final": "The gene carries the id in the final database at the target release.",
     "final_other_release": (
         "The id is attached at the target release to a transcript or translation the gene had at another release."
@@ -576,8 +565,9 @@ STATEMENTS: dict[str, str] = {
         "Ensembl's mapping of the assemblies)."
     ),
     "keys": (
-        "The genes of the target release that hold, as their own, the records of other databases that were the gene's "
-        "own at the release read (a naming committee's record, the NCBI gene, a protein or transcript entry)."
+        "The records of other databases the gene read held at the release read (a naming committee's record, the NCBI "
+        "gene, a protein or transcript entry), on the genes another kind names that hold them at the target release; "
+        "rows of evidence that name no gene and decide nothing."
     ),
     "shared_identifier": (
         "The genes that carried an identifier the gene read carried, where their places overlap or cannot be compared."
@@ -683,8 +673,9 @@ EVIDENCE_KINDS: dict[str, EvidenceKind] = {
         "keys",
         "attachment",
         "inferred",
-        "record_key",
-        "Records of other databases that the gene read held at the release read are the gene's at the release held.",
+        None,
+        "Records of other databases that the gene read held at the release read are the gene's at the release held; "
+        "the row names no gene and decides nothing.",
     ),
     "authority_pair": EvidenceKind(
         "keys",
@@ -702,25 +693,23 @@ EVIDENCE_KINDS: dict[str, EvidenceKind] = {
     ),
 }
 
-#: What decided an answer (:py:attr:`ConversionResult.decided_by`): word to meaning. The four statements and the last
-#: kind are the keys of :py:data:`STATEMENTS`.
+#: What decided an answer (:py:attr:`ConversionResult.decided_by`): word to meaning.
 DECIDED_BY: dict[str, str] = {
     "same_release": (
-        "The identifier was asked for the release it was read at: the answer is that release's own table, and no "
-        "evidence is consulted."
+        "The identifier was asked for the release it was read at: the answer is that release's own table (the rows of "
+        "evidence are read and shown beside it)."
     ),
-    "record": "Ensembl's gene record names the answer (alone, or it was the first kind to speak and named one gene).",
+    "record": "Ensembl's gene record names the answer, one gene.",
     "content": (
-        "The content produced the single answer: the record is silent, or names several genes of which the content "
-        "names one, or the content stands against the record by a stated rule (the notes say which)."
+        "Ensembl's gene record is silent; the transcripts of the gene read name one gene at the target release, the "
+        "answer."
     ),
-    "place": (
-        "The place produced the single answer: identical place where the kinds above are silent, or the nearest place "
-        "among the genes they name."
-    ),
-    "keys": "The keys produced the single answer, where the kinds above are silent or name several genes.",
+    "place": "Ensembl's gene record and the transcripts are silent; the gene at the identical place is the answer.",
     "shared_identifier": "A shared identifier produced the answer, where every kind of statement is silent.",
-    "tie": "No kind of statement names exactly one gene: the genes are returned together.",
+    "tie": (
+        "The kind of statement that spoke first names several genes, or the first exception makes a tie of the id and "
+        "the gene that holds more of its transcripts: the genes are returned together."
+    ),
 }
 
 #: How many independent origins agree on an answer (:py:attr:`ConversionResult.agreement`, and, for the two readings of
@@ -805,10 +794,6 @@ STEP_KINDS: dict[str, str] = {
     "kept_transcript": "Transcript ids of the gene that Ensembl lists under another gene at the target release.",
     "kept_translation": "Translation ids of the gene that Ensembl lists under another gene at the target release.",
     "same_coordinates": "IDTrack's inference where Ensembl's record ends: the gene at exactly the same place.",
-    "record_key": (
-        "IDTrack's inference where Ensembl's record ends, only where the keys are a kind: the gene that holds the "
-        "records of other databases that the gene held."
-    ),
     "shared_identifier": (
         "One side of a link through a shared identifier (IDTrack's inference of the last kind): the path leaves a gene "
         "through an identifier it carries, or enters another gene that carries the same identifier."

@@ -23,6 +23,7 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 from idtrack import _arguments, ids, notes, organisms, reading
+from idtrack.engine import decide as engine_decide
 from idtrack.engine import evidence as engine_evidence
 from idtrack.engine.track import _KIND_RANK, Conversion, Track
 from idtrack.errors import (
@@ -192,7 +193,7 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
     else:
         decided_by = "tie" if len(best_genes) > 1 else leading[0].decided_by
         agreed = engine_evidence.agreement(
-            engine_evidence.named_by_rows(row for c in leading for row in c.evidence), best_genes
+            engine_decide.named((row for c in leading for row in c.evidence), leading[0].assembly_relation), best_genes
         )
     evidence = tuple(dict.fromkeys(row for c in joined for row in c.evidence))
     stated = [c.record_answer for c in conversions if c.record_answer is not None]

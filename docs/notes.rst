@@ -421,11 +421,6 @@ with its values in angle brackets.
       - Ensembl's gene record names <gene> only across the mitochondrial genome and a nuclear sequence (Ensembl gave
         the id of a gene of one to a gene of the other): it counts for nothing and stays in the record's own answer
         (record_answer); the answer is <gene> (or: no other statement gives an answer).
-    * - ``fork_separated``
-      - fact
-      - the first kind to speak names several genes, a kind below names one of them (only where a constant of
-        :py:mod:`idtrack.engine.defaults` lets a kind separate; none does in this version)
-      - <kind> names <n> genes (<genes>); <kind> names <gene> alone of them, which is the answer.
     * - ``transcript_record``
       - warning
       - a gene read's record names no gene, and its transcripts name genes of the answer (one note per gene read)
@@ -436,12 +431,6 @@ with its values in angle brackets.
       - record and content are silent; the gene at the identical place is the answer
       - Ensembl's record of <gene> and of its transcripts ends; <gene> lies at exactly the same place (IDTrack's
         inference).
-    * - ``record_key``
-      - warning
-      - record, content and place are silent and the keys are a kind (:py:data:`idtrack.engine.defaults.KEYS_ARE_A_KIND`,
-        off by default); the answer holds the other databases' records that were the gene's own
-      - Ensembl's record of the gene read and of its transcripts ends and no gene lies at its place; <gene> holds as
-        its own the records that were the gene's own (<keys>) (IDTrack's inference).
     * - ``gene_at_old_place``
       - warning
       - the record names one gene, which is the answer, while another gene lies at the identical place of the gene

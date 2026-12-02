@@ -399,7 +399,7 @@ def test_every_reason_code_is_given_and_has_a_text(api):
         step.reason for identifier, arguments in calls for step in explained(api, identifier, **arguments).path.steps
     }
     statements = {"kept_transcript", "transcript_history", "kept_translation", "translation_history"}
-    statements |= {"same_coordinates", "record_key"}
+    statements |= {"same_coordinates"}
     assert seen == set(STEP_REASONS) - {"mitochondrial_genome"} - statements
     assert all(isinstance(text, str) and text for text in STEP_REASONS.values())
 
