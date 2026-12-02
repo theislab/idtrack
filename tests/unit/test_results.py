@@ -294,8 +294,10 @@ class TestVocabulary:
             "tie",
             "unresolved",
             "not_found",
+            "error",
         ]
         assert set(REPORT_CLASSES) == {"join", "crosswalk", "vocab"}
+        assert all(list(classes)[-1] == "error" for classes in REPORT_CLASSES.values())
 
     def test_the_status_notes_are_codes_of_their_own(self):
         """The notes that say why there is no target are note codes, each once."""

@@ -104,6 +104,7 @@ def test_the_class_rule_of_a_conversion_alone(api):
     assert report.crosswalk_class(api.convert(e(1), 3, 9), e(1), {v(1): True}) == "same"
     assert set(REPORT_CLASSES["crosswalk"]) == {
         "same", "replaced", "merged_into_present", "split", "restored_by_transcript", "inferred", "retired", "tie",
+        "error",
     }  # fmt: skip
 
 

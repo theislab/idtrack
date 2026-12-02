@@ -982,45 +982,62 @@ STRATEGIES: tuple[str, ...] = ("best", "all")
 #: ``{class: meaning}``. Each class is a function of the fields of the rows' conversions.
 REPORT_CLASSES: dict[str, dict[str, str]] = {
     "join": {
-        "kept": "The same gene on both sides, joined by every route.",
-        "lost_by_id": "Exact matching by gene id has no row for it: its gene id without version is not on the other side.",
-        "lost_by_symbol": "Exact matching by symbol has no row for it: its symbol is not on the other side.",
+        "kept": "Exact matching (by gene id, then by symbol) and identifier history both join it to the other list.",
+        "lost_by_id": (
+            "No feature of the other list shares its gene through identifier history, and both lists hold gene ids: "
+            "exact matching by gene id joins it to no feature of its gene either."
+        ),
+        "lost_by_symbol": (
+            "No feature of the other list shares its gene through identifier history, and a list holds no gene ids: "
+            "exact matching by symbol joins it to no feature of its gene either."
+        ),
         "restored": (
             "Lost by exact matching, joined through identifier history (with its route: by a recorded link, at another "
             "level of Ensembl's record, or by an inferred link)."
         ),
         "another_gene_by_symbol": (
-            "Exact matching by symbol puts two different genes in one row (joined to another gene); where two genes "
-            "exchanged a name, the two are swapped."
+            "Exact matching joins it only to features that IDTrack's reading puts on other genes: joined to another "
+            "gene; where two genes exchanged a name, the two are swapped."
         ),
-        "merged": "Several features of one side reach one gene.",
+        "merged": "Another feature of the same list, with one gene, reaches one of its genes.",
         "tie": "The feature's identifier gives several genes the evidence cannot rank.",
         "unresolved": "The identifier is in the graph, but no link leads from it to a gene at the target release.",
-        "not_found": "The string is no identifier of the graph at any release.",
+        "not_found": "The string is no identifier of the graph at any release, or a version the graph does not hold.",
+        "error": "The conversion of the feature raised an error (its status is ``error``).",
     },
     "crosswalk": {
-        "same": "The gene id is active at both releases.",
-        "replaced": "One successor gene, not active at the earlier release.",
-        "merged_into_present": "The successor gene was already active at the earlier release.",
-        "split": "Several successor genes.",
-        "restored_by_transcript": "The successor is reached by Ensembl's record of a transcript or translation.",
+        "same": "One gene, decided by Ensembl's record: the gene id itself, active at both releases.",
+        "replaced": "One gene, decided by Ensembl's record: another id, not active at the earlier release.",
+        "merged_into_present": "One gene, decided by Ensembl's record: an id already active at the earlier release.",
+        "split": "A tie of several genes that Ensembl's gene record names, the kind of statement that spoke first.",
+        "restored_by_transcript": (
+            "One gene, decided by the content: where the record ends, the gene that holds the transcripts."
+        ),
         "inferred": (
-            "The successor is IDTrack's inference (the gene at the identical place, the holder of the gene's own "
-            "records of other databases, or a gene that carried the same identifier)."
+            "One gene, decided by IDTrack's inference: the gene at the identical place, or a gene that carried the same "
+            "identifier."
         ),
         "retired": "No gene at the later release.",
-        "tie": "Several successors the evidence cannot rank.",
+        "tie": "Any other tie: the first exception, or the content or the place naming several genes.",
+        "error": "The conversion of the gene id raised an error (its status is ``error``).",
     },
     "vocab": {
-        "fed": "The feature feeds the vocabulary's token of its own identifier.",
-        "fed_after_history": "The feature feeds a token only through identifier history.",
+        "fed": "The feature feeds one token, the one exact matching gives it.",
+        "fed_after_history": (
+            "The feature feeds one token only through identifier history; exact matching fills that token from another "
+            "feature."
+        ),
         "dropped": "The feature feeds no token.",
         "zero_filled": (
-            "A token of the vocabulary that the data measure under an identifier exact matching does not reach: exact "
-            "matching would fill it with zeros."
+            "The feature feeds one token that exact matching gives no feature: exact matching would fill it with zeros "
+            "although its gene was measured."
         ),
         "another_token": "Exact matching would feed the feature to another gene's token.",  # noqa: S105
-        "tie": "The feature's identifier gives several genes the evidence cannot rank; how it feeds is the tie policy's.",
+        "tie": (
+            "The feature reaches several tokens (a tie of genes, or two tokens of its gene neither written as it is); "
+            "how it feeds is the tie policy's."
+        ),
+        "error": "The conversion of the feature raised an error (its status is ``error``).",
     },
 }
 
@@ -2274,10 +2291,10 @@ class JoinReport:
     """Two gene lists joined: one row per feature of either side, the counts per class, the most counted of each.
 
     Attributes:
-        table (pandas.DataFrame): One row per feature of either side: ``side``, ``feature``, ``symbol``, the
-            :py:data:`STANDARD_COLUMNS`, ``partner`` (the other side's features on the same gene), ``counts``,
-            ``by_id`` and ``by_symbol`` (what exact matching does) and ``class`` (a key of
-            ``REPORT_CLASSES["join"]``).
+        table (pandas.DataFrame): One row per feature of either side: ``side``, ``position``, ``written_symbol``, the
+            :py:data:`STANDARD_COLUMNS`, then :py:data:`idtrack.join.JOIN_COLUMNS`: the keys of exact matching, the
+            ``partner`` (the other side's features on the same gene), ``counts``, what each method of
+            :py:data:`JOIN_METHODS` does, ``report_class`` (a key of ``REPORT_CLASSES["join"]``) and ``rests_on``.
         summary (dict[str, Any]): Counts per class and per route, for each side, by features and by counts (JSON
             data); with every method of :py:data:`JOIN_METHODS` compared.
         top (dict[str, pandas.DataFrame]): Per class, its most counted features with their path in one line each.
@@ -2296,9 +2313,10 @@ class Crosswalk:
 
     Attributes:
         table (pandas.DataFrame): One row per gene id of the earlier release (those not active at the later one,
-            unless every id was asked): its version, symbol, the releases, its class (a key of
-            ``REPORT_CLASSES["crosswalk"]``), the new ids and symbols, the route, the links, Ensembl's score along the
-            path, the places and the path in one line.
+            unless every id was asked), the columns of :py:data:`idtrack.crosswalk.CROSSWALK_COLUMNS`: its version and
+            symbol, the releases, ``report_class`` (a key of ``REPORT_CLASSES["crosswalk"]``), the new ids and
+            symbols, the conversion's words, the links, Ensembl's scores of the record's events (listed, never
+            multiplied), the places and the path in one line.
         provenance (Provenance): The call.
     """
 
@@ -2314,8 +2332,9 @@ class VocabularyMap:
         index (numpy.ndarray): For each feature, the position of the token it feeds, or ``-1``.
         plan (pandas.DataFrame): Per token, the features summed into it.
         measured (numpy.ndarray): For each token, whether it received a measured feature (bool).
-        table (pandas.DataFrame): Per feature, the :py:data:`STANDARD_COLUMNS`, its ``token``, its ``class`` (a key of
-            ``REPORT_CLASSES["vocab"]``) and what exact matching would have done.
+        table (pandas.DataFrame): Per feature, the :py:data:`STANDARD_COLUMNS` and
+            :py:data:`idtrack.vocabulary.VOCABULARY_COLUMNS`: its tokens, what exact matching would feed it, its weight,
+            counts and ``report_class`` (a key of ``REPORT_CLASSES["vocab"]``).
         ties (str): The tie policy, a key of :py:data:`TIE_POLICIES`.
         provenance (Provenance): The call.
 

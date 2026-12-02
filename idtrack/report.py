@@ -255,12 +255,12 @@ def vocabulary_class(tokens: Sequence[int], exact: Sequence[int], exact_elsewher
 
 
 def check_classes(report: str, classes: Iterable[str]) -> None:
-    """Check that every class is one of the report's vocabulary (``REPORT_CLASSES[report]``, and ``error``).
+    """Check that every class is one of the report's vocabulary (``REPORT_CLASSES[report]``).
 
     Raises:
         idtrack.errors.IntegrityError: For a class outside it (a fault of the package, never of the caller).
     """
-    known = set(REPORT_CLASSES[report]) | {"error"}
+    known = set(REPORT_CLASSES[report])
     unknown = sorted(set(classes) - known)
     if unknown:
         raise IntegrityError(f"A {report} report holds classes outside its vocabulary: {unknown}.")
@@ -421,7 +421,7 @@ def _pyarrow() -> tuple[Any, Any]:
 
 
 def counted(frame: pd.DataFrame, column: str, vocabulary: Iterable[str], counts: str | None) -> dict[str, Any]:
-    """Count the rows of a table per value of a column, in a vocabulary's order (and ``error`` where present).
+    """Count the rows of a table per value of a column, in a vocabulary's order.
 
     Args:
         frame: The table.
@@ -433,8 +433,6 @@ def counted(frame: pd.DataFrame, column: str, vocabulary: Iterable[str], counts:
         dict[str, Any]: Value to ``{"features": n}``, with ``"counts"`` (a sum, a float) where *counts* is given.
     """
     keys = list(vocabulary)
-    if "error" in set(frame[column]) and "error" not in keys:
-        keys.append("error")
     found: dict[str, Any] = {}
     for key in keys:
         rows = frame[frame[column] == key]

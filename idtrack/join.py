@@ -246,8 +246,7 @@ def _top(frame: pd.DataFrame, with_counts: bool) -> dict[str, pd.DataFrame]:
     """Per class, its most counted features (or its first, without counts) with what each answer rests on."""
     top: dict[str, pd.DataFrame] = {}
     columns = ["side", "query", "counts", "gene", "symbol", "route", "rests_on"]
-    classes = list(REPORT_CLASSES["join"]) + (["error"] if (frame["report_class"] == "error").any() else [])
-    for name in classes:
+    for name in REPORT_CLASSES["join"]:
         rows = frame[frame["report_class"] == name]
         if with_counts:
             rows = rows.sort_values("counts", ascending=False, kind="stable", na_position="last")
