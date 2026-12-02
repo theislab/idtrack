@@ -318,13 +318,18 @@ def _build_parser() -> argparse.ArgumentParser:
     crosswalk = commands.add_parser(
         "crosswalk",
         help="The table of every gene id of one release at another.",
-        description="Write every gene id of release FROM that is not at TO (every id with --all-ids), with its class at TO.",
+        description=(
+            "Write every gene id of release FROM that is not active at TO (every id with --all-ids), converted from "
+            "FROM to TO, with its class (same, replaced, merged_into_present, split, restored_by_transcript, inferred, "
+            "retired, tie) and the conversion's own words beside it (idtrack.API.crosswalk), after the comment lines "
+            "of provenance. Without --out the table goes to standard output; with it, the counts per class do."
+        ),
     )
     crosswalk.add_argument("graph", help=_GRAPH_HELP)
     crosswalk.add_argument("from_release", type=int, help="The release of the old ids.")
     crosswalk.add_argument("to_release", type=int, help="The release they are carried to.")
     crosswalk.add_argument("--all-ids", action="store_true", help="Every gene id of FROM, not only those not at TO.")
-    crosswalk.add_argument("--out", help="The file to write (.tsv; .parquet with pyarrow).")
+    crosswalk.add_argument("--out", help="The file to write (.tsv; .parquet with the extra parquet).")
     _repository_option(crosswalk)
 
     harmonize = commands.add_parser(
@@ -929,10 +934,21 @@ def _join(args: argparse.Namespace, argv: list[str]) -> int:
     return 0
 
 
-def _crosswalk(args: argparse.Namespace) -> int:
-    """Run ``idtrack crosswalk``."""
-    _needs("API.crosswalk (the table of a whole release)", _api_has("crosswalk"))
-    raise _NotOffered("it is not wired to API.crosswalk yet")
+def _crosswalk(args: argparse.Namespace, argv: list[str]) -> int:
+    """Run ``idtrack crosswalk``: the table to standard output, or to a file with the counts per class printed."""
+    from idtrack import report
+
+    api = _open(args)
+    table = api.crosswalk(args.from_release, args.to_release, all_ids=args.all_ids)
+    provenance = _with_command(table.provenance, argv)
+    if args.out is None:
+        report.write_table(table.table, provenance, sys.stdout)
+        return 0
+    report.write_table(table.table, provenance, args.out)
+    print(f"{args.out}\t{len(table.table)} gene ids of {args.from_release} at {args.to_release}")
+    for name, n in table.table["report_class"].value_counts().items():
+        print(f"{name}\t{n}")
+    return 0
 
 
 def _vocab(args: argparse.Namespace) -> int:
@@ -977,7 +993,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     command = _COMMANDS[args.command]
     try:
-        if args.command in ("convert", "date", "join"):
+        if args.command in ("convert", "date", "join", "crosswalk"):
             return int(command(args, argv))
         return int(command(args))
     except _NotOffered as missing:

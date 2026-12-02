@@ -47,6 +47,7 @@ from idtrack.results import (
     Candidate,
     ConversionResult,
     ConversionTable,
+    Crosswalk,
     ErrorInfo,
     ExplainedPath,
     GeneList,
@@ -1724,6 +1725,35 @@ class API:
             from_release_b=from_release_b,
             counts_a=counts_a,
             counts_b=counts_b,
+        )
+
+    def crosswalk(self, from_release: int, to_release: int, *, all_ids: bool = False) -> Crosswalk:
+        """Return what became of every gene id of one release at another: a whole-release table.
+
+        Every gene id (without version) active at *from_release* that is not active at *to_release* (every one with
+        *all_ids*) is converted from *from_release* to *to_release* and classed (``REPORT_CLASSES["crosswalk"]``,
+        :py:func:`idtrack.report.crosswalk_class`) by the fields of its conversion (:py:mod:`idtrack.crosswalk`).
+
+        Args:
+            from_release: The earlier release (any release of the graph; a later one walks the history backwards).
+            to_release: The release the ids are carried to.
+            all_ids: Every gene id of *from_release*, not only those not active at *to_release*.
+
+        Returns:
+            Crosswalk: The table (:py:data:`idtrack.crosswalk.CROSSWALK_COLUMNS`) and its provenance; written with
+            :py:func:`idtrack.report.write_table` (TSV, or Parquet with the extra ``parquet``).
+
+        Raises:
+            idtrack.errors.InputError: For a release the graph does not cover, or *all_ids* not a boolean.
+        """
+        from idtrack import crosswalk
+
+        engine = self.engine
+        return crosswalk.crosswalk(
+            self,
+            engine._check_release(from_release, "from_release"),
+            engine._check_release(to_release, "to_release"),
+            all_ids=_arguments.boolean(all_ids, "all_ids"),
         )
 
 
