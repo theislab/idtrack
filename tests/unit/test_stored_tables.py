@@ -375,7 +375,10 @@ def test_record_keys_against_the_tables(organism, cut):
                     break
         return accession
 
-    raw_pairs: dict[int, set[tuple[str, str, str]]] = collections.defaultdict(set)
+    # per release, the database names of the rows that pair a label with an accession
+    raw_pairs: dict[int, dict[tuple[str, str], set[str]]] = collections.defaultdict(
+        lambda: collections.defaultdict(set)
+    )
     for release, assembly in world.backbone.items():
         if release not in record.externals_settings:
             continue
@@ -391,7 +394,7 @@ def test_record_keys_against_the_tables(organism, cut):
         ):
             named = respelt(read_as_typed(str(accession).strip()), db_of.get(db, ""))
             for text in {str(label).strip()} | labels_of[xref]:
-                raw_pairs[release].add((read_as_typed_label(text).lower(), named.lower(), db_of.get(db, "")))
+                raw_pairs[release][(read_as_typed_label(text).lower(), named.lower())].add(db_of.get(db, ""))
     # a database's identifier scheme: the form of nearly all its identifiers (rows of another database that have it
     # are filed under it: Havana's ``OTTHUMG#`` names under Vega's gene ids)
     scheme_of = {}
@@ -404,9 +407,9 @@ def test_record_keys_against_the_tables(organism, cut):
     for (label, _ldb, key, kdb), mask in zip(kl, keys.kl_mask):
         accession_db = keys.databases[kdb]
         names_of_db = ensembl_names.get(accession_db, set()) | {accession_db}
+        pair = (store.names[label].lower(), store.names[key].lower())
         for release in made.releases(mask):
-            held = {db for lab, acc, db in raw_pairs[release]
-                    if lab == store.names[label].lower() and acc == store.names[key].lower()}  # fmt: skip
+            held = raw_pairs[release].get(pair, set())
             assert held, (store.names[label], store.names[key], release)
             assert held & names_of_db or scheme_of.get(accession_db) == _form_of(store.names[key]), (
                 store.names[label], store.names[key], accession_db, release, held
