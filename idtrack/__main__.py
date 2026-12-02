@@ -363,15 +363,28 @@ def _build_parser() -> argparse.ArgumentParser:
     vocab = commands.add_parser(
         "vocab",
         help="Map a dataset's features onto a fixed vocabulary.",
-        description="Map a dataset's features onto the tokens of a vocabulary, each read at its own release.",
+        description=(
+            "Map a dataset's features onto the tokens of a vocabulary (idtrack.API.map_to_vocabulary): the tokens are "
+            "dated and carried to the vocabulary's release, the features read as IDTrack reads a list and carried "
+            "there, and a feature feeds the tokens its answer's genes have; several tokens go by --ties (none, the "
+            "default: IDTrack never chooses). Prints the counts per class (fed, fed_after_history, dropped, "
+            "zero_filled, another_token, tie) and of the tokens measured; --out writes the table of every feature, "
+            "--card the vocabulary's card (JSON: its digest, dating, the fates of its tokens, tokens of one gene)."
+        ),
     )
     vocab.add_argument("graph", help=_GRAPH_HELP)
-    vocab.add_argument("features", help="The dataset's features (any form `idtrack convert` reads).")
-    vocab.add_argument("vocabulary", help="The vocabulary's tokens (a list of gene ids or symbols).")
-    vocab.add_argument("--from-release", help="The release the features are read at (or infer).")
-    vocab.add_argument("--vocabulary-release", help="The release the tokens are read at (or infer).")
-    vocab.add_argument("--ties", choices=("none", "split", "each"), default="none", help="What a tie feeds.")
-    vocab.add_argument("--out", help="Write the table of every feature here (TSV).")
+    vocab.add_argument("features", help="The dataset's features (any file `idtrack convert` reads).")
+    vocab.add_argument("vocabulary", help="The vocabulary's tokens (a file of gene ids or symbols).")
+    vocab.add_argument("--from-release", default="infer", help="Where the features are read (default: infer).")
+    vocab.add_argument(
+        "--vocabulary-release",
+        default="infer",
+        help="Where the tokens are read, the vocabulary's release (default: infer).",
+    )
+    vocab.add_argument(
+        "--ties", choices=("none", "split", "each"), default="none", help="What a tie feeds (default: none)."
+    )
+    vocab.add_argument("--out", help="Write the table of every feature here (.tsv, or .parquet).")
     vocab.add_argument("--card", help="Write the vocabulary's card here (JSON).")
     _repository_option(vocab)
 
@@ -404,12 +417,6 @@ def _needs(what: str, available: bool) -> None:
     """Stop a command whose function is not part of this version, saying so plainly (exit status 1)."""
     if not available:
         raise _NotOffered(f"this version of IDTrack does not offer it yet: it needs {what}")
-
-
-def _api_has(name: str) -> bool:
-    from idtrack import API
-
-    return hasattr(API, name)
 
 
 def _open(args: argparse.Namespace) -> Any:
@@ -951,10 +958,42 @@ def _crosswalk(args: argparse.Namespace, argv: list[str]) -> int:
     return 0
 
 
-def _vocab(args: argparse.Namespace) -> int:
-    """Run ``idtrack vocab``."""
-    _needs("API.map_to_vocabulary (mapping onto a vocabulary)", _api_has("map_to_vocabulary"))
-    raise _NotOffered("it is not wired to API.map_to_vocabulary yet")
+def _vocab(args: argparse.Namespace, argv: list[str]) -> int:
+    """Run ``idtrack vocab``: the counts on standard output, the table and the card where asked."""
+    from idtrack import output, report, vocabulary
+
+    features = _gene_list(args.features, None)
+    tokens = _gene_list(args.vocabulary, None)
+    for what, listed in (("features", features), ("vocabulary", tokens)):
+        if listed.set_apart:
+            print(f"idtrack: {len(listed.set_apart)} rows of the {what} set apart ({listed.source})", file=sys.stderr)
+    api = _open(args)
+    mapped = api.map_to_vocabulary(
+        features,
+        tokens,
+        from_release=_release_option(args.from_release),
+        vocabulary_release=_release_option(args.vocabulary_release),
+        ties=args.ties,
+    )
+    mapped = dataclasses.replace(mapped, provenance=_with_command(mapped.provenance, argv))
+    if args.out is not None:
+        report.write_table(mapped.table, mapped.provenance, args.out)
+    if args.card is not None:
+        card = api.vocabulary_card(tokens)
+        card = dataclasses.replace(card, provenance=_with_command(card.provenance, argv))
+        with open(args.card, "w", encoding="utf-8") as handle:
+            json.dump(vocabulary.card_data(card), handle, indent=1, allow_nan=False)
+            handle.write("\n")
+    counted = vocabulary.summary(mapped)
+    for line in output.header_lines(mapped.provenance):
+        print(line)
+    with_counts = any("counts" in entry for entry in counted["classes"].values())
+    print("class\tfeatures" + ("\tcounts" if with_counts else ""))
+    for name, entry in counted["classes"].items():
+        print(f"{name}\t{entry['features']}" + (f"\t{report.number_text(entry['counts'])}" if with_counts else ""))
+    tokens_counted = counted["tokens"]
+    print(f"tokens\t{tokens_counted['tokens']}\tmeasured\t{tokens_counted['measured']}")
+    return 0
 
 
 _COMMANDS: dict[str, Any] = {
@@ -993,7 +1032,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     command = _COMMANDS[args.command]
     try:
-        if args.command in ("convert", "date", "join", "crosswalk"):
+        if args.command in ("convert", "date", "join", "crosswalk", "vocab"):
             return int(command(args, argv))
         return int(command(args))
     except _NotOffered as missing:

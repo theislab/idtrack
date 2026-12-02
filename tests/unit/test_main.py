@@ -267,22 +267,6 @@ def test_a_file_is_read_by_the_lists_module(tmp_path, monkeypatch) -> None:
     assert read.source.startswith("standard input; tab, 2 columns")
 
 
-@pytest.mark.parametrize(
-    ("argv", "needed"),
-    [
-        (["vocab", "pig", "features.tsv", "tokens.txt"], "map_to_vocabulary"),
-    ],
-)
-def test_a_command_whose_function_this_version_lacks_says_so(argv, needed, capsys) -> None:
-    """The command exists and says plainly that this version does not offer it yet (status 1).
-
-    When the API gains the function, this test fails, so that the command is wired then.
-    """
-    assert not hasattr(idtrack.API, needed)
-    assert idtrack_main.main(argv) == 1
-    assert f"does not offer it yet: it needs API.{needed}" in capsys.readouterr().err
-
-
 @needs_pig_tables
 def test_date_prints_the_dating_of_a_list_after_its_provenance(pig_graph, tmp_path, capsys) -> None:
     """``idtrack date`` prints each field of the dating, or JSON; nothing found is status 3.
