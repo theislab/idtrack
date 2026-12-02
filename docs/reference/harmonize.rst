@@ -6,9 +6,20 @@ Harmonization
 
 .. autodata:: idtrack.harmonize.STATUSES
 
-.. autodata:: idtrack.harmonize.TIE_RULES
+.. py:data:: idtrack.harmonize.TIE_RULES
+    :type: dict[str, str]
 
-.. autodata:: idtrack.harmonize.TIE_OPTIONS
+    The rule that made a feature's answer a tie of several genes (the column ``tie`` of
+    :py:func:`idtrack.harmonize.feature_table`, ``var["idtrack_tie"]``), rule to meaning: ``first_exception``,
+    ``record``, ``content``, ``place``, ``shared_identifier``, ``readings``, ``range``, ``unstated``
+    (:ref:`harmonization-ties`). Read from a result's rows of evidence by :py:func:`idtrack.harmonize.tie_rule`.
+
+.. py:data:: idtrack.harmonize.TIE_OPTIONS
+    :type: dict[str, str]
+
+    The options that take one gene of a tie, each off by default, option to what it does:
+    ``take_transcript_holder`` and ``take_nearest_successor`` (:ref:`harmonization-ties`;
+    :py:func:`idtrack.harmonize.taken_gene`).
 
 .. autoclass:: idtrack.harmonize.HarmonizeFeatures
     :members:
