@@ -94,11 +94,12 @@ with its meaning, gathered in the :doc:`../glossary`): :py:data:`~idtrack.result
 have, without a graph; :py:func:`idtrack.dating.date_list` (through :py:meth:`idtrack.API.date_list`) dates a list and
 :py:func:`idtrack.dating.read_at_range` reads an identifier at a range of releases (:doc:`../dating`).
 
-**Reports** (:doc:`join`, :doc:`crosswalk`, :doc:`vocabulary`, :doc:`report`): a join of two lists with its table,
-page and Methods sentence (:py:func:`idtrack.report.write_join_html`, :py:func:`~idtrack.report.methods_sentence`), the
-whole-release table, the vocabulary map with :py:func:`idtrack.vocabulary.apply` and the card; their classes and
-writers (:py:func:`idtrack.report.write_table`) in :py:mod:`idtrack.report` (:doc:`../joining`, :doc:`../crosswalks`,
-:doc:`../vocabularies`).
+**Reports** (:doc:`join`, :doc:`crosswalk`, :doc:`vocabulary`, :doc:`report`): a join of two lists with its table, page
+and Methods sentence (:py:meth:`idtrack.results.JoinReport.to_html`,
+:py:meth:`~idtrack.results.JoinReport.methods_sentence`), the whole-release table
+(:py:meth:`idtrack.results.Crosswalk.to_tsv`), the vocabulary map with :py:meth:`idtrack.results.VocabularyMap.apply`
+and the card; their classes and writers (:py:func:`idtrack.report.write_table`) in :py:mod:`idtrack.report`
+(:doc:`../joining`, :doc:`../crosswalks`, :doc:`../vocabularies`).
 
 **Harmonization** (:doc:`harmonize`): :py:class:`idtrack.harmonize.HarmonizeFeatures` and its pure core.
 

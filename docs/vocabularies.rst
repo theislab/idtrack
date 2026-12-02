@@ -7,10 +7,11 @@ Onto a Model's Fixed Vocabulary
 A model trained on gene expression reads a fixed list of genes, its vocabulary, written at one release; a dataset to
 feed it was written at another. Joined by equal strings, a feature whose id or name changed feeds nothing, the model's
 token for its gene stays zero although the gene was measured, and a name that moved feeds another gene's token.
-:py:meth:`idtrack.API.map_to_vocabulary` (``idtrack vocab`` on the command line) carries the dataset's features onto
-the vocabulary's tokens through the identifier history, with a written rule for the features that reach several tokens,
-and :py:func:`idtrack.vocabulary.apply` sums a count matrix into the vocabulary's order with a mask of the tokens that
-were measured. :py:meth:`idtrack.API.vocabulary_card` describes a vocabulary in the terms a model card can print.
+:py:meth:`idtrack.API.map_to_vocabulary` (``idtrack vocab`` on the command line) carries the dataset's features onto the
+vocabulary's tokens through the identifier history, with a written rule for the features that reach several tokens, and
+its :py:meth:`~idtrack.results.VocabularyMap.apply` sums a count matrix into the vocabulary's order with a mask of the
+tokens that were measured. :py:meth:`idtrack.API.vocabulary_card` describes a vocabulary in the terms a model card can
+print.
 
 The examples use the released human graph of 115 (:doc:`installation`), the 2016 10x dataset ``pbmc3k`` of
 :doc:`joining` and, as the vocabulary, the gene ids of Geneformer's second token dictionary
@@ -27,17 +28,17 @@ The map
 
     from scipy import io
 
-    from idtrack import API, read_gene_list, vocabulary
+    from idtrack import API, read_gene_list
 
     api = API.load(API.graph_path("homo_sapiens", 115, "./idtrack_cache"))
     features = read_gene_list("pbmc3k/filtered_gene_bc_matrices/hg19")    # in the order of the matrix's rows
     tokens = read_gene_list("tokens.txt")
     mapped = api.map_to_vocabulary(features, tokens)                         # ties="none"
     print(mapped.provenance.options["vocabulary_read_at"], mapped.provenance.options["to_release"])
-    for name, entry in vocabulary.summary(mapped)["classes"].items():
+    for name, entry in mapped.report()["classes"].items():
         print(name, entry["features"], int(entry["counts"]))
     counts = io.mmread("pbmc3k/filtered_gene_bc_matrices/hg19/matrix.mtx").T.tocsr()   # cells by features
-    x, measured = vocabulary.apply(mapped, counts)                           # cells by tokens, and the mask
+    x, measured = mapped.apply(counts)                                       # cells by tokens, and the mask
     print(x.shape, int(measured.sum()), int(x.sum()), int(counts.sum()))
 
 .. code-block:: text
@@ -113,9 +114,9 @@ Each feature's class (``report_class``, a key of ``REPORT_CLASSES["vocab"]``,
     * - ``error``
       - Its conversion raised.
 
-:py:func:`idtrack.vocabulary.summary` counts the classes by features and, where the features carry counts (a 10x matrix
-folder), by counts; the tokens measured and not; the features the tie policy decided; and the most counted dropped
-features.
+``mapped.report()`` (:py:meth:`idtrack.results.VocabularyMap.report`) counts the classes by features and, where the
+features carry counts (a 10x matrix folder), by counts; the tokens measured and not; the features the tie policy
+decided; and the most counted dropped features.
 
 
 .. _vocabularies-apply:
@@ -123,11 +124,11 @@ features.
 Applying the map to a matrix
 ----------------------------
 
-:py:func:`idtrack.vocabulary.apply` takes an AnnData object (its ``X``) or a matrix of cells by features, whose columns
-are the map's features in order, and returns the matrix of cells by tokens, each token the sum of its plan's features
-times their weights, with ``measured``. A sparse matrix gives a sparse (CSR) matrix, a dense one a NumPy array; counts
-stay integers where every weight is 1 and are floats under ``split``. A zero of a token that ``measured`` marks is a
-measured zero; a token it does not mark was not measured.
+``mapped.apply(data)`` (:py:meth:`idtrack.results.VocabularyMap.apply`) takes an AnnData object (its ``X``) or a matrix
+of cells by features, whose columns are the map's features in order, and returns the matrix of cells by tokens, each
+token the sum of its plan's features times their weights, with ``measured``. A sparse matrix gives a sparse (CSR)
+matrix, a dense one a NumPy array; counts stay integers where every weight is 1 and are floats under ``split``. A zero
+of a token that ``measured`` marks is a measured zero; a token it does not mark was not measured.
 
 
 .. _vocabularies-card:

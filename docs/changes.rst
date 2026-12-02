@@ -160,7 +160,7 @@ readings.
   provenance, or as Parquet with the new extra ``parquet`` (``pip install "idtrack[parquet]"``).
 * **Onto a model's vocabulary** (:doc:`vocabularies`): :py:meth:`idtrack.API.map_to_vocabulary` and ``idtrack vocab``
   carry a dataset's features onto a vocabulary's tokens at the vocabulary's release, with a written rule for features
-  that reach several tokens (``ties``: ``none``, ``split``, ``each``); :py:func:`idtrack.vocabulary.apply` sums a
+  that reach several tokens (``ties``: ``none``, ``split``, ``each``); :py:meth:`idtrack.results.VocabularyMap.apply` sums a
   dense or sparse matrix into the vocabulary's order with the mask of the tokens measured;
   :py:meth:`idtrack.API.vocabulary_card` gives a vocabulary's digest, dating, the fates of its tokens and the genes
   two tokens reach.

@@ -927,12 +927,12 @@ def _join(args: argparse.Namespace, argv: list[str]) -> int:
     )
     joined = dataclasses.replace(joined, provenance=_with_command(joined.provenance, argv))
     if args.table is not None:
-        report.write_table(joined.table, joined.provenance, args.table)
+        joined.to_tsv(args.table)
     if args.report is not None:
-        report.write_join_html(joined, args.report)
+        joined.to_html(args.report)
     if args.format == "json":
         data = {"provenance": joined.provenance.to_dict(), "summary": joined.summary}
-        data["methods_sentence"] = report.methods_sentence(joined)
+        data["methods_sentence"] = joined.methods_sentence()
         print(json.dumps(data, indent=1, allow_nan=False))
     else:
         for line in output.header_lines(joined.provenance):
@@ -984,7 +984,7 @@ def _vocab(args: argparse.Namespace, argv: list[str]) -> int:
         with open(args.card, "w", encoding="utf-8") as handle:
             json.dump(vocabulary.card_data(card), handle, indent=1, allow_nan=False)
             handle.write("\n")
-    counted = vocabulary.summary(mapped)
+    counted = mapped.report()
     for line in output.header_lines(mapped.provenance):
         print(line)
     with_counts = any("counts" in entry for entry in counted["classes"].values())

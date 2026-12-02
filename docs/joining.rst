@@ -74,15 +74,15 @@ From Python, the same:
 
 .. code-block:: python
 
-    from idtrack import API, read_gene_list, report
+    from idtrack import API, read_gene_list
 
     api = API.load(API.graph_path("homo_sapiens", 115, "./idtrack_cache"))
     a = read_gene_list("pbmc3k/filtered_gene_bc_matrices/hg19")       # a matrix folder: its features and counts
     b = read_gene_list("pbmc500/filtered_feature_bc_matrix")
     joined = api.join(a, b, to_database="HGNC Symbol")
-    report.write_join_html(joined, "join.html")
-    report.write_table(joined.table, joined.provenance, "join.tsv")
-    print(report.methods_sentence(joined))
+    joined.to_html("join.html")
+    joined.to_tsv("join.tsv")                                          # or "join.parquet"
+    print(joined.methods_sentence())
 
 A few rows of ``join.tsv`` (some columns), with what the methods do to them:
 
@@ -200,9 +200,11 @@ its conversion and of the outcomes above (:py:func:`idtrack.report.join_class`),
       - ``history`` ``lost``
 
 A feature that exact matching joins to another gene is ``another_gene_by_symbol`` whether or not identifier history
-joins it, since a row of two genes is the harm the class counts. "Another gene" is IDTrack's reading; the judges of a
-swap in the paper are the naming committees' dated records, and the benchmark repository counts the names written in
-two lists under disjoint gene ids from the lists alone, with no tool (its experiment ``joins``).
+joins it, since a row of two genes is the harm the class counts. "Another gene" is IDTrack's reading, not a verdict:
+what judges whether a name in a row named another gene is a record that IDTrack does not read for it, such as the naming
+committees' dated records of which gene held a symbol when; the benchmark repository measures the reading against them,
+and counts the names written in two lists under disjoint gene ids from the lists alone, with no tool (its experiment
+``joins``).
 
 
 .. _joining-table:
@@ -210,15 +212,16 @@ two lists under disjoint gene ids from the lists alone, with no tool (its experi
 The table, the summary and the page
 -----------------------------------
 
-**The table** (``joined.table``, ``--table``): one row per feature of either list, in the lists' order: ``side``
-(``a`` or ``b``), ``position`` in its list, ``written_symbol`` (the list's column of names, where it has one), the
-standard columns of every conversion (:py:data:`idtrack.results.STANDARD_COLUMNS`, :doc:`cli`), then the columns of
-:py:data:`idtrack.join.JOIN_COLUMNS`: ``exact_id`` and ``exact_symbol`` (the keys exact matching compares),
-``partner`` (the features of the other list that share a gene), ``counts``, the outcome of each method, ``report_class``
-and ``rests_on`` (what the answer rests on, in one line: :py:func:`idtrack.report.path_line`). The column ``class`` of
-the standard columns is the class of the answer (:doc:`concepts`); the join's own class is ``report_class``. Written by
-:py:func:`idtrack.report.write_table` as TSV after the provenance's comment lines, or as Parquet (``join.parquet``,
-the extra ``parquet``: ``pip install "idtrack[parquet]"``), and read back by :py:func:`idtrack.report.read_table`.
+**The table** (``joined.table``, ``--table``): one row per feature of either list, in the lists' order: ``side`` (``a``
+or ``b``), ``position`` in its list, ``written_symbol`` (the list's column of names, where it has one), the standard
+columns of every conversion (:py:data:`idtrack.results.STANDARD_COLUMNS`, :doc:`cli`), then the columns of
+:py:data:`idtrack.join.JOIN_COLUMNS`: ``exact_id`` and ``exact_symbol`` (the keys exact matching compares), ``partner``
+(the features of the other list that share a gene), ``counts``, the outcome of each method, ``report_class`` and
+``rests_on`` (what the answer rests on, in one line: :py:func:`idtrack.report.path_line`). The column ``class`` of the
+standard columns is the class of the answer (:doc:`concepts`); the join's own class is ``report_class``. Written by
+``joined.to_tsv(path)`` (:py:meth:`idtrack.results.JoinReport.to_tsv`) as TSV after the provenance's comment lines, or
+as Parquet (``join.parquet``, the extra ``parquet``: ``pip install "idtrack[parquet]"``), and read back by
+:py:func:`idtrack.report.read_table`.
 
 **The summary** (``joined.summary``, JSON data): per list, how it was read (``sides``: the file, the features, the
 release given, the range read at and the dating's sentence); the features per class (``classes``), per route of the
@@ -227,10 +230,10 @@ gives them; what every method does (``methods``: kept, lost and another gene per
 and both share (``genes``). ``joined.top`` holds, per class, its five most counted features (or its first five,
 without counts) with what each answer rests on.
 
-**The page** (:py:func:`idtrack.report.write_join_html`, ``--report``): one HTML file with its style inline, no
-script and no address outside it, that holds the lists, the classes, the methods, the routes, the most counted
-features of each class, the Methods sentence and the provenance.
+**The page** (``joined.to_html(path)``: :py:meth:`idtrack.results.JoinReport.to_html`, ``--report``): one HTML file with
+its style inline, no script and no address outside it, that holds the lists, the classes, the methods, the routes, the
+most counted features of each class, the Methods sentence and the provenance.
 
-**The Methods sentence** (:py:func:`idtrack.report.methods_sentence`): the version, the graph and its content
-digest, how each list was read, the target release, the features per route, the ties, the features without a gene
-and the features restored, filled with the call's own numbers.
+**The Methods sentence** (``joined.methods_sentence()``: :py:meth:`idtrack.results.JoinReport.methods_sentence`): the
+version, the graph and its content digest, how each list was read, the target release, the features per route, the ties,
+the features without a gene and the features restored, filled with the call's own numbers.

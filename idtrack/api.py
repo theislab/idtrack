@@ -1709,8 +1709,9 @@ class API:
             JoinReport: The table (one row per feature of either list: the standard columns, the exact keys, the
             partners, the counts, what each method does and the class), the summary (per list, by class, route and
             method, by features and by counts), the most counted features of each class and the provenance. Its page
-            and sentence: :py:func:`idtrack.report.write_join_html`, :py:func:`idtrack.report.methods_sentence`; its
-            table: :py:func:`idtrack.report.write_table`.
+            and sentence: :py:meth:`~idtrack.results.JoinReport.to_html`,
+            :py:meth:`~idtrack.results.JoinReport.methods_sentence`; its table:
+            :py:meth:`~idtrack.results.JoinReport.to_tsv`.
 
         Raises:
             idtrack.errors.InputError: For an argument that is not valid (the subclass names which).
@@ -1743,7 +1744,8 @@ class API:
 
         Returns:
             Crosswalk: The table (:py:data:`idtrack.crosswalk.CROSSWALK_COLUMNS`) and its provenance; written with
-            :py:func:`idtrack.report.write_table` (TSV, or Parquet with the extra ``parquet``).
+            :py:meth:`~idtrack.results.Crosswalk.to_tsv` or :py:meth:`~idtrack.results.Crosswalk.to_parquet` (the extra
+            ``parquet``).
 
         Raises:
             idtrack.errors.InputError: For a release the graph does not cover, or *all_ids* not a boolean.
@@ -1787,8 +1789,8 @@ class API:
         Returns:
             VocabularyMap: The map: the token of each feature (``index``), the plan of what each token sums, the mask
             of the tokens that receive a measured feature, the table per feature with its class, the tie policy and the
-            provenance. Its counts: :py:func:`idtrack.vocabulary.summary`; a matrix in the vocabulary's order:
-            :py:func:`idtrack.vocabulary.apply`.
+            provenance. Its counts: :py:meth:`~idtrack.results.VocabularyMap.report`; a matrix in the vocabulary's
+            order: :py:meth:`~idtrack.results.VocabularyMap.apply`.
 
         Raises:
             idtrack.errors.InputError: For an argument that is not valid (the subclass names which).

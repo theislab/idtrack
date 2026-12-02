@@ -10,6 +10,10 @@ on the command line) writes it: every gene id (without its version) active at th
 no longer active at the later one, converted from the earlier release to the later, each with its class and the
 conversion's own words beside it. A crosswalk adds a class to conversions and never decides a gene.
 
+Each id is read as the earlier release wrote it and followed as that release's model of the gene (``from_release``
+given, :doc:`concepts`): the table says what became of what the earlier release called so, the question of a table whose
+features are one release's models, not what a label denotes today.
+
 The example uses the released human graph of 115 (:doc:`installation`).
 
 
@@ -36,12 +40,12 @@ From Python:
 
 .. code-block:: python
 
-    from idtrack import API, report
+    from idtrack import API
 
     api = API.load(API.graph_path("homo_sapiens", 115, "./idtrack_cache"))
     walked = api.crosswalk(110, 114)                     # all_ids=True: every gene id of 110
     print(walked.table["report_class"].value_counts())
-    report.write_table(walked.table, walked.provenance, "crosswalk_110_114.tsv")   # or .parquet
+    walked.to_tsv("crosswalk_110_114.tsv")              # or walked.to_parquet("crosswalk_110_114.parquet")
 
 A row of each class (some columns; ``-`` stands for an empty cell):
 
@@ -70,6 +74,8 @@ is a function of the fields of its conversion (:doc:`concepts`), in this order:
 
     * - Class
       - The conversion's fields
+    * - ``error``
+      - ``status`` ``error``: the conversion raised (an exceeded budget); the row's ``notes`` say so.
     * - ``retired``
       - ``status`` ``unresolved``: no gene at the later release.
     * - ``split``
@@ -94,27 +100,7 @@ is a function of the fields of its conversion (:doc:`concepts`), in this order:
       - One gene decided by the record, another id that was not active at the earlier release.
 
 The column ``new_at_old_release`` says for every gene of every answer whether its id was active at the earlier
-release, so that a count policy that turns on it applies to every class. The design of this table spoke of three tiers
-and of the product of Ensembl's scores along a path; the classes read the fields of the answer instead:
-
-.. list-table::
-    :header-rows: 1
-    :widths: 40 60
-
-    * - Word of the design
-      - What the table holds
-    * - the transcript record (tier 2)
-      - ``restored_by_transcript``: ``decided_by`` ``content``
-    * - an inferred link (tier 3) and its rule
-      - ``inferred``, with ``inferred_by`` ``place`` or ``shared_identifier``
-    * - a split
-      - ``split``: a tie of the genes Ensembl's gene record names
-    * - Ensembl's score along the path
-      - ``ensembl_scores``: the scores of the events of the record's rows, per gene, listed, never multiplied
-    * - the links of the path
-      - ``links``: the kinds of evidence that name the answer's genes (:py:data:`idtrack.results.EVIDENCE_KINDS`)
-    * - the place of old and new
-      - ``place``: how near each new gene's place is to the old gene's (:py:data:`idtrack.results.PLACE_CLASSES`)
+release, so that a count policy that turns on it applies to every class.
 
 
 .. _crosswalks-columns:
@@ -122,15 +108,16 @@ and of the product of Ensembl's scores along a path; the classes read the fields
 The columns
 -----------
 
-:py:data:`idtrack.crosswalk.CROSSWALK_COLUMNS`, in order: ``old_id``, ``old_version``, ``old_symbol``
-(the organism's authority symbol at the earlier release), ``old_release``, ``new_release``, ``report_class``,
-``new_ids`` and ``new_symbols`` (the genes of the answer and their symbols at the later release, ``;``-joined in one
-order), ``new_at_old_release``, the conversion's ``status``, ``route``, ``decided_by``, ``inferred_by``, ``agreement``,
+:py:data:`idtrack.crosswalk.CROSSWALK_COLUMNS`, in order: ``old_id``, ``old_version``, ``old_symbol`` (the organism's
+authority symbol at the earlier release), ``old_release``, ``new_release``, ``report_class``, ``new_ids`` and
+``new_symbols`` (the genes of the answer and their symbols at the later release, ``;``-joined in one order),
+``new_at_old_release``, the conversion's ``status``, ``route``, ``decided_by``, ``inferred_by``, ``agreement``,
 ``class`` (the class of the answer, :doc:`concepts`) and ``record_answer`` (what Ensembl's gene record alone gives),
-``links``, ``ensembl_scores``, ``place``, ``path`` (what the answer rests on, in one line) and ``notes`` (the codes of
-the conversion's notes, :doc:`notes`). A later release first walks the history backwards (``api.crosswalk(114,
-110)``). The table is written with the provenance's comment lines (TSV) or in a Parquet file's metadata (the extra
-``parquet``) by :py:func:`idtrack.report.write_table`.
+``links``, ``ensembl_scores`` (per gene of the answer, the scores Ensembl gave the events of its record's rows, listed
+as given, never multiplied), ``place``, ``path`` (what the answer rests on, in one line) and ``notes`` (the codes of the
+conversion's notes, :doc:`notes`). A later release first walks the history backwards (``api.crosswalk(114, 110)``). The
+table is written with the provenance's comment lines (TSV) or in a Parquet file's metadata (the extra ``parquet``) by
+:py:meth:`idtrack.results.Crosswalk.to_tsv` and :py:meth:`~idtrack.results.Crosswalk.to_parquet`.
 
 
 .. _crosswalks-files:
@@ -139,9 +126,9 @@ Crosswalks as files
 -------------------
 
 For readers who never install IDTrack, a release attaches crosswalks as files, written by ``tools/make_crosswalks.py``
-(``tools/README.md``): every consecutive pair of an organism's releases and the pairs resources pin, as TSV and
-Parquet, with a manifest that gives each file's pair, rows, bytes, sha256 and the sha256 of its table alone (equal
-between two runs of one version on one graph).
+(``tools/README.md``): every consecutive pair of an organism's releases and the pairs resources pin, as TSV and Parquet,
+with a manifest (``crosswalk_<organism>_manifest.json``) that gives each file's pair, rows, bytes, sha256 and the sha256
+of its table alone (equal between two runs of one version on one graph).
 
 On the human graph of 115, the 67 consecutive pairs of releases 48 to 115 hold 39,562 gene ids that the next release
 no longer lists (10.6 MB as TSV): the tool writes them in 149 s with 2.3 GB of memory, the graph's load included. One
