@@ -343,7 +343,9 @@ which has no VGNC symbol, so ``convert("PSME1", to_database="VGNC Symbol")`` ans
 symbol of another gene that UniProt names PSME1. The database asked for does not change the decision: where some
 genes of the answer have an id and others do not, the targets are those ids, while ``result.genes``,
 ``decided_by``, ``tie``, the agreement, the rows of evidence and the notes stay those of the genes, and the note
-``answer_gene_without_id`` names the genes without one (``result.answer_genes`` holds every gene of the answer).
+``answer_gene_without_id`` names the genes without one (``result.answer_genes`` holds every gene of the answer, and
+``result.genes_read`` the genes read it rests on, whose rows the agreement, the check of the result and the notes all
+read).
 
 
 .. _concept-ties:

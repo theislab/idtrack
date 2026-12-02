@@ -183,7 +183,12 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
     # the best in the order of the readings, each reading's own order kept (the id read first in the first exception's
     # tie, then Ensembl's score, then id), then the others
     candidates = tuple([c for c in found.values() if c.best] + [c for c in found.values() if not c.best])
-    answer_genes = tuple(dict.fromkeys(g for c in leading for g in c.answer_genes))
+    read_of: dict[str, str] = {}
+    for c in leading:
+        for gene, entry in zip(c.answer_genes, c.answer_read):
+            read_of.setdefault(gene, entry)
+    answer_genes = tuple(read_of)
+    answer_read = tuple(read_of.values())
     best_genes = list(answer_genes) or list(dict.fromkeys(c.gene for c in candidates if c.best))
     tie = len(best_genes) > 1 or len({(c.gene, c.target) for c in candidates if c.best}) > 1
     evidence = tuple(dict.fromkeys(row for c in joined for row in c.evidence))
@@ -196,7 +201,7 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
     else:
         # the agreement over the rows of the genes read the answer rests on, as evidence.verify reads them
         decided_by = "tie" if len(best_genes) > 1 else leading[0].decided_by
-        read = {c.entry_gene for c in candidates if c.best}
+        read = set(answer_read) or {c.entry_gene for c in candidates if c.best and c.entry_gene is not None}
         agreed = engine_evidence.agreement(
             engine_decide.named((row for row in evidence if row.entry_gene in read), leading[0].assembly_relation),
             best_genes,
@@ -215,6 +220,7 @@ def _tie_of_readings(conversions: list[Conversion]) -> Conversion:
         first=leading[0].first,
         evidence=evidence,
         answer_genes=answer_genes,
+        answer_read=answer_read,
         fork=engine_evidence.forked(evidence, best_genes),
         route=engine_evidence.route(evidence, best_genes),
         alternative_locus_genes=tuple(sorted(set().union(*(c.alternative_locus_genes for c in joined)))),
@@ -1152,6 +1158,7 @@ class API:
             no_target=hit.no_target if hit is not None else False,
             no_target_genes=hit.no_target_genes if hit is not None else (),
             answer_genes=hit.answer_genes if hit is not None else (),
+            answer_read=hit.answer_read if hit is not None else (),
             other_readings=tuple(others),
             evidence=hit.evidence if hit is not None else (conversion.evidence if conversion is not None else ()),
             error=None,

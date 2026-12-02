@@ -272,18 +272,19 @@ def verify(graph: TheGraph, result: ConversionResult) -> tuple[str, ...]:
     identifier is carried by the gene read or a gene its record leads to, and one by the gene or a gene whose record
     leads to it.
 
-    Then the answer is computed again from the rows: the statements of each gene read the best answer rests on are
-    rebuilt from its rows and decided again by :py:func:`idtrack.engine.decide.decide` (a pure function), and the
-    answer's genes and ``decided_by`` must be those decisions'; the relation of the assemblies is read again from the
-    graph; the agreement and the fork are computed again from the rows (:py:func:`idtrack.engine.decide.named`,
-    :py:func:`agreement`, :py:func:`forked`), and the class from what was computed again
-    (:py:func:`idtrack.results.class_of`).
+    Then the answer is computed again from the rows: the statements of each gene read the answer rests on
+    (:py:attr:`idtrack.results.ConversionResult.genes_read`) are rebuilt from its rows and decided again by
+    :py:func:`idtrack.engine.decide.decide` (a pure function), and the answer's genes and ``decided_by`` must be those
+    decisions'; the relation of the assemblies is read again from the graph; the agreement and the fork are computed
+    again from the rows (:py:func:`idtrack.engine.decide.named`, :py:func:`agreement`, :py:func:`forked`), and the
+    class from what was computed again (:py:func:`idtrack.results.class_of`). A result that says ``contested``
+    carries the note ``contested``, and the other way round.
 
     Not checked again, because no row holds it: which genes read lead where a string is read as several genes
     (Ensembl's display name and the support of the databases); the candidates beside the answer and their order; the
     genes set apart as copies (``alternative_locus_genes``), whose rows are no part of the evidence; the targets in the
     database asked for; the votes of a row of content that does not vote because its transcript has several holders or
-    its holder lies apart; the notes' sentences.
+    its holder lies apart; the notes' sentences, beyond the note ``contested``.
 
     Args:
         graph: The graph the result was made on.
@@ -298,19 +299,7 @@ def verify(graph: TheGraph, result: ConversionResult) -> tuple[str, ...]:
         if problem:
             problems.append(f"{row.kind} {row.entry_gene} -> {row.gene}: {problem}")
     best = set(result.genes)
-    # the genes read the answer rests on: those of its candidates, and for a gene of the answer without an id in the
-    # database asked for (no candidate), the genes read whose voting rows name it
-    with_candidate = {c.gene for c in result.best}
-    read = list(
-        dict.fromkeys(
-            [c.entry_gene for c in result.best if c.entry_gene is not None]
-            + [
-                row.entry_gene
-                for row in result.evidence
-                if row.gene in best and row.gene not in with_candidate and row.votes and row.entry_gene is not None
-            ]
-        )
-    )
+    read = list(result.genes_read)  # the one set of genes read the agreement and the notes read too
     relation = result.assembly_relation
     if result.read_at is not None and result.decided_by is not None:
         try:
@@ -337,6 +326,8 @@ def verify(graph: TheGraph, result: ConversionResult) -> tuple[str, ...]:
             problems.append("the fork is not the rows'")
     if result.decided_by is not None and result.answer_class != class_of(decided, agreed[0], relation, fork):
         problems.append("the class is not the one computed again from the rows")
+    if (result.agreement == "contested") != ("contested" in result.note_codes()):
+        problems.append("the note contested is given exactly where the answer is contested, and it is not here")
     return tuple(problems)
 
 

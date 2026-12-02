@@ -692,6 +692,7 @@ class Conversion:
         origins_against (tuple[str, ...]): The origins against it.
         answer_genes (tuple[str, ...]): The genes of the answer as Ensembl genes, best first, those without an id in
             the database asked for included.
+        answer_read (tuple[str, ...]): For each gene of :py:attr:`answer_genes`, the gene read it rests on.
         first (str | None): The kind of statement that spoke first for the genes read the answer rests on
             (:py:data:`idtrack.results.DECIDED_BY`'s kinds, ``same_release`` and ``shared_identifier`` among them); it
             orders several readings of one string (:py:meth:`idtrack.API.convert`).
@@ -722,6 +723,7 @@ class Conversion:
     origins_against: tuple[str, ...] = ()
     first: str | None = None
     answer_genes: tuple[str, ...] = ()
+    answer_read: tuple[str, ...] = ()
     assembly_relation: str | None = None
     fork: bool | None = None
     route: str | None = None
@@ -1770,7 +1772,8 @@ class Track(SharedIdentifierSearch):
         answer_genes = tuple(gene for gene in genes_named if gene in set(best_genes))
         stated_rows = tuple(_ordered_rows([row for row in rows if row.gene in set(genes_named)], genes_named))
         relation = self._assembly_relation(start, target)
-        read = {entry_of[gene] for gene in answer_genes}
+        answer_read = tuple(entry_of[gene] for gene in answer_genes)
+        read = set(answer_read)
         agreed, origins_for, origins_against = evidence.agreement(
             decide.named((row for row in stated_rows if row.entry_gene in read), relation), best_genes
         )
@@ -1785,6 +1788,7 @@ class Track(SharedIdentifierSearch):
             tie=len(best_genes) > 1 or len({(c.gene, c.target) for c in candidates if c.best}) > 1,
             decided_by=decided,
             answer_genes=answer_genes,
+            answer_read=answer_read,
             alternative_locus_genes=tuple(alternative_locus_genes),
             no_target=no_target,
             no_target_genes=tuple(without_target),

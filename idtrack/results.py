@@ -1652,6 +1652,9 @@ class ConversionResult(_Result):
         answer_genes (tuple[str, ...]): The genes of the answer as Ensembl genes, best first: the decision, which the
             database asked for does not change. A gene of it without an id in that database has no candidate, and
             the note ``answer_gene_without_id`` names it.
+        answer_read (tuple[str, ...]): For each gene of :py:attr:`answer_genes`, in its order, the gene read it rests
+            on: the gene read whose decision names it (for a shared identifier, the gene read its path leaves).
+            :py:attr:`genes_read` and :py:meth:`gene_read_of` read it.
         other_readings (tuple[OtherReading, ...]): The other nodes the identifier was read as: those a rule of name
             resolution put after :py:attr:`graph_id`, with what they would answer, those read by the same step,
             whose candidates are part of a tie, and those the string has at other releases only, with those releases
@@ -1698,6 +1701,7 @@ class ConversionResult(_Result):
     no_target_genes: tuple[str, ...]
     other_readings: tuple[OtherReading, ...] = ()
     answer_genes: tuple[str, ...] = ()
+    answer_read: tuple[str, ...] = ()
     evidence: tuple[EvidenceRow, ...] = ()
     written_by: str | None = None
     error: ErrorInfo | None = None
@@ -1757,11 +1761,37 @@ class ConversionResult(_Result):
     def genes(self) -> tuple[str, ...]:
         """The genes of the best answer, each once, in rank order (empty without an answer).
 
-        Those of the best candidates, then the genes of the answer without an id in the database asked for
-        (:py:attr:`answer_genes`).
+        The genes of the decision (:py:attr:`answer_genes`), those without an id in the database asked for included;
+        for a result that states none, the genes of the best candidates.
         """
         found = dict.fromkeys(c.gene for c in self.best)
-        return (*found, *(gene for gene in self.answer_genes if gene not in found))
+        return (*self.answer_genes, *(gene for gene in found if gene not in self.answer_genes))
+
+    @property
+    def genes_read(self) -> tuple[str, ...]:
+        """The genes read the answer rests on, each once, in the order of the answer's genes (empty without one).
+
+        The one set of genes read that the agreement, the check of a result (:py:meth:`idtrack.API.verify_evidence`)
+        and the notes read the rows of, a gene of the answer without an id in the database asked for included
+        (:py:attr:`answer_read`); for a result that states none, the genes read of the best candidates.
+        """
+        if self.answer_read:
+            return tuple(dict.fromkeys(self.answer_read))
+        return tuple(dict.fromkeys(c.entry_gene for c in self.best if c.entry_gene is not None))
+
+    def gene_read_of(self, gene: str) -> str | None:
+        """The gene read a gene of the answer rests on (:py:attr:`answer_read`); ``None`` for a gene outside it.
+
+        Args:
+            gene: A gene of the answer (:py:attr:`genes`).
+
+        Returns:
+            str | None: The gene read.
+        """
+        for answer, read in zip(self.answer_genes, self.answer_read):
+            if answer == gene:
+                return read
+        return next((c.entry_gene for c in self.best if c.gene == gene), None)
 
     @property
     def gene(self) -> str | None:

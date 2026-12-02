@@ -183,3 +183,35 @@ def test_each_gene_of_the_answer_rests_on_the_gene_read_that_decided_it():
     assert set(result.genes) == {"X.1", "G2.1"} and result.tie
     assert {c.gene: c.entry_gene for c in result.best} == {"X.1": "G1.1", "G2.1": "G2.1"}
     assert api.verify_evidence(result) == ()
+
+
+def test_the_notes_hold_for_a_gene_of_the_answer_without_an_id():
+    """``SY`` is G1 and G2: G1's record leads to A, whose transcripts Z holds; G2's record to B; only B has a symbol.
+
+    The tie of A and B, contested by Z, asked in HGNC Symbol: the notes of the genes read (contested, record_contradicted,
+    a tie's note for each gene, replaced for each gene read) are those asked in genes, though A has no candidate. Fails
+    where the notes read the rows of fewer genes read than the agreement does.
+    """
+    builder = GraphBuilder(ALL)
+    builder.graph.graph["organism"] = "homo_sapiens"
+    for gene in ("G1", "G2"):
+        builder.gene(gene, [(1, 1, 4)])
+    for gene in ("A", "B", "Z"):
+        builder.gene(gene, [(1, 5, 9)])
+    builder.event("G1.1", "A.1", 4, 0.9).event("G2.1", "B.1", 4, 0.9)
+    for i in range(3):
+        builder.transcript(f"T{i}.1", "G1.1", EARLY).transcript(f"T{i}.1", "Z.1", LATE)
+    for gene in ("G1.1", "G2.1"):
+        builder.xref("SY", gene, "Clone_based_ensembl_gene", EARLY)
+    builder.xref("BSYM", "B.1", "HGNC Symbol", LATE)
+    builder.track()
+    api = API(builder.graph)
+    genes = api.convert("SY", from_release=2, to_release=9)
+    named = api.convert("SY", from_release=2, to_release=9, to_database="HGNC Symbol")
+    assert (named.genes, named.tie, named.agreement) == (genes.genes, True, "contested")
+    assert set(named.genes_read) == set(genes.genes_read) == {"G1.1", "G2.1"}
+    codes = [n.code for n in named.notes]
+    for code in ("contested", "record_contradicted", "tie", "replaced"):
+        assert codes.count(code) == [n.code for n in genes.notes].count(code), code
+    assert "answer_gene_without_id" in codes
+    assert api.verify_evidence(named) == api.verify_evidence(genes) == ()

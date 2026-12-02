@@ -508,14 +508,14 @@ def _is_name(row: _Row) -> bool:
 def _reassigned(row: _Row) -> tuple[str, dict[str, tuple[int, str]]] | None:
     """The authority and the genes to which it gives the string at the target release, none of them the answer's."""
     r = row.result
-    if not row.bests or r.graph_id is None or not row.query:
+    if not row.genes or r.graph_id is None or not row.query:
         return None
     if ids.STABLE_ID.match(_stable(r.graph_id) or ""):
         return None  # an Ensembl id is no name a name authority gives
     authority = row.facts.authority_at(row.to)
     if authority is None:
         return None
-    best = {_stable(c.gene) for c in row.bests}
+    best = {_stable(gene) for gene in row.genes}
     carrying = row.facts.graph.genes_carrying(row.name, row.to, (authority,))
     if not carrying or any(_stable(g) in best for g in carrying):
         return None
@@ -530,7 +530,7 @@ def _split_genes(row: _Row) -> dict[str, list[str]]:
     The genes of the record's rows of evidence (``same_id``, ``gene_record``), in the order of the candidates: what
     Ensembl's record splits, not the genes other kinds of statement name.
     """
-    entries = {c.entry_gene for c in row.bests}
+    entries = set(row.result.genes_read)
     by_entry: dict[str, list[str]] = {}
     for found in row.result.evidence:
         if found.kind not in ("same_id", "gene_record") or found.entry_gene not in entries:
@@ -586,8 +586,11 @@ _CONTENT_KINDS = frozenset({"kept_transcript", "transcript_record", "kept_transl
 
 def _reached_by(row: _Row, candidate: Candidate) -> str:
     """How the best answer's candidate is reached from its gene read, from the kinds of evidence that name it."""
-    links = set(candidate.links)
-    entry = candidate.entry_gene
+    return _reached_through(row, set(candidate.links), candidate.entry_gene)
+
+
+def _reached_through(row: _Row, links: set[str], entry: str | None) -> str:
+    """How a gene is reached from a gene read, from the kinds of evidence that name it."""
     if links & {"same_id", "gene_record"} or not links:
         return f"reached from {entry} through Ensembl's history"
     if links & _CONTENT_KINDS:
@@ -768,7 +771,8 @@ def _tie(row: _Row) -> list[Note]:
     for gene in genes:
         mine = [c for c in row.bests if c.gene == gene]
         if not mine:
-            continue  # a gene of the answer without an id in the database asked for: its own note says so
+            notes.append(_tie_by_rows(row, gene, len(genes)))  # no id in the database asked for: no candidate
+            continue
         first = mine[0]
         targets = list(dict.fromkeys(c.target for c in mine if c.target != gene))
         if len(genes) == 1:
@@ -821,6 +825,46 @@ def _tie(row: _Row) -> list[Note]:
             )
         )
     return notes
+
+
+def _tie_by_rows(row: _Row, gene: str, among: int) -> Note:
+    """The tie's note of a gene of the answer without an id in the database asked for, read from its rows."""
+    r = row.result
+    entry = r.gene_read_of(gene)
+    rows = [e for e in r.evidence_of(gene) if e.entry_gene == entry]
+    shared = list(dict.fromkeys(o for e in rows if e.kind == "shared_identifier" for o in e.objects))
+    if entry is not None and _stable(entry) == _stable(gene):
+        how = (
+            f"it is the id read, {r.graph_id}"
+            if r.graph_id is not None and _stable(r.graph_id) == _stable(gene)
+            else f"{row.query} is read as it at {row.read}"
+        )
+    elif shared:
+        how = f"it is reached from {entry} through the shared identifier {_list(shared)}"
+    else:
+        how = f"it is {_reached_through(row, {e.kind for e in rows if e.votes}, entry)}"
+    shown_evidence = []
+    place_of = {e.place for e in rows if e.kind == "nearest_place"}
+    for found in ("identical", "half", "overlap"):
+        if found in place_of:
+            shown_evidence.append(_PLACE_WORDS[found])
+            break
+    held = {o for e in rows if e.votes and _statement_of(e.kind) == "content" for o in e.objects}
+    if held:
+        shown_evidence.append(f"it holds {len(held)} of the transcripts {entry} had at {row.read}")
+    weighed = (
+        f"{'; '.join(shown_evidence)}, which decides nothing (Ensembl's record names every gene of the tie)"
+        if shown_evidence
+        else "no evidence ranks it below the others"
+    )
+    return _note(
+        "tie",
+        f"{row.label(gene)}, one of the {among} genes of the tie, without an id in "
+        f"{ids.public_name(str(r.final_database))} at {row.to}: "
+        f"{how}; {weighed}",
+        genes=[gene],
+        releases=[row.read],
+    )
 
 
 def _name_now_another_gene(row: _Row) -> list[Note]:
@@ -923,13 +967,30 @@ def _merged(row: _Row) -> list[Note]:
 
 
 def _replaced_note(row: _Row) -> list[Note]:
+    r = row.result
     by_entry: dict[str, list[Candidate]] = {}
     for candidate in _replaced(row):
         by_entry.setdefault(candidate.entry_gene, []).append(candidate)
+    # the genes of the answer without an id in the database asked for (no candidate), by the gene read they rest on
+    without: dict[str, list[str]] = {}
+    with_candidate = {c.gene for c in row.bests}
+    for gene in row.genes:
+        entry = r.gene_read_of(gene)
+        if gene not in with_candidate and entry is not None and _stable(entry) != _stable(gene):
+            without.setdefault(entry, []).append(gene)
     notes = []
-    for entry, candidates in by_entry.items():
-        genes = list(dict.fromkeys(c.gene for c in candidates))
-        shared = list(dict.fromkeys(i for c in candidates for _, i, _ in _shared_links(row, c)))
+    for entry in dict.fromkeys([*by_entry, *without]):
+        candidates = by_entry.get(entry, [])
+        genes = list(dict.fromkeys([*(c.gene for c in candidates), *without.get(entry, [])]))
+        rows = [e for g in without.get(entry, []) for e in r.evidence_of(g) if e.entry_gene == entry and e.votes]
+        shared = list(
+            dict.fromkeys(
+                [
+                    *(i for c in candidates for _, i, _ in _shared_links(row, c)),
+                    *(o for e in rows if e.kind == "shared_identifier" for o in e.objects),
+                ]
+            )
+        )
         if shared:
             how = f"through the shared identifier {_some(shared)} (IDTrack's inference)"
         else:
@@ -941,7 +1002,7 @@ def _replaced_note(row: _Row) -> list[Note]:
                     if s.kind == "history" and _stable(s.source) != _stable(s.target)
                 )
             )
-            kinds = {k for c in candidates for k in c.links}
+            kinds = {k for c in candidates for k in c.links} | {e.kind for e in rows}
             if events or kinds & {"same_id", "gene_record"} or not kinds:
                 how = f"by Ensembl's history ({_some(events, 3)})" if events else "by Ensembl's history"
             elif kinds & _CONTENT_KINDS:
@@ -1520,7 +1581,7 @@ def _readings(row: _Row) -> list[Note]:
 
 def _synonym_note(row: _Row, reading: Any) -> list[Note]:
     """The note of a name that is also a synonym of other genes at the release read: who records it, for which genes."""
-    entries = {_stable(c.entry_gene) for c in row.bests}
+    entries = {_stable(gene) for gene in row.result.genes_read}
     spelt = reading.graph_id.casefold()
     by_gene: dict[str, set[str]] = {}
     for match in row.facts.named(reading.graph_id):
@@ -1655,7 +1716,7 @@ def _statement_of(kind: str) -> str:
 
 def _read_rows(row: _Row) -> list[EvidenceRow]:
     """The rows of evidence about the genes read the best answer rests on."""
-    read = {c.entry_gene for c in row.bests}
+    read = set(row.result.genes_read)
     return [e for e in row.result.evidence if e.entry_gene in read]
 
 
@@ -1675,7 +1736,7 @@ def _release_given(row: _Row) -> bool:
 def _contested(row: _Row) -> list[Note]:
     """Rule C: a kind of statement below the one that decided names only other genes; the answer stands."""
     r = row.result
-    if r.agreement != "contested" or not row.bests:
+    if r.agreement != "contested" or not row.genes:
         return []
     best = set(row.genes)
     against = [
@@ -1703,7 +1764,11 @@ def _content_count(row: _Row, gene: str) -> str:
     """The share of the transcripts of the gene read that a gene holds, as the candidate states it (``7 of 8``)."""
     candidate = next((c for c in row.result.candidates if c.gene == gene), None)
     if candidate is None or candidate.content is None:
-        return "more of its transcripts"
+        # a gene without an id in the database asked for has no candidate: its voting rows of content say what it holds
+        parts = {
+            o for e in row.result.evidence_of(gene) if e.votes and _statement_of(e.kind) == "content" for o in e.objects
+        }
+        return f"{len(parts)} of its transcripts" if parts else "more of its transcripts"
     held, had = candidate.content
     return f"{held} of its {had} transcripts"
 
@@ -1718,10 +1783,10 @@ def _record_stands(row: _Row) -> list[Note]:
     id (``record_contradicted``, in those relations), it stands.
     """
     r = row.result
-    if not _release_given(row) or not row.bests:
+    if not _release_given(row) or not row.genes:
         return []
     notes = []
-    for entry in dict.fromkeys(c.entry_gene for c in row.bests):
+    for entry in r.genes_read:
         found = decide.first_exception(
             [e for e in r.evidence if e.entry_gene == entry], entry, True, r.assembly_relation
         )
@@ -1793,16 +1858,12 @@ def _decided_by_content(row: _Row) -> list[Note]:
     """
     r = row.result
     notes = []
-    for entry in dict.fromkeys(c.entry_gene for c in row.bests):
+    for entry in r.genes_read:
         rows = [e for e in r.evidence if e.entry_gene == entry]
         if decide.named(rows, r.assembly_relation).get("record"):
             continue
         content = [e for e in rows if e.votes and _statement_of(e.kind) == "content"]
-        held = [
-            g
-            for g in dict.fromkeys(c.gene for c in row.bests if c.entry_gene == entry)
-            if g in {e.gene for e in content}
-        ]
+        held = [g for g in row.genes if r.gene_read_of(g) == entry and g in {e.gene for e in content}]
         if not held:
             continue
         parts = list(dict.fromkeys(o for e in content if e.gene in held for o in e.objects))
@@ -1825,13 +1886,11 @@ def _decided_by_place(row: _Row) -> list[Note]:
     """Record and content are silent; the gene at the identical place answers (IDTrack's inference), per gene read."""
     r = row.result
     notes = []
-    for entry in dict.fromkeys(c.entry_gene for c in row.bests):
+    for entry in r.genes_read:
         said = decide.named([e for e in r.evidence if e.entry_gene == entry], r.assembly_relation)
         if said.get("record") or said.get("content"):
             continue
-        genes = [
-            g for g in dict.fromkeys(c.gene for c in row.bests if c.entry_gene == entry) if g in said.get("place", ())
-        ]
+        genes = [g for g in row.genes if r.gene_read_of(g) == entry and g in said.get("place", ())]
         if genes:
             notes.append(
                 _note(
@@ -1854,7 +1913,7 @@ def _old_place(row: _Row) -> list[Note]:
     named = _record_named(row)
     if not listed or not named:
         return []
-    read = list(dict.fromkeys(c.entry_gene for c in row.bests)) or [str(r.graph_id)]
+    read = list(r.genes_read) or [str(r.graph_id)]
     return [
         _note(
             "gene_at_old_place",
