@@ -6,6 +6,10 @@ Harmonization
 
 .. autodata:: idtrack.harmonize.STATUSES
 
+.. autodata:: idtrack.harmonize.TIE_RULES
+
+.. autodata:: idtrack.harmonize.TIE_OPTIONS
+
 .. autoclass:: idtrack.harmonize.HarmonizeFeatures
     :members:
 

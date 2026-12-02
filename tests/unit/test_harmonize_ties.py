@@ -22,7 +22,14 @@ from scipy.sparse import csr_matrix  # noqa: E402
 
 from idtrack import API  # noqa: E402
 from idtrack.errors import ArgumentTypeError, InvalidArgumentError  # noqa: E402
-from idtrack.harmonize import TIE_OPTIONS, TIE_RULES, HarmonizeFeatures, feature_table, taken_gene, tie_rule  # noqa: E402
+from idtrack.harmonize import (  # noqa: E402
+    TIE_OPTIONS,
+    TIE_RULES,
+    HarmonizeFeatures,
+    feature_table,
+    taken_gene,
+    tie_rule,
+)
 from idtrack.releases import ReleaseRange  # noqa: E402
 from tests.unit._fake_engine import fake_api  # noqa: E402
 from tests.unit.test_engine_decide import kept_id_content_moved, split_at_places  # noqa: E402
@@ -249,7 +256,9 @@ def test_each_status_of_an_input_feature(tmp_path):
     }
     from idtrack.errors import SearchBudgetExceededError
 
-    api = fake_api(tmp_path / "repository", answers, errors={"ERR": SearchBudgetExceededError("ERR", 201, 1.5, 200, 30.0)})
+    api = fake_api(
+        tmp_path / "repository", answers, errors={"ERR": SearchBudgetExceededError("ERR", 201, 1.5, 200, 30.0)}
+    )
     names = ["ONE", "NONAME", "TWO", "GONE", "ABSENT", "nan", "ERR"]
     table = api.convert_many(names, to_database=GENE)
     gene_names = {"ENSG1.1": ["ONE"], "ENSG2.1": [], "ENSG3.1": ["X"], "ENSG4.1": []}

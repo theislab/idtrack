@@ -875,7 +875,7 @@ def _harmonize(args: argparse.Namespace, argv: list[str]) -> int:
         from idtrack import output
 
         report = harmonizer.report(counts=args.counts)
-        options = {key: value for key, value in merged.uns["idtrack"]["options"].items()}
+        options = dict(merged.uns["idtrack"]["options"])
         options["from_release"] = {name: str(reading) for name, reading in harmonizer.readings.items()}
         provenance = dataclasses.replace(api.provenance(options), command=_command_line(argv))
         with open(args.report, "w", encoding="utf-8", newline="") as handle:

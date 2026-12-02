@@ -652,9 +652,7 @@ def output_plan(table: pd.DataFrame, merge: str, keep_unconverted: bool) -> pd.D
                 reason = f"shares the gene {gene} with: {partners}"
                 rows.append(_kept_row(position, "unconverted_merge_partner", reason, gene))
         elif keep_unconverted:
-            rows.append(
-                _kept_row(position, f"unconverted_{status}", reasons[position], None)
-            )
+            rows.append(_kept_row(position, f"unconverted_{status}", reasons[position], None))
 
     plan = pd.DataFrame(rows)
     if plan.empty:

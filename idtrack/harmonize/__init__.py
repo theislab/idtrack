@@ -1,8 +1,9 @@
 """Harmonization: the features of several datasets converted to one Ensembl release and database.
 
 The pure core (:py:func:`convert_features`, :py:func:`feature_table`, :py:func:`output_plan`, :py:func:`tie_rule`,
-:py:func:`taken_gene`, :py:data:`STATUSES`, :py:data:`TIE_RULES`, :py:data:`TIE_OPTIONS`) needs pandas only. :py:class:`HarmonizeFeatures`, which reads and writes ``.h5ad`` files, needs the ``harmonize``
-extra (``pip install 'idtrack[harmonize]'``: anndata and scipy); without it, using the name raises an ImportError
+:py:func:`taken_gene`, :py:data:`STATUSES`, :py:data:`TIE_RULES`, :py:data:`TIE_OPTIONS`) needs pandas only.
+:py:class:`HarmonizeFeatures`, which reads and writes ``.h5ad`` files, needs the ``harmonize`` extra
+(``pip install 'idtrack[harmonize]'``: anndata and scipy); without it, using the name raises an ImportError
 that says so; it is left out of ``__all__``, so that ``from idtrack.harmonize import *`` works without the extra.
 """
 

@@ -100,6 +100,13 @@ def _slug(text: str) -> str:
     return f"{readable}-{hashlib.sha256(text.encode()).hexdigest()[:8]}"
 
 
+def _provenance_of(table: ConversionTable) -> Provenance:
+    """Return the provenance of a dataset's conversions (:py:meth:`idtrack.API.convert_many` always gives one)."""
+    if table.provenance is None:
+        raise IntegrityError("A dataset's conversions carry no provenance.")
+    return table.provenance
+
+
 def _counted(values: pd.Series) -> dict[str, int]:
     """Return how often each value of a column occurs (missing values left out), in the order first met."""
     return {str(value): int(count) for value, count in values.dropna().value_counts(sort=False).items()}
@@ -230,17 +237,17 @@ class HarmonizeFeatures:
         snapshot_release (Optional[int]): Snapshot release of the graph. If ``None``, the newest graph of
             the organism in *idtrack_local_repository* (built by :py:meth:`idtrack.API.build`) is used, or the
             latest Ensembl release of the organism when there is none.
-        from_release_by_dataset (int | ReleaseRange | str | dict): How each dataset's features are read: ``"infer"`` (default) for every
-            dataset, or ``{dataset name: reading}`` (a dataset not named is ``"infer"``). A reading is ``"infer"``
-            (the dataset dated from its own features, :py:meth:`idtrack.API.date_list`, every feature read at the
-            range found; a dataset that cannot be dated is read as without a release), a release (``100``), a range
-            (:py:class:`idtrack.releases.ReleaseRange`, or ``"74-75"``) or the year or month the dataset was written
-            (``"2014"``, ``"2014-06"``: dated within the releases in use then, :py:func:`idtrack.releases.in_use`, and
-            read at those releases where it fits none of them). At a range, each feature is read at every release of
-            it, and where the releases answer differently the answer is their tie (:py:mod:`idtrack.dating`). A feature that the
-            graph does not hold at any release given is read where the graph holds it (the rule without a release:
-            at the target release if it is active there, else at the latest release in which it is active), and its
-            ``"idtrack_reason"`` says so.
+        from_release_by_dataset (int | ReleaseRange | str | dict): How each dataset's features are read: one reading for
+            every dataset (``"infer"``, the default), or ``{dataset name: reading}`` (a dataset not named is
+            ``"infer"``). A reading is ``"infer"`` (the dataset dated from its own features,
+            :py:meth:`idtrack.API.date_list`, every feature read at the range found; a dataset that cannot be dated is
+            read as without a release), a release (``100``), a range (:py:class:`idtrack.releases.ReleaseRange`, or
+            ``"74-75"``) or the year or month the dataset was written (``"2014"``, ``"2014-06"``: dated within the
+            releases in use then, :py:func:`idtrack.releases.in_use`, and read at those releases where it fits none of
+            them). At a range, each feature is read at every release of it, and where the releases answer differently
+            the answer is their tie (:py:mod:`idtrack.dating`). A feature that the graph does not hold at any release
+            given is read where the graph holds it (the rule without a release: at the target release if it is active
+            there, else at the latest release in which it is active), and its ``"idtrack_reason"`` says so.
         from_database_by_dataset (Optional[dict[str, str]]): The external database the feature names of a dataset are ids
             of, by dataset name (``{"study_a": "HGNC Symbol"}``; one of
             :py:meth:`idtrack.API.external_databases`). A dataset with a database is converted with
@@ -361,11 +368,11 @@ class HarmonizeFeatures:
                     argument="from_release_by_dataset",
                     value=unknown,
                 )
-            given = {name: from_release_by_dataset.get(name, "infer") for name in self.data_h5ad_dict}
+            asked: dict[str, Any] = {name: from_release_by_dataset.get(name, "infer") for name in self.data_h5ad_dict}
         else:
-            given = dict.fromkeys(self.data_h5ad_dict, from_release_by_dataset)
+            asked = dict.fromkeys(self.data_h5ad_dict, from_release_by_dataset)
         self.readings: dict[str, int | ReleaseRange | str] = {
-            name: reading_of(value, f"from_release_by_dataset[{name!r}]") for name, value in given.items()
+            name: reading_of(value, f"from_release_by_dataset[{name!r}]") for name, value in asked.items()
         }
         for name, reading in self.readings.items():
             if isinstance(reading, int):
@@ -626,7 +633,7 @@ class HarmonizeFeatures:
                 path,
                 {
                     "header": header,
-                    "provenance": matchings.provenance.to_dict(),
+                    "provenance": _provenance_of(matchings).to_dict(),
                     "matchings": [m.to_dict() for m in matchings],
                     "gene_names": gene_names,
                 },
@@ -740,10 +747,10 @@ class HarmonizeFeatures:
         from idtrack import __version__
 
         names = list(self.data_h5ad_dict) if datasets is None else list(datasets)
-        source = self.matchings[names[0]].provenance
+        source = _provenance_of(self.matchings[names[0]])
         per_dataset: dict[str, Any] = {}
         for name in names:
-            options = self.matchings[name].provenance.options
+            options = _provenance_of(self.matchings[name]).options
             table = self._tables[name]
             kept = table["notes"].fillna("").str.split(";").map(lambda codes: "id_kept_content_moved" in codes)
             read_at = options.get("read_at", options.get("from_release"))
@@ -806,9 +813,10 @@ class HarmonizeFeatures:
         frames = []
         for name, table in self._tables.items():
             moved = table["notes"].fillna("").str.split(";").map(lambda codes: "id_kept_content_moved" in codes)
-            first = np.where(
-                table["tie"].to_numpy() == "first_exception", "tie", np.where(moved, "id_kept_content_moved", None)
-            )
+            first = [
+                "tie" if tie == "first_exception" else "id_kept_content_moved" if kept else None
+                for tie, kept in zip(table["tie"].tolist(), moved.tolist())
+            ]
             frame = pd.DataFrame(
                 {
                     "dataset": name,
@@ -840,6 +848,7 @@ class HarmonizeFeatures:
     def _feature_sums(self, dataset_name: str, counts: str) -> np.ndarray:
         """Return the sum of each input feature's values over the cells of one dataset (``X`` or a layer)."""
         adata = ad.read_h5ad(self.data_h5ad_dict[dataset_name])
+        matrix: Any
         if counts == "X":
             matrix = adata.X
         elif counts in adata.layers:
