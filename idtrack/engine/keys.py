@@ -1,14 +1,14 @@
-"""The statement of keys: the genes of a target release that hold, as their own, the records that were a gene's own.
+"""The records of other databases: the genes of a target release that hold the records the gene read held.
 
-A record of another database (a naming committee's record, an NCBI gene, a protein or transcript entry) attached to a
-gene is a **key** where it is the gene's own: its display record of that database, or a record no gene of another
-stable id on the reference sequence holds then (:py:meth:`idtrack.TheGraph.keys_of`). Every key that was the gene read's
-own at the release read is read at the target release: the genes that hold it there as their own
-(:py:meth:`idtrack.TheGraph.holders_of_key`). Where nothing holds it as its own at the target release, it is read at
-the release nearest the target at which something does (:py:meth:`idtrack.TheGraph.key_releases`), and Ensembl's gene
-record is walked on from its holders there (:py:func:`idtrack.engine.record.walk`). One key, one vote: the statement
-names the genes the most keys name. A record whose issuer's rows hold no record id at the release read gives no key
-there, and the statement is silent for it.
+A record of another database (a naming committee's record, an NCBI gene, a protein or transcript entry, a family's
+accession) attached to the gene read at the release read is read at the target release: the genes that hold it there
+(:py:meth:`idtrack.TheGraph.holders_of_key`). Where nothing holds it at the target release, it is read at the release
+nearest the target at which something does (:py:meth:`idtrack.TheGraph.key_releases`), and Ensembl's gene record is
+walked on from its holders there (:py:func:`idtrack.engine.record.walk`). The rows (``record_key``) travel with an
+answer as evidence and decide nothing in this version: no definition of a key that could decide is built
+(:py:data:`idtrack.engine.defaults.KEYS_ARE_A_KIND`, :py:data:`idtrack.engine.defaults.KEYS_SEPARATE`,
+:py:data:`idtrack.engine.defaults.KEYS_IN_AGREEMENT`). One record, one count: the statement's count names the genes the
+most records name, for those constants.
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ def keys(
     spend: Callable[[int], None] | None = None,
     same_gene: Callable[[str, str], bool] | None = None,
 ) -> Keys:
-    """Read the keys of a gene read at a release at a target release.
+    """Read the records of other databases of a gene read at a release at a target release.
 
     Args:
         graph: The graph.
@@ -73,19 +73,19 @@ def keys(
         Keys: The rows and the votes.
     """
     named: dict[str, dict[str, tuple[int, set[tuple]]]] = {}  # gene -> key -> (release held, events)
-    for key in graph.keys_of(gene, read_release, own=True):
+    for key in graph.keys_of(gene, read_release, own=False):
         text = f"{key.database}:{key.accession}"
-        holders = {holder.gene for holder in graph.holders_of_key(key, target, own=True)}
+        holders = {holder.gene for holder in graph.holders_of_key(key, target)}
         if holders:
             for held in holders:
                 named.setdefault(held, {})[text] = (target, set())
             continue
-        releases = sorted(graph.key_releases(key, own=True), key=lambda r: (abs(r - target), -r))
+        releases = sorted(graph.key_releases(key), key=lambda r: (abs(r - target), -r))
         if not releases:
             continue
         nearest = releases[0]
         reverse = nearest > target
-        for holder in sorted({h.gene for h in graph.holders_of_key(key, nearest, own=True)}):
+        for holder in sorted({h.gene for h in graph.holders_of_key(key, nearest)}):
             walked = record.walk(graph, holder, nearest, target, spend, same_gene)
             for reached in walked.genes:
                 if reached in walked.across:

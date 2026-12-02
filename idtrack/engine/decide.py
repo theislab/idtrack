@@ -5,8 +5,9 @@ A pure function of the rows of evidence of each statement (:py:mod:`idtrack.engi
 the choices of :py:mod:`idtrack.engine.defaults`; it reads no graph.
 
 - **A, first to speak.** The answer comes from the first kind of statement that names a gene, in the order record,
-  content, place (identical only), keys. The record names the gene read's own id where it is listed at the target
-  release, else every gene its events reach.
+  content, place (identical only), and the keys only where :py:data:`idtrack.engine.defaults.KEYS_ARE_A_KIND` says
+  so (not in this version: the keys are rows of evidence that name no gene). The record names the gene read's own id
+  where it is listed at the target release, else every gene its events reach.
 - **B, a tie of the record's genes.** Where that kind names several genes, the answer is a tie of them. Each carries,
   as rows of evidence that do not decide, whether it lies at the gene read's nearest place and how many of the gene
   read's transcripts it holds; Ensembl's score orders the listing and chooses nothing. The nearest place, the content
@@ -113,6 +114,8 @@ class Statements:
             if not defaults.IDENTICAL_PLACE_DECIDES or not self.places_compared:
                 return ()
             return tuple(sorted({row.gene for row in self.place if row.votes}))
+        if not defaults.KEYS_ARE_A_KIND:
+            return ()
         return _most(self.key_votes)
 
     @property

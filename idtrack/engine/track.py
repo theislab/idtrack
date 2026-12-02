@@ -18,6 +18,7 @@ import logging
 import math
 import time
 from collections import Counter
+import dataclasses
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple, SupportsIndex
 
@@ -1600,7 +1601,7 @@ class Track(SharedIdentifierSearch):
             for gene, _ in entries
         }
         record_answer = tuple(sorted({row.gene for said in stated.values() for row in said.record}))
-        stated, alternative_locus_genes = self._copies_apart(node, stated, target)
+        stated, alternative_locus_genes = self._copies_apart(stated, target)
         decisions = {gene: decide.decide(said) for gene, said in stated.items()}
         spoken = {gene: decision for gene, decision in decisions.items() if decision is not None}
         steps_of = dict(entries)
@@ -1832,6 +1833,13 @@ class Track(SharedIdentifierSearch):
         if inference:
             same = place.identical(graph, gene, start, target)
             keyed = keys.keys(graph, gene, start, target, budget.spend, memory.same_gene)
+            if not defaults.KEYS_ARE_A_KIND:
+                # the keys are evidence rows only, on the genes another kind names: they name no gene and never vote
+                others = {row.gene for row in (*record_rows, *said.rows, *same)}
+                keyed = keys.Keys(
+                    tuple(dataclasses.replace(row, votes=False) for row in keyed.rows if row.gene in others),
+                    {other: n for other, n in keyed.votes.items() if other in others},
+                )
         named_any = {row.gene for row in (*record_rows, *said.rows, *same, *keyed.rows)}
         near = place.nearest(graph, gene, start, target, named_any) if inference else ()
         # rule F: a gene that only overlaps is listed where the place is asked as the deciding kind (the record, the
@@ -1864,15 +1872,16 @@ class Track(SharedIdentifierSearch):
             return None  # a graph made in memory that names no assembly serving a release
 
     def _copies_apart(
-        self, node: str, stated: dict[str, decide.Statements], target: int
+        self, stated: dict[str, decide.Statements], target: int
     ) -> tuple[dict[str, decide.Statements], list[str]]:
         """Set a copy apart only beside the gene it copies among the genes the statements name.
 
         A statement names the genes of its voting rows. Where they hold a copy and the gene it copies
         (:py:meth:`_without_copies`), the copy loses every row: that gene answers for it. A copy whose gene no
         statement names stays, so that setting a copy apart never silences a statement that names only copies. The
-        queried gene id is set apart on the same terms, so that a gene and its transcripts are answered alike, except at
-        the release it is read at, where the table of that release answers (rule G).
+        queried gene id is set apart on the same terms, so that a gene and its transcripts are answered alike. At the
+        release it is read at no statement names another gene beside it (its record names its own id, its parts and
+        keys only what it holds alone, its place no other gene), so the table of that release answers (rule G).
 
         Returns:
             tuple: The statements without the copies' rows, and the copies set apart, ascending.
@@ -1881,18 +1890,6 @@ class Track(SharedIdentifierSearch):
         # copy a copy beside the gene it copies
         named = {row.gene for said in stated.values() for row in said.rows if row.votes}
         _, copies = self._without_copies({gene: {} for gene in sorted(named)}, target)
-        reader = self._reader
-        queried = node if reader.node_type(node) == reader.base_type else None
-        if reader.is_backbone(node):
-            queried = reader.base_id(node)
-        kept = {
-            row.gene
-            for said in stated.values()
-            if said.read_release == said.target
-            for row in said.record
-            if row.kind == "same_id" and queried is not None and reader.base_id(row.gene) == queried
-        }
-        copies = [gene for gene in copies if gene not in kept]
         if not copies:
             return stated, copies
         apart = set(copies)

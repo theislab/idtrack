@@ -365,8 +365,8 @@ NOTE_CODES: dict[str, NoteCode] = {
     ),
     "record_key": NoteCode(
         "warning",
-        "Ensembl's record of the gene and of its transcripts ends and no gene lies at its place; the answer holds, as "
-        "its own, the records of other databases that were the gene's own (IDTrack's inference).",
+        "Ensembl's record of the gene and of its transcripts ends and no gene lies at its place; the answer holds the "
+        "records of other databases that the gene held (IDTrack's inference, only where the keys are a kind).",
     ),
     "shared_identifier": NoteCode(
         "warning",
@@ -474,7 +474,7 @@ STEP_REASONS: dict[str, str] = {
         "Translations of the gene read lead, by their own recorded events, to translations of the gene."
     ),
     "same_coordinates": "The gene lies at the identical place of the gene read.",
-    "record_key": "The gene holds, as its own, records of other databases that were the gene read's own.",
+    "record_key": "The gene holds records of other databases that the gene read held.",
     "final": "The gene carries the id in the final database at the target release.",
     "final_other_release": (
         "The id is attached at the target release to a transcript or translation the gene had at another release."
@@ -690,7 +690,7 @@ EVIDENCE_KINDS: dict[str, EvidenceKind] = {
         "attachment",
         "inferred",
         "record_key",
-        "Records of other databases that were the gene read's own are the gene's own at the release held.",
+        "Records of other databases that the gene read held at the release read are the gene's at the release held.",
     ),
     "authority_pair": EvidenceKind(
         "keys",
@@ -812,8 +812,8 @@ STEP_KINDS: dict[str, str] = {
     "kept_translation": "Translation ids of the gene that Ensembl lists under another gene at the target release.",
     "same_coordinates": "IDTrack's inference where Ensembl's record ends: the gene at exactly the same place.",
     "record_key": (
-        "IDTrack's inference where Ensembl's record ends: the gene that holds, as its own, the records of other "
-        "databases that were the gene's own."
+        "IDTrack's inference where Ensembl's record ends, only where the keys are a kind: the gene that holds the "
+        "records of other databases that the gene held."
     ),
     "shared_identifier": (
         "One side of a link through a shared identifier (IDTrack's inference of the last kind): the path leaves a gene "

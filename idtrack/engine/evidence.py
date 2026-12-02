@@ -16,6 +16,7 @@ from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
 
 from idtrack import ids
+from idtrack.engine import defaults
 from idtrack.graph import genes
 from idtrack.results import EVIDENCE_KINDS, ORIGINS, EvidenceRow, class_of, route_of
 
@@ -76,9 +77,11 @@ def named_by_rows(rows: Iterable[EvidenceRow]) -> dict[str, set[str]]:
     votes: dict[str, dict[str, int]] = {}
     same_id: set[str] = set()
     for row in rows:
-        if not row.votes:
-            continue
         statement = EVIDENCE_KINDS[row.kind].statement
+        if statement == "keys" and not defaults.KEYS_IN_AGREEMENT:
+            continue  # the keys count in no agreement
+        if not row.votes and not (statement == "keys" and defaults.KEYS_IN_AGREEMENT):
+            continue
         if row.kind == "same_id":
             same_id.add(row.gene)
         if row.kind == "nearest_place":
@@ -201,8 +204,8 @@ def _check_row(graph: TheGraph, row: EvidenceRow) -> str | None:
         found = graph.place_class(entry, read, row.gene, held)
         return None if found == row.place else f"the class of place is {found}, not {row.place}"
     if row.kind == "record_key":
-        own = {f"{key.database}:{key.accession}" for key in graph.keys_of(entry, read, own=True)}
-        return None if set(row.objects) <= own else "a record is not the gene read's own at the release read"
+        records = {f"{key.database}:{key.accession}" for key in graph.keys_of(entry, read, own=False)}
+        return None if set(row.objects) <= records else "a record is not the gene read's at the release read"
     return None
 
 

@@ -252,11 +252,21 @@ def with_keys(builder: GraphBuilder, holders: dict[tuple[str, str], tuple[range,
     store.check_tables()
 
 
-def test_rule_a_keys_answer_where_record_content_and_place_are_silent():
-    """A retired without a successor; its own committee record is B's own later: B, decided by the keys.
+def test_rule_a_keys_answer_where_record_content_and_place_are_silent_only_where_they_are_a_kind(monkeypatch):
+    """A retired without a successor; its own committee record is B's own later: B, decided by the keys as a kind.
 
-    Fails where the keys are not read at the target release, or where a record held by no gene as its own counts.
+    Without :py:data:`idtrack.engine.defaults.KEYS_ARE_A_KIND` the keys name no gene: they do not answer, and give no
+    row on B, which no other kind names (a shared identifier, the last kind, may). Fails where the keys are not read at
+    the target release, or where the keys decide while they are no kind.
     """
+    builder = GraphBuilder(ALL)
+    builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 6, 9)])
+    builder.xref("HGNC:1", "A.1", "HGNC", EARLY).xref("HGNC:1", "B.1", "HGNC", range(6, 10))
+    track = builder.track()
+    with_keys(builder, {("HGNC:1", "A.1"): (EARLY, EARLY), ("HGNC:1", "B.1"): (range(6, 10), range(6, 10))})
+    off = track.convert("A.1", from_release=2, inference=True)
+    assert off.decided_by != "keys" and not [r for r in off.evidence if r.kind == "record_key"]
+    monkeypatch.setattr(defaults, "KEYS_ARE_A_KIND", True)
     builder = GraphBuilder(ALL)
     builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 6, 9)])
     builder.xref("HGNC:1", "A.1", "HGNC", EARLY).xref("HGNC:1", "B.1", "HGNC", range(6, 10))
@@ -269,6 +279,44 @@ def test_rule_a_keys_answer_where_record_content_and_place_are_silent():
     assert (row.objects, row.held_release) == (("HGNC:HGNC:1",), 9)
     explained = track.convert("A.1", from_release=2, explain=True)
     assert [explained.path.steps[i].kind for i in explained.candidates[0].path] == ["record_key"]
+
+
+def keys_tie_world() -> GraphBuilder:
+    """The record leads A to B and C alike; A's committee record HGNC:1 is B's own later."""
+    builder = GraphBuilder(ALL)
+    builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
+    builder.event("A.1", "B.1", 4, 0.5).event("A.1", "C.1", 4, 0.5)
+    builder.xref("HGNC:1", "A.1", "HGNC", EARLY).xref("HGNC:1", "B.1", "HGNC", LATE)
+    builder.track()
+    with_keys(builder, {("HGNC:1", "A.1"): (EARLY, EARLY), ("HGNC:1", "B.1"): (LATE, LATE)})
+    return builder
+
+
+def test_the_keys_are_evidence_rows_that_decide_nothing_while_no_constant_lets_them(monkeypatch):
+    """The keys of A name B among the record's tie: a row on B that decides nothing.
+
+    The row votes for nothing, separates nothing, counts in no agreement, and marks nothing contested.
+
+    Each use is a constant of its own, tested both ways: :py:data:`idtrack.engine.defaults.KEYS_SEPARATE` (B alone),
+    :py:data:`idtrack.engine.defaults.KEYS_IN_AGREEMENT` (the origin ``attachment`` for the answer). Fails where the
+    keys enter a decision or the agreement without their constant.
+    """
+    result = API(keys_tie_world().graph).convert("A.1", from_release=2, to_release=9)
+    assert (set(result.genes), result.decided_by) == ({"B.1", "C.1"}, "tie")
+    assert [(r.kind, r.gene, r.votes) for r in result.evidence if r.kind == "record_key"] == [
+        ("record_key", "B.1", False)
+    ]
+    assert "attachment" not in (*result.origins_for, *result.origins_against)
+    assert not any(
+        rule[0] == "contested"
+        for rule in API(keys_tie_world().graph).engine.convert("A.1", from_release=2, to_release=9).rules
+    )
+    monkeypatch.setattr(defaults, "KEYS_SEPARATE", True)
+    assert API(keys_tie_world().graph).convert("A.1", from_release=2, to_release=9).genes == ("B.1",)
+    monkeypatch.setattr(defaults, "KEYS_SEPARATE", False)
+    monkeypatch.setattr(defaults, "KEYS_IN_AGREEMENT", True)
+    agreed = API(keys_tie_world().graph).convert("A.1", from_release=2, to_release=9)
+    assert "attachment" in agreed.origins_for
 
 
 def test_rule_g_asked_for_the_release_read_the_answer_is_its_table():
@@ -430,8 +478,7 @@ def copies_world(beside: str, shared: bool = False) -> GraphBuilder:
 
     ``beside`` says how: ``"R"``, the record leads to R too, the gene at A's place that P copies; ``"C"``, the record
     leads to C (5-9) on chromosome 5 too, a gene P does not copy; ``"content"``, A's transcript goes to C. R lies at
-    A's place only with ``"R"``. With ``shared``, P and R both hold the committee record HGNC:1 as their own at the
-    late releases.
+    A's place only with ``"R"``. With ``shared``, the committee record HGNC:1 is P's own from 5 to 8 and R's at 9.
     """
     from idtrack.graph.types import AssemblyException, ReleaseSet
 
@@ -448,10 +495,12 @@ def copies_world(beside: str, shared: bool = False) -> GraphBuilder:
         builder.place("R.1", "1", 1000, 2000, 1, LATE)
     builder.outside("P.1", LATE)
     if shared:
-        builder.xref("HGNC:1", "P.1", "HGNC", LATE).xref("HGNC:1", "R.1", "HGNC", LATE)
+        builder.xref("HGNC:1", "P.1", "HGNC", range(5, 9)).xref("HGNC:1", "R.1", "HGNC", [9])
     builder.track()
     if shared:
-        with_keys(builder, {("HGNC:1", "P.1"): (LATE, LATE), ("HGNC:1", "R.1"): (LATE, LATE)})
+        with_keys(
+            builder, {("HGNC:1", "P.1"): (range(5, 9), range(5, 9)), ("HGNC:1", "R.1"): (range(9, 10), range(9, 10))}
+        )
     store = builder.graph._frozen()
     store.exceptions = (
         AssemblyException(
@@ -482,13 +531,14 @@ def test_a_copy_is_set_apart_only_beside_the_gene_it_copies():
     assert "outside_reference" in alone.note_codes()
 
 
-def test_a_copy_asked_at_its_own_release_answers_itself():
+def test_a_copy_asked_at_its_own_release_answers_itself(monkeypatch):
     """Rule G holds for a copy: asked for the release read, the queried copy answers itself, as that release's table.
 
-    P (a copy of R's region) and R both hold the committee record HGNC:1 as their own at release 9, so the keys of P
-    name R beside it. Asked from 9 to 9, P answers P; asked from 5 to 9, the copy rule sets P apart beside R, R
-    answers, and the note ``read_as_copy`` says so. Fails where the copy rule overrides the table of the release read.
+    P (a copy of R's region) holds the committee record HGNC:1 as its own from 5 to 8, R at 9. Asked from 9 to 9, P
+    answers P (the table of release 9); asked from 5 to 9, the keys name R, the copy rule sets P apart beside it, R
+    answers, and the note ``read_as_copy`` says so.
     """
+    monkeypatch.setattr(defaults, "KEYS_ARE_A_KIND", True)  # the keys name R (a made-up graph's keys as a kind)
     api = API(copies_world("R", shared=True).graph)
     same = api.convert("P.1", from_release=9, to_release=9)
     assert (same.genes, same.decided_by, list(same.alternative_locus_genes)) == (("P.1",), "same_release", [])

@@ -444,7 +444,8 @@ with its values in angle brackets.
         inference).
     * - ``record_key``
       - warning
-      - record, content and place are silent; the answer holds the other databases' records that were the gene's own
+      - record, content and place are silent and the keys are a kind (:py:data:`idtrack.engine.defaults.KEYS_ARE_A_KIND`,
+        off by default); the answer holds the other databases' records that were the gene's own
       - Ensembl's record of the gene read and of its transcripts ends and no gene lies at its place; <gene> holds as
         its own the records that were the gene's own (<keys>) (IDTrack's inference).
     * - ``gene_at_old_place``

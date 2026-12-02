@@ -252,9 +252,16 @@ each as **rows of evidence** a program can check (``result.evidence``, :py:class
 - the **content**: the genes that hold the most of the gene read's transcripts there (:ref:`below <concept-content>`);
 - the **place**: the gene at the identical place (one assembly, or carried by Ensembl's mapping of the assemblies; one
   sequence region and strand, the same first and last base);
-- the **keys**: the genes that hold, as their own, the records of other databases that were the gene read's own (a
-  naming committee's record, the NCBI gene, a protein or transcript entry), read at the target release, else at the
-  release nearest it that attaches them and the record walked on from there.
+- the **keys**: the genes that hold, at the target release, the records of other databases that the gene read held (a
+  naming committee's record, the NCBI gene, a protein or transcript entry, a family's accession), else at the release
+  nearest it that attaches them and the record walked on from there. These records travel with an answer as rows of
+  evidence (``record_key``) on the genes another kind names, with their databases, and decide nothing: they name no
+  gene, never vote, mark no answer ``contested``, separate nothing and count in no agreement
+  (:py:data:`idtrack.engine.defaults.KEYS_ARE_A_KIND`, :py:data:`idtrack.engine.defaults.KEYS_SEPARATE`,
+  :py:data:`idtrack.engine.defaults.KEYS_IN_AGREEMENT`). Where such records alone name a gene, judged by sequence,
+  those of every database but Ensembl's clone-based names are right for 90 to 100 % of the judged ids and the
+  clone-based names (``Clone_based_ensembl_gene``) for 7 to 29 %; a family's record (Rfam) is held by many genes at
+  once (the benchmark repository's experiment ``contests``, ``tables/keys_by_database.tsv``).
 
 The rules, in this order (:py:mod:`idtrack.engine.decide`):
 
@@ -265,7 +272,8 @@ The rules, in this order (:py:mod:`idtrack.engine.decide`):
     * - Rule
       - What it does
     * - A, first to speak
-      - The answer comes from the first kind that names a gene, in the order record, content, place, keys.
+      - The answer comes from the first kind that names a gene, in the order record, content, place (the keys name
+        none, above); where none does, a link through a shared identifier, the last kind.
     * - B, a tie of the record's genes
       - Where that kind names several genes, the answer is a tie of them. Each carries, as rows of evidence that do not
         decide, whether it lies at the old gene's nearest place (identical, each covering half of the other, any
@@ -315,7 +323,8 @@ of :py:data:`idtrack.results.DECIDED_BY`: ``same_release``, a kind of statement,
 what the record alone gives (``result.record_answer``, beside every answer, so that an answer that departs from the
 record never does so silently), and how many independent **origins** agree on it (``result.agreement``, with
 ``result.origins_for`` and ``result.origins_against``: Ensembl's mapping behind the record and the content, the
-coordinates behind the place, the attachment of another database's record behind the keys and a shared identifier;
+coordinates behind the place, the attachment of another database's record behind a shared identifier (and the keys,
+where :py:data:`idtrack.engine.defaults.KEYS_IN_AGREEMENT` counts them);
 ``corroborated`` where two or three are for and none against, ``single`` where one is, ``contested`` where one that
 speaks names only other genes). A candidate's ``content`` gives its share of the transcripts (``(7, 8)``), its
 ``links`` the kinds of evidence that name its gene and its ``route`` the strongest of them; ``result.fork`` says

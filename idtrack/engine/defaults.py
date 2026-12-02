@@ -41,7 +41,7 @@ CONTENT_AGAINST_RETIRED_RECORD: str = "record"
 
 #: The second exception, where the content and a second origin (the place, or the keys) name one gene and the record
 #: names another, the second origin decides. Not in force: the record's gene stands, contested. Contest
-#: ``second_origin_against_record`` (not run on graphs without keys).
+#: ``second_origin_against_record``.
 D2_ANSWERS: bool = False
 
 #: The third exception, where the identical place and the keys together name a gene the record does not, it is the
@@ -65,10 +65,22 @@ CONTENT_SEPARATES: bool = False
 #: ``nearest_place_as_separator``.
 NEAREST_PLACE_SEPARATES: bool = False
 
-#: Where a kind names several genes, the keys (the genes among them the most of the gene read's own records of other
-#: databases name) separate them. No, until its contest is run on graphs that hold keys. Contest
-#: ``keys_as_separator`` (not run).
+#: Where a kind names several genes, the keys (the genes among them the most of the gene read's records of other
+#: databases name) separate them. No: measured a separator on the open organisms, it did not hold on the organism
+#: held out. Contest ``keys_as_separator``.
 KEYS_SEPARATE: bool = False
+
+#: Where the record, the content and the identical place are silent, the keys answer, before a shared identifier (a
+#: kind of rule A). No: the keys do not replace the released links through a shared identifier, which stay the last
+#: kind. Without it the keys name no gene: their rows are evidence on the genes another kind names, they never vote,
+#: and no dissent of theirs marks an answer contested. Contest ``keys_against_shared_identifiers`` (the released links
+#: are kept).
+KEYS_ARE_A_KIND: bool = False
+
+#: The keys count in the agreement of an answer as the origin ``attachment``. No: the keys decide nothing in this
+#: version, and a record that names another gene marks no answer contested; no rule of which records may decide is
+#: built (contests ``keys_as_separator`` and ``keys_against_shared_identifiers``).
+KEYS_IN_AGREEMENT: bool = False
 
 #: The relations of the assemblies in which two places can be compared, and every rule of place holds, one assembly
 #: or two joined by Ensembl's published mapping (contest ``identical_place``: with no chain a place cannot speak).
@@ -88,7 +100,7 @@ FORK_SCORE_CHOOSES: bool = False
 IDENTICAL_PLACE_DECIDES: bool = True
 
 #: Where every kind of statement is silent, a link through an identifier two genes carried answers, as the last kind.
-#: Contest ``keys_against_shared_identifiers`` (not run on graphs without keys).
+#: Contest ``keys_against_shared_identifiers``.
 SHARED_IDENTIFIER_KIND: bool = True
 
 __all__ = [
@@ -102,6 +114,8 @@ __all__ = [
     "FORK_SCORE_CHOOSES",
     "HOLDER_AT_TARGET",
     "IDENTICAL_PLACE_DECIDES",
+    "KEYS_ARE_A_KIND",
+    "KEYS_IN_AGREEMENT",
     "KEYS_SEPARATE",
     "NEAREST_PLACE_SEPARATES",
     "PLACE_RELATIONS",

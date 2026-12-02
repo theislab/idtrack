@@ -273,6 +273,20 @@ families of Ensembl ids, names, external identifiers, lists and datasets, and in
 lines, with 74 more names read at an old release (at the old place 30, across an assembly change without a published
 mapping 35, through a copy outside the reference sequence 8, and one RFAM accession read as such).
 
+.. _limitation-records:
+
+Records of other databases travel with an answer and decide nothing
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**The records other databases keep for a gene (a naming committee's record, the NCBI gene, a protein or transcript
+entry, a family's accession) are shown with an answer as rows of evidence (``record_key``) and never decide it.** Where
+Ensembl's record, the content and the place are silent, the answer is the one a shared identifier reaches, not the gene
+that holds the gene read's records today, even where those records name one gene. What a record says depends on its
+database: where such records alone name a gene, judged by sequence, those of every database but Ensembl's clone-based
+names are right for 90 to 100 % of the judged ids and the clone-based names (``Clone_based_ensembl_gene``) for 7 to
+29 %, and a family's record (Rfam) is held by many genes at once (the benchmark repository's experiment ``contests``,
+``tables/keys_by_database.tsv``). No rule of which records may decide is built.
+
 A retired gene whose accession another gene holds today
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
