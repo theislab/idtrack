@@ -384,7 +384,7 @@ columns are those of :doc:`harmonization`):
       - ``ENSMUSG00000001417``
       - ``tie``: ENSMUSG00000103766.6, which covers half of the old place and holds 2 of the 3 transcripts, and
         ENSMUSG00000104445.2, which holds the third: rows of evidence that decide nothing
-      - ``ambiguous`` in ``conversion_report()``, ``unconverted_ambiguous`` in ``var``
+      - ``tie`` in ``conversion_report()``, ``unconverted_tie`` in ``var``, with ``idtrack_tie`` ``record``
     * - A merge
       - ``ENSMUSG00000021874`` and ``ENSMUSG00000090104``
       - each ``converted``: ENSMUSG00000090104.3
@@ -511,11 +511,11 @@ The same outcome is counted by the harmonizer with these words:
       - ``converted``, or ``converted_no_final_id`` (no name in the database of the output names)
       - ``converted``, ``converted_no_final_id``, ``merged``, ``merged_no_final_id``, ``unconverted_merge_partner``
     * - ``tie`` (several genes, or several ids of one gene)
-      - ``ambiguous`` (several genes), ``converted`` (one gene)
-      - ``unconverted_ambiguous``; ``converted`` and the others of the row above (one gene)
+      - ``tie`` (several genes), ``converted`` (one gene, or a gene an option took of a tie)
+      - ``unconverted_tie``; ``converted`` and the others of the row above (one gene)
     * - ``no_target``
-      - ``converted_no_final_id`` (one gene) or ``ambiguous`` (several genes)
-      - ``converted_no_final_id``, ``merged_no_final_id``, ``unconverted_ambiguous``
+      - ``converted_no_final_id`` (one gene) or ``tie`` (several genes)
+      - ``converted_no_final_id``, ``merged_no_final_id``, ``unconverted_tie``
     * - ``not_found``, ``unknown_version``
       - ``not_in_graph``
       - ``unconverted_not_in_graph``
