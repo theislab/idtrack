@@ -508,6 +508,33 @@ at release 87), while NCBI's gene history gives the id's successor to ENSMUSG000
 benchmarks' comparison with other tools).
 
 
+.. _limitation-authority-files:
+
+The databases' own records: files of one date, read by no conversion
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**A graph holds the records of the databases whose identifiers IDTrack reads as their files stood on one date, and no
+conversion of this version reads them** (:ref:`graphs-sources`). A statement says what its source stated in the file of
+that date (``idtrack info`` and every output's line ``# sources`` give the dates); when it began to hold is known only
+where the source dates it (a committee's approval and last change of symbol, NCBI's discontinuation). No dated archive
+of a source is read. The answers stay those of Ensembl's records (:ref:`limitation-cross-references`).
+
+RGD's files (rat) and ZFIN's (zebrafish) are not read: those graphs hold NCBI Gene's and UniProtKB's statements only,
+as do the graphs of gorilla and rabbit, whose genes no naming committee names. MGI's marker list is cut to the markers
+whose type is a gene's (``Gene``, ``Pseudogene``; :py:data:`idtrack.build.authority.MGI_GENE_TYPES`).
+
+The files state more than the table's relations hold, and the build leaves it out: the committees' own pairs of their
+records with NCBI gene ids and UniProt accessions (HGNC's and VGNC's columns of them) and NCBI's cross references to
+other databases; NCBI's pairs of its transcripts and proteins with Ensembl's; a gene's type and the status of its
+symbol; the last symbol of a discontinued NCBI gene id; and the withdrawn MGI markers that name no current marker (174
+of the 74,934 withdrawn genes and pseudogenes of the file of 2026-11-19, counted in the record as
+``mgi_withdrawn_symbols_without_successor``). A pair with an Ensembl gene id that is no gene of the graph is left out
+and counted (``authority_pairs_without_gene``): NCBI's ``gene2ensembl`` pairs the gene ids of pig, chimpanzee,
+gorilla and zebrafish with the ids of other Ensembl annotations of those species (``ENSSSCG00220...``,
+``ENSPTRG0004...``, ``ENSGGOG0005...``, ``ENSDARG00180...``), so their graphs hold none of NCBI's pairs (pig 20,883,
+chimpanzee 23,260, gorilla 23,414 and zebrafish 29,408 left out).
+
+
 .. _known-costs:
 
 Known costs

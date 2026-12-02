@@ -1963,6 +1963,9 @@ class Provenance(_Result):
         first_release (int): The graph's first release.
         snapshot_release (int): The graph's last release.
         graph_format (int | None): The graph file's format version; ``None`` for a graph made in memory.
+        sources (str): The records the graph holds, each with its date: Ensembl's releases, then each database whose
+            own records the graph holds with the date of its latest file (``Ensembl 48-115; HGNC 2026-11-19; NCBI Gene
+            2026-12-01; UniProtKB 2026-11-04``; :py:meth:`idtrack.graph.GraphRecord.sources_text`).
         options (dict[str, Any]): The options of the call that change an answer (``from_release``, ``to_release``,
             ``to_database``, ``from_database``, ``inference``, ...), as JSON data (a range of releases written as
             ``"74-75"``).
@@ -1976,6 +1979,7 @@ class Provenance(_Result):
     first_release: int
     snapshot_release: int
     graph_format: int | None
+    sources: str
     options: dict[str, Any]
     command: str | None
     written: str
@@ -2070,6 +2074,9 @@ class GraphDescription(_Result):
         package_commit (str | None): The git commit of IDTrack that built the graph, where it was known.
         content_digest (str | None): The digest of the graph's content.
         build_date (str | None): When the graph was built.
+        sources (str): The records the graph holds, each with its date (as :py:attr:`Provenance.sources`).
+        source_files (tuple[dict[str, Any], ...]): The files of the records of the databases whose identifiers the
+            graph reads (:py:attr:`idtrack.graph.GraphRecord.sources`); empty where it holds none.
         counts (dict[str, int]): Counts of the build (nodes, edges, ...), as the graph file records them.
     """
 
@@ -2088,6 +2095,8 @@ class GraphDescription(_Result):
     package_commit: str | None
     content_digest: str | None
     build_date: str | None
+    sources: str
+    source_files: tuple[dict[str, Any], ...]
     counts: dict[str, int] = field(default_factory=dict)
 
 

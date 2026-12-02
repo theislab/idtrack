@@ -34,8 +34,13 @@ class _FakeRecord:
         self.counts: dict[str, int] = {}
         self.package_version = self.package_commit = self.build_date = None
         self.organism_table_fingerprint = None
+        self.sources: tuple[dict, ...] = ()
         # what decides the content of the fake: its organism and releases (the harmonizer's cache is keyed by it)
         self.content_digest = hashlib.sha256(json.dumps(self.to_json(), sort_keys=True).encode()).hexdigest()
+
+    def sources_text(self) -> str:
+        """Return the records the fake holds: Ensembl's releases only."""
+        return f"Ensembl {min(self.releases)}-{max(self.releases)}"
 
     def to_json(self) -> dict:
         """Return the record as JSON values."""

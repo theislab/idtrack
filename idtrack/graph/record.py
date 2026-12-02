@@ -33,6 +33,7 @@ IDENTITY_FIELDS = (
     "all_external",
     "externals_fingerprint",
     "organism_table_fingerprint",
+    "sources",
 )
 
 
@@ -96,9 +97,13 @@ class GraphRecord:
             two forms has ``affix`` and ``side`` ``None``
             (:py:func:`idtrack.build.continuity.identifier_form`; a spelling's ``share`` is the lesser of the two shares
             that decide whether it joins: :py:func:`idtrack.build.continuity.spelling_boundary`).
-        sources (tuple[dict[str, Any], ...]): The files of the naming authorities' own records that the graph holds,
-            one entry per file: ``name``, ``address``, ``date``, ``retrieved``, ``bytes``, ``sha256`` and
-            ``filtered_sha256``; empty where the graph holds none.
+        sources (tuple[dict[str, Any], ...]): The files of the records of the databases whose identifiers the graph
+            reads (:py:mod:`idtrack.build.authority`), one entry per file: ``name`` (the source: ``HGNC``, ``MGI``,
+            ``VGNC``, ``NCBI Gene``, ``UniProtKB``), ``address`` (of the original), ``date`` (the original's,
+            ``yyyy-mm-dd``), ``retrieved`` (when the original was fetched), ``bytes`` and ``sha256`` (of the original),
+            ``filtered_sha256`` (of the file cut to the organism that the build read); empty where the graph holds
+            none. A graph of other files is another graph (:py:data:`IDENTITY_FIELDS`), and the content digest covers
+            each original's sha256.
         census (dict[str, Any]): For the gene stable ids that the snapshot release no longer lists, which kinds of
             statement can speak (:py:func:`idtrack.graph.census.census`): ``{"retired": n, "relations": {relation:
             {"ids": n, "patterns": {pattern: n}}}}``; empty where the build counted none.
@@ -137,6 +142,19 @@ class GraphRecord:
     identifier_schemes: dict[str, dict[str, Any]]
     sources: tuple[dict[str, Any], ...]
     census: dict[str, Any]
+
+    def sources_text(self) -> str:
+        """Return the records the graph holds, each with its date: ``Ensembl 48-115; HGNC 2026-11-19; ...``.
+
+        Ensembl's releases first; then each source of :py:attr:`sources` in sorted order, with the latest date of its
+        files (the provenance's line ``# sources``, ``idtrack info``).
+        """
+        latest: dict[str, str] = {}
+        for entry in self.sources:
+            latest[entry["name"]] = max(latest.get(entry["name"], ""), entry["date"])
+        parts = [f"Ensembl {self.first_release}-{self.snapshot_release}"]
+        parts += [f"{name} {latest[name]}" for name in sorted(latest)]
+        return "; ".join(parts)
 
     def identity(self) -> dict[str, Any]:
         """Return the fields that say which graph this is (:py:data:`IDENTITY_FIELDS`), as JSON values."""

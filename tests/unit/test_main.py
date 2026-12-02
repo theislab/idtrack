@@ -87,8 +87,27 @@ def test_build_resolves_the_organism_and_makes_the_repository(tmp_path, monkeypa
         def describe(self):
             return type("D", (), {"organism": PIG, "releases": (56, 115)})()
 
-    def build(organism, snapshot_release, local_repository, *, first_release=None, rebuild=False):
-        calls.append((organism, snapshot_release, local_repository, first_release, rebuild))
+    def build(
+        organism,
+        snapshot_release,
+        local_repository,
+        *,
+        first_release=None,
+        rebuild=False,
+        authority_source=None,
+        current_authorities=False,
+    ):
+        calls.append(
+            (
+                organism,
+                snapshot_release,
+                local_repository,
+                first_release,
+                rebuild,
+                authority_source,
+                current_authorities,
+            )
+        )
         path = idtrack.API.graph_path(organism, snapshot_release, local_repository, first_release=first_release)
         with open(path, "wb") as handle:
             handle.write(b"x" * 1000)
@@ -97,7 +116,11 @@ def test_build_resolves_the_organism_and_makes_the_repository(tmp_path, monkeypa
     monkeypatch.setattr(idtrack.API, "build", staticmethod(build))
     repository = tmp_path / "new" / "repository"
     assert idtrack_main.main(["build", "pig", "115", "-r", str(repository), "--first-release", "60", "-q"]) == 0
-    assert calls == [(PIG, 115, str(repository), 60, False)]
+    assert calls == [(PIG, 115, str(repository), 60, False, None, False)]
+    mirror = str(tmp_path / "mirror")
+    argv = ["build", "pig", "115", "-r", str(repository), "--authority-source", mirror, "--current-authorities", "-q"]
+    assert idtrack_main.main(argv) == 0
+    assert calls[-1] == (PIG, 115, str(repository), None, False, mirror, True)
     out = capsys.readouterr().out.splitlines()
     assert out[0] == idtrack.API.graph_path(PIG, 115, str(repository), first_release=60)
     assert out[1].startswith("sus_scrofa, releases 56 to 115, 0.0 MB")
@@ -154,8 +177,9 @@ def test_convert_writes_the_standard_columns_after_the_provenance(pig_graph, tmp
     expected = api.convert_many([gene, "NOT_A_GENE"])
     symbols = output.authority_symbols(api, expected, "all")
     assert lines[0] == f"# IDTrack {idtrack.__version__}"
-    assert lines[2] == "# command idtrack " + " ".join(argv)
-    assert json.loads(lines[3][len("# options ") :])["strategy"] == "all"
+    assert lines[2].startswith("# sources Ensembl ")
+    assert lines[3] == "# command idtrack " + " ".join(argv)
+    assert json.loads(lines[4][len("# options ") :])["strategy"] == "all"
     header = lines.index("\t".join(idtrack.results.STANDARD_COLUMNS))
     assert lines[header + 1 :] == [
         "\t".join(str(values[c]) for c in idtrack.results.STANDARD_COLUMNS)
@@ -361,7 +385,7 @@ def test_verify_recomputes_the_content_digest(pig_graph, monkeypatch, capsys) ->
 
     import idtrack.build.builder
 
-    monkeypatch.setattr(idtrack.build.builder, "_content_digest", lambda store, schemes: "0" * 64)
+    monkeypatch.setattr(idtrack.build.builder, "_content_digest", lambda store, schemes, sources: "0" * 64)
     assert idtrack_main.main(["verify", pig_graph]) == 1
     out = capsys.readouterr().out
     assert "content digest: DIFFERS" in out and out.endswith("NOT verified\n")

@@ -332,7 +332,9 @@ def computed_digest(path: str) -> str:
 
     graph = TheGraph.load(path)
     record = graph.record
-    return _content_digest(graph._frozen(), record.identifier_schemes if record is not None else {})
+    if record is None:
+        return _content_digest(graph._frozen(), {}, ())
+    return _content_digest(graph._frozen(), record.identifier_schemes, record.sources)
 
 
 def _recorded(path: str) -> str | None:

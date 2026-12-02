@@ -470,6 +470,8 @@ def test_every_answer_comes_best_first(real_world, organism):
 SEEDED = r"""
 import json, sys
 import idtrack
+from idtrack.build import authority
+authority.MANIFEST_FILE = sys.argv[5]  # the manifest of the authorities' files that the graph was built with
 api = idtrack.API.build(sys.argv[2], int(sys.argv[3]), sys.argv[1])
 answers = []
 for line in open(sys.argv[4], encoding="utf-8"):
@@ -487,6 +489,8 @@ def test_answers_do_not_depend_on_the_hash_seed_of_the_process(real_world, organ
     import sys
     from pathlib import Path
 
+    from idtrack.build import authority
+
     world = real_world(organism)
     script = tmp_path / "answers.py"
     script.write_text(SEEDED)
@@ -498,7 +502,10 @@ def test_answers_do_not_depend_on_the_hash_seed_of_the_process(real_world, organ
             [root] + ([environment["PYTHONPATH"]] if environment.get("PYTHONPATH") else [])
         )
         completed = subprocess.run(  # noqa: S603
-            [sys.executable, str(script), world.repository, organism, str(SNAPSHOT), str(truth_path(organism))],
+            [
+                sys.executable, str(script), world.repository, organism, str(SNAPSHOT), str(truth_path(organism)),
+                authority.MANIFEST_FILE,
+            ],
             capture_output=True, text=True, env=environment, check=False,
         )  # fmt: skip
         assert completed.returncode == 0, completed.stderr[-2000:]

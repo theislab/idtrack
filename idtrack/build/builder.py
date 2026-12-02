@@ -23,7 +23,7 @@ import pandas as pd
 
 from idtrack import ids, organisms
 from idtrack._version import build_version, package_commit
-from idtrack.build import stored
+from idtrack.build import authority, stored
 from idtrack.build.assembly_chain import AssemblyChain
 from idtrack.build.database_manager import DatabaseManager, entries_of_several_genes
 from idtrack.errors import (
@@ -69,12 +69,14 @@ class GraphMaker:
     """
 
     # Note: Example chaotic ID history: ENSG00000263464
-    def __init__(self, database_manager: DatabaseManager):
+    def __init__(self, database_manager: DatabaseManager, authorities: authority.Resolved | None = None):
         """Class initialization.
 
         Args:
             database_manager: Needed to download all necessary tables and data frames.
                 It contains the temporary directory to save the resultant graph.
+            authorities: The files of the records of the databases whose identifiers the graph reads, found for this
+                organism (:py:func:`idtrack.build.authority.resolve`); ``None``: the graph holds none of them.
 
         Raises:
             InvalidArgumentError: If the release of ``database_manager`` is not the newest release of its window (a graph is
@@ -106,6 +108,7 @@ class GraphMaker:
             )
 
         self.database_manager = database_manager
+        self.authorities = authorities
         self._managers: dict[tuple, DatabaseManager] = {}
         self._ids_cache: dict[tuple, dict[str, Any]] = {}
         self._table_counts: Counter = Counter()
@@ -318,6 +321,7 @@ class GraphMaker:
         renamed = dm.renamed_label_names()  # read before the tables are fingerprinted (it reads `external_db`)
         self._add_base_id_edges(nodes, edges, gene_tables, primary)
         unlinked, record_nodes = self._add_record_nodes(nodes, unlinked, forms, releases, externals_releases)
+        unlinked, authority_files, statements, authority_nodes = self._add_authority_nodes(nodes, unlinked)
 
         # One node per external identifier, whatever its letter case; the canonical spelling is its name.
         merge_into, spellings_by_number = self._merge_spellings(
@@ -349,6 +353,8 @@ class GraphMaker:
         collisions = store.lower_collisions()
         if collisions:
             raise IntegrityError(f"Node names that differ only in letter case remain in the graph: {collisions[:5]}.")
+        authority_counts = self._authority_table(store, final_of, authority_files, statements, authority_nodes)
+        del statements
 
         releases_per_assembly = self._check_assembly_ranges(connections, releases)
         ids_of_two_forms = self._ids_of_two_forms
@@ -371,6 +377,7 @@ class GraphMaker:
             "links_of_entries_of_several_genes": left_out,
             "ids_of_two_forms": ids_of_two_forms,
             "record_nodes": record_nodes,
+            **authority_counts,
             **evidence["counts"],
         }
         record = GraphRecord(
@@ -408,9 +415,9 @@ class GraphMaker:
             },
             counts=counts,
             history={**history_report, "part_events": evidence["part_events"]},
-            content_digest=_content_digest(store, evidence["identifier_schemes"]),
+            content_digest=_content_digest(store, evidence["identifier_schemes"], authority_files.entries()),
             identifier_schemes=evidence["identifier_schemes"],
-            sources=(),
+            sources=authority_files.entries(),
             census={},  # counted on the graph below
         )
         graph = TheGraph._from_store(store, record)
@@ -495,6 +502,108 @@ class GraphMaker:
         self.log.info(f"The records of the records class add {added} nodes, which carry no link.")
         return set(unlinked) - kept, added
 
+    def _add_authority_nodes(
+        self, nodes: "_Nodes", unlinked: set[int]
+    ) -> tuple[set[int], authority.Resolved, authority.Plan, dict[str, int]]:
+        """Read the statements of the authorities' files and add the nodes of the strings they name that are no nodes.
+
+        One node per string, whoever names it (:py:mod:`idtrack.build.authority`, "In the graph"): a string that is an
+        external node in some letter case is that node (one that the links of one gene only left without a link is
+        kept, once); a string that is an Ensembl id is no node of the table; every other string becomes an external
+        node, which carries no link, named by the first of its spellings in sorted order. A file cut by the graph's
+        nodes is read through its cut, by the nodes the graph has before these are added.
+
+        Args:
+            nodes: The nodes so far.
+            unlinked: The external nodes left without a link.
+
+        Returns:
+            tuple: The external nodes still left without a link; the files, prepared
+            (:py:meth:`idtrack.build.authority.Resolved.prepare`); their statements; the provisional node of every
+            string the statements name (an Ensembl id has none).
+        """
+        resolved = self.authorities
+        if resolved is None:
+            empty = authority.Resolved(self.database_manager.organism, False, (), {}, "")
+            return unlinked, empty, authority.Plan([], [], {}), {}
+        lower_external: dict[str, list[int]] = {}
+        ensembl: set[str] = set()
+        present: set[str] = set()
+        for i, (name, node_type) in enumerate(zip(nodes.names, nodes.types)):
+            lower = name.lower()
+            if node_type == ids.EXTERNAL:
+                lower_external.setdefault(lower, []).append(i)
+            else:
+                ensembl.add(lower)
+            if i not in unlinked:
+                present.add(lower)
+        prepared = resolved.prepare(present)
+        built = authority.plan(prepared, present)
+        del present
+        node_of: dict[str, int] = {}
+        kept: set[int] = set()
+        new: dict[str, list[str]] = {}
+        for string in built.strings:
+            lower = string.lower()
+            if lower in ensembl:
+                continue
+            same = lower_external.get(lower)
+            if same is None:
+                new.setdefault(lower, []).append(string)
+                continue
+            alive = [i for i in same if i not in unlinked]
+            if alive:
+                node_of[string] = alive[0]
+            else:  # a node that the links of one gene only left without a link is kept, once
+                chosen = next((i for i in same if nodes.names[i] == string), same[0])
+                if not any(i in kept for i in same):
+                    kept.add(chosen)
+                node_of[string] = next(i for i in same if i in kept)
+        for spellings in new.values():
+            number = nodes.add(sorted(spellings)[0], ids.EXTERNAL)
+            for spelling in spellings:
+                node_of[spelling] = number
+        self.log.info(
+            f"The authorities' files ({len(prepared.files)}) state {len(built.rows)} rows and add {len(new)} nodes, "
+            "which carry no link."
+        )
+        built.counts["authority_nodes"] = len(new)
+        return set(unlinked) - kept, prepared, built, node_of
+
+    def _authority_table(
+        self,
+        store: _Store,
+        final_of: np.ndarray,
+        prepared: authority.Resolved,
+        built: authority.Plan,
+        node_of: dict[str, int],
+    ) -> dict[str, int]:
+        """Make the table of the authorities' statements (``au_*``) of a packed store, and return its counts.
+
+        A pair with Ensembl ends on the base gene node of its stable id; a pair whose stable id is no base gene node of
+        the graph is left out and counted (:py:func:`idtrack.build.authority.table`).
+        """
+        if not prepared.files:
+            return {}
+        final = {string: int(final_of[number]) for string, number in node_of.items()}
+        if any(number < 0 for number in final.values()):
+            raise IntegrityError("A node of an authority's statement is not a node of the packed graph.")
+        base_type = store.node_types.index(ids.BASE_GENE) if ids.BASE_GENE in store.node_types else -1
+        index = store.index
+        wanted = {
+            ids.stable_id_of(named)
+            for _s, _n, named, relation, _d in built.rows
+            if relation == "pairs_with_ensembl" and named is not None
+        }
+        base_of = {
+            stable: index[stable]
+            for stable in wanted
+            if stable in index and int(store.ntype[index[stable]]) == base_type
+        }
+        rows, counts = authority.table(built, final, base_of, prepared.sources)
+        store.authority = _AuthorityLinks.of(rows, prepared.sources, len(AUTHORITY_RELATIONS))
+        return {**built.counts, **counts}
+
     def _evidence(
         self,
         store: _Store,
@@ -564,7 +673,6 @@ class GraphMaker:
         store.meanings = _Meanings(
             found.mn_label, found.mn_db, found.mn_key, found.mn_key_db, found.mn_gene, found.mn_mask, databases
         )
-        store.authority = _AuthorityLinks.empty(len(AUTHORITY_RELATIONS))
         store.check_tables(words)
         schemes = stored.identifier_schemes(store, links, keys, filing.key_spellings, filing.key_schemes)
         return {
@@ -1696,8 +1804,9 @@ class GraphMaker:
             ``primary_assembly``, ``first_release`` and ``window_end`` (the window; ``None`` for no limit),
             ``snapshot_release``, ``forms``, ``session_details``, ``all_external``, ``externals_fingerprint`` (the
             databases selected per form, assembly and release, as far as the selection takes effect: inside the
-            window and inside the releases the organism table gives the assembly) and ``organism_table_fingerprint``
-            (the assemblies of the organism with their release ranges and order).
+            window and inside the releases the organism table gives the assembly), ``organism_table_fingerprint``
+            (the assemblies of the organism with their release ranges and order) and ``sources`` (the files of the
+            authorities' records, :py:attr:`idtrack.graph.GraphRecord.sources`).
         """
         dm = self.database_manager
         forms = list(dm.available_form_of_interests if not forms else forms)
@@ -1712,6 +1821,7 @@ class GraphMaker:
             "all_external": bool(all_external),
             "externals_fingerprint": self._externals_fingerprint(forms),
             "organism_table_fingerprint": self._organism_table_fingerprint(),
+            "sources": [] if self.authorities is None else [dict(e) for e in self.authorities.entries()],
         }
 
     def _externals_fingerprint(self, forms: list[str]) -> str:
@@ -1736,6 +1846,7 @@ class GraphMaker:
         forms: list[str] | None = None,
         all_external: bool = False,
         graph_settings: GraphSettings | None = None,
+        sources: list[dict[str, Any]] | None = None,
     ) -> TheGraph:
         """Load a stored graph without a :py:class:`DatabaseManager` and without any network access.
 
@@ -1754,6 +1865,9 @@ class GraphMaker:
             forms: See :py:meth:`construct_graph`.
             all_external: See :py:meth:`construct_graph`.
             graph_settings: The caches and hyper-connectivity threshold of the graph.
+            sources: The files of the authorities' records the graph must hold (its record's
+                :py:attr:`idtrack.graph.GraphRecord.sources`); ``None``: the files the shipped manifest pins for the
+                organism (:py:func:`idtrack.build.authority.expected_entries`).
 
         Returns:
             The frozen graph.
@@ -1792,6 +1906,7 @@ class GraphMaker:
                 externals.read_modified_yaml(), organism, forms, first_release, snapshot_release
             ),
             "organism_table_fingerprint": files.table_fingerprint(organism),
+            "sources": [dict(e) for e in authority.expected_entries(organism)] if sources is None else sources,
         }
         return TheGraph.load(path, expect=expect, graph_settings=graph_settings)
 
@@ -2501,7 +2616,9 @@ def _key_and_validate(edges: list[tuple], alive: dict[str, int], position: dict[
     return keyed
 
 
-def _content_digest(store: _Store, identifier_schemes: dict[str, Any]) -> str:
+def _content_digest(
+    store: _Store, identifier_schemes: dict[str, Any], sources: tuple[dict[str, Any], ...] | list[dict[str, Any]]
+) -> str:
     """Return a digest of the content of a graph.
 
     It covers the graph's network (:py:func:`_network_parts`): the node names and types, the edges, the connections,
@@ -2510,7 +2627,9 @@ def _content_digest(store: _Store, identifier_schemes: dict[str, Any]) -> str:
     and Ensembl's assembly exceptions; then, beside it, the tables of the graph's evidence in their order: the fork and
     merge groups of the gene events, the events of the parts, the holders of the parts, the labels with their records,
     the holders of the records, the meanings with the list of their databases, the identifier schemes (they say which
-    spelling names a record) as JSON text, the authorities' statements and the facts of the genes.
+    spelling names a record) as JSON text, the authorities' statements with the list of their sources and the sha256
+    of each original file they were read from (:py:attr:`idtrack.graph.GraphRecord.sources`: a graph built from
+    another file of a source is another graph), and the facts of the genes.
 
     Two builds from the same tables give the same digest, whatever the machine, the Python version or the hash
     seed; any difference in the tables that reaches the graph changes it.
@@ -2526,6 +2645,7 @@ def _content_digest(store: _Store, identifier_schemes: dict[str, Any]) -> str:
     digest.update(json.dumps(identifier_schemes, sort_keys=True, separators=(",", ":")).encode("utf-8"))
     digest.update(store.authority.digest_bytes())
     digest.update("\x00".join(store.authority.sources).encode("utf-8"))
+    digest.update("\x00".join(str(entry["sha256"]) for entry in sources).encode("utf-8"))
     digest.update(store.gene_facts.digest_bytes())
     return digest.hexdigest()
 

@@ -82,7 +82,7 @@ def entry_of(path: str, addresses: tuple[str, ...]) -> catalogue.ReleasedGraph:
     record = graph.record
     if record is None:
         raise SystemExit(f"{path}: the file holds no record of its graph")
-    computed = _content_digest(graph._frozen(), record.identifier_schemes)
+    computed = _content_digest(graph._frozen(), record.identifier_schemes, record.sources)
     if computed != record.content_digest:
         raise SystemExit(f"{path}: its content gives the digest {computed}, its record states {record.content_digest}")
     name = os.path.basename(

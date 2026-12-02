@@ -1628,13 +1628,21 @@ class RealWorld:
             preferred assembly among those that have the release), read from Ensembl's index.
     """
 
-    def __init__(self, organism: str, repository: str | os.PathLike):
-        """Build the graph through the public API with every socket refused, then load it again from its file."""
+    def __init__(self, organism: str, repository: str | os.PathLike, manifest: str | None = None):
+        """Build the graph through the public API with every socket refused, then load it again from its file.
+
+        Args:
+            organism: The organism.
+            repository: The folder to build in.
+            manifest: A manifest of the authorities' files whose cut files lie beside it (``tests/data/real/authority``):
+                the graph holds their records. ``None``: the manifest in force (in the tests, one that lists none).
+        """
         import socket
 
         import pytest
 
         import idtrack
+        from idtrack.build import authority
 
         def refuse(*args, **kwargs):
             raise AssertionError("A build from the cut tables, or the load of its graph, opened a socket.")
@@ -1647,7 +1655,11 @@ class RealWorld:
             monkeypatch.setattr(DatabaseManager, "_core_db_index_cache", {})
             monkeypatch.setattr(socket, "socket", refuse)
             self.tables.install(monkeypatch, self.repository)
-            self.built = idtrack.API.build(organism, SNAPSHOT, self.repository)
+            mirror = None
+            if manifest is not None:
+                monkeypatch.setattr(authority, "MANIFEST_FILE", manifest)
+                mirror = os.path.dirname(manifest)
+            self.built = idtrack.API.build(organism, SNAPSHOT, self.repository, authority_source=mirror)
             self.tables_served = self.tables.served
 
             def no_manager(*args, **kwargs):

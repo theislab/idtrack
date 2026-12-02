@@ -122,6 +122,7 @@ def provenance(written: str = "2026-12-01T00:00:00Z") -> Provenance:
         first_release=48,
         snapshot_release=115,
         graph_format=7,
+        sources="Ensembl 48-115; HGNC 2026-11-19",
         options={"to_release": 115, "read_at": "74-75"},
         command=None,
         written=written,

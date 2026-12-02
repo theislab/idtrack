@@ -1,0 +1,6 @@
+{
+    "manifest_format": 1,
+    "about": "The files of the databases whose identifiers IDTrack reads, cut to each organism, that a build of this version reads (idtrack.build.authority). Written by tools/make_authority_sources.py; a cut file is read only when its sha256 is the entry's filtered_sha256.",
+    "addresses": [],
+    "files": []
+}

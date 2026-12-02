@@ -171,8 +171,9 @@ def header_lines(provenance: Provenance | None) -> list[str]:
     """Return the provenance as the comment lines that start a TSV file (without their line ends).
 
     ``# IDTrack <version>``; ``# graph <organism> <first>-<snapshot> format <format> digest <digest>`` (``none`` for a
-    graph made in memory); ``# command <command line>`` where a command made the output; ``# options <JSON>`` (the
-    options that change an answer); ``# written <UTC time>``. Nothing without a provenance.
+    graph made in memory); ``# sources <records with their dates>`` (``Ensembl 48-115; HGNC 2026-11-19; ...``);
+    ``# command <command line>`` where a command made the output; ``# options <JSON>`` (the options that change an
+    answer); ``# written <UTC time>``. Nothing without a provenance.
 
     Args:
         provenance: The provenance, or ``None``.
@@ -187,6 +188,7 @@ def header_lines(provenance: Provenance | None) -> list[str]:
         f"# graph {provenance.organism} {provenance.first_release}-{provenance.snapshot_release} format "
         f"{'none' if provenance.graph_format is None else provenance.graph_format} digest "
         f"{provenance.graph_digest or 'none'}",
+        f"# sources {provenance.sources}",
     ]
     if provenance.command is not None:
         lines.append(f"# command {provenance.command}")
@@ -218,6 +220,7 @@ def read_header(lines: list[str]) -> Provenance | None:
             first_release=int(graph["first"]),
             snapshot_release=int(graph["snapshot"]),
             graph_format=None if graph["format"] == "none" else int(graph["format"]),
+            sources=fields["sources"],
             options=json.loads(fields["options"]),
             command=fields.get("command"),
             written=fields["written"],

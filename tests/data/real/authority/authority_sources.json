@@ -1,0 +1,273 @@
+{
+    "manifest_format": 1,
+    "about": "The files of the databases whose identifiers IDTrack reads, cut to each organism, that a build of this version reads (idtrack.build.authority). Written by tools/make_authority_sources.py; a cut file is read only when its sha256 is the entry's filtered_sha256.",
+    "addresses": [],
+    "files": [
+        {
+            "organism": "homo_sapiens",
+            "source": "HGNC",
+            "kind": "committee_set",
+            "address": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+            "date": "2026-11-19",
+            "retrieved": "2026-11-19T09:03:43Z",
+            "bytes": 17007798,
+            "sha256": "6df77ac3cbaeb86a6dce5e17d851ebb27b6b3cdcd2471a211a3d8464f00c54c4",
+            "cut": {},
+            "file": "homo_sapiens__hgnc_complete_set.txt.gz",
+            "filtered_bytes": 33227,
+            "filtered_sha256": "d1aa68cba5d218d90dd1b315f38bc7c104896011dbc65fa98c871d099f385f96",
+            "rows": 228
+        },
+        {
+            "organism": "homo_sapiens",
+            "source": "HGNC",
+            "kind": "committee_withdrawn",
+            "address": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/withdrawn.txt",
+            "date": "2026-11-19",
+            "retrieved": "2026-11-19T09:03:43Z",
+            "bytes": 259101,
+            "sha256": "51fedd10e711edc9abc9111e856ec558ce18b75b3c854e255a550f84e96b65ce",
+            "cut": {},
+            "file": "homo_sapiens__withdrawn.txt.gz",
+            "filtered_bytes": 747,
+            "filtered_sha256": "8e42427664f72dc5aca52557bc74dbb8068a58e80c328d57427336a2d1506e7b",
+            "rows": 37
+        },
+        {
+            "organism": "homo_sapiens",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene2ensembl",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:03Z",
+            "bytes": 315788638,
+            "sha256": "3f3c4f42349d1e4c50c3adcf874e4dfbdb23e18428198b637fa12134bce03307",
+            "cut": {
+                "taxon": 9606
+            },
+            "file": "homo_sapiens__gene2ensembl.gz",
+            "filtered_bytes": 12195,
+            "filtered_sha256": "28f6c9a415a7b651cbff43e153ef67b5261fe2cdef4e68b3a0c752a34e8770a8",
+            "rows": 603
+        },
+        {
+            "organism": "homo_sapiens",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_history",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_history.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:58:55Z",
+            "bytes": 165133747,
+            "sha256": "652595cb8405842f1a0092dd7d4d3c1eb41cfafc32a9a11689d4bf1881d5063d",
+            "cut": {
+                "taxon": 9606
+            },
+            "file": "homo_sapiens__gene_history.gz",
+            "filtered_bytes": 1801,
+            "filtered_sha256": "abf99fc2617fbc530f30b0db9eaecbff63dc266ad2aaaa610050d44ecca79f25",
+            "rows": 135
+        },
+        {
+            "organism": "homo_sapiens",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_info",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/All_Mammalia.gene_info.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:15Z",
+            "bytes": 234537949,
+            "sha256": "4dac951a818162ad3d01468295e3ea60baf874fc57f6be112ee0ea14e862e8c5",
+            "cut": {
+                "taxon": 9606
+            },
+            "file": "homo_sapiens__All_Mammalia.gene_info.gz",
+            "filtered_bytes": 19405,
+            "filtered_sha256": "d726649dd6916e1ceb7c3c70f0faa634b7348706a1d5b2042c55844e27f199fa",
+            "rows": 200
+        },
+        {
+            "organism": "homo_sapiens",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_sp.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:59Z",
+            "bytes": 14879,
+            "sha256": "6875327ed63b844262a74929a8fb2505e18234c969007e0005d3e08e7510c5a0",
+            "cut": {
+                "nodes": true
+            },
+            "file": "homo_sapiens__delac_sp.txt.gz",
+            "filtered_bytes": 575,
+            "filtered_sha256": "0019856ffd6c2f503c65d16ffa748ae51bec6ef7d39f4ee6068f705bc4a43e14",
+            "rows": 12
+        },
+        {
+            "organism": "homo_sapiens",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_tr.txt.gz",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:19:35Z",
+            "bytes": 765531356,
+            "sha256": "13fee532a75be9fa8e76cc3e3cf3959c4471b91c8f7c850f555f75b3797270b3",
+            "cut": {
+                "nodes": true
+            },
+            "file": "homo_sapiens__delac_tr.txt.gz",
+            "filtered_bytes": 2869,
+            "filtered_sha256": "8060015c9fa1e572821e5aa10d042cd8bb3eb9a14995a7ce815e180304c64088",
+            "rows": 678
+        },
+        {
+            "organism": "homo_sapiens",
+            "source": "UniProtKB",
+            "kind": "uniprot_secondary",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/sec_ac.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:57Z",
+            "bytes": 49092994,
+            "sha256": "e44845f877015c96d428d0e304ab58d5e2f57d86c4c061e19860310e3931a13c",
+            "cut": {
+                "nodes": true
+            },
+            "file": "homo_sapiens__sec_ac.txt.gz",
+            "filtered_bytes": 4835,
+            "filtered_sha256": "0ad891a8bbc61c7e66cca3e5192ed9a6ca14aace9e7d9af37cddb574255e9570",
+            "rows": 665
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene2ensembl",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene2ensembl.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:03Z",
+            "bytes": 315788638,
+            "sha256": "3f3c4f42349d1e4c50c3adcf874e4dfbdb23e18428198b637fa12134bce03307",
+            "cut": {
+                "taxon": 9823
+            },
+            "file": "sus_scrofa__gene2ensembl.gz",
+            "filtered_bytes": 288,
+            "filtered_sha256": "d058e4d3d0ab562ab2d7fd05268850699655bf176574003be7e9eff4166f9cff",
+            "rows": 5
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_history",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/gene_history.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:58:55Z",
+            "bytes": 165133747,
+            "sha256": "652595cb8405842f1a0092dd7d4d3c1eb41cfafc32a9a11689d4bf1881d5063d",
+            "cut": {
+                "taxon": 9823
+            },
+            "file": "sus_scrofa__gene_history.gz",
+            "filtered_bytes": 157,
+            "filtered_sha256": "83dcdddacdfdf7c0ba2d9db1c89f3c99c6aacd9f7792530d1c87d64a0724c537",
+            "rows": 5
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "NCBI Gene",
+            "kind": "ncbi_gene_info",
+            "address": "https://ftp.ncbi.nlm.nih.gov/gene/DATA/GENE_INFO/Mammalia/All_Mammalia.gene_info.gz",
+            "date": "2026-12-01",
+            "retrieved": "2026-12-02T16:59:15Z",
+            "bytes": 234537949,
+            "sha256": "4dac951a818162ad3d01468295e3ea60baf874fc57f6be112ee0ea14e862e8c5",
+            "cut": {
+                "taxon": 9823
+            },
+            "file": "sus_scrofa__All_Mammalia.gene_info.gz",
+            "filtered_bytes": 650,
+            "filtered_sha256": "03ea6ff574dc2287e3bb61cc61ee45b792f4753762173d4c8729e3f744496981",
+            "rows": 5
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_sp.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:59Z",
+            "bytes": 14879,
+            "sha256": "6875327ed63b844262a74929a8fb2505e18234c969007e0005d3e08e7510c5a0",
+            "cut": {
+                "nodes": true
+            },
+            "file": "sus_scrofa__delac_sp.txt.gz",
+            "filtered_bytes": 504,
+            "filtered_sha256": "103d3414ad784f8682435036d908ff42a0c8c182325c1d44016a64ef49bd4449",
+            "rows": 0
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "UniProtKB",
+            "kind": "uniprot_deleted",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/delac_tr.txt.gz",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:19:35Z",
+            "bytes": 765531356,
+            "sha256": "13fee532a75be9fa8e76cc3e3cf3959c4471b91c8f7c850f555f75b3797270b3",
+            "cut": {
+                "nodes": true
+            },
+            "file": "sus_scrofa__delac_tr.txt.gz",
+            "filtered_bytes": 3639,
+            "filtered_sha256": "1601ec92c6cb9f73408f55f7b985fb2dbc6657d0cb0faf2ac3323b9ad0a56767",
+            "rows": 896
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "UniProtKB",
+            "kind": "uniprot_secondary",
+            "address": "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs/sec_ac.txt",
+            "date": "2026-11-04",
+            "retrieved": "2026-11-19T09:16:57Z",
+            "bytes": 49092994,
+            "sha256": "e44845f877015c96d428d0e304ab58d5e2f57d86c4c061e19860310e3931a13c",
+            "cut": {
+                "nodes": true
+            },
+            "file": "sus_scrofa__sec_ac.txt.gz",
+            "filtered_bytes": 2334,
+            "filtered_sha256": "9eecd860124c60584a4aa2a822142c7ce22e675494ecec5227406abae79513f8",
+            "rows": 189
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "VGNC",
+            "kind": "committee_set",
+            "address": "https://storage.googleapis.com/public-download-files/vgnc/tsv/pig/pig_vgnc_gene_set_All.tsv",
+            "date": "2026-11-18",
+            "retrieved": "2026-11-18T02:26:26Z",
+            "bytes": 3180782,
+            "sha256": "7b2fd5b84f8f0c65a13423a48df903217a20fd108bf35a3fe56f5282373373de",
+            "cut": {},
+            "file": "sus_scrofa__pig_vgnc_gene_set_All.tsv.gz",
+            "filtered_bytes": 9497,
+            "filtered_sha256": "222c342cf9d6e8fba59d588ef2a9b4feb3999905f620920bc114c493d3b9c4c8",
+            "rows": 183
+        },
+        {
+            "organism": "sus_scrofa",
+            "source": "VGNC",
+            "kind": "committee_withdrawn",
+            "address": "https://storage.googleapis.com/public-download-files/vgnc/tsv/all/all_vgnc_withdrawn.tsv",
+            "date": "2026-11-29",
+            "retrieved": "2026-12-02T16:58:31Z",
+            "bytes": 267,
+            "sha256": "00df9e9bc215c99ba7a82afa8773c0f8987682d2653833219ea1003a965b4c65",
+            "cut": {
+                "nodes": true
+            },
+            "file": "sus_scrofa__all_vgnc_withdrawn.tsv.gz",
+            "filtered_bytes": 80,
+            "filtered_sha256": "4c93657022b4390bfa57a115b1356b5b77366e944822dd055e85bb33327cb346",
+            "rows": 0
+        }
+    ]
+}

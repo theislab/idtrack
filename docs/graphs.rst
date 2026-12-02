@@ -138,3 +138,76 @@ themselves (``tools/make_catalogue.py``), never by hand.
 A version of IDTrack reads one graph format (:py:data:`idtrack.graph.record.GRAPH_FORMAT_VERSION`): it fetches by name only
 the graphs of that format, and a graph file of another format is refused when it is loaded. A graph fetched with one
 version therefore serves every version that lists its digest.
+
+
+.. _graphs-sources:
+
+The records of other databases
+------------------------------
+
+Beside Ensembl's record, a graph holds what the databases whose identifiers IDTrack reads state about their own
+identifiers, each statement with its source and its date: the naming committees' records (HGNC's complete set and
+withdrawn records for human; MGI's marker list with its withdrawn markers, and its pairs of markers with Ensembl genes,
+for mouse; VGNC's set for chimpanzee, marmoset, mouse lemur, pig and the two macaques), NCBI Gene's table of genes, its
+history of discontinued and replaced gene ids and its own pairs with Ensembl genes, and UniProtKB's secondary and
+deleted accessions. RGD's and ZFIN's files are not read (:ref:`limitation-authority-files`). The statements are a table
+of the graph, read with :py:meth:`idtrack.TheGraph.authority_links`:
+
+.. code-block:: python
+
+    api = idtrack.API.load("idtrack_cache/graph_homo_sapiens_assembly38_min48_max115.npz")
+    api.graph.authority_links("INSL3")
+
+.. code-block:: text
+
+    (AuthorityLink(source='HGNC', relation='approved_symbol', node='HGNC:6086', date=19931102),
+     AuthorityLink(source='NCBI Gene', relation='approved_symbol', node='3640', date=20261201))
+
+Each statement is a relation of :py:data:`idtrack.results.AUTHORITY_RELATIONS`, in one direction: a symbol to the record
+whose approved or previous symbol or alias it is; a committee's record to the record it was merged or split into, or to
+nothing where it was withdrawn (a withdrawn record keeps its last symbol as its approved symbol); an NCBI gene id to the
+id that replaced it, or to nothing where it was discontinued; a record or an NCBI gene id to the Ensembl gene its source
+pairs it with (the gene's id without version, the base gene node); a secondary accession to its primary accession; a
+deleted accession to nothing. A withdrawn MGI marker has no id: its symbol is a previous symbol of the markers it went
+into. The date (``yyyymmdd``) is the one the source gives for the statement where it gives one (a committee's approved
+symbol: the date of its last change of symbol, else the date the record was approved; its previous symbols: the date of
+the last change; NCBI's history: the date the id was discontinued), else the date of the file. ``reverse=True`` reads
+the statements that name a node. One string is one node, whoever names it: ``TP53`` is the node of Ensembl's links and
+of HGNC's and NCBI's statements alike, each statement naming its source. A string that no Ensembl link carries becomes
+a node that carries no link, which no reading of a string reads (:ref:`reading-not-read`), and no conversion reads
+the table: the statements change no answer. The record of a graph's
+build counts what the files state that the table leaves out: a pair with an Ensembl gene the graph does not hold
+(``authority_pairs_without_gene``), a string that is an Ensembl id (``authority_strings_of_ensembl``), a statement made
+twice (``authority_repeated_statements``, kept once with its earliest date), and a withdrawn MGI marker that names no
+current marker (``mgi_withdrawn_symbols_without_successor``).
+
+**The files.** Each source publishes current files that change daily, so a version of IDTrack pins one fetch of them.
+The package ships a manifest (``idtrack/default_config/authority_sources.json``; :py:mod:`idtrack.build.authority`) that
+lists, per organism and file, the source, the address and the date of the original, when it was retrieved, the
+original's size and sha256, how it was cut to the organism (NCBI's files by taxon; MGI's list to the markers whose type
+is a gene's; UniProtKB's lists, which hold every organism, and VGNC's withdrawn records, whose taxon is empty, to the
+identifiers the organism's graph holds), and the cut file's name, size and sha256. The cut files are attached to the
+GitHub release beside the graphs. ``idtrack build`` reads each cut file of its organism from the folder
+``authority_sources`` of the repository, else fetches it there (from ``--authority-source``, a mirror folder or
+address, else from the manifest's addresses), and reads it only when its sha256 is the manifest's: two builds of one
+version read the same records, and a build of your own gives the released graph's digest.
+
+.. code-block:: console
+
+    $ idtrack build human 115 --authority-source /shared/idtrack_authority_sources
+
+``--current-authorities`` (``current_authorities=True`` of :py:meth:`idtrack.API.build`) builds from the files as
+their sources serve them today instead: it fetches the originals (about 1.5 GB, into
+``authority_sources/current/<date>`` of the repository, once a day), cuts them in the build, and the graph's record
+names those files. It is always a build, and of another graph: its content digest differs from the released graph's.
+
+**In the record and in every output.** The graph's record lists each file it read
+(:py:attr:`idtrack.graph.GraphRecord.sources`: the source, the original's address, date, retrieval time, size and
+sha256, and the sha256 of the cut file read). The content digest covers the table and each original's sha256, so a
+graph built from another file of a source is another graph, and ``idtrack build`` loads a graph file it finds in the
+repository only when its record names the files this version pins. ``idtrack info`` lists the sources with their dates and their files, and
+every output's provenance carries the line ``# sources`` (:ref:`cli-outputs`):
+
+.. code-block:: text
+
+    # sources Ensembl 48-115; HGNC 2026-11-19; NCBI Gene 2026-12-01; UniProtKB 2026-11-04

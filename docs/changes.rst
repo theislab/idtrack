@@ -137,13 +137,23 @@ readings.
   other databases with the genes that hold them, whether each is the gene's own, and the label on each record's row
   (:py:meth:`~idtrack.TheGraph.keys_of`, :py:meth:`~idtrack.TheGraph.holders_of_key`,
   :py:meth:`~idtrack.TheGraph.record_of_label`); the meanings of a label over the releases
-  (:py:meth:`~idtrack.TheGraph.meanings`); the authorities' statements (:py:meth:`~idtrack.TheGraph.authority_links`;
-  their table is empty in this version). The build writes these tables (:py:mod:`idtrack.build.stored`): a record is
+  (:py:meth:`~idtrack.TheGraph.meanings`); the statements of the databases' own records
+  (:py:meth:`~idtrack.TheGraph.authority_links`, below). The build writes these tables (:py:mod:`idtrack.build.stored`): a record is
   one key whatever its spelling, as the build measures from Ensembl's rows, and the graph's record states how every
   database spells its identifiers (:py:attr:`idtrack.graph.GraphRecord.identifier_schemes`).
   :py:func:`idtrack.graph.census.census` counts, for the gene ids the snapshot release no longer lists, where each kind
   of statement can speak; the graph's record holds the count (:py:attr:`idtrack.graph.GraphRecord.census`). A look-up
   that takes a release refuses one that is not the graph's (:py:class:`idtrack.errors.UnknownReleaseError`).
+* **The records of the databases whose identifiers IDTrack reads** (:ref:`graphs-sources`): a graph holds, beside
+  Ensembl's record, HGNC's, MGI's and VGNC's records, NCBI Gene's table, history and pairs with Ensembl, and
+  UniProtKB's secondary and deleted accessions, cut to its organism, each statement with its source and date
+  (:py:meth:`~idtrack.TheGraph.authority_links`). No conversion reads them in this version. The package pins one fetch
+  of the sources' files (the manifest ``idtrack/default_config/authority_sources.json``, written by
+  ``tools/make_authority_sources.py``); ``idtrack build`` reads the cut files from the repository, a mirror
+  (``--authority-source``) or the release's assets, each checked by its sha256, or today's files
+  (``--current-authorities``, another graph). The graph's record lists each file
+  (:py:attr:`idtrack.graph.GraphRecord.sources`), the content digest covers them, ``idtrack info`` lists them, and every
+  output's provenance has the line ``# sources`` (:py:attr:`idtrack.results.Provenance.sources`).
 * **The facts of the genes are stored with the graph**: the first question about a copy of a gene no longer computes
   the facts of every gene of the graph (about 10 s and 0.8 GB in human, 9 s and 0.7 GB in mouse, once per process); each
   gene's facts are read when it is counted.

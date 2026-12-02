@@ -70,8 +70,10 @@ The things
         (:doc:`concepts`).
 
     provenance
-        What an output was made with: the version of IDTrack, the graph's content digest, the options that change an
-        answer and the time (:py:class:`idtrack.results.Provenance`). A batch carries it (``table.provenance``).
+        What an output was made with: the version of IDTrack, the graph's content digest, the records the graph holds
+        with their dates (Ensembl's releases and the files of the databases' own records: :ref:`graphs-sources`), the
+        options that change an answer and the time (:py:class:`idtrack.results.Provenance`). A batch carries it
+        (``table.provenance``).
 
 
 What came back: the status
