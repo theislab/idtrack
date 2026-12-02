@@ -1648,6 +1648,12 @@ class Track(SharedIdentifierSearch):
             lead = (display[ranked_read[0]], -support[ranked_read[0]])
             leading = [g for g in ranked_read if (display[g], -support[g]) == lead]
             best_genes = sorted(g for g, r in shared_found.items() if set(r["entry_genes"]) & set(leading))
+            # a gene of the answer is shown by a path from a gene read the answer rests on: where its cheapest path
+            # leaves another gene read, the path from the leading genes read is taken
+            astray = [g for g in best_genes if shared_found[g]["entry_gene"] not in leading]
+            if astray:
+                again = self._search_paths(memory, [e for e in entries if e[0] in leading], start, target, True)
+                shared_found.update({g: again[g] for g in astray if g in again and again[g]["external_jump"]})
             decided = "shared_identifier" if len(best_genes) == 1 else "tie"
             first = "shared_identifier"
 
@@ -1678,12 +1684,14 @@ class Track(SharedIdentifierSearch):
                 else (1, strength.get(g, 99), -votes.get(g, 0), g)
             ),
         )
-        # each gene of the answer rests on a gene read whose decision names it; the other genes on the first gene read
-        # whose rows name them
+        # each gene of the answer rests on a gene read whose decision names it (for a shared identifier, the gene read
+        # its path leaves); the other genes on the first gene read whose rows name them
         entry_of: dict[str, str] = {}
         for gene in leading if spoken else ():
             for other in spoken[gene].genes:
                 entry_of.setdefault(other, gene)
+        for gene in () if spoken else best_genes:
+            entry_of.setdefault(gene, shared_found[gene]["entry_gene"])
         for gene in ranked_read if spoken else leading:
             for row in stated[gene].rows:
                 entry_of.setdefault(row.gene, gene)
