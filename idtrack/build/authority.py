@@ -1,8 +1,3 @@
-#!/usr/bin/env python3
-
-# Kemal Inecik
-# k.inecik@gmail.com
-
 """The records of the databases whose identifiers IDTrack reads, as files cut to an organism and as a table of a graph.
 
 Beside Ensembl's record, a graph holds what the issuers of the identifiers it reads state about them, each statement
@@ -25,9 +20,17 @@ instead and cuts them in the build; the graph's record then names those files, a
 **A cut** keeps the original's layout (its header or its preamble, then the rows kept) and is written compressed with
 ``gzip`` with no time and no name in its header, so that one cut of one file has one sha256. What it keeps (the key
 ``cut`` of a manifest's entry): the rows of one taxon (``{"taxon": 9606}``, NCBI's files, whose first column is the
-taxon); the markers of MGI whose type is a gene's (``{"marker_types": [...]}``); the rows that name a node of the
-organism's graph (``{"nodes": true}``: UniProtKB's lists, which hold every organism and no taxon, and VGNC's withdrawn
-records, whose taxon column is empty); or every row (``{}``, a file of one organism).
+taxon), and of NCBI's table of genes only the rows of a gene (``{"taxon": 9606, "types_left_out":
+["biological-region"]}``, :py:data:`NCBI_TYPES_LEFT_OUT`); the markers of MGI whose type is a gene's
+(``{"marker_types": [...]}``, :py:data:`MGI_GENE_TYPES`); the rows that name a node of the organism's graph
+(``{"nodes": true}``: UniProtKB's lists, which hold every organism and no taxon, and VGNC's withdrawn records, whose
+taxon column is empty); or every row (``{}``, a file of one organism). The table holds the records of genes: the rows a
+cut leaves out by their type are counted in the manifest (``left_out_by_type``) and in the graph's record
+(``authority_rows_left_out_by_type``).
+
+**Terms.** Each entry of the manifest names its source's licence and the address of its terms; ``NOTICE``, written
+beside the cut files (:py:func:`notice`), says for each file its source, licence, terms, original, date and what the cut
+keeps.
 
 **The statements** (:py:func:`statements`, by kind of file, :py:data:`KINDS`) are rows ``(node, node named, relation,
 date)`` by strings, the relation a key of :py:data:`idtrack.results.AUTHORITY_RELATIONS` in its direction: a symbol to
@@ -113,6 +116,21 @@ KINDS: dict[str, str] = {
 #: no other source states it. The tool cuts the list to these types (the manifest's ``cut``).
 MGI_GENE_TYPES: tuple[str, ...] = ("Gene", "Pseudogene")
 
+#: The types of NCBI's table of genes (the column ``type_of_gene`` of ``gene_info``) that are no genes. NCBI files
+#: regulatory and other functional regions under gene ids of the type ``biological-region`` (human and mouse); the type
+#: is the one statement of the file that says which rows are no genes. The tool cuts the table without them (the
+#: manifest's ``cut``); ``gene_history`` states no type, and is cut by taxon alone.
+NCBI_TYPES_LEFT_OUT: tuple[str, ...] = ("biological-region",)
+
+#: The cuts IDTrack makes: the keys of a manifest's ``cut``, each set allowed.
+_CUTS: tuple[frozenset[str], ...] = (
+    frozenset(),
+    frozenset({"taxon"}),
+    frozenset({"taxon", "types_left_out"}),
+    frozenset({"marker_types"}),
+    frozenset({"nodes"}),
+)
+
 #: The relations whose node named is the base gene node of an Ensembl stable id.
 _PAIR = "pairs_with_ensembl"
 
@@ -133,6 +151,8 @@ class SourceFile:
     Attributes:
         organism (str): The organism.
         source (str): The source (:py:data:`SOURCES`).
+        licence (str): The licence under which the source publishes the file (``CC0 1.0``, ``CC BY 4.0``, ...).
+        terms (str): The address of the source's page of terms.
         kind (str): The kind of file (:py:data:`KINDS`).
         address (str): Where the original was fetched from.
         date (str): The original's date (``yyyy-mm-dd``): the Last-Modified its server gave, else the date its content
@@ -145,10 +165,13 @@ class SourceFile:
         filtered_bytes (int): The cut file's size.
         filtered_sha256 (str): The sha256 of the cut file's bytes.
         rows (int): The rows the cut file holds (beside its header or preamble).
+        left_out_by_type (int): The rows of the organism that the cut leaves out by their type (records of no gene).
     """
 
     organism: str
     source: str
+    licence: str
+    terms: str
     kind: str
     address: str
     date: str
@@ -160,6 +183,7 @@ class SourceFile:
     filtered_bytes: int
     filtered_sha256: str
     rows: int
+    left_out_by_type: int
 
     def __post_init__(self) -> None:
         """Refuse a file of a source, kind or cut IDTrack does not know, a date that is none, a name with a folder."""
@@ -167,8 +191,10 @@ class SourceFile:
             raise IntegrityError(f"An authority file's source {self.source!r} is not one of {list(SOURCES)}.")
         if self.kind not in KINDS:
             raise IntegrityError(f"An authority file's kind {self.kind!r} is not one of {list(KINDS)}.")
-        if set(self.cut) - {"taxon", "marker_types", "nodes"} or len(self.cut) > 1:
+        if frozenset(self.cut) not in _CUTS:
             raise IntegrityError(f"An authority file's cut {self.cut!r} is not a cut IDTrack makes.")
+        if not self.licence or not self.terms.startswith("https://"):
+            raise IntegrityError(f"An authority file of {self.source} names no licence or no address of its terms.")
         _date_number(self.date)
         if os.path.basename(self.file) != self.file or not self.file:
             raise IntegrityError(f"An authority file's name {self.file!r} is not a plain file name.")
@@ -289,6 +315,44 @@ def expected_entries(organism: str, manifest: Manifest | None = None) -> tuple[d
     return tuple(f.entry() for f in listed.of(organism))
 
 
+def kept_rows(f: SourceFile) -> str:
+    """Return in words which rows of its original a cut file keeps."""
+    spec = f.cut
+    if "nodes" in spec:
+        return f"the rows that name an identifier the graph of {f.organism} holds from Ensembl's tables"
+    if "marker_types" in spec:
+        return f"the markers of the types {', '.join(spec['marker_types'])}"
+    if "taxon" in spec:
+        words = f"the rows of the taxon {spec['taxon']} ({f.organism})"
+        if "types_left_out" in spec:
+            words += f", without the types {', '.join(spec['types_left_out'])}"
+        return words
+    return f"every row (a file of {f.organism} alone)"
+
+
+def notice(files: Iterable[SourceFile]) -> str:
+    """Return the text of ``NOTICE``, which goes with the cut files wherever they are served.
+
+    For each source, its licence and the address of its terms; then for each cut file, its original, the original's
+    date, and that it is cut to one organism and to which rows (:py:func:`kept_rows`).
+    """
+    listed = sorted(files, key=_file_order)
+    lines = [
+        "The files beside this notice are files of the databases whose identifiers IDTrack reads, each cut to one",
+        "organism by tools/make_authority_sources.py of IDTrack: each keeps the header of its original and some of its",
+        "rows, unchanged. They are redistributed under the licences of their sources.",
+        "",
+    ]
+    for source in sorted({f.source for f in listed}):
+        first = next(f for f in listed if f.source == source)
+        lines += [f"{source}: {first.licence}; terms: {first.terms}"]
+        for f in listed:
+            if f.source == source:
+                lines.append(f"  {f.file}: cut from {f.address} ({f.date}) to {kept_rows(f)}.")
+        lines.append("")
+    return "\n".join(lines)
+
+
 # ---------------------------------------------------------------------------------------------- reading the files
 
 
@@ -391,6 +455,8 @@ def _columns(kind: str, preamble: list[str]) -> dict[str, int]:
     if missing:
         raise BuildError(f"A file of kind {kind!r} lacks the columns {missing} (its header: {header}).")
     found = {name: position[name] for name in wanted}
+    if kind == "ncbi_gene_info" and "type_of_gene" in position:  # read by a cut by type (:py:func:`_typed`)
+        found["type_of_gene"] = position["type_of_gene"]
     if kind == "committee_set":
         found["id"] = 0  # hgnc_id, vgnc_id
         if header[0] not in ("hgnc_id", "vgnc_id"):
@@ -637,7 +703,14 @@ def file_date(kind: str, path: str) -> str | None:
 # ---------------------------------------------------------------------------------------------- cutting a file
 
 
-def cut(kind: str, spec: Mapping[str, Any], original: str, target: str, nodes: Collection[str] | None = None) -> int:
+class Cut(NamedTuple):
+    """What a cut kept: its rows, and the rows of the organism it left out by their type."""
+
+    rows: int
+    left_out_by_type: int
+
+
+def cut(kind: str, spec: Mapping[str, Any], original: str, target: str, nodes: Collection[str] | None = None) -> Cut:
     """Cut a file of a source to one organism and write it compressed, keeping its header or preamble.
 
     Args:
@@ -648,13 +721,14 @@ def cut(kind: str, spec: Mapping[str, Any], original: str, target: str, nodes: C
         nodes: For ``{"nodes": true}``: the names of the graph's nodes, in lower case.
 
     Returns:
-        int: The rows kept.
+        Cut: The rows kept, and the rows of the organism left out by their type.
 
     Raises:
         BuildError: If the spec is not a cut of this kind, or a cut by nodes is given no nodes.
     """
     keep = _keeper(kind, spec, nodes)
-    kept = 0
+    typed = _typed(kind, spec)
+    kept = left_out = 0
     with open_text(original) as handle, _atomic.replacing(target) as temporary:
         preamble, rows = _read(kind, handle)
         column = _columns(kind, preamble)
@@ -662,10 +736,35 @@ def cut(kind: str, spec: Mapping[str, Any], original: str, target: str, nodes: C
             for line in preamble:
                 packed.write(line.encode("utf-8"))
             for line, fields in rows:
-                if keep(fields, column):
-                    packed.write(line.encode("utf-8"))
-                    kept += 1
-    return kept
+                if not keep(fields, column):
+                    continue
+                if typed is not None and not typed(fields, column):
+                    left_out += 1
+                    continue
+                packed.write(line.encode("utf-8"))
+                kept += 1
+    return Cut(kept, left_out)
+
+
+def _typed(kind: str, spec: Mapping[str, Any]) -> Callable[[list[str], dict[str, int]], bool] | None:
+    """Return whether a row of the organism is of a type the cut keeps (``None``: a cut by no type)."""
+    if "marker_types" in spec:
+        if kind != "mgi_markers":
+            raise BuildError(f"A file of kind {kind!r} has no marker types.")
+        types = frozenset(spec["marker_types"])
+        return lambda fields, column: _field(fields, column["Marker Type"]) in types
+    if "types_left_out" in spec:
+        if kind != "ncbi_gene_info":
+            raise BuildError(f"A file of kind {kind!r} has no type of gene.")
+        left_out = frozenset(spec["types_left_out"])
+
+        def typed(fields: list[str], column: dict[str, int]) -> bool:
+            if "type_of_gene" not in column:
+                raise BuildError("NCBI's table of genes has no column type_of_gene to cut it by.")
+            return _field(fields, column["type_of_gene"]) not in left_out
+
+        return typed
+    return None
 
 
 def _keeper(
@@ -679,10 +778,7 @@ def _keeper(
             raise BuildError("A committee's withdrawn records name no taxon: they are cut by the graph's nodes.")
         return lambda fields, column: _field(fields, 0) == taxon
     if "marker_types" in spec:
-        if kind != "mgi_markers":
-            raise BuildError(f"A file of kind {kind!r} has no marker types.")
-        types = frozenset(spec["marker_types"])
-        return lambda fields, column: _field(fields, column["Marker Type"]) in types
+        return lambda fields, column: True  # one organism's file: its rows are cut by type (:py:func:`_typed`)
     if spec.get("nodes"):
         if nodes is None:
             raise BuildError(f"A cut of a file of kind {kind!r} by the graph's nodes needs the graph's nodes.")
@@ -737,9 +833,13 @@ class Resolved:
         files, paths = [], {}
         for f in self.files:
             target = os.path.join(self.folder, f.file)
-            rows = cut(f.kind, f.cut, self.paths[f.file], target, nodes if f.cut.get("nodes") else None)
+            done = cut(f.kind, f.cut, self.paths[f.file], target, nodes if f.cut.get("nodes") else None)
             made = dataclasses.replace(
-                f, filtered_bytes=os.path.getsize(target), filtered_sha256=sha256_of(target), rows=rows
+                f,
+                filtered_bytes=os.path.getsize(target),
+                filtered_sha256=sha256_of(target),
+                rows=done.rows,
+                left_out_by_type=done.left_out_by_type,
             )
             files.append(made)
             paths[f.file] = target
@@ -800,6 +900,13 @@ def resolve(
             paths[f.file] = target
             continue
         addresses = [source] if source is not None else list(listed.addresses)
+        if not addresses:
+            raise BuildError(
+                f"The file {f.file} of {f.source} ({organism}) is not in {folder}, and this version's manifest lists "
+                "no address that serves it (a release attaches the files and names their addresses). Name a folder or "
+                "the address of a folder that holds the files: `idtrack build ... --authority-source <folder>` "
+                f"(`authority_source=` of `API.build`), or copy them into {folder}."
+            )
         failures: list[str] = []
         for base in addresses:
             address = _address(base, f.file)
@@ -817,8 +924,9 @@ def resolve(
         else:
             raise BuildError(
                 f"The file {f.file} of {f.source} ({organism}) could not be had: "
-                + ("; ".join(failures) or "no address serves it")
-                + f". Put it into {folder}, or name a mirror of the files (`authority_source`, `--authority-source`)."
+                + "; ".join(failures)
+                + f". Name a folder or the address of a folder that holds the files: `idtrack build ... "
+                f"--authority-source <folder>` (`authority_source=` of `API.build`), or copy them into {folder}."
             )
     return Resolved(organism, False, files, paths, folder)
 
@@ -859,7 +967,7 @@ def _today(
             fetched[f.address] = known
         entry = dataclasses.replace(
             f, date=known.date, retrieved=known.retrieved, bytes=known.bytes, sha256=known.sha256,
-            filtered_bytes=0, filtered_sha256="", rows=0,
+            filtered_bytes=0, filtered_sha256="", rows=0, left_out_by_type=0,
         )  # fmt: skip
         made.append(entry)
         paths[f.file] = original
@@ -962,7 +1070,10 @@ def plan(resolved: Resolved, nodes: Collection[str] | None = None) -> Plan:
     """
     rows: list[tuple[str, str, str | None, str, int]] = []
     strings: dict[str, None] = {}
-    counts: dict[str, int] = {"authority_rows_outside_graph": 0}
+    counts: dict[str, int] = {
+        "authority_rows_outside_graph": 0,
+        "authority_rows_left_out_by_type": sum(f.left_out_by_type for f in resolved.files),
+    }
     for f in resolved.files:
         path = resolved.paths[f.file]
         keep = _keeper(f.kind, f.cut, nodes) if f.cut.get("nodes") else None
@@ -1030,22 +1141,26 @@ def table(
 
 
 __all__ = [
+    "Cut",
     "FOLDER",
     "KINDS",
     "MANIFEST_FILE",
     "MANIFEST_FORMAT",
     "MGI_GENE_TYPES",
-    "SOURCES",
     "Manifest",
+    "NCBI_TYPES_LEFT_OUT",
     "Plan",
     "Resolved",
+    "SOURCES",
     "SourceFile",
     "Statement",
     "cut",
     "expected_entries",
     "fetch",
     "file_date",
+    "kept_rows",
     "nodes_of_graph",
+    "notice",
     "open_text",
     "plan",
     "read_manifest",

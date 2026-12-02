@@ -520,19 +520,22 @@ where the source dates it (a committee's approval and last change of symbol, NCB
 of a source is read. The answers stay those of Ensembl's records (:ref:`limitation-cross-references`).
 
 RGD's files (rat) and ZFIN's (zebrafish) are not read: those graphs hold NCBI Gene's and UniProtKB's statements only,
-as do the graphs of gorilla and rabbit, whose genes no naming committee names. MGI's marker list is cut to the markers
-whose type is a gene's (``Gene``, ``Pseudogene``; :py:data:`idtrack.build.authority.MGI_GENE_TYPES`).
+as do the graphs of gorilla and rabbit, whose genes no naming committee names. The table holds the records of genes:
+an NCBI gene id of the type ``biological-region`` (a regulatory or other functional region; human and mouse) is not
+held, nor an MGI marker of another type than ``Gene`` and ``Pseudogene``
+(:py:data:`idtrack.build.authority.NCBI_TYPES_LEFT_OUT`, :py:data:`idtrack.build.authority.MGI_GENE_TYPES`; counted in
+the graph's record as ``authority_rows_left_out_by_type``).
 
-The files state more than the table's relations hold, and the build leaves it out: the committees' own pairs of their
-records with NCBI gene ids and UniProt accessions (HGNC's and VGNC's columns of them) and NCBI's cross references to
-other databases; NCBI's pairs of its transcripts and proteins with Ensembl's; a gene's type and the status of its
-symbol; the last symbol of a discontinued NCBI gene id; and the withdrawn MGI markers that name no current marker (174
-of the 74,934 withdrawn genes and pseudogenes of the file of 2026-11-19, counted in the record as
-``mgi_withdrawn_symbols_without_successor``). A pair with an Ensembl gene id that is no gene of the graph is left out
-and counted (``authority_pairs_without_gene``): NCBI's ``gene2ensembl`` pairs the gene ids of pig, chimpanzee,
-gorilla and zebrafish with the ids of other Ensembl annotations of those species (``ENSSSCG00220...``,
-``ENSPTRG0004...``, ``ENSGGOG0005...``, ``ENSDARG00180...``), so their graphs hold none of NCBI's pairs (pig 20,883,
-chimpanzee 23,260, gorilla 23,414 and zebrafish 29,408 left out).
+The table does not hold all that the sources' files state: the committees' pairs of their records with NCBI gene ids
+and UniProt accessions (HGNC's and VGNC's columns of them), NCBI's pairs of its transcripts and proteins with Ensembl's
+(``gene2ensembl`` beside the genes), the symbols of discontinued NCBI gene ids (``gene_history``), the withdrawn MGI
+markers that name no current marker (174 of the 74,934 withdrawn genes and pseudogenes of the file of 2026-11-19,
+counted in the record as ``mgi_withdrawn_symbols_without_successor``), and the types and statuses of the records (a
+committee's locus type and status, NCBI's type of gene and nomenclature status). A pair with an Ensembl gene id that is
+no gene of the graph is left out and counted (``authority_pairs_without_gene``): NCBI's ``gene2ensembl`` pairs the gene
+ids of pig, chimpanzee, gorilla and zebrafish with the ids of other Ensembl annotations of those species
+(``ENSSSCG00220...``, ``ENSPTRG0004...``, ``ENSGGOG0005...``, ``ENSDARG00180...``), so their graphs hold none of NCBI's
+pairs (pig 20,883, chimpanzee 23,260, gorilla 23,414 and zebrafish 29,408 left out).
 
 
 .. _known-costs:

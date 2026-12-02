@@ -178,16 +178,21 @@ a node that carries no link, which no reading of a string reads (:ref:`reading-n
 the table: the statements change no answer. The record of a graph's
 build counts what the files state that the table leaves out: a pair with an Ensembl gene the graph does not hold
 (``authority_pairs_without_gene``), a string that is an Ensembl id (``authority_strings_of_ensembl``), a statement made
-twice (``authority_repeated_statements``, kept once with its earliest date), and a withdrawn MGI marker that names no
-current marker (``mgi_withdrawn_symbols_without_successor``).
+twice (``authority_repeated_statements``, kept once with its earliest date), a withdrawn MGI marker that names no
+current marker (``mgi_withdrawn_symbols_without_successor``), and the rows of a record of no gene that the cut files
+leave out (``authority_rows_left_out_by_type``: MGI's markers of other types, NCBI's ids of the type
+``biological-region``).
 
 **The files.** Each source publishes current files that change daily, so a version of IDTrack pins one fetch of them.
 The package ships a manifest (``idtrack/default_config/authority_sources.json``; :py:mod:`idtrack.build.authority`) that
 lists, per organism and file, the source, the address and the date of the original, when it was retrieved, the
-original's size and sha256, how it was cut to the organism (NCBI's files by taxon; MGI's list to the markers whose type
-is a gene's; UniProtKB's lists, which hold every organism, and VGNC's withdrawn records, whose taxon is empty, to the
-identifiers the organism's graph holds), and the cut file's name, size and sha256. The cut files are attached to the
-GitHub release beside the graphs. ``idtrack build`` reads each cut file of its organism from the folder
+original's size and sha256, the source's licence and the address of its terms, how it was cut to the organism (NCBI's
+files by taxon, and its table of genes to the rows of a gene, without the type ``biological-region``; MGI's list to the
+markers whose type is a gene's; UniProtKB's lists, which hold every organism, and VGNC's withdrawn records, whose taxon
+is empty, to the identifiers the organism's graph holds), the rows it left out by their type, and the cut file's name,
+size and sha256. The cut files are attached to the GitHub release beside the graphs, with the file ``NOTICE``, which says
+for each of them its source, licence, terms, original, date and the rows it keeps; wherever the cut files are copied,
+their notice goes with them. ``idtrack build`` reads each cut file of its organism from the folder
 ``authority_sources`` of the repository, else fetches it there (from ``--authority-source``, a mirror folder or
 address, else from the manifest's addresses), and reads it only when its sha256 is the manifest's: two builds of one
 version read the same records, and a build of your own gives the released graph's digest.
@@ -211,3 +216,36 @@ every output's provenance carries the line ``# sources`` (:ref:`cli-outputs`):
 .. code-block:: text
 
     # sources Ensembl 48-115; HGNC 2026-11-19; NCBI Gene 2026-12-01; UniProtKB 2026-11-04
+
+**Licences and citation.** The sources' terms allow their files to be redistributed; MGI and UniProtKB ask that they be
+attributed. A work that uses these records cites the sources as they ask:
+
+.. list-table::
+    :header-rows: 1
+    :widths: 14 22 64
+
+    * - Source
+      - Licence
+      - Terms; how to cite
+    * - HGNC
+      - CC0 1.0
+      - https://www.genenames.org/about/license/; attribution recommended: Seal RL, Braschi B, Gray K, McClay J, Tweedie
+        S, Bruford EA. Genenames.org: the HGNC and PGNC resources in 2026. Nucleic Acids Research (Database issue).
+    * - VGNC
+      - CC0 1.0
+      - https://vertebrate.genenames.org/about/license/; attribution recommended: Tweedie S, Braschi B, Gray K, Jones
+        TEM, Seal RL, Yates B, Bruford EA. Genenames.org: the HGNC and VGNC resources in 2021. Nucleic Acids Research
+        (Database issue).
+    * - MGI
+      - CC BY 4.0
+      - https://www.informatics.jax.org/mgihome/other/copyright.shtml; Baldarelli RM, Smith CL, Ringwald M, Richardson
+        JE, Bult CJ, Mouse Genome Informatics Group. Mouse Genome Informatics: an integrated knowledgebase system for the
+        laboratory mouse. Genetics 227(1):iyae031 (2024).
+    * - NCBI Gene
+      - no restrictions stated by NCBI
+      - https://www.ncbi.nlm.nih.gov/home/about/policies/ (NCBI places no restrictions on the use or distribution of its
+        data; submitters of the original data may claim rights in it).
+    * - UniProtKB
+      - CC BY 4.0
+      - https://www.uniprot.org/help/license; The UniProt Consortium. UniProt: the Universal Protein Knowledgebase in
+        2025. Nucleic Acids Research 53:D609-D617 (2025).

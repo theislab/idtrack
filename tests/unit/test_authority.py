@@ -236,6 +236,7 @@ def test_the_record_names_each_file_and_the_counts_add_up(organism, authority_wo
     )
     assert counts["authority_links"] == len(world.api.graph._frozen().authority) == stated - left_out
     assert counts["authority_rows_outside_graph"] == 0
+    assert counts["authority_rows_left_out_by_type"] == sum(f.left_out_by_type for f in files)
 
 
 @pytest.mark.parametrize("organism", ORGANISMS)
@@ -374,10 +375,11 @@ def test_info_and_the_provenance_name_the_sources(authority_world, capsys):
 
 def _file(**changes: Any) -> authority.SourceFile:
     values: dict[str, Any] = {
-        "organism": "sus_scrofa", "source": "NCBI Gene", "kind": "ncbi_gene_history",
+        "organism": "sus_scrofa", "source": "NCBI Gene", "licence": "no restrictions stated by NCBI",
+        "terms": "https://www.ncbi.nlm.nih.gov/home/about/policies/", "kind": "ncbi_gene_history",
         "address": "https://example.org/gene_history.gz", "date": "2026-12-01", "retrieved": "2026-12-02T00:00:00Z",
         "bytes": 10, "sha256": "a" * 64, "cut": {"taxon": 9823}, "file": "sus_scrofa__gene_history.gz",
-        "filtered_bytes": 5, "filtered_sha256": "b" * 64, "rows": 1,
+        "filtered_bytes": 5, "filtered_sha256": "b" * 64, "rows": 1, "left_out_by_type": 0,
     }  # fmt: skip
     values.update(changes)
     return authority.SourceFile(**values)
@@ -402,9 +404,24 @@ def test_a_manifest_reads_back_and_refuses_what_is_not_one(tmp_path):
         with pytest.raises(IntegrityError):
             authority.read_manifest(path)
     for wrong in ({"source": "Ensembl"}, {"kind": "gtf"}, {"cut": {"taxon": 1, "nodes": True}}, {"date": "Dec 2026"},
-                  {"file": "../x.gz"}):  # fmt: skip
+                  {"file": "../x.gz"}, {"licence": ""}, {"terms": "the web"},
+                  {"cut": {"types_left_out": ["biological-region"]}}):  # fmt: skip
         with pytest.raises(IntegrityError):
             _file(**wrong)
+
+
+def test_every_cut_file_goes_with_its_notice():
+    """The cut files of the tests carry the notice the tool writes for their manifest.
+
+    Each source's licence and terms, and for each file its original, date and the rows it keeps.
+    """
+    manifest = authority.read_manifest(MANIFEST)
+    text = (DATA / "NOTICE").read_text(encoding="utf-8")
+    assert text == authority.notice(manifest.files)
+    for f in manifest.files:
+        assert f"{f.file}: cut from {f.address} ({f.date}) to {authority.kept_rows(f)}." in text
+        assert f"{f.source}: {f.licence}; terms: {f.terms}" in text
+    assert "without the types biological-region" in text
 
 
 def test_the_shipped_manifest_is_one_this_version_reads():
@@ -415,6 +432,9 @@ def test_the_shipped_manifest_is_one_this_version_reads():
         assert idtrack.organisms.check_organism(f.organism) == f.organism
         assert f.file.startswith(f"{f.organism}__") and len(f.sha256) == 64 == len(f.filtered_sha256)
     assert {f.source for f in manifest.files} <= {"HGNC", "MGI", "VGNC", "NCBI Gene", "UniProtKB"}
+    for f in manifest.files:
+        if f.kind == "ncbi_gene_info":
+            assert f.cut["types_left_out"] == list(authority.NCBI_TYPES_LEFT_OUT)
 
 
 def test_resolve_fetches_from_a_mirror_checks_each_sha256_and_never_replaces(tmp_path):
@@ -434,6 +454,8 @@ def test_resolve_fetches_from_a_mirror_checks_each_sha256_and_never_replaces(tmp
     with pytest.raises(BuildError, match="not replaced"):
         authority.resolve("sus_scrofa", str(repository), manifest=authority.Manifest((), (bad,)))
     held.unlink()
+    with pytest.raises(BuildError, match="lists no address.*--authority-source <folder>"):
+        authority.resolve("sus_scrofa", str(repository), manifest=authority.Manifest((), (good,)))
     with pytest.raises(BuildError, match="--authority-source"):
         authority.resolve("sus_scrofa", str(repository), source=str(mirror), manifest=authority.Manifest((), (bad,)))
     assert not held.exists() and not list((repository / "authority_sources").glob("*.tmp-*"))
@@ -570,23 +592,32 @@ def test_a_cut_keeps_the_header_and_its_rows_and_has_one_sha256(tmp_path):
     history = _write(tmp_path / "h", "#tax_id\tGeneID\tDiscontinued_GeneID\tDiscontinued_Symbol\tDiscontinue_Date\n"
                      "9606\t5\t3\tX\t1\n9823\t-\t4\tY\t1\n")  # fmt: skip
     target = str(tmp_path / "h.gz")
-    assert authority.cut("ncbi_gene_history", {"taxon": 9823}, history, target) == 1
+    assert authority.cut("ncbi_gene_history", {"taxon": 9823}, history, target) == (1, 0)
     with gzip.open(target, "rt") as handle:
         assert handle.read().splitlines() == ["#tax_id\tGeneID\tDiscontinued_GeneID\tDiscontinued_Symbol\tDiscontinue_Date",
                                               "9823\t-\t4\tY\t1"]  # fmt: skip
     first = authority.sha256_of(target)
-    assert authority.cut("ncbi_gene_history", {"taxon": 9823}, target, str(tmp_path / "again.gz")) == 1
+    assert authority.cut("ncbi_gene_history", {"taxon": 9823}, target, str(tmp_path / "again.gz")) == (1, 0)
     assert authority.sha256_of(str(tmp_path / "again.gz")) == first
     with open(target, "rb") as handle:
         header = handle.read(10)
     assert header[3] == 0 and header[4:8] == b"\x00\x00\x00\x00"  # no name, no time
     secondary = _write(tmp_path / "s", "x\n____  ____\nQ1  P1\nQ2  P2\nQ3  P9\n")
-    assert authority.cut("uniprot_secondary", {"nodes": True}, secondary, str(tmp_path / "s.gz"), {"p1", "q2"}) == 2
+    assert authority.cut("uniprot_secondary", {"nodes": True}, secondary, str(tmp_path / "s.gz"), {"p1", "q2"}) == (
+        2,
+        0,
+    )
     with pytest.raises(BuildError, match="needs the graph's nodes"):
         authority.cut("uniprot_secondary", {"nodes": True}, secondary, str(tmp_path / "s.gz"))
     markers = _write(tmp_path / "m", "Marker Symbol\tStatus\tMarker Type\tMGI Accession ID\tMarker Synonyms (pipe-separated)\t"
                      "Current MGI Accession ID (if withdrawn)\nA\tO\tGene\tMGI:1\t\t\nB\tO\tQTL\tMGI:2\t\t\n")  # fmt: skip
     assert authority.cut("mgi_markers", {"marker_types": list(authority.MGI_GENE_TYPES)}, markers,
-                         str(tmp_path / "m.gz")) == 1  # fmt: skip
+                         str(tmp_path / "m.gz")) == (1, 1)  # fmt: skip
+    info = _write(tmp_path / "i", "#tax_id\tGeneID\tSymbol\tSynonyms\ttype_of_gene\n9606\t1\tA\t-\tprotein-coding\n"
+                  "9606\t2\tLOC2\t-\tbiological-region\n9823\t3\tC\t-\tbiological-region\n")  # fmt: skip
+    spec = {"taxon": 9606, "types_left_out": list(authority.NCBI_TYPES_LEFT_OUT)}
+    assert authority.cut("ncbi_gene_info", spec, info, str(tmp_path / "i.gz")) == (1, 1)
+    with pytest.raises(BuildError, match="no type of gene"):
+        authority.cut("ncbi_gene_history", spec, history, str(tmp_path / "x.gz"))
     with pytest.raises(BuildError):
         authority.cut("committee_withdrawn", {"taxon": 9606}, history, str(tmp_path / "w.gz"))

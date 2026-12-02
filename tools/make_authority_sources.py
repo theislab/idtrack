@@ -14,13 +14,15 @@ fetched once into ``--originals`` (over HTTPS, with a generic client name, one r
 two) and listed in that folder's ``SOURCES.tsv`` (address, file, time, bytes, sha256, Last-Modified, status); a file
 the folder holds already is never fetched again, and a file kept compressed although its address serves it plain
 (``<name>.gz``) is read through ``gzip``, its sha256 that of the bytes the address served. Each original is then cut to
-the organism (``idtrack.build.authority.cut``): by taxon (NCBI's files), by MGI's marker types, by the nodes of the
+the organism (``idtrack.build.authority.cut``): by taxon (NCBI's files; its table of genes without the rows of no
+gene, ``NCBI_TYPES_LEFT_OUT``), by MGI's marker types, by the nodes of the
 organism's graph (``--graph``, a graph of the release built from Ensembl's tables: UniProtKB's lists, which hold every
 organism, and VGNC's withdrawn records, whose taxon column is empty), or not at all (a file of one organism). The cut
 files are written into ``--out`` with the manifest (``authority_sources.json``; ``--manifest`` to write it elsewhere,
 such as ``idtrack/default_config/authority_sources.json``), whose ``addresses`` are ``--address-base`` (for a
 release, its asset folder ``https://github.com/theislab/idtrack/releases/download/v<version>``); the cut files are
-uploaded there beside the graphs.
+uploaded there beside the graphs, with ``NOTICE`` (written into ``--out``: each source's licence and terms, and for each
+cut file its original, date and the rows it keeps), which goes wherever the cut files go.
 
 ``--genes <organism>=<file>`` cuts further, to the genes of a list (one Ensembl gene stable id per line, ``#`` for
 comments: the gene lists of ``tests/data/real``): the rows that name one of the genes, the records and NCBI gene ids
@@ -54,6 +56,17 @@ VGNC = "https://storage.googleapis.com/public-download-files/vgnc/tsv"
 MGI = "https://www.informatics.jax.org/downloads/reports"
 NCBI = "https://ftp.ncbi.nlm.nih.gov/gene/DATA"
 UNIPROT = "https://ftp.ebi.ac.uk/pub/databases/uniprot/current_release/knowledgebase/complete/docs"
+
+#: Each source's licence and the page of its terms (read 2026-12-02): HGNC and VGNC release their data under CC0, MGI
+#: and UniProtKB under CC BY 4.0 (attribution required), and NCBI places no restriction on the use or distribution of
+#: its data. Every entry of the manifest carries its source's, and ``NOTICE`` lists them beside the cut files.
+TERMS: dict[str, tuple[str, str]] = {
+    "HGNC": ("CC0 1.0", "https://www.genenames.org/about/license/"),
+    "VGNC": ("CC0 1.0", "https://vertebrate.genenames.org/about/license/"),
+    "MGI": ("CC BY 4.0", "https://www.informatics.jax.org/mgihome/other/copyright.shtml"),
+    "NCBI Gene": ("no restrictions stated by NCBI", "https://www.ncbi.nlm.nih.gov/home/about/policies/"),
+    "UniProtKB": ("CC BY 4.0", "https://www.uniprot.org/help/license"),
+}
 
 #: The organisms: NCBI's taxon id, the file of NCBI's table of genes that holds the organism, and the name VGNC gives
 #: its folder (``None``: VGNC names no gene of it). RGD's and ZFIN's files (rat, zebrafish) are not read.
@@ -111,7 +124,12 @@ def files_of(organism: str) -> list[Wanted]:
             Wanted("VGNC", "committee_withdrawn", f"{VGNC}/all/all_vgnc_withdrawn.tsv", {"nodes": True}),
         ]
     wanted += [
-        Wanted("NCBI Gene", "ncbi_gene_info", f"{NCBI}/GENE_INFO/{about['gene_info']}.gene_info.gz", taxon),
+        Wanted(
+            "NCBI Gene",
+            "ncbi_gene_info",
+            f"{NCBI}/GENE_INFO/{about['gene_info']}.gene_info.gz",
+            {**taxon, "types_left_out": list(authority.NCBI_TYPES_LEFT_OUT)},
+        ),
         Wanted("NCBI Gene", "ncbi_gene_history", f"{NCBI}/gene_history.gz", taxon),
         Wanted("NCBI Gene", "ncbi_gene2ensembl", f"{NCBI}/gene2ensembl.gz", taxon),
         Wanted("UniProtKB", "uniprot_secondary", f"{UNIPROT}/sec_ac.txt", {"nodes": True}),
@@ -319,7 +337,8 @@ def make(
             name = _cut_name(organism, w.address)
             target = os.path.join(out, name)
             started = time.monotonic()
-            rows = authority.cut(w.kind, w.cut, path, target, nodes if w.cut.get("nodes") else None)
+            done = authority.cut(w.kind, w.cut, path, target, nodes if w.cut.get("nodes") else None)
+            rows = done.rows
             if gene_cut is not None:
                 rows = _cut_to_genes(w.kind, target, target + ".genes", gene_cut)
                 os.replace(target + ".genes", target)
@@ -327,6 +346,8 @@ def make(
                 authority.SourceFile(
                     organism=organism,
                     source=w.source,
+                    licence=TERMS[w.source][0],
+                    terms=TERMS[w.source][1],
                     kind=w.kind,
                     address=w.address,
                     date=_date(w.kind, path, row),
@@ -338,6 +359,7 @@ def make(
                     filtered_bytes=os.path.getsize(target),
                     filtered_sha256=authority.sha256_of(target),
                     rows=rows,
+                    left_out_by_type=done.left_out_by_type,
                 )
             )
             print(
@@ -379,6 +401,8 @@ def main(argv: list[str] | None = None) -> int:
     made = make(organisms, args.originals, args.out, _pairs(args.graph, "graph"), _pairs(args.genes, "genes"))
     manifest = args.manifest or os.path.join(args.out, "authority_sources.json")
     authority.write_manifest(manifest, args.address_base, made)
+    with open(os.path.join(args.out, "NOTICE"), "w", encoding="utf-8") as handle:
+        handle.write(authority.notice(made))
     print(f"{manifest}: {len(made)} files of {len(organisms)} organisms")
     return 0
 

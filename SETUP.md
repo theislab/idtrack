@@ -81,7 +81,7 @@ macaca_fascicularis, releases 91 to 115, 24.1 MB, 700 s
 
 The organisms are `homo_sapiens` (`human`), `mus_musculus` (`mouse`), `rattus_norvegicus` (`rat`), `danio_rerio` (`zebrafish`), `sus_scrofa` (`pig`), `macaca_mulatta` (`rhesus`), `macaca_fascicularis` (`cynomolgus`), `callithrix_jacchus` (`marmoset`), `pan_troglodytes` (`chimpanzee`), `gorilla_gorilla` (`gorilla`), `oryctolagus_cuniculus` (`rabbit`) and `microcebus_murinus` (`"mouse lemur"`); `idtrack build --help` lists the options (`--first-release`, `--rebuild`, `--authority-source`, `--current-authorities`). Sizes and times vary from build to build and machine to machine (the cynomolgus graph has been 22.5 to 24.1 MB and its build from nothing 700 to 816 s). From tables already downloaded, a build takes 8 to 10 minutes (cynomolgus) to 2 h 16 to 2 h 35 (human) at a peak of 1.1 to 9.6 GB of memory; the documentation's page Time and memory (<https://idtrack.readthedocs.io/en/latest/performance.html>) gives each organism's build, peak memory, tables, graph file, load and conversion times.
 
-A build also reads the files of the databases' own records that this version pins (the committees', NCBI Gene's and UniProtKB's, cut to the organism; a few MB per organism): from the repository's folder `authority_sources`, else fetched into it from the addresses of the package's manifest, each checked by its sha256. On a cluster without internet access, or before the release's assets exist, name a folder that holds them: `idtrack build cynomolgus 115 --authority-source <folder>`. `--current-authorities` builds from the sources' files of today instead (about 1.5 GB fetched; another graph). docs/graphs.rst ("The records of other databases") says what they are.
+A build also reads the files of the databases' own records that this version pins (the committees', NCBI Gene's and UniProtKB's, cut to the organism; a few MB per organism): from the repository's folder `authority_sources`, else fetched into it from the addresses of the package's manifest, each checked by its sha256. Until a release pins the files' addresses in the manifest (the manifest of a development tree lists none), and on a cluster without internet access, every build needs a folder that holds them: `idtrack build cynomolgus 115 --authority-source <folder>`; without it the build stops and names the option and the folder. `--current-authorities` builds from the sources' files of today instead (about 1.5 GB fetched; another graph). docs/graphs.rst ("The records of other databases") says what they are.
 
 Run a long build where it may run for hours (a batch job on a cluster, or `nohup`); an interrupted build starts again from the tables already downloaded.
 
@@ -216,12 +216,12 @@ The version is written in one place, `version` in `[project]` of `pyproject.toml
     ```
 
 5. Tag the commit `v<version>` in each of the three repositories (for version 0.1.2, for example: `git tag v0.1.2`, `git push origin v0.1.2`; a pushed tag is never moved: a change after it is a new version).
-6. Make the GitHub release of the tag as a **draft** (a draft starts no workflow), attach the new graphs, `SHA256SUMS`, the catalogue, the cut files of the sources and their manifest as its assets, download them back and check them (the catalogue's graphs that kept an earlier address are fetched from it; a build from the downloaded cut files gives the released graph's digest):
+6. Make the GitHub release of the tag as a **draft** (a draft starts no workflow), attach the new graphs, `SHA256SUMS`, the catalogue, the cut files of the sources with their `NOTICE` (no cut file is shipped without it) and their manifest as its assets, download them back and check them (the catalogue's graphs that kept an earlier address are fetched from it; a build from the downloaded cut files gives the released graph's digest):
 
     ```bash
     gh release create v<version> --draft --verify-tag --title v<version> --notes-file <notes>
     gh release upload v<version> <folder>/graph_*.npz <folder>/SHA256SUMS idtrack/default_config/released_graphs.json
-    gh release upload v<version> <folder>/authority/*__*.gz idtrack/default_config/authority_sources.json
+    gh release upload v<version> <folder>/authority/*__*.gz <folder>/authority/NOTICE idtrack/default_config/authority_sources.json
     gh release download v<version> --dir <check folder>
     python tools/make_catalogue.py check <check folder>
     ```
