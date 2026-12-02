@@ -17,7 +17,8 @@ from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
 
 from idtrack import ids
-from idtrack.engine import decide
+from idtrack.engine import decide, record
+from idtrack.errors import UnknownReleaseError
 from idtrack.graph import genes
 from idtrack.results import EVIDENCE_KINDS, ORIGINS, EvidenceRow, class_of, route_of
 
@@ -167,12 +168,97 @@ def _check_row(graph: TheGraph, row: EvidenceRow) -> str | None:
         return None if found == row.place else f"the class of place is {found}, not {row.place}"
     if row.kind == "record_key":
         records = {f"{key.database}:{key.accession}" for key in graph.keys_of(entry, read, own=False)}
-        return None if set(row.objects) <= records else "a record is not the gene read's at the release read"
-    return None
+        if not set(row.objects) <= records:
+            return "a record is not the gene read's at the release read"
+        held_there = {f"{key.database}:{key.accession}" for key in graph.keys_of(row.gene, held, own=False)}
+        return None if set(row.objects) <= held_there else "a record is not the gene's at the release held"
+    if row.kind == "shared_identifier":
+        if row.gene not in graph.versions_at(ids.split(row.gene)[0], held):
+            return "the gene is not listed at the release held"
+        carried = [_carriers(graph, name) for name in row.objects]
+        if any(found is None for found in carried):
+            return "an identifier is no node of the graph"
+        carriers = [pair for pairs in carried for pair in pairs or ()]
+        if not any(_joined(graph, entry, read, gene, release) for gene, release in carriers):
+            return "no identifier is carried by the gene read or a gene its record leads to"
+        if not any(_joined(graph, gene, release, row.gene, held) for gene, release in carriers):
+            return "no identifier is carried by the gene or a gene whose record leads to it"
+        return None
+    return f"no check is known for the kind {row.kind}"
+
+
+def _carriers(graph: TheGraph, name: str) -> set[tuple[str, int]] | None:
+    """The genes that carry an identifier, with each release they do (``None``: no node of the graph)."""
+    nodes = [node for node in (name, ids.SYNONYM_PREFIX + name) if node in graph]
+    if not nodes:
+        return None
+    return {(gene, release) for node in nodes for release in graph.releases for gene in graph._genes_at(node, release)}
+
+
+def _joined(graph: TheGraph, one: str, release: int, other: str, other_release: int) -> bool:
+    """Whether two gene versions are one, or Ensembl's gene record leads from one at its release to the other."""
+    if ids.split(one)[0] == ids.split(other)[0]:
+        return True
+    return other in record.walk(graph, one, release, other_release).genes
+
+
+def _statements(result: ConversionResult, entry: str, rows: list[EvidenceRow]) -> decide.Statements:
+    """The statements about one gene read, rebuilt from a result's rows (what the decision reads of them)."""
+    of: dict[str, list[EvidenceRow]] = {"record": [], "content": [], "place": [], "nearest": [], "part": [], "keys": []}
+    for row in rows:
+        if row.kind == "nearest_place":
+            of["nearest"].append(row)
+        elif row.kind == "part":
+            of["part"].append(row)
+        elif EVIDENCE_KINDS[row.kind].statement in of:
+            of[EVIDENCE_KINDS[row.kind].statement].append(row)
+    votes: dict[str, int] = {}
+    for row in of["content"]:
+        if row.votes:
+            votes[row.gene] = votes.get(row.gene, 0) + max(1, len(row.objects))
+    return decide.Statements(
+        gene=entry,
+        read_release=rows[0].read_release if rows else result.to_release,
+        target=result.to_release,
+        assembly_relation=result.assembly_relation,
+        release_given=result.read_at_given is not None and not result.read_at_fallback,
+        record=tuple(of["record"]),
+        preferred=frozenset(),
+        content=tuple(of["content"]),
+        content_votes=votes,
+        place=tuple(of["place"]),
+        nearest=tuple(of["nearest"]),
+        keys=tuple(of["keys"]),
+        parts=tuple(of["part"]),
+    )
+
+
+def _decided_again(result: ConversionResult, read: list[str]) -> tuple[set[str], str | None]:
+    """The answer's genes and ``decided_by`` that :py:func:`idtrack.engine.decide.decide` gives on the result's rows.
+
+    Each gene read the best answer rests on is decided again from its rows; the genes are those of every such
+    decision, and a tie where they are several. Where every kind is silent for all of them, the answer is the genes the
+    rows of a shared identifier name.
+    """
+    decisions = []
+    for entry in read:
+        rows = [row for row in result.evidence if row.entry_gene == entry and row.kind != "shared_identifier"]
+        found = decide.decide(_statements(result, entry, rows))
+        if found is not None:
+            decisions.append(found)
+    if not decisions:
+        shared = {row.gene for row in result.evidence if row.kind == "shared_identifier" and row.entry_gene in read}
+        if not shared:
+            return set(), None
+        return shared, "shared_identifier" if len(shared) == 1 else "tie"
+    genes = {gene for found in decisions for gene in found.genes}
+    if len(genes) > 1:
+        return genes, "tie"
+    return genes, decisions[0].decided_by
 
 
 def verify(graph: TheGraph, result: ConversionResult) -> tuple[str, ...]:
-    """Find every row of evidence of a result again in the graph's stored tables, and its class from the rows.
+    """Find every row of evidence of a result again in the graph's stored tables, and the answer again from the rows.
 
     Each row is checked by the look-ups of its kind (:py:class:`idtrack.TheGraph`), not by the engine: the gene read
     is listed at the release read; ``same_id``: the gene is a version of the id read listed at the target release;
@@ -180,10 +266,24 @@ def verify(graph: TheGraph, result: ConversionResult) -> tuple[str, ...]:
     lead from the gene read to the gene one after the other, and the row does not vote exactly where one of them joins
     the mitochondrial genome and a nuclear sequence (a ``same_id`` or a row of content that votes never joins the two);
     the kinds of content: each object is a part the gene read holds at the release read, held by the gene at the target
-    release by its own id, or reached by stored part events;
-    the kinds of place: the class of place of the two genes; ``record_key``: each record is the gene read's own at the
-    release read. The agreement and the fork are computed again from the rows (:py:func:`idtrack.engine.decide.named`,
-    :py:func:`agreement`, :py:func:`forked`) and the class from them (:py:func:`idtrack.results.class_of`).
+    release by its own id, or reached by stored part events; the kinds of place: the class of place of the two genes;
+    ``record_key``: each record is the gene read's at the release read and the gene's at the release held;
+    ``shared_identifier``: the gene is listed at the release held, each identifier is a node of the graph, and an
+    identifier is carried by the gene read or a gene its record leads to, and one by the gene or a gene whose record
+    leads to it.
+
+    Then the answer is computed again from the rows: the statements of each gene read the best answer rests on are
+    rebuilt from its rows and decided again by :py:func:`idtrack.engine.decide.decide` (a pure function), and the
+    answer's genes and ``decided_by`` must be those decisions'; the relation of the assemblies is read again from the
+    graph; the agreement and the fork are computed again from the rows (:py:func:`idtrack.engine.decide.named`,
+    :py:func:`agreement`, :py:func:`forked`), and the class from what was computed again
+    (:py:func:`idtrack.results.class_of`).
+
+    Not checked again, because no row holds it: which genes read lead where a string is read as several genes
+    (Ensembl's display name and the support of the databases); the candidates beside the answer and their order; the
+    genes set apart as copies (``alternative_locus_genes``), whose rows are no part of the evidence; the targets in the
+    database asked for; the votes of a row of content that does not vote because its transcript has several holders or
+    its holder lies apart; the notes' sentences.
 
     Args:
         graph: The graph the result was made on.
@@ -198,16 +298,45 @@ def verify(graph: TheGraph, result: ConversionResult) -> tuple[str, ...]:
         if problem:
             problems.append(f"{row.kind} {row.entry_gene} -> {row.gene}: {problem}")
     best = set(result.genes)
+    # the genes read the answer rests on: those of its candidates, and for a gene of the answer without an id in the
+    # database asked for (no candidate), the genes read whose voting rows name it
+    with_candidate = {c.gene for c in result.best}
+    read = list(
+        dict.fromkeys(
+            [c.entry_gene for c in result.best if c.entry_gene is not None]
+            + [
+                row.entry_gene
+                for row in result.evidence
+                if row.gene in best and row.gene not in with_candidate and row.votes and row.entry_gene is not None
+            ]
+        )
+    )
+    relation = result.assembly_relation
+    if result.read_at is not None and result.decided_by is not None:
+        try:
+            relation = graph.assembly_relation(result.read_at.first, result.to_release)
+        except UnknownReleaseError:
+            relation = None  # a graph made in memory that names no assembly of a release
+        if relation != result.assembly_relation:
+            problems.append(f"the relation of the assemblies is not the graph's: {relation}")
+    decided = result.decided_by
+    if result.decided_by is not None:
+        genes, decided = _decided_again(result, read)
+        if genes != best or decided != result.decided_by:
+            problems.append(f"the answer is not the rows' decision: {sorted(genes)} by {decided}")
+    agreed = (result.agreement, result.origins_for, result.origins_against)
     if result.agreement is not None:
-        read = {c.entry_gene for c in result.best}
-        rows = [row for row in result.evidence if row.entry_gene in read]
-        found = agreement(decide.named(rows, result.assembly_relation), best)
-        if (result.agreement, result.origins_for, result.origins_against) != found:
-            problems.append(f"the agreement is not the rows': {found}")
-    if result.fork is not None and result.fork != forked(result.evidence, best):
-        problems.append("the fork is not the rows'")
-    if result.answer_class != class_of(result.decided_by, result.agreement, result.assembly_relation, result.fork):
-        problems.append("the class is not a function of its parts")
+        rows = [row for row in result.evidence if row.entry_gene in set(read)]
+        agreed = agreement(decide.named(rows, result.assembly_relation), best)
+        if (result.agreement, result.origins_for, result.origins_against) != agreed:
+            problems.append(f"the agreement is not the rows': {agreed}")
+    fork = result.fork
+    if result.fork is not None:
+        fork = forked(result.evidence, best)
+        if result.fork != fork:
+            problems.append("the fork is not the rows'")
+    if result.decided_by is not None and result.answer_class != class_of(decided, agreed[0], relation, fork):
+        problems.append("the class is not the one computed again from the rows")
     return tuple(problems)
 
 

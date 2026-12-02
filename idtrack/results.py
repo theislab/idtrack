@@ -694,7 +694,8 @@ EVIDENCE_KINDS: dict[str, EvidenceKind] = {
         "attachment",
         "inferred",
         "shared_identifier",
-        "The gene carried identifiers that the gene read carried, where a rule of SHARED_IDENTIFIER_RULES takes them.",
+        "The gene, or a gene whose record leads to it, carried identifiers that the gene read, or a gene its record "
+        "leads to, carried, where a rule of SHARED_IDENTIFIER_RULES takes them.",
     ),
 }
 

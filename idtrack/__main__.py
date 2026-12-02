@@ -13,7 +13,7 @@ Each command is a thin layer over the API and gives its answers:
 * ``idtrack build``: build the graph of an organism and a snapshot release (:py:meth:`idtrack.API.build`);
 * ``idtrack verify``: check a graph file: its format and record, its content against the digest it records and,
   with the tables it was built from, the self-tests of :py:class:`idtrack.checks.GraphChecks`; with a JSON file of
-  conversions, every row of their evidence (:py:meth:`idtrack.API.verify_evidence`);
+  conversions, every row of their evidence and the answer decided again from it (:py:meth:`idtrack.API.verify_evidence`);
 * ``idtrack info``: what a graph holds (:py:meth:`idtrack.API.describe`);
 * ``idtrack convert``: convert identifiers, of the command line or of a file (:py:meth:`idtrack.API.convert_many`),
   into a table of the standard columns with its provenance (:py:mod:`idtrack.output`);
@@ -194,8 +194,8 @@ def _build_parser() -> argparse.ArgumentParser:
             "released graph, the catalogue's). With --tables, the self-tests also compare the graph with the tables "
             "of that folder (the repository the graph was built in; a table it lacks is downloaded). With --results, "
             "every row of evidence of the conversions of that file (the JSON output of the command convert) is found "
-            "again in the graph's stored tables and each answer's class is computed again from its rows "
-            "(idtrack.API.verify_evidence). The exit status is 0 when everything holds."
+            "again in the graph's stored tables and each answer is decided again from its rows, with its agreement, "
+            "fork and class (idtrack.API.verify_evidence). The exit status is 0 when everything holds."
         ),
     )
     verify.add_argument("graph", help=_GRAPH_HELP)

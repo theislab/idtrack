@@ -117,9 +117,13 @@ and that its content gives the digest the file records (seconds); for a graph th
 built from, the repository of ``idtrack build``; a table it lacks is downloaded), the self-tests of
 :py:class:`idtrack.checks.GraphChecks` also compare the graph with its tables (cynomolgus under a minute, human about
 8 minutes). With ``--results`` (a JSON file of ``idtrack convert --format json`` made on this graph), every row of
-evidence of every conversion is found again in the graph's stored tables by the look-ups of its kind, and the class of
-each answer is computed again from its rows (:py:meth:`idtrack.API.verify_evidence`); a result whose row or field is
-not found again is printed with what is not, and a file made on another graph (its provenance's digest) is not
+evidence of every conversion is found again in the graph's stored tables by the look-ups of its kind, and each answer
+is computed again from its rows (:py:meth:`idtrack.API.verify_evidence`): the decision of each gene read the answer
+rests on, by the engine's pure rules over the rows (the answer's genes and ``decided_by``), the relation of the
+assemblies, the agreement, the fork and the class. Not checked again, because no row holds it: which genes read lead
+where a string is read as several genes, the candidates beside the answer, the genes set apart as copies, the targets
+in the database asked for and the notes' sentences. A result whose row or field is not found again is printed with
+what is not, and a file made on another graph (its provenance's digest) is not
 checked. It prints one line per check and ``verified`` or ``NOT verified``; the exit status is 0 when everything holds
 and 1 otherwise.
 

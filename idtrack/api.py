@@ -798,10 +798,11 @@ class API:
         return self.graph.names_of(gene, None if release is None else self.engine._check_release(release, "release"))
 
     def verify_evidence(self, result: ConversionResult) -> tuple[str, ...]:
-        """Find every row of evidence of a result again in this graph's stored tables, and its class from the rows.
+        """Find every row of evidence of a result again in this graph's stored tables, and the answer again from the rows.
 
-        Each row is checked by the look-ups of its kind, not by the engine that made it
-        (:py:func:`idtrack.engine.evidence.verify`): a program, or a reader, can check an answer this way.
+        Each row is checked by the look-ups of its kind, not by the engine that made it, and the answer's genes,
+        ``decided_by``, agreement, fork and class are computed again from the rows
+        (:py:func:`idtrack.engine.evidence.verify`, which says what no row holds and is not checked again).
 
         Args:
             result: A result of :py:meth:`convert` on this graph.

@@ -323,8 +323,10 @@ speaks names only other genes). A candidate's ``content`` gives its share of the
 ``links`` the kinds of evidence that name its gene and its ``route`` the strongest of them; ``result.fork`` says
 whether an event of the answer's rows belongs to a fork. The **class** of an answer, ``result.answer_class``, is the
 label ``"<decided_by>/<agreement>/<assembly relation>/<fork|no_fork>"`` (``place/single/same/fork``), a function of
-the rows; ``api.verify_evidence(result)`` finds every row again in the graph's stored tables and computes the class
-again from them, by the look-ups of each kind and not by the engine (:py:func:`idtrack.engine.evidence.verify`).
+the rows; ``api.verify_evidence(result)`` finds every row again in the graph's stored tables by the look-ups of each
+kind, not by the engine, and decides the answer again from the rows by the rules above (its genes and
+``decided_by``), with its agreement, fork and class (:py:func:`idtrack.engine.evidence.verify`, which says what no row
+holds and is not checked again).
 
 Among several genes an identifier is read as at the starting release, the reading takes Ensembl's display name of a
 gene there first (``Candidate.display_rank``: rhesus ``ATP6V0C`` at 69 is ENSMMUG00000019094, which Ensembl displays
