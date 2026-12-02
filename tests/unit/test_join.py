@@ -405,3 +405,14 @@ def test_a_class_outside_the_vocabulary_is_a_fault_of_the_package():
     """A report that would hold a class outside ``REPORT_CLASSES`` raises an IntegrityError, never a caller's error."""
     with pytest.raises(idtrack.errors.IntegrityError, match="outside its vocabulary"):
         report.check_classes("join", ["kept", "swapped"])
+
+
+def test_the_report_s_methods_write_what_the_module_s_functions_write(joined, tmp_path):
+    """``methods_sentence``, ``to_html`` and ``to_tsv`` of a join's report are the functions of :py:mod:`idtrack.report`."""
+    assert joined.methods_sentence() == report.methods_sentence(joined)
+    joined.to_html(str(tmp_path / "a.html"))
+    report.write_join_html(joined, str(tmp_path / "b.html"))
+    assert (tmp_path / "a.html").read_text() == (tmp_path / "b.html").read_text()
+    joined.to_tsv(str(tmp_path / "a.tsv"))
+    frame, provenance = report.read_table(str(tmp_path / "a.tsv"))
+    assert provenance == joined.provenance and len(frame) == len(joined.table)

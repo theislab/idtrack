@@ -2306,6 +2306,24 @@ class JoinReport:
     top: dict[str, pd.DataFrame]
     provenance: Provenance
 
+    def methods_sentence(self) -> str:
+        """Return the sentence a Methods section prints for the join (:py:func:`idtrack.report.methods_sentence`)."""
+        from idtrack import report
+
+        return report.methods_sentence(self)
+
+    def to_html(self, target: str) -> None:
+        """Write the one-page report (:py:func:`idtrack.report.write_join_html`)."""
+        from idtrack import report
+
+        report.write_join_html(self, target)
+
+    def to_tsv(self, target: str | IO[str]) -> None:
+        """Write the table with its provenance (:py:func:`idtrack.report.write_table`; ``.parquet``: Parquet)."""
+        from idtrack import report
+
+        report.write_table(self.table, self.provenance, target)
+
 
 @dataclass(frozen=True, eq=False)
 class Crosswalk:
@@ -2322,6 +2340,20 @@ class Crosswalk:
 
     table: pd.DataFrame
     provenance: Provenance
+
+    def to_tsv(self, target: str | IO[str]) -> None:
+        """Write the table as TSV with its provenance (:py:func:`idtrack.report.write_table`)."""
+        from idtrack import report
+
+        report.write_table(self.table, self.provenance, target)
+
+    def to_parquet(self, target: str) -> None:
+        """Write the table as Parquet with its provenance in the metadata (the extra ``parquet``)."""
+        from idtrack import report
+
+        if not target.endswith(".parquet"):
+            raise InvalidArgumentError(f"A Parquet file's name ends in .parquet, got {target!r}.", argument="target")
+        report.write_table(self.table, self.provenance, target)
 
 
 @dataclass(frozen=True, eq=False)
@@ -2353,6 +2385,18 @@ class VocabularyMap:
         """Check the tie policy."""
         if self.ties not in TIE_POLICIES:
             raise IntegrityError(f"A vocabulary map has a tie policy that is not one of TIE_POLICIES: {self.ties!r}.")
+
+    def report(self) -> dict[str, Any]:
+        """Return the counts of the map (:py:func:`idtrack.vocabulary.summary`)."""
+        from idtrack import vocabulary
+
+        return vocabulary.summary(self)
+
+    def apply(self, data: Any) -> tuple[Any, np.ndarray]:
+        """Return a matrix in the vocabulary's order and the mask of measured tokens (:py:func:`idtrack.vocabulary.apply`)."""
+        from idtrack import vocabulary
+
+        return vocabulary.apply(self, data)
 
 
 @dataclass(frozen=True, eq=False)

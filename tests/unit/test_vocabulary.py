@@ -228,3 +228,11 @@ def test_the_command_prints_the_counts_and_writes_the_table_and_the_card(pig_gra
     assert len(frame) == len(features) and provenance.options["ties"] == "split"
     written = json.loads(card.read_text())
     assert written["size"] == len(tokens) and written["provenance"]["command"].startswith("idtrack vocab ")
+
+
+def test_the_map_s_methods_are_the_module_s_functions(api):
+    """``report`` and ``apply`` of a map are :py:func:`idtrack.vocabulary.summary` and :py:func:`~idtrack.vocabulary.apply`."""
+    vmap = mapped(api, "each")
+    assert vmap.report()["classes"] == vocabulary.summary(vmap)["classes"]
+    counts = np.ones((2, len(FEATURES)), dtype=np.int64)
+    assert np.array_equal(vmap.apply(counts)[0], vocabulary.apply(vmap, counts)[0])

@@ -224,3 +224,13 @@ def test_the_tool_writes_each_pair_and_a_manifest(pig_graph, tmp_path):
     assert tool.main([pig_graph, "--out", str(out), "--pairs", "89:90,110:114", "--all-ids-pairs", "89:90"]) == 0
     again = json.loads((out / "crosswalk_sus_scrofa_manifest.json").read_text())
     assert {entry["file"]: entry["table_sha256"] for entry in again["files"]} == sums
+
+
+def test_the_crosswalk_s_methods_write_its_table(api, tmp_path):
+    """``to_tsv`` writes the table with its provenance; ``to_parquet`` names the extra or writes Parquet."""
+    walked = api.crosswalk(3, 9)
+    walked.to_tsv(str(tmp_path / "w.tsv"))
+    frame, provenance = report.read_table(str(tmp_path / "w.tsv"))
+    assert provenance == walked.provenance and list(frame["old_id"]) == list(walked.table["old_id"])
+    with pytest.raises(idtrack.errors.InvalidArgumentError, match=".parquet"):
+        walked.to_parquet(str(tmp_path / "w.tsv"))
