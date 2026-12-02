@@ -270,7 +270,6 @@ def test_a_file_is_read_by_the_lists_module(tmp_path, monkeypatch) -> None:
 @pytest.mark.parametrize(
     ("argv", "needed"),
     [
-        (["join", "pig", "a.tsv", "b.tsv"], "join"),
         (["crosswalk", "pig", "110", "114"], "crosswalk"),
         (["vocab", "pig", "features.tsv", "tokens.txt"], "map_to_vocabulary"),
     ],

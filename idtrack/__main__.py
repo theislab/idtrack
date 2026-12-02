@@ -286,17 +286,31 @@ def _build_parser() -> argparse.ArgumentParser:
 
     join = commands.add_parser(
         "join",
-        help="Join two gene lists through identifier history, with a report.",
-        description="Join two gene lists, each read at its own date, at one target release, with a table and a report.",
+        help="Join two gene lists through identifier history, with a table and a report.",
+        description=(
+            "Join two gene lists at one target release (idtrack.API.join): each list is read as IDTrack reads a list "
+            "(dated from its own identifiers unless --from-release-a/-b says otherwise) and every feature carried to "
+            "the target; two features are joined where their answers share a gene. Beside it, the exact joins (by gene "
+            "id without version, by symbol, by gene id then symbol) and the release-aware baseline are computed by "
+            "stated rules, and every feature gets its class (kept, lost_by_id, lost_by_symbol, restored, "
+            "another_gene_by_symbol, merged, tie, unresolved, not_found). Prints the summary; --table writes the table "
+            "of every feature (TSV, or .parquet), --report the one-page report (HTML, no script, no network)."
+        ),
     )
     join.add_argument("graph", help=_GRAPH_HELP)
-    join.add_argument("a", help="The first list (a file, or a 10x matrix folder).")
+    join.add_argument(
+        "a", help="The first list: any file `idtrack convert` reads, or a 10x matrix folder (with counts)."
+    )
     join.add_argument("b", help="The second list.")
     join.add_argument("--to-release", type=int, help="The target release (default: the graph's snapshot).")
-    join.add_argument("--to-database", help="The database of the symbols shown (e.g. 'HGNC Symbol').")
-    join.add_argument("--counts-a", help="A 10x matrix folder giving counts per feature of the first list.")
-    join.add_argument("--counts-b", help="A 10x matrix folder giving counts per feature of the second list.")
-    join.add_argument("--table", help="Write the table of every feature here (TSV).")
+    join.add_argument(
+        "--to-database", help="The database of the targets shown, e.g. 'HGNC Symbol' (default: gene ids)."
+    )
+    join.add_argument("--from-release-a", default="infer", help="Where the first list is read (default: infer).")
+    join.add_argument("--from-release-b", default="infer", help="Where the second list is read (default: infer).")
+    join.add_argument("--counts-a", help="A 10x matrix folder giving the counts of the first list's features.")
+    join.add_argument("--counts-b", help="A 10x matrix folder giving the counts of the second list's features.")
+    join.add_argument("--table", help="Write the table of every feature here (.tsv, or .parquet).")
     join.add_argument("--report", help="Write the one-page report here (HTML).")
     join.add_argument("--format", choices=("text", "json"), default="text", help="The summary's format.")
     _repository_option(join)
@@ -862,10 +876,57 @@ def _date(args: argparse.Namespace, argv: list[str]) -> int:
     return 0
 
 
-def _join(args: argparse.Namespace) -> int:
-    """Run ``idtrack join``."""
-    _needs("API.join (joining two lists)", _api_has("join"))
-    raise _NotOffered("it is not wired to API.join yet")
+def _release_option(text: str | None) -> Any:
+    """Return a release option of a report as the API takes it: ``infer``, a release, a range, or ``none`` (no release)."""
+    if text is not None and text.strip() == "none":
+        return None
+    return _from_release(text)
+
+
+def _with_command(provenance: Any, argv: list[str]) -> Any:
+    return dataclasses.replace(provenance, command=_command_line(argv))
+
+
+def _join(args: argparse.Namespace, argv: list[str]) -> int:
+    """Run ``idtrack join``: the summary on standard output, the table and the page where asked."""
+    from idtrack import output, report
+
+    counts = {}
+    for side, folder in (("a", args.counts_a), ("b", args.counts_b)):
+        if folder is not None:
+            counts[side] = _gene_list(folder, None).counts
+    lists = {side: _gene_list(path, None) for side, path in (("a", args.a), ("b", args.b))}
+    for side, listed in lists.items():
+        if listed.set_apart:
+            print(
+                f"idtrack: {len(listed.set_apart)} rows of {side} set apart, not joined ({listed.source})",
+                file=sys.stderr,
+            )
+    api = _open(args)
+    joined = api.join(
+        lists["a"],
+        lists["b"],
+        to_release=args.to_release,
+        to_database=args.to_database,
+        from_release_a=_release_option(args.from_release_a),
+        from_release_b=_release_option(args.from_release_b),
+        counts_a=counts.get("a"),
+        counts_b=counts.get("b"),
+    )
+    joined = dataclasses.replace(joined, provenance=_with_command(joined.provenance, argv))
+    if args.table is not None:
+        report.write_table(joined.table, joined.provenance, args.table)
+    if args.report is not None:
+        report.write_join_html(joined, args.report)
+    if args.format == "json":
+        data = {"provenance": joined.provenance.to_dict(), "summary": joined.summary}
+        data["methods_sentence"] = report.methods_sentence(joined)
+        print(json.dumps(data, indent=1, allow_nan=False))
+    else:
+        for line in output.header_lines(joined.provenance):
+            print(line)
+        print(report.join_text(joined))
+    return 0
 
 
 def _crosswalk(args: argparse.Namespace) -> int:
@@ -916,7 +977,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     command = _COMMANDS[args.command]
     try:
-        if args.command in ("convert", "date"):
+        if args.command in ("convert", "date", "join"):
             return int(command(args, argv))
         return int(command(args))
     except _NotOffered as missing:

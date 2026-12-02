@@ -51,6 +51,7 @@ from idtrack.results import (
     ExplainedPath,
     GeneList,
     GraphDescription,
+    JoinReport,
     ListDate,
     NameMatch,
     Note,
@@ -1661,6 +1662,69 @@ class API:
 
         dated = dating.date_list(self, identifiers)  # "infer", the one string `_from_release` passes
         return dated.range, dated
+
+    # ------------------------------------------------------------------------------------------------------------
+    # Reports
+
+    def join(
+        self,
+        a: Any,
+        b: Any,
+        *,
+        to_release: int | None = None,
+        to_database: str | None = None,
+        from_release_a: int | ReleaseRange | str | None = "infer",
+        from_release_b: int | ReleaseRange | str | None = "infer",
+        counts_a: Iterable[float] | None = None,
+        counts_b: Iterable[float] | None = None,
+    ) -> JoinReport:
+        """Join two gene lists through identifier history, beside every exact join, with a report of both.
+
+        Each list is read as the package reads a list (:py:func:`idtrack.report.read_list`: by default dated from its
+        own identifiers and read at that range) and each feature carried to *to_release*; two features are joined
+        where their answers share a gene. Beside it, the exact joins a reader would otherwise make (by gene id without
+        version, by symbol, by gene id then symbol) and the release-aware baseline (each list's own release, Ensembl's
+        gene record walked) are computed by stated rules (:py:mod:`idtrack.join`). Every feature gets a class of
+        ``REPORT_CLASSES["join"]`` (:py:func:`idtrack.report.join_class`); nothing in the report decides a gene.
+
+        Args:
+            a: The first list: a :py:class:`idtrack.results.GeneList`, or anything
+                :py:func:`idtrack.lists.read_gene_list` reads (a file, a 10x matrix folder, a table or a sequence of
+                identifiers).
+            b: The second list, likewise.
+            to_release: The target release; ``None`` means the graph's snapshot release.
+            to_database: The database of the targets shown (``"HGNC Symbol"``); it names the column ``target`` and
+                never changes which features are joined. ``None`` means Ensembl gene ids.
+            from_release_a: Where the first list is read: ``"infer"`` (dated from its identifiers), a release, a range
+                or ``None`` (each identifier where the graph holds it, as :py:meth:`convert` without a release).
+            from_release_b: Where the second list is read, likewise.
+            counts_a: The first list's counts, one number per feature (molecules summed over cells); ``None``: those the
+                list was read with (a 10x matrix folder), if any.
+            counts_b: The second list's counts, likewise.
+
+        Returns:
+            JoinReport: The table (one row per feature of either list: the standard columns, the exact keys, the
+            partners, the counts, what each method does and the class), the summary (per list, by class, route and
+            method, by features and by counts), the most counted features of each class and the provenance. Its page
+            and sentence: :py:func:`idtrack.report.write_join_html`, :py:func:`idtrack.report.methods_sentence`; its
+            table: :py:func:`idtrack.report.write_table`.
+
+        Raises:
+            idtrack.errors.InputError: For an argument that is not valid (the subclass names which).
+        """
+        from idtrack import join
+
+        return join.join(
+            self,
+            a,
+            b,
+            to_release=to_release,
+            to_database=to_database,
+            from_release_a=from_release_a,
+            from_release_b=from_release_b,
+            counts_a=counts_a,
+            counts_b=counts_b,
+        )
 
 
 __all__ = ["API"]

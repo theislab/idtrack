@@ -44,6 +44,11 @@ harmonize = [
     "anndata>=0.13",  # July 2026; the first anndata that writes .h5ad files with pandas 3
     "scipy>=1.14",  # June 2024; anndata 0.13 requires scipy>=1.14 (and not 1.17.0)
 ]
+# Parquet tables of the reports (`pip install "idtrack[parquet]"`: a crosswalk or a join's table written as .parquet);
+# every table is also written as TSV without it.
+parquet = [
+    "pyarrow>=15.0",  # January 2024; the oldest release with Python 3.12 wheels that is at most about three years old
+]
 
 [project.urls]
 Homepage = "https://github.com/theislab/idtrack"
@@ -64,10 +69,11 @@ packages = [
 python = ">=3.12,<3.16"
 
 [tool.poetry.group.dev.dependencies]
-# The `harmonize` extra (its floors are in [project.optional-dependencies]), so that `poetry install` and the
-# constraints nox-poetry exports from the lock include it: the harmonize tests need it.
+# The `harmonize` and `parquet` extras (their floors are in [project.optional-dependencies]), so that `poetry install`
+# and the constraints nox-poetry exports from the lock include them: the harmonize and Parquet tests need them.
 anndata = "*"
 scipy = "*"
+pyarrow = "*"  # the `parquet` extra, so that the tests of Parquet tables run
 pytest = ">=6.2.3"
 pytest-cov = ">=3.0.0"  # Coverage integration with pytest
 coverage = {extras = ["toml"], version = ">=5.3"}
