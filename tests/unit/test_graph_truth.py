@@ -2794,6 +2794,7 @@ def test_databases_that_attach_an_id_to_the_products_of_a_gene_count_for_the_gen
     every = track.convert("P100")
     assert genes_of(every, best=False) == ["ENSSSCG1.1", "ENSSSCG2.1"]  # the better supported gene first
     assert len(cand_of(every, "ENSSSCG1.1").entry_databases) == 3
+    assert len(cand_of(every, "ENSSSCG2.1").entry_databases) == 2
     assert list(every.from_databases) == sorted([name, accession, refseq, ncbi])
     best = api.convert("P100")
     assert (list(best.targets("best")), best.tie) == (["ENSSSCG1.1"], False)

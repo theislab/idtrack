@@ -22,6 +22,7 @@ import json
 import pytest
 
 from idtrack import ids
+from idtrack.engine.decide import named
 from idtrack.results import ConversionResult
 from tests._real_tables import (
     ORGANISMS,
@@ -122,9 +123,15 @@ def test_conversion_returns_the_ids_that_ensembl_gives(real_world, organism, que
     else:
         # the identifier is known, and Ensembl gives it no counterpart (in the database asked for)
         assert (result.status in ("not_found", "unknown_version")) is False and result.graph_id is not None
-        if result.record_answer == () and result.decided_by in ("content", "place", "keys"):
-            # Ensembl's gene record names nothing, as the truth says; a kind of statement below it answers
+        if result.record_answer == () and result.decided_by in ("content", "place"):
+            # Ensembl's gene record names nothing, as the truth says; the content or the identical place answers: the
+            # answer is genes of the target release (above), every row is found again in the graph, and the kind that
+            # decided names the answer's genes from the rows of the genes read
             assert result.status in ("converted", "tie", "no_target") and result.genes
+            assert world.api.verify_evidence(result) == ()
+            read = {c.entry_gene for c in result.best}
+            rows = [row for row in result.evidence if row.entry_gene in read]
+            assert set(result.genes) <= set(named(rows, result.assembly_relation).get(result.decided_by, ()))
             return
         assert (result.status == "unresolved") is not result.no_target
         if result.status == "unresolved":
