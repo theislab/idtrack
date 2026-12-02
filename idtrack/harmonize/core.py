@@ -267,8 +267,8 @@ def convert_features(
 
 
 def _genes_read(result: ConversionResult) -> set[str]:
-    """Return the genes read the answer of a result rests on (those of its best candidates)."""
-    return {candidate.entry_gene for candidate in result.best}
+    """Return the genes read the answer of a result rests on (:py:attr:`idtrack.results.ConversionResult.genes_read`)."""
+    return set(result.genes_read)
 
 
 def _rows_of(result: ConversionResult, gene_read: str) -> list[EvidenceRow]:
