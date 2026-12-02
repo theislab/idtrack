@@ -76,8 +76,9 @@ The rules of the output
   (:py:meth:`idtrack.harmonize.HarmonizeFeatures.feature_harmonizer`); where a gene has several, the others are in
   ``<final database>_alternatives``. A gene without a name there has a missing value in that column and the status
   ``converted_no_final_id``: the final-database column never holds an Ensembl id. Which gene a feature is, is
-  decided as Ensembl genes, so a feature whose gene has no name in the final database is that gene, never another
-  gene that has one (:ref:`concept-ranking`).
+  decided as Ensembl genes (the conversion asks for no other database), so a feature whose gene has no name in the
+  final database is that gene, never another gene that has one, and a tie stays a tie whether or not its genes have
+  names there (:ref:`concept-ranking`).
 * **Nothing is dropped silently.** Every output feature has ``var["idtrack_status"]`` (per dataset in the merged
   object, ``idtrack_status_<dataset>``; the values of :py:data:`idtrack.harmonize.STATUSES`, below) and
   ``var["idtrack_reason"]``. Unconverted features keep their input names; ``keep_unconverted=False`` (of
@@ -94,9 +95,7 @@ The rules of the output
   feature the graph does not hold there is read where it does, and ``idtrack_reason`` says so);
   ``from_database_by_dataset={"study_a": "HGNC Symbol"}`` reads them as ids of that database (a symbol that another
   database gives to another gene is then that database's gene, not a tie). Nothing is inferred on your behalf:
-  without them, a symbol that two databases give to two genes is ``unconverted_ambiguous`` when both genes can be
-  named in the final database; when only one of them has a name there, the feature is converted to that gene (a tie
-  is judged among the genes that can be named in the final database: :ref:`concept-ties`).
+  without them, a symbol that two databases give to two genes is ``unconverted_ambiguous`` (:ref:`concept-ties`).
 * **Names made unique by single-cell tools** (``SRF.1`` beside ``SRF`` in one dataset) are copies of the name they
   repeat (:ref:`reading-rules`); ``idtrack_reason`` names the feature copied.
 * ``api=`` passes an :py:class:`idtrack.API` whose graph is already loaded; without it, the graph is loaded only

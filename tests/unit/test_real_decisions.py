@@ -603,8 +603,8 @@ def test_harmonizer_reads_a_dataset_in_the_database_it_is_told(real_world, organ
     converted to the same symbol database. Each feature's gene is compared with the tables: with the database
     named, the gene that the database gives the symbol to (the best supported, should it give it to several);
     without, the best of all genes that carry the string (I151: the answer is a gene before it is an id of the target
-    database, ``converted_no_final_id`` where it has none), a tie judged among its genes that have a symbol there,
-    and ``ambiguous`` when two are equal.
+    database, ``converted_no_final_id`` where it has none), and ``ambiguous`` when two are equal, whether or not each
+    has a symbol there (the database of the output names never decides the gene).
     """
     ad = pytest.importorskip("anndata")
     pytest.importorskip("scipy")
@@ -629,14 +629,14 @@ def test_harmonizer_reads_a_dataset_in_the_database_it_is_told(real_world, organ
         return {name: (row["status"], row["ensembl_gene"]) for name, row in table.iterrows()}
 
     def expected(owners, symbol):
-        # the answer is first a gene, ranked as Ensembl genes (I151: a target in a database is an id of the gene
-        # answered); one result has one final database, so a tie is judged among its genes that have a symbol in it
+        # the answer is a gene, ranked as Ensembl genes (I151: a target in a database is an id of the gene answered),
+        # and the database of the output names does not change which: a tie stays a tie
         best = view.answer(set(owners), symbol)[1]
         base = {view.node(gene): gene for gene in owners}
         named = {node for node in best if view.ids_of_gene.get((base[node], database))}
         if len(best) == 1:
             return ("converted" if named else "converted_no_final_id", next(iter(best)))
-        return ("converted", next(iter(named))) if len(named) == 1 else ("ambiguous", None)
+        return ("ambiguous", None)
 
     without = harmonized("unnamed")
     named = harmonized("named", from_database_by_dataset={"study": database})

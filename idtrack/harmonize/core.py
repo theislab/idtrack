@@ -88,11 +88,12 @@ def convert_features(
     from_database: str | None = None,
     progress: bool = False,
 ) -> tuple[list[ConversionResult], dict[str, list[str]]]:
-    """Convert the feature names of one dataset, then name every gene reached in the database asked.
+    """Convert the feature names of one dataset to Ensembl genes, then name every gene of every answer.
 
-    The names of a gene in the final database depend on the gene, the database and the release only, so they are
-    read from the gene itself (:py:meth:`idtrack.API.gene_to_database`: a few look-ups per gene, no search), whatever
-    feature led to the gene and whatever name that feature's own conversion returned.
+    Which gene a feature is, is decided as Ensembl genes (the conversion asks for no other database), so the database
+    of the output names never changes it. The names of a gene in that database depend on the gene, the database and
+    the release only, so they are read from the gene itself (:py:meth:`idtrack.API.gene_to_database`: a few look-ups
+    per gene, no search), for every gene of every answer, the genes of a tie included.
 
     Args:
         api: An :py:class:`idtrack.API` with the graph.
@@ -112,10 +113,10 @@ def convert_features(
         from_release=from_release,
         from_database=from_database,
         to_release=to_release,
-        to_database=to_database,
+        to_database=ids.GENE,
         progress=progress,
     )
-    genes = sorted({candidate.gene for result in results for candidate in result.view("best")})
+    genes = sorted({gene for result in results for gene in result.genes})
     if to_database == ids.GENE:
         return list(results), {gene: [gene] for gene in genes}
     return list(results), {gene: api.gene_to_database(gene, to_database, to_release)[0] for gene in genes}
@@ -130,9 +131,10 @@ def feature_table(
 
     Args:
         feature_names: The dataset's feature names, in file order.
-        matchings: :py:meth:`idtrack.API.convert` results, one per feature, in the same order (their best view
-            counts): a list of them, or the table :py:meth:`idtrack.API.convert_many` returns.
-        gene_names: ``{ensembl_gene: names}``: the final-database names of every gene reached (empty: none).
+        matchings: :py:meth:`idtrack.API.convert` results, one per feature, in the same order (the genes of their
+            answers count, :py:attr:`idtrack.results.ConversionResult.genes`): a list of them, or the table
+            :py:meth:`idtrack.API.convert_many` returns.
+        gene_names: ``{ensembl_gene: names}``: the final-database names of every gene of every answer (empty: none).
 
     Returns:
         pandas.DataFrame: Indexed by the input names, in file order, with the columns ``status`` (one of
@@ -149,7 +151,7 @@ def feature_table(
     for name, m in zip(feature_names, matchings):
         if m.query_id != name:
             raise IntegrityError(f"Matching of {m.query_id!r} given for feature {name!r}.")
-        genes = sorted({candidate.gene for candidate in m.view("best")})
+        genes = list(m.genes)
         row: dict[str, Any] = {
             "status": None,
             "reason": None,

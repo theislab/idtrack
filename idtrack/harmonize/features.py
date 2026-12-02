@@ -136,7 +136,8 @@ class HarmonizeFeatures:
     the final database keeps the gene id as its feature name and a missing final-database name (status ``"converted_no_final_id"``):
     the final-database column never holds an Ensembl id. Which gene a feature is, is decided as Ensembl genes
     (:py:meth:`idtrack.API.convert`: a target in a final database is an id of the gene answered), so a feature whose
-    gene has no name there is that gene, never another gene that has one. Features that are not converted keep their
+    gene has no name there is that gene, never another gene that has one, and a tie of a gene with a name there and
+    one without stays a tie. Features that are not converted keep their
     input name; no feature is dropped silently. Every output feature has, in ``var``:
 
     * ``"idtrack_status"``: ``"converted"``, ``"converted_no_final_id"``, ``"merged"``, ``"merged_no_final_id"``
@@ -199,10 +200,8 @@ class HarmonizeFeatures:
             ``from_database``: every feature is read as an id of that database, so a symbol that another database
             gives to another gene is not a tie, and a feature that is no id of that database (an Ensembl id among
             symbols) is not converted. Without one, nothing is assumed about where a name comes from: a name that
-            two databases give to two genes stands for both (status ``"unconverted_ambiguous"``) when both genes
-            have a name in *to_database*; a tie is judged among the genes that can be named there, so when only
-            one of the two has a name in it, the feature is converted to that gene. Nothing is inferred
-            from the names on the caller's behalf.
+            two databases give to two genes stands for both (status ``"unconverted_ambiguous"``), whether or not
+            each has a name in *to_database*. Nothing is inferred from the names on the caller's behalf.
         api (Optional[idtrack.API]): An :py:class:`idtrack.API` with the graph already loaded, to use instead of
             loading the graph again. Without it, the harmonizer loads the graph only if some dataset is not in the
             result cache, and releases it when the conversions are done.
