@@ -147,6 +147,23 @@ readings.
   :py:func:`idtrack.releases.archive_site` the archive site of a release (the shipped table of release dates gains
   each release's site). On the command line: ``idtrack convert --from-release 74-75``, ``--from-release infer``,
   ``--from-year 2014`` and ``idtrack releases --year 2014``.
+* **Two lists joined, with a report** (:doc:`joining`): :py:meth:`idtrack.API.join` and ``idtrack join`` read each
+  list at its own date, carry every feature to one release and join features whose answers share a gene; beside it,
+  what exact matching by gene id, by symbol and by both, and the release-aware walk of Ensembl's record, do with each
+  feature, its class (``kept``, ``lost_by_id``, ``lost_by_symbol``, ``restored``, ``another_gene_by_symbol``,
+  ``merged``, ``tie``, ``unresolved``, ``not_found``), the counts by features and by molecules, one self-contained HTML
+  page and the sentence a Methods section prints (:py:mod:`idtrack.report`).
+* **What became of a whole release** (:doc:`crosswalks`): :py:meth:`idtrack.API.crosswalk` and ``idtrack crosswalk``
+  give every gene id of one release with its class at another (``same``, ``replaced``, ``merged_into_present``,
+  ``split``, ``restored_by_transcript``, ``inferred``, ``retired``, ``tie``), the conversion's words beside it;
+  ``tools/make_crosswalks.py`` writes them as the files a release attaches. Tables are written as TSV with their
+  provenance, or as Parquet with the new extra ``parquet`` (``pip install "idtrack[parquet]"``).
+* **Onto a model's vocabulary** (:doc:`vocabularies`): :py:meth:`idtrack.API.map_to_vocabulary` and ``idtrack vocab``
+  carry a dataset's features onto a vocabulary's tokens at the vocabulary's release, with a written rule for features
+  that reach several tokens (``ties``: ``none``, ``split``, ``each``); :py:func:`idtrack.vocabulary.apply` sums a
+  dense or sparse matrix into the vocabulary's order with the mask of the tokens measured;
+  :py:meth:`idtrack.API.vocabulary_card` gives a vocabulary's digest, dating, the fates of its tokens and the genes
+  two tokens reach.
 * **Seven more organisms** (:doc:`organisms`): rat (``rat``), zebrafish (``zebrafish``), common marmoset
   (``marmoset``), chimpanzee (``chimpanzee``), gorilla (``gorilla``), rabbit (``rabbit``) and grey mouse lemur
   (``"mouse lemur"``), each with every assembly Ensembl published for it from release 48, its externals configuration

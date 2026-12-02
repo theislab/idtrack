@@ -28,6 +28,8 @@ Start here
 * :doc:`limitations`: when an answer can be wrong or missing, with how often it matters; :doc:`comparison`: IDTrack
   beside the other tools, on the same lines.
 * :doc:`cli`, :doc:`organisms`, :doc:`databases`, :doc:`harmonization`, :doc:`performance`.
+* :doc:`joining` (two lists joined, with a report of every exact join), :doc:`crosswalks` (what became of every gene
+  id of a release), :doc:`vocabularies` (a dataset onto a model's vocabulary).
 * :doc:`tutorials`: notebooks from installation to production patterns.
 * :doc:`reference/index`: every public class and function; :doc:`changes`: what changed, and what a user of an
   earlier version must do.
@@ -64,6 +66,9 @@ Start here
    dating
    databases
    harmonization
+   joining
+   crosswalks
+   vocabularies
    performance
 
 .. toctree::

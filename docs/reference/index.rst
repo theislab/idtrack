@@ -39,6 +39,10 @@ The public API at a glance
       - What a graph holds.
     * - :py:meth:`~idtrack.API.release_dates`
       - The month Ensembl published each release of the graph.
+    * - :py:meth:`~idtrack.API.join`, :py:meth:`~idtrack.API.crosswalk`, :py:meth:`~idtrack.API.map_to_vocabulary`,
+        :py:meth:`~idtrack.API.vocabulary_card`
+      - Two lists joined, with the report; what became of every gene id of a release; a dataset's features onto a
+        model's vocabulary, and the vocabulary's card.
     * - :py:meth:`~idtrack.API.ensembl_organism`, :py:meth:`~idtrack.API.database_manager`,
         :py:meth:`~idtrack.API.configure_logger`
       - Ensembl's name and newest release of an organism (network); the manager of a graph's tables; logging.
@@ -90,6 +94,12 @@ with its meaning, gathered in the :doc:`../glossary`): :py:data:`~idtrack.result
 have, without a graph; :py:func:`idtrack.dating.date_list` (through :py:meth:`idtrack.API.date_list`) dates a list and
 :py:func:`idtrack.dating.read_at_range` reads an identifier at a range of releases (:doc:`../dating`).
 
+**Reports** (:doc:`join`, :doc:`crosswalk`, :doc:`vocabulary`, :doc:`report`): a join of two lists with its table,
+page and Methods sentence (:py:func:`idtrack.report.write_join_html`, :py:func:`~idtrack.report.methods_sentence`), the
+whole-release table, the vocabulary map with :py:func:`idtrack.vocabulary.apply` and the card; their classes and
+writers (:py:func:`idtrack.report.write_table`) in :py:mod:`idtrack.report` (:doc:`../joining`, :doc:`../crosswalks`,
+:doc:`../vocabularies`).
+
 **Harmonization** (:doc:`harmonize`): :py:class:`idtrack.harmonize.HarmonizeFeatures` and its pure core.
 
 **The command line**: :doc:`../cli`.
@@ -111,6 +121,10 @@ Modules
    releases
    lists
    dating
+   join
+   crosswalk
+   vocabulary
+   report
    reading
    notes
    harmonize

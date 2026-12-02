@@ -5,9 +5,10 @@ Command Line
 ============
 
 ``idtrack`` (or ``python -m idtrack``) fetches, builds, checks and describes graphs, converts identifiers and files of
-them, harmonizes ``.h5ad`` datasets and dates Ensembl's releases, without writing Python. Each command is a thin layer
-over the API and gives its answers. ``idtrack --help`` and ``idtrack <command> --help`` print the options below;
-``idtrack --version`` the version.
+them, harmonizes ``.h5ad`` datasets, joins two gene lists with a report, writes what became of a whole release's gene
+ids, maps a dataset onto a model's vocabulary and dates Ensembl's releases, without writing Python. Each command is a
+thin layer over the API and gives its answers. ``idtrack --help`` and ``idtrack <command> --help`` print the options
+below; ``idtrack --version`` the version.
 
 
 A first session
@@ -377,12 +378,52 @@ The file's gene ids fit releases 74 and 75 alike, its names only 75: the list wa
 ``idtrack convert human -f genes.tsv --from-release infer``.
 
 
-``idtrack join``, ``crosswalk``, ``vocab``
-------------------------------------------
+``idtrack join``
+----------------
 
-Joining two lists, the table of a whole release and a dataset mapped onto a vocabulary are commands of the command line
-whose functions this version does not have yet: each says so (``idtrack: error: `idtrack join`: this version of
-IDTrack does not offer it yet: it needs API.join (joining two lists)``) and exits with status 1.
+.. code-block:: text
+
+    idtrack join [--to-release TO_RELEASE] [--to-database TO_DATABASE] [--from-release-a FROM_RELEASE_A]
+                 [--from-release-b FROM_RELEASE_B] [--counts-a COUNTS_A] [--counts-b COUNTS_B] [--table TABLE]
+                 [--report REPORT] [--format {text,json}] [-r REPOSITORY] graph a b
+
+Joins two lists (:py:meth:`idtrack.API.join`; :doc:`joining`): each is read as ``-f`` reads a file (a 10x matrix folder
+gives its counts), dated from its own identifiers unless ``--from-release-a``/``--from-release-b`` gives a release, a
+range ``A-B`` or ``none``, and carried to ``--to-release``; ``--counts-a``/``--counts-b`` name a matrix folder whose
+counts belong to a list read without them. The command prints the provenance, then the lists, the features per class
+and list (and their counts), what each method of joining does, and the Methods sentence; ``--format json`` prints
+``{"provenance", "summary", "methods_sentence"}``. ``--table`` writes the table of every feature (TSV, or Parquet for a
+name ending in ``.parquet``), ``--report`` the one-page report (HTML). Rows a list sets apart (10x features of another
+type) are named on standard error and not joined.
+
+
+``idtrack crosswalk``
+---------------------
+
+.. code-block:: text
+
+    idtrack crosswalk [--all-ids] [--out OUT] [-r REPOSITORY] graph from_release to_release
+
+Writes what became of every gene id of ``from_release`` that is not active at ``to_release`` (every one with
+``--all-ids``) at ``to_release`` (:py:meth:`idtrack.API.crosswalk`; :doc:`crosswalks`): the table, after the
+provenance's comment lines, on standard output, or into ``--out`` (TSV, or Parquet for ``.parquet``), the file, its
+rows and the gene ids per class then printed.
+
+
+``idtrack vocab``
+-----------------
+
+.. code-block:: text
+
+    idtrack vocab [--from-release FROM_RELEASE] [--vocabulary-release VOCABULARY_RELEASE] [--ties {none,split,each}]
+                  [--out OUT] [--card CARD] [-r REPOSITORY] graph features vocabulary
+
+Maps a dataset's features onto a vocabulary's tokens (:py:meth:`idtrack.API.map_to_vocabulary`; :doc:`vocabularies`):
+both files are read as ``-f`` reads a file; the tokens are dated (or read at ``--vocabulary-release``) and carried to
+the vocabulary's release, the features read at their own date (or ``--from-release``); several tokens go by ``--ties``.
+The command prints the provenance, the features per class (with their counts where the features file is a matrix folder)
+and the tokens measured; ``--out`` writes the table of every feature, ``--card`` the vocabulary's card as JSON
+(:py:func:`idtrack.vocabulary.card_data`).
 
 
 ``idtrack releases``
