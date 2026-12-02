@@ -338,8 +338,8 @@ def _build_parser() -> argparse.ArgumentParser:
         description=(
             "Convert the features of each .h5ad dataset to the target release (idtrack.harmonize.HarmonizeFeatures), "
             "each dataset read at its own date (by default dated from its own features), and merge the datasets "
-            "into one .h5ad file with where each feature was measured (varm['idtrack_measured']) and the provenance "
-            "(uns['idtrack']). Each dataset is named by its file's name without the extension. A feature whose "
+            "into one .h5ad file that records where each feature was measured and the provenance of the call. "
+            "Each dataset is named by its file's name without the extension. A feature whose "
             "answer is a tie stays unconverted unless an option takes a gene of it. The conversions are cached per "
             "dataset in --cache."
         ),
