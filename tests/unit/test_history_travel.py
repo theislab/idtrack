@@ -362,14 +362,18 @@ REAL = [organism for organism in ORGANISMS if tables_path(organism).is_file()]
 
 
 def itself(result, version: str) -> bool:
-    """The result answers the id's own version: alone, or first in the first exception's tie.
+    """The result answers the id's own version: alone, or first in the first exception's tie, or as the gene it copies.
 
     The first exception: the id read at a release given, one other gene holding strictly more of its transcripts of
-    that release, one assembly; the answer is the tie of the id and that gene, with the note that says so.
+    that release, one assembly; the answer is the tie of the id and that gene, with the note that says so. The copy
+    rule: the version is a copy at the target release beside the gene it copies, which answers; the version is listed
+    apart and the note ``read_as_copy`` says so.
     """
     targets = result.targets()
     if targets == (version,):
         return True
+    if version in result.alternative_locus_genes and "read_as_copy" in result.note_codes() and targets:
+        return version not in targets
     return (
         len(targets) == 2
         and targets[0] == version

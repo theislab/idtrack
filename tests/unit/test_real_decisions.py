@@ -745,6 +745,10 @@ def test_id_shared_by_more_than_five_genes_at_once_is_no_bridge(real_world, orga
         world.api.graph_path(organism, SNAPSHOT, world.repository),
         graph_settings=GraphSettings(hyperconnective_threshold=20),
     )
+    if strict.decided_by in ("content", "place", "keys"):
+        # a kind of statement above the last one answers: no identifier two genes carried is asked, a family's or not
+        assert ask(lenient, query).genes == strict.genes
+        return
     _shown_by_one_of_two_rules(query, ask(lenient, query, explain=True), family)
     assert verdict(query, ask(world.api, query)) is None  # the setting is the loaded graph's, not the process's
 

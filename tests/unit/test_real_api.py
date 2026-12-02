@@ -204,7 +204,8 @@ def test_explanation_leads_from_the_gene_read_to_the_target_through_real_edges(r
 
     Asked for the retired ids of the truth file that Ensembl's history gives a successor: the walk is the history
     alone (no bridge through an external id), it begins at the gene read and ends at the target, and every edge of
-    it is an edge of the graph.
+    it is an edge of the graph. A candidate of every target that only another kind of statement names (the content,
+    through the parts' own recorded events) has no walk of the record and is left out.
     """
     world = real_world(organism)
     api, graph = world.api, world.api.graph
@@ -222,6 +223,8 @@ def test_explanation_leads_from_the_gene_read_to_the_target_through_real_edges(r
         assert stripped == plain and plain.path is None
         assert ConversionResult.from_dict(json.loads(json.dumps(result.to_dict(), allow_nan=False))) == result
         for candidate in result.view(query["strategy"]):
+            if not any(row.statement == "record" for row in result.evidence_of(candidate.gene)):
+                continue  # a candidate of every target that another kind of statement names (the content's parts)
             edges = raw_steps(result.path, candidate.path + candidate.final_path)
             assert shared_identifier_links(result, candidate) == (0, 0), query["source"]
             scores = [e[4] for row in result.evidence_of(candidate.gene) for e in row.events]
