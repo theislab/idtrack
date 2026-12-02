@@ -11,7 +11,6 @@ import pytest
 
 from idtrack import API
 from idtrack.engine import decide, defaults
-from tests._real_tables import read_truth
 from tests.unit.test_track import GraphBuilder
 
 ALL = range(1, 10)
@@ -152,26 +151,6 @@ def test_a_contested_answer_has_its_note(monkeypatch, assembly_of, constant, val
         assert _contested_is_said(result), (given, result.note_codes())
         note = next(n for n in result.notes if n.code == "contested")
         assert "Y.1" in note.text
-
-
-@pytest.mark.parametrize("organism", ["sus_scrofa", "homo_sapiens"])
-def test_every_contested_answer_of_the_cut_graphs_has_its_note(real_world, organism):
-    """Every query of the truth file: a result says ``contested`` exactly where a note says which kind names which gene.
-
-    Fails where the agreement and the notes read the rows differently.
-    """
-    api = real_world(organism).api
-    wrong = []
-    for query in read_truth(organism):
-        result = api.convert(
-            query["id"],
-            from_release=query["from_release"],
-            to_release=query["to_release"],
-            to_database=query["final_database"],
-        )
-        if not _contested_is_said(result):
-            wrong.append((query["source"], result.agreement, result.note_codes()))
-    assert not wrong, wrong[:5]
 
 
 def test_the_one_reading_of_the_rows_is_the_decision_s():

@@ -80,6 +80,8 @@ def test_conversion_returns_the_ids_that_ensembl_gives(real_world, organism, que
     assert verdict(with_y_copies_apart(world, query), result) is None
     assert ConversionResult.from_dict(json.loads(json.dumps(result.to_dict(), allow_nan=False))) == result
     assert result.error is None
+    # a result says contested exactly where a note says which kind names which gene
+    assert (result.agreement == "contested") == ("contested" in result.note_codes())
     assert (result.query_id, result.to_release) == (query["id"], query["to_release"])
     assert release_given(result) == query["from_release"]
     targets = list(result.targets(query["strategy"]))
