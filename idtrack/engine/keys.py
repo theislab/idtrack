@@ -117,4 +117,46 @@ def keys(
     return Keys(tuple(rows), votes)
 
 
-__all__ = ["Keys", "keys"]
+def held_by(graph: TheGraph, gene: str, read_release: int, target: int, genes: set[str]) -> Keys:
+    """Read the records of a gene read that given genes hold at the target release: rows of evidence on them only.
+
+    The records the gene read held at the release read (:py:meth:`idtrack.TheGraph.keys_of`) that each given gene holds
+    at the target release; a record no given gene holds there gives no row, and no record is walked from another
+    release (the rows travel with genes another kind names and decide nothing).
+
+    Args:
+        graph: The graph.
+        gene: The gene read.
+        read_release: The release read.
+        target: The target release.
+        genes: The genes of the target release the rows may name.
+
+    Returns:
+        Keys: The rows and the counts of records per gene.
+    """
+    read = {f"{key.database}:{key.accession}" for key in graph.keys_of(gene, read_release, own=False)}
+    rows = []
+    votes: dict[str, int] = {}
+    if not read:
+        return Keys((), {})
+    for held in sorted(genes):
+        objects = sorted(read & {f"{key.database}:{key.accession}" for key in graph.keys_of(held, target, own=False)})
+        if not objects:
+            continue
+        rows.append(
+            EvidenceRow(
+                kind="record_key",
+                entry_gene=gene,
+                gene=held,
+                objects=tuple(objects),
+                events=(),
+                read_release=read_release,
+                held_release=target,
+                votes=False,
+            )
+        )
+        votes[held] = len(objects)
+    return Keys(tuple(rows), votes)
+
+
+__all__ = ["Keys", "held_by", "keys"]

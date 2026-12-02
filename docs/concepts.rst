@@ -252,11 +252,11 @@ each as **rows of evidence** a program can check (``result.evidence``, :py:class
 - the **content**: the genes that hold the most of the gene read's transcripts there (:ref:`below <concept-content>`);
 - the **place**: the gene at the identical place (one assembly, or carried by Ensembl's mapping of the assemblies; one
   sequence region and strand, the same first and last base);
-- the **keys**: the genes that hold, at the target release, the records of other databases that the gene read held (a
-  naming committee's record, the NCBI gene, a protein or transcript entry, a family's accession), else at the release
-  nearest it that attaches them and the record walked on from there. These records travel with an answer as rows of
-  evidence (``record_key``) on the genes another kind names, with their databases, and decide nothing: they name no
-  gene, never vote, mark no answer ``contested``, separate nothing and count in no agreement
+- the **keys**: the records of other databases that the gene read held (a naming committee's record, the NCBI gene, a
+  protein or transcript entry, a family's accession) and that a gene another kind names holds at the target release.
+  These records travel with an answer as rows of evidence (``record_key``) on those genes, with their databases, and
+  decide nothing: they name no gene, never vote, mark no answer ``contested``, separate nothing and count in no
+  agreement
   (:py:data:`idtrack.engine.defaults.KEYS_ARE_A_KIND`, :py:data:`idtrack.engine.defaults.KEYS_SEPARATE`,
   :py:data:`idtrack.engine.defaults.KEYS_IN_AGREEMENT`). Where such records alone name a gene, judged by sequence,
   those of every database but Ensembl's clone-based names are right for 90 to 100 % of the judged ids and the

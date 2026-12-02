@@ -18,7 +18,6 @@ import logging
 import math
 import time
 from collections import Counter
-import dataclasses
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple, SupportsIndex
 
@@ -1832,14 +1831,12 @@ class Track(SharedIdentifierSearch):
         keyed = keys.Keys((), {})
         if inference:
             same = place.identical(graph, gene, start, target)
-            keyed = keys.keys(graph, gene, start, target, budget.spend, memory.same_gene)
-            if not defaults.KEYS_ARE_A_KIND:
-                # the keys are evidence rows only, on the genes another kind names: they name no gene and never vote
+            if defaults.KEYS_ARE_A_KIND:
+                keyed = keys.keys(graph, gene, start, target, budget.spend, memory.same_gene)
+            else:
+                # the records are evidence rows only, on the genes another kind names: they name no gene, never vote
                 others = {row.gene for row in (*record_rows, *said.rows, *same)}
-                keyed = keys.Keys(
-                    tuple(dataclasses.replace(row, votes=False) for row in keyed.rows if row.gene in others),
-                    {other: n for other, n in keyed.votes.items() if other in others},
-                )
+                keyed = keys.held_by(graph, gene, start, target, others)
         named_any = {row.gene for row in (*record_rows, *said.rows, *same, *keyed.rows)}
         near = place.nearest(graph, gene, start, target, named_any) if inference else ()
         # rule F: a gene that only overlaps is listed where the place is asked as the deciding kind (the record, the
