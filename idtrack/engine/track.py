@@ -2137,20 +2137,32 @@ def _event_row(event: Any, reverse: bool) -> tuple[str, str, int, int, float | N
 
 
 def _shared_row(reader: _GraphReader, gene: str, found: dict, start: int, target: int) -> EvidenceRow:
-    """The row of a gene reached through identifiers two genes carried: those identifiers (or a transcript).
+    """The row of a gene reached through identifiers two genes carried: those identifiers, every link's.
 
-    The identifiers are the nodes between two genes on the path from the first gene it leaves: its external ids, or,
-    for a link through a transcript that two genes held, that transcript.
+    The identifiers of a link are the nodes between two genes on the path from the first gene it leaves: its external
+    ids, or, for a link through a transcript that two genes held, that transcript. A path of several links names the
+    identifiers of each, in the path's order, so that the first is carried by the gene read (or a gene its record
+    leads to) and the last by the gene (or a gene whose record leads to it).
     """
     path = found["the_path"]
     leaves = next((i for i, step in enumerate(path) if step[0] is not None and reader.is_backbone(step[0])), len(path))
-    between = [step[1] for step in path[leaves:] if len(step) == 4 and not reader.is_backbone(step[1])]
-    external = sorted({node for node in between if reader.node_type(node) == ids.EXTERNAL})
+    links: list[list[str]] = [[]]
+    for step in path[leaves:]:
+        if len(step) != 4:
+            continue
+        if reader.is_backbone(step[1]):
+            links.append([])
+        else:
+            links[-1].append(step[1])
+    named: list[str] = []
+    for between in links:
+        external = sorted({node for node in between if reader.node_type(node) == ids.EXTERNAL})
+        named += external or sorted(set(between))
     return EvidenceRow(
         kind="shared_identifier",
         entry_gene=found["entry_gene"],
         gene=gene,
-        objects=tuple(ids.public_name(node) for node in (external or sorted(set(between)))),
+        objects=tuple(dict.fromkeys(ids.public_name(node) for node in named)),
         events=(),
         read_release=start,
         held_release=target,

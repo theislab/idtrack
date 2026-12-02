@@ -13,7 +13,7 @@ import json
 import numpy as np
 import pytest
 
-from idtrack import ids
+from idtrack import API, ids
 from idtrack.engine.track import Conversion, Track
 from idtrack.errors import (
     ArgumentTypeError,
@@ -557,6 +557,24 @@ class TestBridges:
         result = builder.track().convert("A.1", to_release=9)
         assert genes(result) == ["B.1"]
         assert [row.objects for row in result.evidence if row.kind == "shared_identifier"] == [("NM_1",)]
+
+    def test_a_path_of_two_links_names_the_identifier_of_each(self):
+        """A reaches C through 123 (carried by A, then B.1) and the transcript BT (held by B.2, then C): both named.
+
+        Fails where the row of a shared identifier names only the first link's identifier, which the gene answered
+        never carried, so that the check of the result cannot find the row again.
+        """
+        builder = GraphBuilder(range(1, 10))
+        builder.gene("A", [(1, 1, 3)]).gene("B", [(1, 4, 5), (2, 6, 6)]).gene("C", [(1, 7, 9)])
+        builder.event("B.1", "B.2", 5, 0.9)
+        builder.xref("123", "A.1", "EntrezGene", range(1, 4)).xref("123", "B.1", "EntrezGene", range(4, 6))
+        builder.transcript("BT.1", "B.2", [6]).transcript("BT.1", "C.1", range(7, 10))
+        builder.track()
+        api = API(builder.graph)
+        result = api.convert("A.1", from_release=2, to_release=9)
+        assert result.genes == ("C.1",)
+        assert [row.objects for row in result.evidence if row.kind == "shared_identifier"] == [("123", "BT.1")]
+        assert api.verify_evidence(result) == ()
 
     def test_hyperconnective_id_is_not_a_bridge(self):
         """Hyperconnective id is not a bridge."""
