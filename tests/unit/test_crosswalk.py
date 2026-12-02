@@ -8,10 +8,7 @@ run on the graph of pig. Each test says the plausible wrong version it fails und
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
-import sys
-from pathlib import Path
 
 import pytest
 
@@ -22,6 +19,7 @@ from idtrack.errors import ArgumentTypeError, UnknownReleaseError
 from idtrack.results import REPORT_CLASSES
 from tests._real_tables import SNAPSHOT, tables_path
 from tests._report_graph import e, report_graph, v
+from tests._tools import TOOLS, load_tool
 
 
 @pytest.fixture(scope="module")
@@ -185,23 +183,17 @@ def test_the_command_writes_the_table_or_prints_it(pig_graph, tmp_path, capsys):
     assert printed[0] == f"{path}\t{len(frame)} gene ids of 89 at 90" and provenance.options["all_ids"] is True
 
 
-def _tool():
-    """Import ``tools/make_crosswalks.py`` as a module."""
-    path = Path(__file__).resolve().parents[2] / "tools" / "make_crosswalks.py"
-    spec = importlib.util.spec_from_file_location("make_crosswalks", path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules["make_crosswalks"] = module
-    spec.loader.exec_module(module)
-    return module
+needs_tools = pytest.mark.skipif(not TOOLS.is_dir(), reason="tools/ is not beside the tests")
 
 
+@needs_tools
 @needs_pig
 def test_the_tool_writes_each_pair_and_a_manifest(pig_graph, tmp_path):
     """The tool writes one file per pair and the manifest with rows, bytes and checksums; a second run is identical.
 
     Fails if a file differs from the crosswalk of its pair, or the manifest does not describe the files written.
     """
-    tool = _tool()
+    tool = load_tool("make_crosswalks")
     out = tmp_path / "walks"
     assert tool.main([pig_graph, "--out", str(out), "--pairs", "89:90,110:114", "--all-ids-pairs", "89:90"]) == 0
     manifest = json.loads((out / "crosswalk_sus_scrofa_manifest.json").read_text())
