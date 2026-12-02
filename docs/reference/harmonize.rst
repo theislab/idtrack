@@ -6,7 +6,8 @@ Harmonization
 
 .. autodata:: idtrack.harmonize.STATUSES
 
-.. py:data:: idtrack.harmonize.TIE_RULES
+.. py:data:: TIE_RULES
+    :module: idtrack.harmonize
     :type: dict[str, str]
 
     The rule that made a feature's answer a tie of several genes (the column ``tie`` of
@@ -14,7 +15,8 @@ Harmonization
     ``record``, ``content``, ``place``, ``shared_identifier``, ``readings``, ``range``, ``unstated``
     (:ref:`harmonization-ties`). Read from a result's rows of evidence by :py:func:`idtrack.harmonize.tie_rule`.
 
-.. py:data:: idtrack.harmonize.TIE_OPTIONS
+.. py:data:: TIE_OPTIONS
+    :module: idtrack.harmonize
     :type: dict[str, str]
 
     The options that take one gene of a tie, each off by default, option to what it does:
