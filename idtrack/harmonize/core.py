@@ -179,10 +179,12 @@ def _read_dataset(
 ) -> ConversionTable:
     """Convert a dataset's features to Ensembl genes at *to_release*, read as *reading* says: the one reading of a list.
 
-    ``"infer"`` dates the dataset from its own features (:py:meth:`idtrack.API.date_list`) and reads every feature at
-    the range found (:py:meth:`idtrack.API.convert_many`); a year or a month dates it within the releases in use then
-    and, where it fits none of them, reads it at those releases (as ``idtrack convert --from-year``); a release or a
-    range is read as given. The provenance of the table names what was given, the releases read and the dating.
+    ``"infer"`` dates the dataset from its own features (:py:meth:`idtrack.API.date_list`) and, where it is datable
+    (:py:attr:`idtrack.results.ListDate.datable`), reads every feature at the range found
+    (:py:meth:`idtrack.API.convert_many`); a dataset that cannot be dated is read as without a release. A year or a
+    month dates it within the releases in use then and, where it fits none of them, reads it at those releases (as
+    ``idtrack convert --from-year``); a release or a range is read as given. The provenance of the table names what
+    was given, the releases read and the dating.
 
     Args:
         api: An :py:class:`idtrack.API` with the graph.
@@ -195,18 +197,30 @@ def _read_dataset(
     Returns:
         ConversionTable: One result per feature, in order, with its provenance.
     """
-    if not isinstance(reading, str) or reading == "infer":
+    if not isinstance(reading, str):
         return api.convert_many(
             feature_names, reading, to_release, ids.GENE, from_database=from_database, progress=progress
         )
-    from idtrack.releases import in_use
+    if reading == "infer":
+        dated = api.date_list(feature_names)
+        releases = dated.range if dated.datable else None
+        written = {}
+    else:
+        from idtrack.releases import in_use
 
-    dated = api.date_list(feature_names, written=reading)
-    releases = dated.range if dated.range is not None else in_use(reading)
+        dated = api.date_list(feature_names, written=reading)
+        releases = dated.range if dated.range is not None else in_use(reading)
+        written = {"written": reading}
     table = api.convert_many(
         feature_names, releases, to_release, ids.GENE, from_database=from_database, progress=progress
     )
-    options = {**table.provenance.options, "written": reading, "read_at": str(releases), "dating": dated.sentence}
+    options = {
+        **table.provenance.options,
+        "from_release": reading,
+        **written,
+        "read_at": None if releases is None else str(releases),
+        "dating": dated.sentence,
+    }
     return ConversionTable(table.results, dataclasses.replace(table.provenance, options=options))
 
 
@@ -232,8 +246,9 @@ def convert_features(
         to_release: The target release.
         to_database: The database of the output names.
         from_release: How the names are read (:py:func:`reading_of`): ``"infer"`` (default) dates the dataset from its
-            own features and reads every feature at the range found; a year or a month (``"2014"``) dates it within
-            the releases in use then; a release or a range reads it there. A feature the graph does not hold at any
+            own features and reads every feature at the range found where the dataset is datable, else as without a
+            release; a year or a month (``"2014"``) dates it within the releases in use then; a release or a range
+            reads it there. A feature the graph does not hold at any
             release read is read as without a release (``read_at_fallback``).
         from_database: The external database the names are meant as; ``None``: any.
         progress: Show a progress bar.

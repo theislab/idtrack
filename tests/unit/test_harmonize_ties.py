@@ -186,7 +186,9 @@ def test_each_dataset_is_read_as_it_says_and_infer_is_the_default(tmp_path):
     datasets = h.provenance()["datasets"]
     assert (datasets["d"]["from_release"], datasets["d"]["read_at"]) == ("2", "2")
     assert (datasets["e"]["from_release"], datasets["e"]["read_at"]) == ("5-9", "5-9")
-    assert datasets["f"]["from_release"] == "infer" and "dating" in datasets["f"] and "read_at" in datasets["f"]
+    # the made-up releases have no dates, so the dataset cannot be dated: it is read as without a release
+    assert datasets["f"]["from_release"] == "infer" and "cannot tell" in datasets["f"]["dating"]
+    assert "read_at" not in datasets["f"] and tables["f"]["status"] == "converted" and tables["f"]["read_at"] == "9"
     assert datasets["d"]["by_status"] == {"tie": 1} and datasets["d"]["ties_by_rule"] == {"first_exception": 1}
     every = _harmonized(kept_id_content_moved(), tmp_path / "every", {"d": ["A.1"], "e": ["A.1"]},
                         from_release_by_dataset=2)  # fmt: skip

@@ -81,9 +81,10 @@ default, ``"infer"``. It takes one reading for every dataset (``from_release_by_
     * - Reading
       - The dataset's features are read
     * - ``"infer"`` (default)
-      - at the range of releases the dataset's own features date it to (:py:meth:`idtrack.API.date_list`,
-        :ref:`dating-a-list`); a dataset that cannot be dated is read as without a release (each feature at the target
-        release where it is active there, else at the latest release where it is).
+      - at the range of releases the dataset's own features date it to, where the dataset is datable (one assembly
+        and at most three years: :py:meth:`idtrack.API.date_list`, :ref:`dating-a-list`); a dataset that cannot be
+        dated is read as without a release (each feature at the target release where it is active there, else at
+        the latest release where it is).
     * - a release, ``93``
       - at that release.
     * - a range, ``ReleaseRange(74, 75)`` or ``"74-75"``
