@@ -543,7 +543,7 @@ class _Store:
 
     def _candidates(self, hashes: np.ndarray, indices: np.ndarray, key: str, separator: bool) -> list[int]:
         value = np.uint64(_stable_hash(key))
-        a = int(np.searchsorted(hashes, value, side="left"))
+        a = int(hashes.searchsorted(value, "left"))
         found = []
         for b in range(a, len(hashes)):  # the names with this hash lie side by side: nearly always none or one
             if hashes[b] != value:
@@ -702,6 +702,9 @@ class _Places:
         self.regions = regions
         if len(self.node) and np.any(np.diff(self.node) < 0):
             raise IntegrityError("The places of a graph must be ordered by node.")
+        if len(self.node) and int(self.node[0]) < 0:
+            raise IntegrityError("The places of a graph must be of nodes of the graph.")
+        self.offsets = _offsets(self.node)
         if len(self.kind) != len(self.node) or (
             len(self.kind) and not 0 <= int(self.kind.min()) <= int(self.kind.max()) < len(PLACE_KINDS)
         ):
@@ -741,9 +744,7 @@ class _Places:
 
     def of_node(self, i: int) -> tuple[Place, ...]:
         """Return the places of node ``i``, in the stored order (assembly, region, start, end, strand)."""
-        key = np.int32(i)  # a Python int makes numpy cast the whole node array for every search (about 0.2 ms)
-        a = int(np.searchsorted(self.node, key, side="left"))
-        b = int(np.searchsorted(self.node, key, side="right"))
+        a, b = _rows_at(self.offsets, i)
         if a == b:
             return ()
         masks = _words_to_masks(self.masks[a:b])
@@ -829,9 +830,7 @@ class _LinkMarks:
 
     def of_node(self, i: int) -> list[tuple[int, str, int, int]]:
         """Return ``(Ensembl node, database, value, release mask)`` of every row of the links of node ``i``."""
-        key = np.int32(i)
-        a = int(np.searchsorted(self.source, key, side="left"))
-        b = int(np.searchsorted(self.source, key, side="right"))
+        a, b = _range(self.source, i)
         if a == b:
             return []
         masks = _words_to_masks(self.masks[a:b])
@@ -943,7 +942,27 @@ def _ascending(columns: list[np.ndarray], strict: bool) -> bool:
 def _range(column: np.ndarray, value: int) -> tuple[int, int]:
     """Return the rows of a sorted column that hold *value*."""
     key = column.dtype.type(value)  # a Python int makes numpy cast the whole column for every search
-    return int(np.searchsorted(column, key, side="left")), int(np.searchsorted(column, key, side="right"))
+    # the array's own method: numpy's function adds a dispatch of about a microsecond to every search
+    return int(column.searchsorted(key, "left")), int(column.searchsorted(key, "right"))
+
+
+def _offsets(column: np.ndarray) -> np.ndarray:
+    """Return where the rows of each node begin in a column of node numbers sorted ascending (none negative).
+
+    The rows of node ``i`` are ``offsets[i]:offsets[i + 1]``; a node above the column's largest has none. Two reads of
+    an array where a binary search costs two searches (the tables read once or more per gene of every conversion).
+    """
+    counts = np.bincount(column) if len(column) else np.zeros(0, dtype=np.int64)
+    offsets = np.zeros(len(counts) + 1, dtype=np.int64)
+    np.cumsum(counts, out=offsets[1:])
+    return offsets.astype(np.int32 if len(column) < 2**31 else np.int64)
+
+
+def _rows_at(offsets: np.ndarray, node: int) -> tuple[int, int]:
+    """Return the rows of a node in a column read through its offsets (:py:func:`_offsets`)."""
+    if 0 <= node < len(offsets) - 1:
+        return int(offsets[node]), int(offsets[node + 1])
+    return 0, 0
 
 
 def _stable_order(column: np.ndarray) -> np.ndarray:
@@ -1192,6 +1211,9 @@ class _PartHolders:
             raise IntegrityError("The holders of a part must be ordered by part, gene and transcript, each once.")
         if len(self.part) and bool(np.any(~self.masks.any(axis=1))):
             raise IntegrityError("A holder of a part holds it at some release.")
+        if len(self.part) and int(self.part[0]) < 0:
+            raise IntegrityError("The holders of a part must be of parts of the graph.")
+        self.part_offsets = _offsets(self.part)
         # the rows are ordered by (part, gene, via): sorted stably by gene they are ordered by (gene, part, via)
         self.by_gene = _stable_order(self.gene)
         self.gene_sorted = self.gene[self.by_gene]
@@ -1219,7 +1241,7 @@ class _PartHolders:
 
     def rows_of_part(self, node: int) -> range:
         """Return the rows of a part version."""
-        return range(*_range(self.part, node))
+        return range(*_rows_at(self.part_offsets, node))
 
     def rows_of_gene(self, node: int) -> list[int]:
         """Return the rows of the parts a gene version holds, in the order (part, via)."""
@@ -1940,7 +1962,7 @@ class _PlaceIndex:
         if code is None or strand not in (1, -1):
             return 0, 0
         key = np.int64(int(assembly) * self.width + code * 3 + (strand + 1))
-        return int(np.searchsorted(self.block, key, "left")), int(np.searchsorted(self.block, key, "right"))
+        return int(self.block.searchsorted(key, "left")), int(self.block.searchsorted(key, "right"))
 
     def _nodes(self, rows: Iterable[int], release: int) -> list[int]:
         found = set()
@@ -1956,10 +1978,10 @@ class _PlaceIndex:
         a, b = self._block(assembly, region, strand)
         if a == b:
             return []
-        c = a + int(np.searchsorted(self.start[a:b], np.int64(start), "left"))
-        d = a + int(np.searchsorted(self.start[a:b], np.int64(start), "right"))
-        e = c + int(np.searchsorted(self.end[c:d], np.int64(end), "left"))
-        f = c + int(np.searchsorted(self.end[c:d], np.int64(end), "right"))
+        c = a + int(self.start[a:b].searchsorted(np.int64(start), "left"))
+        d = a + int(self.start[a:b].searchsorted(np.int64(start), "right"))
+        e = c + int(self.end[c:d].searchsorted(np.int64(end), "left"))
+        f = c + int(self.end[c:d].searchsorted(np.int64(end), "right"))
         return self._nodes(range(e, f), release)
 
     def overlapping(self, assembly: int, region: str, strand: int, start: int, end: int, release: int) -> list[int]:
@@ -1967,8 +1989,8 @@ class _PlaceIndex:
         a, b = self._block(assembly, region, strand)
         if a == b or start > end:
             return []
-        last = a + int(np.searchsorted(self.start[a:b], np.int64(end), "right"))
-        first = a + int(np.searchsorted(self.reach[a:last], np.int64(start), "left"))
+        last = a + int(self.start[a:b].searchsorted(np.int64(end), "right"))
+        first = a + int(self.reach[a:last].searchsorted(np.int64(start), "left"))
         return self._nodes((j for j in range(first, last) if self.end[j] >= start), release)
 
 
