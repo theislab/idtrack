@@ -550,6 +550,130 @@ def read_at_range(
     return dataclasses.replace(joined, notes=(*joined.notes, difference))
 
 
+def read_by_meanings(
+    api: API,
+    identifier: str,
+    reading: Reading,
+    to_release: int,
+    to_database: str,
+    from_database: str | None,
+    inference: bool,
+    search: SearchSettings,
+) -> ConversionResult:
+    """Convert one string by the default reading: what it denotes, its other meanings listed.
+
+    The question it answers is *what does this string denote?* (the other question, *what became of what release R
+    called so?*, is a release, a range or ``"infer"`` the caller gives: :py:func:`read_at_range`). The rule:
+
+    1. A string is read as without a release (:py:meth:`idtrack.API.convert`: at the target where the graph holds it
+       there, else at the latest release at which it does).
+    2. Its meanings are the graph's (:py:meth:`idtrack.graph.TheGraph.meanings`: one per record of the database that
+       issued it; without a record, the genes Ensembl's history or an identical place joins), of the string as a name
+       and as a synonym and of the nodes it is read as.
+    3. Every meaning that does not hold at the release read is listed in ``other_readings`` (reason
+       ``other_release``, with its releases and the genes it leads to, read where it holds without the string's other
+       meanings; none where it leads to no gene), each set of genes and releases once.
+
+    Args:
+        api: The API of the graph.
+        identifier: The identifier as given.
+        reading: The identifier as read (:py:func:`idtrack.reading.read_identifier`).
+        to_release: The target release.
+        to_database: The database of the targets, checked.
+        from_database: The database named as the identifier's source, checked.
+        inference: Allow inferred links.
+        search: The search settings of the call.
+
+    Returns:
+        ConversionResult: The result.
+    """
+    undated = api._answer(identifier, reading, None, to_release, to_database, from_database, inference, search)
+    if undated.read_at is None or undated.read_at.release is None:
+        return undated
+    read = int(undated.read_at.release)
+    graph = api.graph
+    meanings = [
+        m
+        for node in _nodes_read(api, reading.text, from_database, to_release)
+        for m in graph.meanings(node)
+        if from_database is None or ids.public_name(m.database) == from_database
+    ]
+    others = [m for m in meanings if read not in m.releases]
+    return _with_other_meanings(api, undated, others, meanings, identifier, reading, to_release, to_database,
+                                from_database, inference, search)  # fmt: skip
+
+
+def _nodes_read(api: API, text: str, from_database: str | None, to_release: int) -> list[str]:
+    """Return the nodes whose meanings are a string's.
+
+    Those it is read as without a release, and the string itself as a name and as a synonym where the graph holds it
+    so (a name of other releases that is a synonym today is both).
+    """
+    found, _ = api._read_where(text, None, from_database, to_release)
+    nodes = [node for node, _how in found.taken]
+    for node in (text, ids.SYNONYM_PREFIX + text):
+        if node not in nodes and node in api.graph.nodes:
+            nodes.append(node)
+    return nodes
+
+
+def _with_other_meanings(
+    api: API,
+    result: ConversionResult,
+    others: list,
+    meanings: list,
+    identifier: str,
+    reading: Reading,
+    to_release: int,
+    to_database: str,
+    from_database: str | None,
+    inference: bool,
+    search: SearchSettings,
+) -> ConversionResult:
+    """List the meanings of a string that its answer does not rest on (*others*, of all its *meanings*).
+
+    Each is read at the last of its releases at which no other meaning of the string holds (else at its last release).
+    A meaning of the answer's own genes is no other meaning: one carried there only by genes of the answer (the record
+    of another database that names the same gene, or the gene that carries a label without a record), or whose
+    reading answers the answer's genes. The others are listed once per set of genes they answer, over the releases of
+    every meaning that answers it (the records of two databases that named one other gene are one other reading).
+    """
+    if not others:
+        return result
+    graph = api.graph
+    own = tuple(dict.fromkeys(c.gene for c in result.candidates if c.best))
+    own_stable = {ids.split(gene)[0] for gene in own}
+    listed = list(result.other_readings)
+    seen = {(o.genes, o.releases) for o in listed}
+    added: dict[tuple[str, ...], int] = {}  # genes: their place in `listed`
+    for meaning in sorted(others, key=lambda m: (min(int(r) for r in m.releases), m.database)):
+        releases = tuple(sorted(int(r) for r in meaning.releases))
+        # read where the meaning holds without the string's other meanings (else at its last release)
+        alone = [r for r in releases if not any(r in o.releases for o in meanings if o is not meaning)]
+        at = alone[-1] if alone else releases[-1]
+        if meaning.key is not None:
+            carriers = {ids.split(h.gene)[0] for h in graph.holders_of_key(meaning.key, at)}
+        else:
+            carriers = {meaning.gene} if meaning.gene else set()
+        if carriers and carriers <= own_stable:
+            continue  # the answer's own gene
+        part = api._answer(identifier, reading, at, to_release, to_database, from_database, inference, search)
+        genes = tuple(dict.fromkeys(c.gene for c in part.candidates if c.best))
+        if (genes and genes == own) or (genes, releases) in seen:
+            continue
+        if genes in added:  # another meaning that answers the same genes: one reading over both's releases
+            i = added[genes]
+            union = tuple(sorted(set(listed[i].releases) | set(releases)))
+            listed[i] = dataclasses.replace(listed[i], releases=union)
+            continue
+        added[genes] = len(listed)
+        listed.append(
+            OtherReading(part.graph_id or reading.text, part.match or "exact", "other_release", genes, releases)
+        )
+    joined = dataclasses.replace(result, other_readings=tuple(listed))
+    return _reworded(api, joined, reading, to_database, from_database, inference)
+
+
 def _reworded(
     api: API,
     result: ConversionResult,
@@ -703,5 +827,6 @@ __all__ = [
     "date_rows",
     "kind_of",
     "read_at_range",
+    "read_by_meanings",
     "releases_of",
 ]

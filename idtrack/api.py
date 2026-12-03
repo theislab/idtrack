@@ -981,16 +981,17 @@ class API:
         Args:
             identifier: Ensembl id (with or without version), symbol or other external id. Surrounding white space is
                 ignored.
-            from_release: Ensembl release at which *identifier* is read. If ``None``, it is read at *to_release* when
-                it is active there, otherwise at the latest release in which it is active. If a release is given at
-                which the graph does not hold the identifier, the identifier is read by the same rule as without
-                *from_release*, and the result says so (``read_at_fallback``, and the note
-                ``read_at_another_release``: an answer to what the identifier meant where it was read). A range of
-                releases (:py:class:`idtrack.releases.ReleaseRange`, such as :py:func:`idtrack.releases.in_use` gives)
-                reads the identifier at each release of the range at which the graph holds it: one answer where they
-                agree, else the tie of the answers with the note ``answers_differ_in_range``
-                (:py:func:`idtrack.dating.read_at_range`). ``"infer"`` reads it at the range its dating gives
-                (:py:meth:`date_list`; for a batch, the batch's).
+            from_release: ``None`` (the default): the default reading, what the identifier denotes
+                (:py:func:`idtrack.dating.read_by_meanings`): read where it holds at *to_release*, else at the latest
+                release at which it does, every other meaning of it listed in ``other_readings`` with its releases. A
+                release, a range of releases (:py:class:`idtrack.releases.ReleaseRange`) or ``"infer"`` asks the other
+                question, what became of what that release called so: the identifier is read as that release wrote it
+                (``"infer"``: at the range its own dating gives, :py:meth:`date_list`; for a batch, the batch's). If a
+                release is given at which the graph does not hold the identifier, it is read by the rule without a
+                release, and the result says so (``read_at_fallback``, and the note ``read_at_another_release``: an
+                answer to what the identifier meant where it was read). A range reads the identifier at each release of
+                the range at which the graph holds it: one answer where they agree, else the tie of the answers with the
+                note ``answers_differ_in_range`` (:py:func:`idtrack.dating.read_at_range`).
             to_release: Target Ensembl release; ``None`` means the graph's snapshot release.
             to_database: Database of the targets (:py:meth:`final_databases` of *to_release*, matched
                 case-insensitively); ``None`` means ``"ensembl_gene"``.
@@ -1018,11 +1019,12 @@ class API:
         )
         query = self._identifier(identifier, source)
         search = self._search(budget_states, budget_seconds)
+        explain, inference = _arguments.boolean(explain, "explain"), _arguments.boolean(inference, "inference")
+        if given is None:  # the default reading: what the identifier denotes
+            return _without_path(self._by_default(identifier, query, to_rel, database, source, inference, search),
+                                 explain)  # fmt: skip
         from_rel, _ = self._read_from(given, [identifier])
-        return self._convert(
-            identifier, query, from_rel, to_rel, database, source, _arguments.boolean(explain, "explain"),
-            _arguments.boolean(inference, "inference"), search,
-        )  # fmt: skip
+        return self._convert(identifier, query, from_rel, to_rel, database, source, explain, inference, search)
 
     def _convert(
         self,
@@ -1484,7 +1486,8 @@ class API:
         )
         search = self._search(budget_states, budget_seconds)
         explain, inference = _arguments.boolean(explain, "explain"), _arguments.boolean(inference, "inference")
-        from_rel, dated = self._read_from(given, items)
+        default = given is None  # the default reading: what each identifier denotes
+        from_rel, dated = (None, None) if default else self._read_from(given, items)
         distinct = list(dict.fromkeys(items))
         # An item that is another item with a make-unique suffix (and no exact name of its own) is that
         # item's copy; it is answered after the item it copies (read at a range: a copy at every release of it).
@@ -1509,8 +1512,10 @@ class API:
             try:
                 read = self._identifier(identifier, source)
                 texts[identifier] = read.text
-                by_identifier[identifier] = self._answer(
-                    identifier, read, from_rel, to_rel, database, source, inference, search
+                by_identifier[identifier] = (
+                    self._by_default(identifier, read, to_rel, database, source, inference, search)
+                    if default
+                    else self._answer(identifier, read, from_rel, to_rel, database, source, inference, search)
                 )
             except Exception as error:  # noqa: BLE001 - one identifier's error is that item's answer
                 by_identifier[identifier] = self._error_result(identifier, from_rel, to_rel, error, explain)
@@ -1552,6 +1557,23 @@ class API:
             options["read_at"] = None if from_rel is None else str(from_rel)
             options["dating"] = None if dated is None else dated.sentence
         return ConversionTable(tuple(by_identifier[identifier] for identifier in items), self.provenance(options))
+
+    def _by_default(
+        self,
+        identifier: str,
+        reading: Reading,
+        to_release: int,
+        to_database: str,
+        from_database: str | None,
+        inference: bool,
+        search: SearchSettings,
+    ) -> ConversionResult:
+        """Answer a checked string by the default reading (:py:func:`idtrack.dating.read_by_meanings`), with its path."""
+        from idtrack import dating
+
+        return dating.read_by_meanings(
+            self, identifier, reading, to_release, to_database, from_database, inference, search
+        )
 
     def _read_where(
         self, text: str, from_release: int | None, from_database: str | None, to_release: int

@@ -38,12 +38,29 @@ true, ``read_at_given`` is the release you gave, and the result has the note ``r
 first note of a result with targets, whose status stays ``"converted"`` or ``"tie"``; after the note of its status in a
 result without targets).
 
-**A range of releases, or the list's own date.** ``from_release`` also takes a
-:py:class:`idtrack.releases.ReleaseRange` (``ReleaseRange(74, 75)``, or the releases in use in a year,
-:py:func:`idtrack.releases.in_use`): the string is read at every release of the range at which the graph holds it, and
-where the answers differ inside the range the answer is the tie of them, with the note ``answers_differ_in_range``.
-``from_release="infer"`` dates the batch from its own identifiers first and reads it at that range. Both are on
-:doc:`dating`.
+.. _reading-two-questions:
+
+**Two questions, two ways of calling.** *What does this string denote?* is the default (no ``from_release``): the
+string is read where it holds at the target release, else at the latest release at which it does, against every
+release: its meanings (:py:meth:`idtrack.graph.TheGraph.meanings`: one per record of the database that issued it; an
+accession, an NCBI gene id or an Ensembl id is its own record and has one) that do not hold where it is read and lead
+to other genes are listed in ``result.other_readings`` (``reason="other_release"``, with their releases and the genes
+they lead to; the meanings that lead to one set of genes, as the records of two databases that named one gene, are
+one reading over their releases), and a note gives each with the years its releases span. A meaning of the answer's
+own genes is no other meaning. A name reused for another gene is so read in its present meaning, its
+earlier meaning listed beside the answer (:ref:`limitations`). :py:func:`idtrack.dating.read_by_meanings` is the one
+function every entry point calls for it (:py:meth:`idtrack.API.convert`, :py:meth:`idtrack.API.convert_many`,
+``idtrack convert``).
+
+*What became of what release R called so?* is a release, a range or ``"infer"`` you give (``from_release=96``,
+``from_release=ReleaseRange(74, 75)``; ``"infer"`` dates a batch from its own identifiers and reads it at that
+range, :doc:`dating`): the identifiers are read as that release wrote them and followed as its gene models (at every
+release of a range at which the graph holds the string; a tie where the answers differ inside the range, with the
+note ``answers_differ_in_range``). Give a release for a table whose features are one release's gene models (a count
+matrix made with one annotation): its ids then name those models, also where Ensembl later moved an id's transcripts
+to another gene. This is the question the tools that take a dataset's features ask by default (the harmonizer, the
+join's lists and the vocabulary map: :doc:`harmonization`, :doc:`joining`, :doc:`vocabularies`), because a matrix's
+features are a release's models. It is never chosen for you by the default call.
 
 ``read_at`` is the release the string was read at, also in a result without targets. Such an answer is what the
 identifier meant where it was read, which can be another gene than the one it meant at the release you gave: the note

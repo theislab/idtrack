@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING, Any
 
 from idtrack import ids, organisms
 from idtrack.engine import decide, defaults
+from idtrack.releases import release_date
 from idtrack.results import (
     CHANGES,
     EVIDENCE_KINDS,
@@ -290,6 +291,14 @@ def _runs(releases: Sequence[int], most: int = 3) -> str:
         return text
     ordered = sorted(releases)
     return f"{ordered[0]} to {ordered[-1]} ({count} runs)"
+
+
+def _years(releases: Sequence[int]) -> str:
+    """Return the years that releases span, by the release dates the package ships (``2009 to 2017``, ``2014``)."""
+    years = [d.year for d in (release_date(r) for r in sorted(releases)) if d is not None]
+    if not years:
+        return ""
+    return str(years[0]) if years[0] == years[-1] else f"{years[0]} to {years[-1]}"
 
 
 def _active(active: Iterable[tuple[int, int | None]]) -> str:
@@ -1517,6 +1526,8 @@ def _readings(row: _Row) -> list[Note]:
         answers = row.labels(genes) or "no gene"
         if reading.reason == "other_release" and reading.releases:
             at = _runs(list(reading.releases))
+            years = _years(list(reading.releases))
+            at = f"{at} ({years})" if years else at
             if best and set(genes) == set(best):
                 out.append(
                     _note(

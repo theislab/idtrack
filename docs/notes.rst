@@ -248,13 +248,13 @@ changes the answer.
     * - ``other_release``
       - warning
       - ``convert("MLL2")``
-      - At releases 48–78, MLL2 is read as MLL2 (exact) and answers ENSG00000167548.18 (KMT2D), only part of the best
-        answer; read without a release, it is read as it is at 115.
+      - At releases 48–78 (2007 to 2014), MLL2 is read as MLL2 (exact) and answers ENSG00000167548.18 (KMT2D), only
+        part of the best answer; read without a release, it is read as it is at 115.
     * - ``other_release_same_gene``
       - fact
       - ``convert("RACK1", from_release=75)``
-      - At releases 85–115, RACK1 is read as RACK1 (exact) and answers the same gene; it was read at 75, as given, and
-        a list made then means the same.
+      - At releases 85–115 (2016 to 2025), RACK1 is read as RACK1 (exact) and answers the same gene; it was read at
+        75, as given, and a list made then means the same.
     * - ``other_reading``
       - warning
       - ``convert("MCM2")``
