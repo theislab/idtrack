@@ -145,9 +145,10 @@ carried less than a tenth each, and the identical place, the nearest places and 
 
 What the default reading costs (:ref:`the two questions <reading-two-questions>`). Without a release, a string is read
 as at the target, and each other meaning of it that leads to another gene is converted once more for the reading
-listed beside the answer (a meaning carried only by the answer's genes costs none). Measured on human with
-:py:meth:`idtrack.API.convert_many`, the graph loaded first, the two calls in one process (the peak of each in a
-process of its own):
+listed beside the answer (a meaning carried only by the answer's genes costs none): once at each release its other
+meanings are read at, and only as far as the listing reads it (its genes, no path, notes or readings beside it).
+Measured on human with :py:meth:`idtrack.API.convert_many`, the graph loaded first, each call in a process of its own,
+the faster of two runs:
 
 .. list-table::
     :header-rows: 1
@@ -157,14 +158,16 @@ process of its own):
       - A release given (``from_release=115``)
       - The default call (no release)
     * - 30,000 identifiers: 20,000 gene ids and 10,000 symbols, a seeded sample of the graph's
-      - 63.0 s (476 a second), peak 2.47 GB
-      - 69.4 s (432 a second), peak 2.47 GB
+      - 48.7 s (616 a second), peak 2.5 GB
+      - 48.8 s (615 a second), peak 2.5 GB
     * - 20,000 distinct gene names of public mutation tables (each table's name column)
-      - 61.4 s (326 a second)
-      - 151.7 s (132 a second)
+      - 47.0 s (426 a second), peak 2.5 GB
+      - 68.2 s (293 a second), peak 2.5 GB
 
 Names cost more than gene ids in the default reading because a name's meanings are read from every database that
-files it, and a name that has named several genes is converted once more for each of them.
+files it, and a name that has named several genes is converted once more for each of them: of the default call on
+these names, converting the other meanings takes about a quarter, and writing the answer's change and notes again
+once its other meanings are listed about a twelfth.
 
 Each conversion has a budget (:py:class:`idtrack.settings.SearchSettings`: 200,000 search states and 30 s by default;
 ``API.load(path, search=SearchSettings(...))`` sets other defaults for an API, and ``budget_states=`` /
