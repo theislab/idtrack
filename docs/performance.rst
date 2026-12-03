@@ -68,35 +68,35 @@ Other pages give ranges and point here; these tables are the one place that hold
       - 5.8 s
       - 8.7 s
     * - Load of the graph file
-      - 1.62 s
-      - 1.42 s
-      - 0.80 s
-      - 4.55 s
-      - 7.44 s
+      - 1.30 s
+      - 1.18 s
+      - 0.75 s
+      - 4.17 s
+      - 7.50 s
     * - Resident memory after the load
-      - 0.52 GB
-      - 0.42 GB
-      - 0.31 GB
-      - 1.30 GB
-      - 1.99 GB
+      - 0.55 GB
+      - 0.48 GB
+      - 0.35 GB
+      - 1.34 GB
+      - 2.07 GB
     * - Single conversions per second
-      - 667
-      - 768
-      - 832
-      - 403
-      - 323
+      - 794
+      - 812
+      - 878
+      - 496
+      - 383
     * - Per conversion: median / 99th percentile
-      - 1.44 / 3.9 ms
-      - 1.24 / 2.7 ms
-      - 1.06 / 1.9 ms
-      - 1.91 / 5.9 ms
-      - 2.41 / 9.0 ms
+      - 1.06 / 2.9 ms
+      - 0.98 / 2.5 ms
+      - 0.84 / 1.6 ms
+      - 1.38 / 4.1 ms
+      - 1.72 / 7.0 ms
     * - Slowest conversion
-      - 0.08 s
-      - 0.33 s
-      - 1.01 s
-      - 1.08 s
-      - 3.58 s
+      - 0.05 s
+      - 0.30 s
+      - 1.03 s
+      - 0.84 s
+      - 2.58 s
 
 How each row was measured, with this version on a Linux server:
 
@@ -130,17 +130,18 @@ How each row was measured, with this version on a Linux server:
 * **Conversions**: one call of :py:meth:`idtrack.API.convert` per string of a fixed, seeded sample of 8,000 distinct
   strings per organism (up to 2,000 each of gene, transcript and translation ids, with or without version, and of
   names and other external ids, each read at a seeded release of its life and converted to the snapshot, one in four
-  to an external database), Python 3.13, 4 cores, the run of the median rate of three. A name that Ensembl displays for
-  thousands of genes takes seconds (:ref:`known-costs`). :py:meth:`idtrack.API.convert_many` converts each distinct
-  string of a batch once.
+  to an external database), Python 3.13, 8 cores reserved, the run of the median rate of three. A name that Ensembl
+  displays for thousands of genes takes seconds (:ref:`known-costs`). :py:meth:`idtrack.API.convert_many` converts each
+  distinct string of a batch once.
 
 What deciding an answer costs. Every conversion reads, for each gene read, the record, the content and the place at
 the target release, and the records of other databases on the genes they name, and keeps their rows of evidence, so
 that ``result.agreement``, the class and :py:meth:`idtrack.API.verify_evidence` rest on them; an answer that only
-followed Ensembl's history would cost about half. Of the time of a
-conversion, reading the content takes about a third (carrying each transcript to the target release through its own
-recorded events and reading its holder there), walking the record and writing the notes about a tenth each, and the
-records of other databases, the identical place, the nearest places and the parts a few percent each.
+followed Ensembl's history would cost about two thirds. Of the time of a conversion, reading the content takes about
+a fifth (carrying each transcript to the target release through its own recorded events and reading its holder there),
+writing the notes about a sixth, walking the record and finding the release read and the genes it stands for about a
+tenth each, the records of other databases, the paths of the candidates and the search through identifiers two genes
+carried less than a tenth each, and the identical place, the nearest places and the parts a few percent each.
 
 What the default reading costs (:ref:`the two questions <reading-two-questions>`). Without a release, a string is read
 as at the target, and each other meaning of it that leads to another gene is converted once more for the reading
@@ -171,9 +172,12 @@ Each conversion has a budget (:py:class:`idtrack.settings.SearchSettings`: 200,0
 :py:class:`idtrack.errors.SearchBudgetExceededError` (no conversion of the measurements came near it). Threads share a
 loaded graph but do not convert in parallel; a server scales with processes (:ref:`known-costs`).
 
-The harmonizer (:doc:`harmonization`) converts every feature of every dataset in its constructor: on three test
-datasets of 50 cells that hold every gene of the organism, 35 s (cynomolgus) to 199 s (human), at a peak of 0.8 to
-2.9 GB; merging them (:py:meth:`idtrack.harmonize.HarmonizeFeatures.unify_multiple_anndatas`) 8 to 19 s.
+The harmonizer (:doc:`harmonization`) converts every feature of every dataset in its constructor: on three public 10x
+Genomics datasets of human blood cells (``pbmc3k`` of 2016, ``pbmc_1k_v3`` of 2018 and ``500_PBMC_3p_LT_Chromium_X``
+of 2021: 32,738, 33,538 and 36,601 features, read at their releases 75, 93 and 98 and converted to HGNC symbols), the
+constructor takes 259 s with the features read by id and 324 s with them read by symbol, merging the intersection
+(:py:meth:`idtrack.harmonize.HarmonizeFeatures.unify_multiple_anndatas`) 14 to 15 s, and the process holding both
+harmonizers peaks at 4.4 GB.
 
 
 .. _time-and-memory-other-organisms:
@@ -253,45 +257,45 @@ organism's first release and the shipped externals configurations:
       - 1.4 MB; 28.3 MB
       - 1.1 MB; 28.2 MB
     * - Load of the graph file
-      - 2.30 s
-      - 2.37 s
-      - 1.68 s
-      - 1.13 s
-      - 0.84 s
-      - 0.80 s
-      - 0.76 s
+      - 1.86 s
+      - 2.27 s
+      - 1.36 s
+      - 1.30 s
+      - 1.02 s
+      - 0.99 s
+      - 0.86 s
     * - Resident memory after the load
-      - 0.68 GB
-      - 0.77 GB
-      - 0.46 GB
-      - 0.45 GB
-      - 0.31 GB
-      - 0.29 GB
-      - 0.30 GB
+      - 0.71 GB
+      - 0.81 GB
+      - 0.50 GB
+      - 0.50 GB
+      - 0.35 GB
+      - 0.33 GB
+      - 0.33 GB
     * - Single conversions per second
-      - 529
-      - 237
-      - 737
-      - 791
-      - 967
-      - 774
-      - 935
+      - 499
+      - 175
+      - 728
+      - 674
+      - 948
+      - 797
+      - 969
     * - Per conversion: median / 99th percentile
-      - 1.42 / 6.5 ms
-      - 1.59 / 16.7 ms
-      - 1.33 / 3.5 ms
-      - 1.19 / 2.9 ms
-      - 1.05 / 2.1 ms
-      - 1.21 / 2.7 ms
-      - 1.08 / 2.3 ms
+      - 1.19 / 10.0 ms
+      - 1.34 / 197.5 ms
+      - 1.08 / 4.6 ms
+      - 1.07 / 6.4 ms
+      - 0.94 / 3.3 ms
+      - 0.98 / 3.6 ms
+      - 0.92 / 2.9 ms
     * - Slowest conversion
-      - 1.64 s
-      - 2.16 s
-      - 0.02 s
-      - 0.02 s
-      - 0.01 s
+      - 0.13 s
+      - 0.52 s
+      - 0.08 s
+      - 0.13 s
+      - 0.03 s
       - 0.09 s
-      - 0.01 s
+      - 0.04 s
 
 How each row was measured, with this version on a Linux server, one process each:
 
