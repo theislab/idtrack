@@ -1108,6 +1108,18 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         except KeyError:
             raise self._unknown(node) from None
 
+    def _has_mitochondrial_place(self, node: str) -> bool:
+        """Tell whether a gene has a place on the mitochondrial genome at some release (:py:meth:`places`).
+
+        Read from the set of such genes that the table of places holds: a gene outside it has no place of that kind
+        at any release, and the check of the two genomes of a step
+        (:py:func:`idtrack.graph.genes.joins_mitochondrial_and_nuclear`) need not read its places.
+
+        Raises:
+            UnknownIdentifierError: If the node is not in the graph.
+        """
+        return self._number(node) in self._frozen().places.mitochondrial
+
     def carried_places(self, node: str) -> tuple[Place, ...]:
         """Return a gene's places on the reference sequence carried onto later assemblies by Ensembl's mapping.
 

@@ -436,6 +436,8 @@ def joins_mitochondrial_and_nuclear(
         bool: ``True`` when the step joins the two genomes (Ensembl reused a mitochondrial gene's id for a nuclear gene,
         or the reverse).
     """
+    if not graph._has_mitochondrial_place(older) and not graph._has_mitochondrial_place(newer):
+        return False  # neither lies on the mitochondrial genome at any release
     kinds_older = place_kinds(graph, older, old_release)
     kinds_newer = place_kinds(graph, newer, new_release)
     on_older, on_newer = MITOCHONDRIAL in kinds_older, MITOCHONDRIAL in kinds_newer
@@ -454,7 +456,7 @@ def lies_on_mitochondrial_genome(graph: TheGraph, node: str, release: int) -> bo
         bool: ``True`` when a place of the version at that release lies on a region of kind :py:data:`MITOCHONDRIAL`;
         ``False`` for a graph that holds no places.
     """
-    return MITOCHONDRIAL in place_kinds(graph, node, release)
+    return graph._has_mitochondrial_place(node) and MITOCHONDRIAL in place_kinds(graph, node, release)
 
 
 def same_place(one: GeneFacts, other: GeneFacts) -> bool:

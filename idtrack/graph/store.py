@@ -20,7 +20,7 @@ import numpy as np
 
 from idtrack import ids
 from idtrack.errors import IntegrityError
-from idtrack.graph.genes import PLACE_KINDS, SCAFFOLD
+from idtrack.graph.genes import MITOCHONDRIAL, PLACE_KINDS, SCAFFOLD
 from idtrack.graph.types import (
     _INF,
     _KIND_HISTORY,
@@ -42,6 +42,7 @@ from idtrack.results import AUTHORITY_RELATIONS
 _NAME_SEPARATOR = "\x00"
 _ID_DELIMITER = ids.ID_VERSION_DELIMITER
 _SCAFFOLD_CODE = PLACE_KINDS.index(SCAFFOLD)
+_MITOCHONDRIAL_CODE = PLACE_KINDS.index(MITOCHONDRIAL)
 # The separators of a name (:py:data:`idtrack.ids.SEPARATORS`), each read as ``_`` by the step "separator".
 _SEPARATORS = ids.SEPARATORS
 _FOLD_SEPARATORS = str.maketrans({separator: "_" for separator in _SEPARATORS})
@@ -705,6 +706,9 @@ class _Places:
         if len(self.node) and int(self.node[0]) < 0:
             raise IntegrityError("The places of a graph must be of nodes of the graph.")
         self.offsets = _offsets(self.node)
+        # the nodes with a place on the mitochondrial genome: the check of the two genomes of a step reads the places
+        # of no other node (:py:func:`idtrack.graph.genes.joins_mitochondrial_and_nuclear`)
+        self.mitochondrial = frozenset(self.node[self.kind == _MITOCHONDRIAL_CODE].tolist())
         if len(self.kind) != len(self.node) or (
             len(self.kind) and not 0 <= int(self.kind.min()) <= int(self.kind.max()) < len(PLACE_KINDS)
         ):
