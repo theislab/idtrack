@@ -662,6 +662,7 @@ def _with_other_meanings(
     listed = list(result.other_readings)
     seen = {(o.genes, o.releases) for o in listed}
     added: dict[tuple[str, ...], int] = {}  # genes: their place in `listed`
+    answered: dict[int, ConversionResult] = {}  # the string read at a release, once per release (the call's arguments)
     for meaning in sorted(others, key=lambda m: (min(int(r) for r in m.releases), m.database)):
         releases = tuple(sorted(int(r) for r in meaning.releases))
         # read where the meaning holds without the string's other meanings (else at its last release)
@@ -673,7 +674,11 @@ def _with_other_meanings(
             carriers = {meaning.gene} if meaning.gene else set()
         if carriers and carriers <= own_stable:
             continue  # the answer's own gene
-        part = api._answer(identifier, reading, at, to_release, to_database, from_database, inference, search)
+        part = answered.get(at)
+        if part is None:
+            part = answered[at] = api._answer(
+                identifier, reading, at, to_release, to_database, from_database, inference, search
+            )
         genes = tuple(dict.fromkeys(c.gene for c in part.candidates if c.best))
         if (genes and genes == own) or (genes, releases) in seen:
             continue
