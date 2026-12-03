@@ -210,6 +210,15 @@ How the string was read
       - fact
       - ``convert("LRG_321")``
       - LRG_321, an id of an LRG record, was read as the gene the record describes.
+    * - ``match_isoform``
+      - warning
+      - ``convert("P04637-99")``
+      - P04637-99 is an isoform accession that no translation holds at the release read; it was read as its entry
+        P04637.
+    * - ``match_embedded``
+      - fact
+      - ``convert("LOC7157")``
+      - LOC7157 holds 7157, which it was read as.
     * - ``bare_number``
       - warning
       - ``convert("1898")``

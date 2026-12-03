@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import re
+import string
 import time
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
@@ -38,7 +40,7 @@ from idtrack.errors import (
 from idtrack.graph import GRAPH_FORMAT_VERSION, files
 from idtrack.graph.graph import TheGraph
 from idtrack.graph.names import Readings
-from idtrack.graph.types import served_mask
+from idtrack.graph.types import RecordKey, served_mask
 from idtrack.reading import Reading, read_identifier
 from idtrack.releases import ReleaseRange, release_date
 from idtrack.results import (
@@ -1056,13 +1058,16 @@ class API:
         from_database: str | None,
         inference: bool,
         search: SearchSettings,
+        beside: tuple[str, ...] = (),
     ) -> ConversionResult:
         """Convert a checked query with the path of every candidate, and give it its change and its notes.
 
         The path is built for every conversion, whether or not it was asked for: the notes read it
         (:py:mod:`idtrack.notes`); :py:meth:`_convert` leaves it out where ``explain`` was not asked. The other
         readings of the string are converted without a path (only their genes are reported). Read at a range of
-        releases, the string is answered by :py:func:`idtrack.dating.read_at_range`.
+        releases, the string is answered by :py:func:`idtrack.dating.read_at_range`. A string the graph does not hold
+        is read by its form where it has one (:py:meth:`_by_form`); *beside* are the other identifiers the same
+        string embeds, read alike and joined to the answer.
         """
         if isinstance(from_release, ReleaseRange):
             from idtrack import dating
@@ -1087,6 +1092,7 @@ class API:
         read_at = None if fallback else from_release
         graph_id, match = found.taken[0] if found.taken else (None, None)
         known_versions: tuple[str, ...] = ()
+        conversion: Conversion | None = None
         if graph_id is None:
             known_versions = tuple(graph.known_versions(query))
             held = () if known_versions else graph.versions_of(query)
@@ -1094,8 +1100,30 @@ class API:
                 # A transcript or translation id without version: the engine reads it as its version of the
                 # release (an id typed in another letter case than Ensembl's capitals matches by case).
                 graph_id, match = query, "exact" if held[0].startswith(ids.versions_prefix(query)) else "case"
-        conversion: Conversion | None = None
-        if graph_id is not None:
+        # A string the graph does not hold (or not at the release given) may hold an identifier in a form that embeds
+        # it (the rules of an identifier's form, `_by_form`): a record Ensembl attaches as written, else the identifier
+        # inside it, at the release given.
+        form: _Inner | _Held | None = None
+        if graph_id is None and not known_versions:
+            form = self._by_form(query, from_release, from_database, to_release)
+        elif fallback and self._embedded(query, from_database) is not None:
+            form = self._by_form(query, from_release, from_database, to_release)
+            if form is not None:
+                graph_id, match, found = None, None, Readings(())
+        if form is not None:
+            if isinstance(form, _Inner):
+                return self._answer(
+                    identifier, Reading(form.text, (*reading.kinds, form.kind)), from_release, to_release,
+                    to_database, form.database, inference, search, form.beside,
+                )  # fmt: skip
+            if isinstance(form, _Held):
+                found_at = [self._reading(gene, form.release, arguments) for gene in form.genes]
+                read = [c for c in found_at if c is not None and c.candidates]
+                if read:
+                    joined = _tie_of_readings(read) if len(read) > 1 else read[0]
+                    conversion = dataclasses.replace(joined, graph_id=query, from_release=form.release)
+                    graph_id, match = query, "exact"
+        if graph_id is not None and conversion is None:
             # The engine is given the string (its arguments checked by the engine's checks) and reads it by the same
             # rule at the release decided above.
             conversion = self.engine._convert(query, from_release=read_at, **arguments)
@@ -1107,6 +1135,12 @@ class API:
             if partner is not None and partner.candidates:
                 partners.append(partner)
             others.append(OtherReading(ids.public_name(node), reading.prefix + how, "same_step", _best_genes(partner)))
+        for text in beside:
+            # another identifier that the same string embeds (a part of a header): read alike, its answer joined
+            partner = self._reading(text, read_at, arguments)
+            if partner is not None and partner.candidates:
+                partners.append(partner)
+            others.append(OtherReading(text, reading.prefix + "exact", "same_step", _best_genes(partner)))
         for node, how, why in found.set_aside:
             other = self._reading(node, read_at, plain)
             others.append(OtherReading(ids.public_name(node), reading.prefix + how, why, _best_genes(other)))
@@ -1543,6 +1577,164 @@ class API:
             return self.graph.readings(text, None, from_database, to_release), True
         return self.graph.readings(text, from_release, from_database, to_release), False
 
+    @property
+    def _embedding_forms(self) -> tuple[tuple[str, str, re.Pattern[str], str], ...]:
+        """The forms in which one database's identifiers embed another's, as the graph measured them.
+
+        From :py:attr:`idtrack.graph.TheGraph.identifier_schemes` (each entry of ``embeds``: a prefix before the other
+        database's identifier, ``LOC<NCBI gene id>``, or a suffix after it, ``<UniProt accession>-<n>``), with the
+        suffix as a pattern (``#`` its digits). A suffix of ``.<digits>`` is a version, which name resolution reads
+        already (the step ``version``), and is left out. Made once per API.
+
+        Returns:
+            tuple: ``(embedding database, prefix, pattern of the string, embedded database)``, the pattern's group 1
+            the embedded identifier.
+        """
+        forms = self.__dict__.get("_forms")
+        if forms is None:
+            found: dict[tuple[str, str, str], tuple[str, str, re.Pattern[str], str]] = {}
+            for database, scheme in sorted(self.graph.identifier_schemes.items()):
+                for embed in scheme.get("embeds", ()):
+                    prefix, suffix, inner = str(embed["prefix"]), str(embed["suffix"]), str(embed["database"])
+                    if suffix.startswith(ids.ID_VERSION_DELIMITER) or not (prefix or suffix):
+                        continue
+                    tail = "".join("[0-9]+" if c == "#" else re.escape(c) for c in suffix)
+                    pattern = re.compile(rf"^{re.escape(prefix)}(.+?){tail}$", re.DOTALL)
+                    key = (ids.public_name(database), prefix, suffix)
+                    found.setdefault(key, (ids.public_name(database), prefix, pattern, inner))
+            forms = self.__dict__["_forms"] = tuple(found.values())
+        return forms
+
+    def _embedded(self, text: str, from_database: str | None) -> tuple[str, str, str, str] | None:
+        """Return the identifier a string embeds in a form the graph measured, or ``None``.
+
+        A string of an embedding form (:py:attr:`_embedding_forms`) embeds an identifier where the part the form leaves
+        is an identifier of the embedded database that the graph holds as a link of that database (``LOC7157``: the
+        NCBI gene id ``7157``; ``P04637-2``: the Swiss-Prot accession ``P04637``). A rule of the string alone (and of
+        the graph), never of a batch. Where the call names a database, only that database's forms and the forms that
+        embed its identifiers are read.
+
+        Args:
+            text: The string as read.
+            from_database: The database the call names, or ``None``.
+
+        Returns:
+            tuple | None: ``(kind, identifier, embedded database, embedding database)``: kind ``isoform`` for a
+            suffix after the identifier, ``embedded`` for a prefix before it.
+        """
+        graph = self.graph
+        for database, prefix, pattern, inner in self._embedding_forms:
+            if from_database is not None and from_database not in (database, inner):
+                continue
+            matched = pattern.match(text)
+            if matched is None:
+                continue
+            identifier = matched.group(1)
+            if identifier not in graph.nodes or graph.node_type(identifier) != ids.EXTERNAL:
+                continue
+            if any(inner in connection.databases for _gene, connection in graph.xref_edges(identifier)):
+                return ("embedded" if prefix else "isoform", identifier, inner, database)
+        return None
+
+    @property
+    def _delimiters(self) -> frozenset[str]:
+        """The punctuation that no identifier of the graph holds (its synonyms aside).
+
+        Such a character joins identifiers into one string (a FASTA header ``sp|P04637|P53_HUMAN``) and is part of none,
+        so a string the graph does not hold is read at it as its parts (:py:meth:`_by_form`). Measured over the node
+        names of the graph once per API; a synonym is text a database wrote about a gene, not an identifier. White space
+        is never a delimiter: it separates the words of a description (a header's text after its identifiers), and
+        ``TP 53`` is no list of two identifiers.
+        """
+        found = self.__dict__.get("_delimiter_set")
+        if found is None:
+            held: set[str] = set()
+            for name in self.graph._frozen().names:
+                if not name.startswith(ids.SYNONYM_PREFIX):
+                    held.update(c for c in name if not c.isalnum())
+            found = self.__dict__["_delimiter_set"] = frozenset(set(string.punctuation) - held - set(ids.SEPARATORS))
+        return found
+
+    def _by_form(
+        self, text: str, from_release: int | None, from_database: str | None, to_release: int
+    ) -> _Inner | _Held | None:
+        """Read a string the graph does not hold by its form: the rules of an identifier's form, of the string alone.
+
+        In this order:
+
+        1. **A record Ensembl attaches as written**: a string of an embedding form that is itself a record of the
+           embedding database (an isoform accession ``P04637-2``, which Ensembl attaches to translations) is read as
+           written where Ensembl attaches it at the release read (*from_release*; without it the target where it is
+           attached there, else the latest release at which it is): the genes that hold it there are the reading.
+        2. **The identifier it embeds** (:py:meth:`_embedded`): ``P04637-2`` where no translation holds the isoform at
+           the release read, as its entry ``P04637`` (match prefix ``isoform``); ``LOC7157`` as the NCBI gene id
+           ``7157`` (match prefix ``embedded``).
+        3. **The parts of a string joined by characters no identifier holds** (:py:attr:`_delimiters`): a part is
+           read only where it is an accession (:py:meth:`_accession`: an Ensembl id, or a record of a database whose
+           identifiers are records, written with letters and digits), or an isoform of one; never as a name, a synonym
+           or a bare number, which are identifiers only as the whole string. The first such part is read (match prefix
+           ``embedded``), the others beside it, so that parts that name other genes make a tie
+           (``sp|P04637|P53_HUMAN`` as ``P04637``; ``MAGED4+MAGED4B`` and ``{0}{1}`` stay not found).
+
+        Args:
+            text: The string as read.
+            from_release: The release given, or ``None``.
+            from_database: The database the call names, or ``None``.
+            to_release: The target release.
+
+        Returns:
+            _Inner | _Held | None: How to read it, or ``None`` where it has no such form.
+        """
+        graph = self.graph
+        embedded = self._embedded(text, from_database)
+        if embedded is not None:
+            kind, identifier, inner, database = embedded
+            key = RecordKey(database, text)
+            releases = graph.key_releases(key)
+            if from_release is not None:  # the release given decides: the record as written where it is held there
+                at: int | None = int(from_release) if int(from_release) in releases else None
+            else:  # as without a release: the target where it is held there, else the latest release it is held at
+                at = int(to_release) if int(to_release) in releases else max((int(r) for r in releases), default=None)
+            genes = () if at is None else tuple(sorted({h.gene for h in graph.holders_of_key(key, at)}))
+            if at is not None and genes:
+                return _Held(at, genes)
+            return _Inner(kind, identifier, inner if from_database is None else from_database)
+        if not any(c in string.punctuation and c not in ids.SEPARATORS for c in text):
+            return None  # no character that could join identifiers (the delimiters are measured only when needed)
+        delimiters = self._delimiters
+        if not any(c in delimiters for c in text):
+            return None
+        parts = [p for p in re.split("[" + re.escape("".join(sorted(delimiters))) + "]+", text) if p]
+        found: list[str] = []
+        for part in dict.fromkeys(parts):
+            if part == text:
+                continue
+            embedded = self._embedded(part, from_database)
+            if self._accession(part) or (embedded is not None and embedded[0] == "isoform"):
+                found.append(part)
+        if not found:
+            return None
+        return _Inner("embedded", found[0], from_database, tuple(found[1:]))
+
+    def _accession(self, text: str) -> bool:
+        """Tell whether a part of a longer string is an accession, which is read as a part (:py:meth:`_by_form`).
+
+        An accession holds letters and digits, and is an Ensembl id of the graph (with or without its version) or a
+        record of a database whose identifiers are records (a key of the graph:
+        :py:meth:`idtrack.graph.TheGraph.key_releases`, in a database that :py:meth:`idtrack.graph.TheGraph.meanings`
+        counts as naming records: a label of its own beside the accession, or an accession scheme the build measured).
+        A name, a synonym or a bare number is no accession: it is an identifier only as the whole string.
+        """
+        if not (any(c.isalpha() for c in text) and any(c.isdigit() for c in text)):
+            return False
+        graph = self.graph
+        if text not in graph.nodes:  # an Ensembl id without its version (or with one the graph does not hold)
+            return bool(graph.versions_of(text) or graph.versions_of(ids.stable_id_of(text)))
+        if graph.node_type(text) != ids.EXTERNAL:
+            return True  # an Ensembl id of the graph
+        databases = {d for _target, connection in graph.xref_edges(text) for d in connection.databases}
+        return any(graph._names_records(d) and graph.key_releases(RecordKey(d, text)) for d in databases)
+
     def _copies_at(
         self,
         identifiers: list[str],
@@ -1850,6 +2042,31 @@ class API:
         from idtrack import vocabulary as vocabulary_module
 
         return vocabulary_module.vocabulary_card(self, vocabulary)
+
+
+@dataclasses.dataclass(frozen=True)
+class _Inner:
+    """A string read as an identifier it embeds (:py:meth:`API._by_form`).
+
+    Attributes:
+        kind: The match prefix that says so (``isoform`` or ``embedded``).
+        text: The identifier inside the string.
+        database: The database whose identifier it is (``None``: as the call named one, or none).
+        beside: The other identifiers the same string embeds (parts of a header), read alike.
+    """
+
+    kind: str
+    text: str
+    database: str | None
+    beside: tuple[str, ...] = ()
+
+
+@dataclasses.dataclass(frozen=True)
+class _Held:
+    """A string that is itself a record Ensembl attaches (:py:meth:`API._by_form`): its holders at a release."""
+
+    release: int
+    genes: tuple[str, ...]
 
 
 __all__ = ["API"]

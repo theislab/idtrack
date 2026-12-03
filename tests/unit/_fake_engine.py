@@ -145,6 +145,11 @@ class FakeGraph:
     # and no copy outside the reference sequence.
 
     @property
+    def identifier_schemes(self) -> dict:
+        """The fake measures no form of its identifiers."""
+        return {}
+
+    @property
     def label_databases(self) -> frozenset[str]:
         """The fake states no label database."""
         return frozenset()

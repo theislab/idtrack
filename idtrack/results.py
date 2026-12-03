@@ -200,6 +200,13 @@ NOTE_CODES: dict[str, NoteCode] = {
     "match_punctuation": NoteCode("fact", "The identifier was read with stray punctuation removed."),
     "match_par_y": NoteCode("fact", "A gene's copy on the Y chromosome's pseudoautosomal region was read as its gene."),
     "match_lrg": NoteCode("fact", "An LRG record was read as the gene it describes."),
+    "match_isoform": NoteCode(
+        "warning",
+        "An isoform accession that no translation holds at the release read was read as its entry.",
+    ),
+    "match_embedded": NoteCode(
+        "fact", "An identifier inside a longer string (a label that embeds it, a header) was read as that identifier."
+    ),
     "bare_number": NoteCode(
         "warning",
         "The identifier is a bare number, read in every database whose ids are numbers, and the graph holds it only "
@@ -911,7 +918,8 @@ MATCH_PREFIXES: dict[str, str] = {
         "and Unicode dashes read as their plain characters."
     ),
     "punctuation": (
-        "Stray punctuation was removed before matching: quotes around the identifier, and the punctuation that ends a "
+        "Stray punctuation was removed before matching: quotes or brackets around the identifier, and the punctuation "
+        "that ends a "
         "sentence, a clause or an item of a list at its end (a semicolon, comma, full stop, colon, exclamation or "
         "question mark)."
     ),

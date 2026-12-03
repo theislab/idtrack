@@ -44,7 +44,8 @@ organism, with the species' own symbol databases:
 an entry without a class is of the class ``identifier``). The accessions of a database selected as records are
 nodes of the graph and rows of its key tables (who holds the record at each release, whether it is the gene's own:
 :py:meth:`idtrack.TheGraph.holders_of_key`, :py:meth:`idtrack.TheGraph.keys_of`), and never links: no conversion reads
-or follows them, so a string that only such a database writes is not found, as before (:ref:`reading`). The shipped
+or follows them, so a string that only such a database writes is not found, as before (:ref:`reading`), but for an
+isoform accession, which is read by the rules of its form (:ref:`reading-forms`). The shipped
 configurations select as records the symbol committees' own record ids, the accessions of the rows whose labels are
 the species' symbols (``HGNC``, ``MGI``, ``VGNC``, ``RGD``, ``ZFIN_ID``: ``HGNC:11998``, ``MGI:98834``,
 ``ZDB-GENE-...``), and UniProt's isoform accessions (``Uniprot_isoform``: ``P04637-2``), each where the organism's

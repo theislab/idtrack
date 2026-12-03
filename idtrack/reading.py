@@ -94,7 +94,10 @@ _MINUS_SIGN = "\u2212"
 # ASCII punctuation, so they are named (NFKC turns their full-width forms into them). The low-9 marks (category Ps,
 # with the opening brackets) are not read as quotes.
 _QUOTE_CATEGORIES = ("Pi", "Pf")
-_ASCII_QUOTES = "'\""
+_ASCII_QUOTES = "'\"`"
+# The brackets that enclose a whole identifier in a pasted text (``(CCDC198)``, ``[101926466]``, ``<ENSMUST...>``),
+# opening to closing. Removed only where the one at the start closes at the end (``(A)(B)`` keeps them).
+_BRACKETS = {"(": ")", "[": "]", "{": "}", "<": ">"}
 # The punctuation that ends a sentence, a clause or an item of a list (Unicode's property Terminal_Punctuation): its
 # members of ASCII, which NFKC gives for their full-width forms; the property is not exposed by :py:mod:`unicodedata`.
 # No identifier of the graphs ends with ``!`` or ``:``; those that end with ``;``, ``,``, ``.`` or ``?`` are names that
@@ -157,8 +160,10 @@ def strip_punctuation(text: str) -> str:
     """Return a string without the quotation marks around it and the punctuation that ends a sentence at its end.
 
     Repeatedly: the characters of Unicode's Terminal_Punctuation at the end (``;``, ``,``, ``.``, ``:``, ``!``,
-    ``?``), and a pair of quotation marks that encloses the string (``'AGT'``, ``“TP53”``). A quotation mark at one end
-    only stays (``HSP70B'`` is a name), as does punctuation inside a string.
+    ``?``), a pair of quotation marks that encloses the string (``'AGT'``, ``“TP53”``, a backquoted id), and a pair of
+    brackets that encloses it, the one at the start closing at the end (``(CCDC198)``, ``[101926466]``,
+    ``<ENSMUST00000000001>``). A quotation mark at one end only stays (``HSP70B'`` is a name), as do brackets that do
+    not enclose the whole string (``(A)(B)``) and punctuation inside a string.
 
     Args:
         text: The string.
@@ -172,9 +177,27 @@ def strip_punctuation(text: str) -> str:
         current = current.rstrip(_TERMINAL_PUNCTUATION).rstrip()
         if len(current) > 2 and _is_quote(current[0]) and _is_quote(current[-1]):
             current = current[1:-1].strip()
+        elif len(current) > 2 and _encloses(current):
+            current = current[1:-1].strip()
         if current == before:
             break
     return current if current else text
+
+
+def _encloses(text: str) -> bool:
+    """Tell whether a bracket at the start of a string closes at its end (``(A)``, not ``(A)(B)``)."""
+    closing = _BRACKETS.get(text[0])
+    if closing is None or text[-1] != closing:
+        return False
+    depth = 0
+    for i, c in enumerate(text):
+        if c == text[0]:
+            depth += 1
+        elif c == closing:
+            depth -= 1
+            if depth == 0 and i < len(text) - 1:
+                return False
+    return depth == 0
 
 
 def is_missing_value(text: str) -> bool:

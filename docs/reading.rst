@@ -65,11 +65,13 @@ says so (:py:func:`idtrack.reading.read_identifier`; the prefixes are :py:data:`
   joiners, bidirectional marks, soft hyphens, control characters), compatibility forms are read as their plain
   characters (NFKC: full-width ``ＴＰ５３`` is ``TP53``) and Unicode's dashes (its category of dash punctuation and
   the minus sign) as ``-`` (``HLA–A`` is ``HLA-A``); the match is then prefixed ``unicode:``;
-* quotation marks around the identifier (Unicode's initial and final quotes, the ASCII apostrophe and quotation
-  mark) and the punctuation that ends a sentence, a clause or an item of a list at its end (Unicode's
+* quotation marks around the identifier (Unicode's initial and final quotes, the ASCII apostrophe, quotation mark and
+  backquote), brackets that enclose it whole (``(CCDC198)``, ``<ENST00000269305>``, ``[TP53]``: the one at the
+  start closes at the end), and the punctuation that ends a sentence, a clause or an item of a list at its end (Unicode's
   Terminal_Punctuation: ``;``, ``,``, ``.``, ``:``, ``!``, ``?``) are removed (``'Agt'``, ``ADORA3;`` and ``CCDC39.``
   are ``Agt``, ``ADORA3`` and ``CCDC39``); the match is prefixed ``punctuation:``. A quotation mark at one end only
-  stays (``HSP70B'`` is a name), as do other punctuation (``IGH@``) and brackets;
+  stays (``HSP70B'`` is a name), as do other punctuation (``IGH@``) and brackets that do not enclose the whole string
+  (``(A)(B)``);
 * GENCODE's ``<id>_PAR_Y`` (the Y copy of a gene or transcript of a pseudoautosomal region) is read as the id; the
   match is prefixed ``par_y:`` and the Y copy, where Ensembl gives it an id of its own (release 110 on), is listed in
   ``alternative_locus_genes``;
@@ -95,9 +97,9 @@ What is never read
 ------------------
 
 Forms that are not read stay not found (never another gene): database prefixes (``HGNC:11998``, ``UniProtKB:P04637``,
-``GeneID:7157``), UniProt isoforms (``P04637-2``), NCBI gene ids written as numbers of a
+``GeneID:7157``), NCBI gene ids written as numbers of a
 spreadsheet (``7157.0``, ``7.157e+03``) or with leading zeros (``07157``), letters of other scripts that look like
-Latin ones (a Cyrillic ``ТР53``), brackets, emoji and spaces inside an identifier (``(TP53)``, ``TP 53``), the text of
+Latin ones (a Cyrillic ``ТР53``), brackets, emoji and spaces inside an identifier (``TP(53)``, ``TP 53``), the text of
 a terminal's escape sequence that is left once its control character is removed (``[1mTP53[0m``), and version forms
 other than ``.<version>`` (``ENSG00000141510-5``, ``ENSG00000141510_5``, ``ENSG00000141510.v5``: a ``-`` or ``_`` and
 digits after an Ensembl id is as often a tool's suffix for a repeated name as a version, so it is no version). A Greek
@@ -109,7 +111,8 @@ name) is no identifier to a reading of a string: not by its exact name, not in a
 as a candidate of a string, and not in the dating of a list. A string that is also an identifier of a link (the same
 string written by a database the graph holds as links) is read as that identifier.
 The graph holds a symbol committee's own ids and UniProt's isoforms as records of the genes
-(:ref:`selected-databases`): each is such a node, so ``HGNC:11998`` and ``P04637-2`` are not found, as above.
+(:ref:`selected-databases`): each is such a node, so ``HGNC:11998`` is not found, as above; an isoform accession is
+read by the rules of its form (:ref:`reading-forms`).
 
 
 .. _reading-matching:
@@ -280,6 +283,53 @@ record listed apart in ``alternative_locus_genes``; so do its transcripts and tr
     LRG_7 ('ENSG00000141837.24',) lrg:exact ('LRG_7.1',)
     LRG_7t1 ('ENSG00000141837.24',) lrg:exact ('LRG_7.1',)
     LRG_7_g1 ('ENSG00000141837.24',) lrg:exact ('ENSG00000141837.24',)
+
+
+.. _reading-forms:
+
+Identifiers inside other forms
+------------------------------
+
+A string the graph does not hold can hold an identifier in a form that embeds it. Which forms do is measured by the
+build from Ensembl's own rows, never typed: a prefix before another database's identifier (NCBI's labels
+``LOC<NCBI gene id>``) and a suffix after it (UniProt's isoform accessions ``<Swiss-Prot accession>-<n>``, which
+Ensembl attaches to the translations beside their entries); the graph's record lists them
+(:py:attr:`idtrack.graph.GraphRecord.identifier_schemes`, ``embeds``). These are rules of the string alone, so a
+string answers alike alone and in any batch:
+
+* **An isoform accession** is read as written where Ensembl attaches the isoform at the release read (the genes that
+  hold it there; without a release, at the target where it is attached there, else the latest release at which it
+  is), else as its entry, with the match prefix ``isoform``.
+* **A label that embeds an identifier** and is no label of the graph itself (``LOC7157``) is read as the identifier
+  it embeds, with the match prefix ``embedded``; a string the graph holds as a label is that label (``LOC`` labels
+  that NCBI gives genes are read as written).
+* **A header** (a FASTA header ``sp|P04637|P53_HUMAN``): the string is read at the characters that no identifier of
+  the graph holds (measured over the graph's identifiers, ``|`` among them in every graph of the release), and each
+  part that is an accession is read, with the match prefix ``embedded``: the first in the string, the others beside
+  it in ``other_readings``, a tie where they name other genes. An accession is written with letters and digits and is
+  an Ensembl id or a record of a database whose identifiers are records (one whose rows hold a label beside the
+  accession, as UniProt's and NCBI's, or whose accessions have a scheme the build measured, as RefSeq's), or an
+  isoform of one. A name, a synonym or a bare number is an identifier only as the whole string: ``MAGED4+MAGED4B``,
+  ``7,157``, ``USP2*`` and ``{0}{1}`` stay not found. White space never separates parts.
+
+The batch's rule for the names a single-cell tool made unique (``SRF-1`` beside ``SRF``, :ref:`reading-rules`) never
+reads a string of such a form as a copy: ``P04637-2`` beside ``P04637`` is an isoform.
+
+.. code-block:: python
+
+    from idtrack import API
+
+    api = API.load(API.graph_path("homo_sapiens", 115, "./idtrack_cache"))
+    for query in ["P04637-2", "P04637-99", "LOC7157", "sp|P04637|P53_HUMAN"]:
+        result = api.convert(query)
+        print(query, result.targets(), result.match, result.graph_id)
+
+.. code-block:: text
+
+    P04637-2 ('ENSG00000141510.20',) exact P04637-2
+    P04637-99 ('ENSG00000141510.20',) isoform:exact P04637
+    LOC7157 ('ENSG00000141510.20',) embedded:exact 7157
+    sp|P04637|P53_HUMAN ('ENSG00000141510.20',) embedded:exact P04637
 
 
 .. _reading-versions:

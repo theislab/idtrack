@@ -68,7 +68,8 @@ def test_a_string_is_read_and_the_reading_is_named(typed, text, kinds):
         "TP53.1",
         "NM_000546.6",
         "7157.0",
-        "(TP53)",
+        "TP(53)",
+        "(A)(B)",
         "TP 53",
         "S6Kβ",
         "-",
@@ -77,16 +78,15 @@ def test_a_string_is_read_and_the_reading_is_named(typed, text, kinds):
         "IGH@",
         "hsa-miR-17*",
         "„TP53“",
-        "`TP53`",
         "SRF_1",
     ],
 )
 def test_what_is_part_of_an_identifier_stays(typed):
-    """A quote at one end (a prime), inner punctuation, versions, brackets, inner spaces and Greek letters stay.
+    """A quote at one end (a prime), inner punctuation, versions, inner brackets, inner spaces and Greek letters stay.
 
     So do the punctuation that is no Terminal_Punctuation (``@`` of HGNC's old locus symbols, ``*`` of a miRNA's
-    star strand), a low-9 quotation mark (category Ps, with the brackets) and a backtick. Fails if the quotes are
-    stripped one by one, or every non-alphanumeric character at the ends is removed.
+    star strand), a low-9 quotation mark (category Ps, with the brackets) and brackets that do not enclose the whole
+    string. Fails if the quotes are stripped one by one, or every non-alphanumeric character at the ends is removed.
     """
     assert read_identifier(typed) == Reading(typed, ())
 
@@ -232,3 +232,22 @@ def test_the_readings_are_documented():
 
     assert {"unicode", "punctuation", "par_y"} <= set(MATCH_PREFIXES)
     assert all(MATCH_PREFIXES.values())
+
+
+@pytest.mark.parametrize(
+    "typed, text",
+    [
+        ("(CCDC198)", "CCDC198"),
+        ("[101926466]", "101926466"),
+        ("`NM_000546.6`", "NM_000546.6"),
+        ("<ENSMUST00000000001>", "ENSMUST00000000001"),
+        ("((TP53))", "TP53"),
+        ("{TP53};", "TP53"),
+    ],
+)
+def test_brackets_or_quotes_that_enclose_the_whole_string_are_removed(typed, text):
+    """Matched brackets or quotes around the whole string are removed and the inside is read as written.
+
+    Fails if a bracket at one end is removed alone, or the inside is read otherwise than as written.
+    """
+    assert read_identifier(typed) == Reading(text, ("punctuation",))
