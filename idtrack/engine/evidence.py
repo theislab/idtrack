@@ -196,10 +196,26 @@ def _carriers(graph: TheGraph, name: str) -> set[tuple[str, int]] | None:
 
 
 def _joined(graph: TheGraph, one: str, release: int, other: str, other_release: int) -> bool:
-    """Whether two gene versions are one, or Ensembl's gene record leads from one at its release to the other."""
+    """Whether two gene versions are one, or Ensembl's gene record leads from one at its release to the other.
+
+    The record leads to the other version where its walk reaches it at a release of that version's life between the two
+    releases: at the other's release, or, for a version that Ensembl retired and listed again, at the first release of
+    an earlier part of its life (the last, walking back), which the record reached before the retirement.
+    """
     if ids.split(one)[0] == ids.split(other)[0]:
         return True
-    return other in record.walk(graph, one, release, other_release).genes
+    if other in record.walk(graph, one, release, other_release).genes:
+        return True
+    forward = release <= other_release
+    low, high = min(release, other_release), max(release, other_release)
+    for first, last in graph.active_ranges(other):
+        start, end = max(first, low), min(last, high)
+        if start > end:
+            continue
+        at = int(start if forward else end)
+        if at != other_release and other in record.walk(graph, one, release, at).genes:
+            return True
+    return False
 
 
 def _statements(result: ConversionResult, entry: str, rows: list[EvidenceRow]) -> decide.Statements:
