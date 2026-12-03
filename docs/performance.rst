@@ -137,11 +137,33 @@ How each row was measured, with this version on a Linux server:
 What deciding an answer costs. Every conversion reads, for each gene read, the record, the content and the place at
 the target release, and the records of other databases on the genes they name, and keeps their rows of evidence, so
 that ``result.agreement``, the class and :py:meth:`idtrack.API.verify_evidence` rest on them; an answer that only
-followed Ensembl's history would cost about half. A list of 30,000 human identifiers (20,000 gene ids and 10,000
-symbols, the default call) takes 61.9 s at a peak of 2.4 GB; of the time of a
+followed Ensembl's history would cost about half. Of the time of a
 conversion, reading the content takes about a third (carrying each transcript to the target release through its own
 recorded events and reading its holder there), walking the record and writing the notes about a tenth each, and the
 records of other databases, the identical place, the nearest places and the parts a few percent each.
+
+What the default reading costs (:ref:`the two questions <reading-two-questions>`). Without a release, a string is read
+as at the target, and each other meaning of it that leads to another gene is converted once more for the reading
+listed beside the answer (a meaning carried only by the answer's genes costs none). Measured on human with
+:py:meth:`idtrack.API.convert_many`, the graph loaded first, the two calls in one process (the peak of each in a
+process of its own):
+
+.. list-table::
+    :header-rows: 1
+    :widths: 50 25 25
+
+    * - Batch
+      - A release given (``from_release=115``)
+      - The default call (no release)
+    * - 30,000 identifiers: 20,000 gene ids and 10,000 symbols, a seeded sample of the graph's
+      - 63.0 s (476 a second), peak 2.47 GB
+      - 69.4 s (432 a second), peak 2.47 GB
+    * - 20,000 distinct gene names of public mutation tables (each table's name column)
+      - 61.4 s (326 a second)
+      - 151.7 s (132 a second)
+
+Names cost more than gene ids in the default reading because a name's meanings are read from every database that
+files it, and a name that has named several genes is converted once more for each of them.
 
 Each conversion has a budget (:py:class:`idtrack.settings.SearchSettings`: 200,000 search states and 30 s by default;
 ``API.load(path, search=SearchSettings(...))`` sets other defaults for an API, and ``budget_states=`` /

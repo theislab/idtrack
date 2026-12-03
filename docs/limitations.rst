@@ -28,8 +28,12 @@ Without a release, a string is what it means today
 **Without a release, a string is what it means today** (or at the target release), by design: what it meant only
 at other releases is reported in ``result.other_readings`` (``reason="other_release"``), not answered. ``RNR1``
 asked without a release is NR4A2's synonym, as Ensembl's records of release 115 have it; with ``from_release=90``
-it is MT-RNR1, whose NCBI symbol it was at releases 86 to 93 and 95. Give the release a table was made with to read its
-names as they were then, or let the list date itself (``from_release="infer"``, :doc:`dating`).
+it is MT-RNR1, whose NCBI symbol it was at releases 86 to 93 and 95. A name reused for another gene is so read by its
+present meaning in the default call, its earlier meanings listed beside the answer with their releases and years; in
+the names of the public mutation tables of the benchmarks, 243 of 63,230 distinct names had several meanings. To read
+a list's names as they were written, give the release the table was made with (``from_release``), or let the list
+date itself (``from_release="infer"``, :doc:`dating`); the tools that take a dataset's features (the harmonizer, the
+join, the vocabulary map) do the latter by default (:ref:`the two questions <reading-two-questions>`).
 
 A string is read in every name database the graph holds, so without a release a symbol is read at the target release
 wherever any of them gives it there, also where Ensembl's display name of the list's own release belonged to another
@@ -416,8 +420,9 @@ Databases the graph does not hold
 externals configuration selects (``idtrack/default_config/<organism>_externals_modified.yml``;
 :py:meth:`idtrack.API.external_databases` lists them), and the shipped configurations do not select RNAcentral,
 UniProt's secondary accessions and entry names (but the entry names that early releases display as genes' names); the
-name authorities' own ids (HGNC, MGI, VGNC, RGD and ZFIN ids) and UniProt's isoforms are held as records of the genes
-(:ref:`selected-databases`), which no conversion reads. Such an identifier is not found, never another gene, unless the
+name authorities' own ids (HGNC, MGI, VGNC, RGD and ZFIN ids) are held as records of the genes
+(:ref:`selected-databases`), which no conversion reads (UniProt's isoforms, held so too, are read by the rules of their
+form: :ref:`reading-forms`). Such an identifier is not found, never another gene, unless the
 same string is an identifier of a database the graph holds: human ``Q15086`` (a secondary
 accession of TP53's P04637), ``URS0000761A87`` (RNAcentral's id of a MALAT1 transcript) and ``P53_HUMAN``, mouse
 ``MGI:98834`` (Trp53) and pig ``VGNC:100174`` are not found. Ask by the primary accession, the symbol or the
