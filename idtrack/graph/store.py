@@ -675,6 +675,13 @@ class _Store:
         return found
 
 
+#: How many nodes' places a table keeps made (:py:meth:`_Places.of_node`): a conversion reads the places of each gene it
+#: touches about three times (the identical place, the class of two places, the genomes of a step, its explanation) and
+#: touches a few dozen genes, so that the places of the last 256 nodes read hold nearly every place read again, and add
+#: too few objects for the garbage collector to collect more often.
+_RECENT_PLACES = 256
+
+
 class _Places:
     """The places of the genes of a graph, as arrays sorted by node (:py:class:`idtrack.graph.types.Place`)."""
 
@@ -711,6 +718,8 @@ class _Places:
         # the nodes with a place on the mitochondrial genome: the check of the two genomes of a step reads the places
         # of no other node (:py:func:`idtrack.graph.genes.joins_mitochondrial_and_nuclear`)
         self.mitochondrial = frozenset(self.node[self.kind == _MITOCHONDRIAL_CODE].tolist())
+        # the places of the nodes read last, kept made: the table never changes, and its places are immutable
+        self._recent = functools.lru_cache(maxsize=_RECENT_PLACES)(self._of_node)
         if len(self.kind) != len(self.node) or (
             len(self.kind) and not 0 <= int(self.kind.min()) <= int(self.kind.max()) < len(PLACE_KINDS)
         ):
@@ -748,8 +757,22 @@ class _Places:
     def __len__(self) -> int:
         return len(self.node)
 
+    def __getstate__(self) -> dict[str, Any]:
+        """Leave the places kept made out of pickles and copies."""
+        state = self.__dict__.copy()
+        state.pop("_recent", None)
+        return state
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        """Restore a pickled table, with an empty cache of places."""
+        self.__dict__.update(state)
+        self._recent = functools.lru_cache(maxsize=_RECENT_PLACES)(self._of_node)
+
     def of_node(self, i: int) -> tuple[Place, ...]:
         """Return the places of node ``i``, in the stored order (assembly, region, start, end, strand)."""
+        return self._recent(int(i))
+
+    def _of_node(self, i: int) -> tuple[Place, ...]:
         a, b = _rows_at(self.offsets, i)
         if a == b:
             return ()
