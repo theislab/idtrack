@@ -370,6 +370,24 @@ def test_info_and_the_provenance_name_the_sources(authority_world, capsys):
     assert world.api.describe().source_files == tuple(dict(e) for e in record.sources)
 
 
+def test_a_join_and_a_crosswalk_name_the_sources_as_a_conversion_does(authority_world):
+    """The tables of a join and of a whole-release crosswalk start with the line ``# sources`` of a conversion's table."""
+    import io
+
+    api = authority_world("homo_sapiens").api
+    line = f"# sources {api.graph.record.sources_text()}"
+    conversion = io.StringIO()
+    api.convert_many(["TP53"]).to_tsv(conversion)
+    assert line in conversion.getvalue().splitlines()
+    joined = io.StringIO()
+    api.join(["TP53", "BRCA1"], ["TP53"], from_release_a=None, from_release_b=None).to_tsv(joined)
+    assert line in joined.getvalue().splitlines()
+    first, last = min(api.graph.releases), max(api.graph.releases)
+    table = io.StringIO()
+    api.crosswalk(first, last).to_tsv(table)
+    assert line in table.getvalue().splitlines()
+
+
 # ---------------------------------------------------------------------------------------------- the manifest
 
 
