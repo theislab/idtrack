@@ -260,3 +260,16 @@ def test_the_rows_the_command_prints(api):
     assert dict(rows)["datable"] == "yes" and dict(rows)["years"] == "2002-2002"
     only = dict(dating.date_rows(api.date_list(["STEADY"])))
     assert "gene ids" not in only and only["changes_if_read_today"] == "" and only["datable"] == "no"
+
+
+def test_a_string_not_found_was_read_at_no_release_whatever_was_given(api):
+    """``read_at`` is ``None`` for a string the graph holds at no release, at a range, a release or none given.
+
+    Fails if a result not found carries the range (or the release) given as the release read, which says a string was
+    read where the graph holds no identifier of it.
+    """
+    for given in (ReleaseRange(3, 6), 4, None):
+        result = api.convert("NOT_A_GENE", from_release=given)
+        assert result.status == "not_found" and result.read_at is None, given
+        expected = ReleaseRange(given, given) if isinstance(given, int) else given
+        assert result.read_at_given == expected, given

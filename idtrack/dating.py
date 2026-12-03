@@ -531,6 +531,19 @@ def read_at_range(
     for group in _meanings(covered):
         result = api._answer(identifier, reading, group[-1], to_release, to_database, from_database, inference, search)
         parts.append((group, result))
+    return _joined(api, parts, releases, reading, to_database, from_database, inference)
+
+
+def _joined(
+    api: API,
+    parts: list[tuple[tuple[int, ...], ConversionResult]],
+    releases: ReleaseRange,
+    reading: Reading,
+    to_database: str,
+    from_database: str | None,
+    inference: bool,
+) -> ConversionResult:
+    """Join the answers of one identifier read at several releases: one answer where they agree, else their tie."""
     held = [(group, result) for group, result in parts if not result.read_at_fallback]
     if not held:  # not held at any release of the range: read as without a release
         joined = dataclasses.replace(parts[-1][1], read_at_given=releases)
@@ -540,7 +553,10 @@ def read_at_range(
         answers.setdefault(_answer(result), []).extend(group)
     read = [release for group, _ in held for release in group]
     if len(answers) == 1:
-        joined = dataclasses.replace(held[-1][1], read_at=ReleaseRange(read[0], read[-1]), read_at_given=releases)
+        # read where a release of the range read the string as an identifier; at none where none did (not found)
+        found = [release for group, result in held if result.read_at is not None for release in group]
+        at = ReleaseRange(found[0], found[-1]) if found else None
+        joined = dataclasses.replace(held[-1][1], read_at=at, read_at_given=releases)
         return _reworded(api, joined, reading, to_database, from_database, inference)
     joined = _reworded(api, _tie_in_range(held, releases, read), reading, to_database, from_database, inference)
     genes: dict[int, Sequence[str]] = {

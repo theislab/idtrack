@@ -1202,8 +1202,9 @@ class API:
             graph_id=_public(hit.graph_id if hit is not None else graph_id),
             match=None if match is None else reading.prefix + ("lrg:" if lrg else "") + match,
             known_versions=known_versions,
-            # the release the identifier was read at, also where it leads to no gene (the engine's reading)
-            read_at=_range(conversion.from_release if conversion is not None else (None if fallback else from_release)),
+            # the release the identifier was read at, also where it leads to no gene (the engine's reading); a string
+            # the graph holds as no identifier was read at none (not found), whatever release was given
+            read_at=_range(conversion.from_release if conversion is not None else None),
             read_at_given=_range(from_release),
             read_at_fallback=fallback,
             from_databases=hit.from_databases if hit is not None else (),
