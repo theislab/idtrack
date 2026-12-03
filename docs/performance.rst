@@ -53,14 +53,14 @@ Other pages give ranges and point here; these tables are the one place that hold
       - 198,526 (83,300)
       - 167,571 (67,543)
       - 97,019 (60,195)
-      - 706,559 (414,045)
-      - 757,197 (582,710)
+      - 661,368 (328,702)
+      - 628,806 (326,359)
     * - Their cut files; the graph file with them
       - 3.3 MB; 53.3 MB
       - 2.6 MB; 44.6 MB
       - 1.4 MB; 28.9 MB
-      - 13.5 MB; 140.4 MB
-      - 12.5 MB; 215.5 MB
+      - 13.1 MB; 139.1 MB
+      - 10.6 MB; 211.6 MB
     * - Fetch from a mirror folder
       - 2.4 s
       - 2.1 s
@@ -115,8 +115,8 @@ How each row was measured, with this version on a Linux server:
   of the strings that only they name, from the files pinned in this version; their cut files are what a build reads
   (fetched once from the release's assets). The graph file with them is that of a first build of the same tables that
   holds them, and the rows above (build, load, memory) are measured without them. Reading the files and making the
-  table add 2 to 17 s to a build (mouse lemur 1.9 s, mouse 16.4 s, human 17.4 s) and 2.6 to 6.4 % to the graph file
-  (marmoset 2.6 %, human 5.3 %, mouse 6.4 %).
+  table add 2 to 19 s to a build (mouse lemur 1.9 s, human 14.7 s, mouse 19.0 s) and 2.6 to 5.5 % to the graph file
+  (marmoset 2.6 %, human 3.4 %, mouse 5.5 %).
 * **Fetch**: ``idtrack fetch <organism> --from <folder>`` into an empty repository, the folder and the repository on a
   networked file system: the copy of the file, the load of the graph and the computation of its content digest (the
   check that accepts it), the median of three runs of the time the command reports. A download from the release's
