@@ -19,6 +19,7 @@ import itertools
 import json
 import lzma
 import os
+import re
 import unicodedata
 from pathlib import Path
 from typing import Any
@@ -254,13 +255,15 @@ def units_names(units: set[tuple[str, str]]) -> set[str]:
     return {name for _form, name in units}
 
 
+_HEAD = re.compile(r"^[^0-9]*")
+_NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+
+
 def _form_of(identifier: str) -> str:
     """Return an identifier's form: its characters before the first digit, ``#`` for a number rest, ``*`` for another."""
-    import re
-
-    head = re.match(r"^[^0-9]*", identifier).group(0)  # type: ignore[union-attr]
+    head = _HEAD.match(identifier).group(0)  # type: ignore[union-attr]
     rest = identifier[len(head) :]
-    return head + ("#" if re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", rest) else "*" if rest else "")
+    return head + ("#" if _NUMBER.fullmatch(rest) else "*" if rest else "")
 
 
 def read_as_typed(text: str) -> str:
@@ -341,6 +344,13 @@ class Ensembl:
         ) = None
         self._genes: dict[tuple[int, int], dict[str, int]] = {}
         self._selection: dict[tuple[str, str, int], set[int]] | None = None
+        # read once, from the selection and the label names (each asked for every row of every release)
+        self._units: set[tuple[str, str]] | None = None
+        self._unit_names: set[str] | None = None
+        self._mirbase_databases: set[str] | None = None
+        # per (assembly, release): the gene table's places and the genes on non_ref regions, read once
+        self._places: dict[tuple[int, int], dict[str, tuple[str, int, int, int]]] = {}
+        self._non_reference: dict[tuple[int, int], set[str]] = {}
         self._written: dict[int | None, dict[tuple[str, str], set[tuple[str, str]]]] = {}
         self._serving: tuple[Any, dict[tuple[str, str], dict[int, set[str]]]] = (None, {})
         #: ``{release: assembly}``: the assembly that serves each release (set by :py:class:`RealWorld`).
@@ -444,7 +454,16 @@ class Ensembl:
         return events.merge(sessions, on="mapping_session_id")
 
     def non_reference_genes(self, assembly: int, release: int) -> set[str]:
-        """Return the genes on sequence regions that Ensembl marks ``non_ref`` (patches, haplotypes, LRG records)."""
+        """Return the genes on sequence regions that Ensembl marks ``non_ref`` (patches, haplotypes, LRG records).
+
+        Read once per assembly and release; the set is kept (not to be changed).
+        """
+        where = (int(assembly), int(release))
+        if where not in self._non_reference:
+            self._non_reference[where] = self._non_reference_genes(assembly, release)
+        return self._non_reference[where]
+
+    def _non_reference_genes(self, assembly: int, release: int) -> set[str]:
         attributes = self._frame(assembly, release, "attrib_type")
         codes = set(attributes.loc[attributes["code"] == "non_ref", "attrib_type_id"])
         marks = self._frame(assembly, release, "seq_region_attrib")
@@ -520,11 +539,7 @@ class Ensembl:
     def _continued_on_form(self, database: str, form: str, release: int) -> bool:
         """Tell whether a selected name's rows on a form the YAML does not hold it on continue it at a release."""
         name = database.removeprefix("synonym_id::")
-        if (
-            not self.serving
-            or (form, name) in self._selected_units()
-            or name not in units_names(self._selected_units())
-        ):
+        if not self.serving or (form, name) in self._selected_units() or name not in self._selected_names():
             return False
         renamed, _schemes, _held = self.filing()
         unit = f"{name}@{form}"
@@ -685,11 +700,20 @@ class Ensembl:
     # ------------------------------------------------------------------ decision 104, read here on its own
 
     def _selected_units(self) -> set[tuple[str, str]]:
-        """Return the ``(form, name)`` the externals YAML enables anywhere, a synonym's by its entry's name."""
-        if self._selection is None:
-            self._selected_by_yaml("gene", "", 0, 0)
-        assert self._selection is not None
-        return {(form, name.removeprefix("synonym_id::")) for form, name, _assembly in self._selection}
+        """Return the ``(form, name)`` the externals YAML enables anywhere, a synonym's by its entry's name (kept)."""
+        if self._units is None:
+            if self._selection is None:
+                self._selected_by_yaml("gene", "", 0, 0)
+            assert self._selection is not None
+            self._units = {(form, name.removeprefix("synonym_id::")) for form, name, _assembly in self._selection}
+            self._unit_names = units_names(self._units)
+        return self._units
+
+    def _selected_names(self) -> set[str]:
+        """Return the names of :py:meth:`_selected_units` (kept)."""
+        self._selected_units()
+        assert self._unit_names is not None
+        return self._unit_names
 
     def filing(
         self,
@@ -854,12 +878,12 @@ class Ensembl:
         form = _form_of(value)
         units = self._selected_units()
         filed = (eform, name) in units  # a row the selection holds (rule 3 judges those only)
-        if name in {n for _f, n in units} and (eform, name) not in units:
+        if name in self._selected_names() and (eform, name) not in units:
             unit = f"{name}@{eform}"  # a selected name on a form the YAML does not hold it on
             in_run = any(a <= release <= b for a, b in self._runs.get(unit, ()))
             if unit not in renamed or not in_run:
                 return prefix + unit  # continues nothing here: no database of the graph
-        elif name in units_names(units) or name not in renamed:
+        elif name in self._selected_names() or name not in renamed:
             unit = ""
         else:
             unit = name
@@ -1021,9 +1045,11 @@ class Ensembl:
         Ensembl files miRBase's names that it displays on genes at some releases under ``miRBase_gene_name``; they are
         miRBase's names (I146).
         """
-        names = self.label_names()
-        databases = {"miRBase"} | {name for name in names if name.removesuffix("_gene_name") == "miRBase"}
-        return databases | {names.get(database, f"{database} label") for database in databases}
+        if self._mirbase_databases is None:
+            names = self.label_names()
+            databases = {"miRBase"} | {name for name in names if name.removesuffix("_gene_name") == "miRBase"}
+            self._mirbase_databases = databases | {names.get(database, f"{database} label") for database in databases}
+        return self._mirbase_databases
 
     def _mirbase_shared(self) -> set[str]:
         """Return the miRBase entries (any letter case) that name genes at several loci over all releases and assemblies.
@@ -1044,7 +1070,16 @@ class Ensembl:
         return self._mirbase
 
     def places(self, assembly: int, release: int) -> dict[str, tuple[str, int, int, int]]:
-        """Return ``{gene id: (sequence region, start, end, strand)}`` of an assembly at a release (the gene table)."""
+        """Return ``{gene id: (sequence region, start, end, strand)}`` of an assembly at a release (the gene table).
+
+        Read once per assembly and release; the mapping is kept (not to be changed).
+        """
+        where = (int(assembly), int(release))
+        if where not in self._places:
+            self._places[where] = self._places_of(assembly, release)
+        return self._places[where]
+
+    def _places_of(self, assembly: int, release: int) -> dict[str, tuple[str, int, int, int]]:
         table = self._ids(assembly, release, "gene")
         names = self._frame(assembly, release, "seq_region")
         name_of = dict(zip(names["seq_region_id"], names["name"]))
