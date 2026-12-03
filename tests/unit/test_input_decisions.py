@@ -51,6 +51,10 @@ def graph(organism: str = "homo_sapiens") -> _Writer:
     # decision 82: a name, and that name with a make-unique suffix a synonym of another gene at old releases only
     w.gene("G20", [(1, 1, 9)]).xref("TEF", "G20.1", "HGNC Symbol", ALL)
     w.gene("G21", [(1, 1, 9)]).xref("synonym_id::TEF-1", "G21.1", "synonym_id::HGNC Symbol", range(1, 5))
+    # a numbered name of its own at old releases only, a synonym of the same gene since, beside a name it extends
+    w.gene("G22", [(1, 1, 9)]).xref("RNX", "G22.1", "HGNC Symbol", ALL)
+    w.gene("G23", [(1, 1, 9)]).xref("RNX-16", "G23.1", "HGNC Symbol", range(1, 3))
+    w.gene("G23", [(1, 1, 9)]).xref("synonym_id::RNX-16", "G23.1", "synonym_id::HGNC Symbol", range(3, 10))
     return w
 
 
@@ -194,6 +198,27 @@ def test_a_batch_reports_a_copy_of_another_item(human):
     # an Ensembl id with a version beside the id is its version, never a copy
     versions = human.convert_many(["ENST00000000014", "ENST00000000014.3", "ENST00000000014.9"])
     assert [r.match for r in versions] == ["exact", "exact", "version_newer_than_graph"]
+
+
+def test_a_string_the_graph_reads_is_no_copy_of_one_it_does_not_read(human):
+    """``SRF-1`` (G8's synonym) beside ``SRFX``, which names nothing, is answered as alone; beside ``SRF`` it is a copy.
+
+    Fails if a string the graph holds is not found in a batch because an item that names nothing precedes its suffix.
+    """
+    results = human.convert_many(["SRFX", "SRF-1"])
+    assert results[0].status == "not_found"
+    assert results[1] == human.convert("SRF-1") and best(results[1]) == ["G8.1"]
+    assert human.convert_many(["SRF", "SRF-1"])[1].match == "copy:exact"
+
+
+def test_a_name_of_another_release_is_no_copy(human):
+    """``RNX-16``, G23's name at releases 1 and 2 and its synonym since, is a name of its own beside ``RNX``.
+
+    Fails if a string that was a label of the graph at some release, and is read alone as a synonym now, is a copy.
+    """
+    alone = human.convert("RNX-16")
+    assert best(alone) == ["G23.1"]
+    assert human.convert_many(["RNX", "RNX-16"])[1] == alone
 
 
 # ------------------------------------------------------------------------------------------ decision 87

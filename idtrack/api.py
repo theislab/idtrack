@@ -1778,8 +1778,13 @@ class API:
         """Find the items of a batch that are copies of other items made unique by a single-cell tool.
 
         An item is a copy when it is another item followed by ``-<digits>``, ``.<digits>`` or ``_<digits>`` (scanpy's,
-        R's and other tools' suffixes for repeated names), is not itself an exact name at the release its own
-        conversion reads it at (``IGHV3-30-2``, ``MIR486-2`` are names of their own), and the item it extends is no
+        R's and other tools' suffixes for repeated names), is no identifier in a form that embeds another
+        (:py:meth:`_embedded`: an isoform accession ``P04637-2`` beside ``P04637`` is read by its form, as alone), is
+        not itself an exact name at the release its own
+        conversion reads it at nor a label of the graph at any release (``IGHV3-30-2``, ``MIR486-2`` are names of their
+        own; so is ``RNU6-16``, HGNC's symbol at releases 68 to 72 and a synonym since), is not read by the graph (as a
+        synonym) beside an item that the graph does not read at all (``NKX2.2``, a synonym of NKX2-2, beside ``NKX2``,
+        which names nothing: a tool repeats the names of an annotation, which the graph reads), and the item it extends is no
         Ensembl or LRG id (``ENSG00000141510.5`` beside ``ENSG00000141510`` is a version) and no versioned accession
         that the item writes with a version (``NM_000546.5`` beside ``NM_000546`` is a version of it, read as one,
         not judged, or a version the accession never had,
@@ -1811,18 +1816,37 @@ class API:
                 found, _ = self._read_where(text, from_release, from_database, to_release)  # where convert reads it
             except InputError:  # an item refused by the reading is not a copy; its conversion says why
                 continue
-            # an exact name, or an Ensembl id of the graph that names no node (a transcript or translation id without
-            # version, as `_convert` reads it): an id of its own, never a copy
-            exact = (bool(found.taken) and found.taken[0][1] == "exact") or (
-                not found.taken and bool(self.graph.versions_of(text))
+            if self._embedded(text, from_database) is not None:
+                continue  # an identifier in a form that embeds another (an isoform accession): read by its form
+            # an exact name, a label of the graph at another release (a name of its own then, read alone as a synonym
+            # now), or an Ensembl id of the graph that names no node (a transcript or translation id without version,
+            # as `_convert` reads it): an id of its own, never a copy
+            exact = (
+                (bool(found.taken) and found.taken[0][1] == "exact")
+                or (text in self.graph.nodes and self.graph.node_type(text) == ids.EXTERNAL)
+                or (not found.taken and bool(self.graph.versions_of(text)))
             )
             version = bool(found.taken) and (
                 self.graph.reading_version(text, *found.taken[0]) is not None
                 or found.taken[0][1] == "version_not_judged"
             )
-            if not (exact or version or (not found.taken and self.graph.known_versions(text))):
-                copies[identifier] = suffix.group(1)
+            if exact or version or (not found.taken and self.graph.known_versions(text)):
+                continue
+            if found.taken and not self._read_anywhere(suffix.group(1), from_release, from_database, to_release):
+                continue  # a string the graph reads beside one it does not: no copy of a name, an identifier of its own
+            copies[identifier] = suffix.group(1)
         return copies
+
+    def _read_anywhere(
+        self, identifier: str, from_release: int | None, from_database: str | None, to_release: int
+    ) -> bool:
+        """Tell whether the graph reads an item of a batch at all, where :py:meth:`convert` reads it (:py:meth:`_copies`)."""
+        try:
+            text = read_identifier(identifier, "identifier", from_database).text
+            found, _ = self._read_where(text, from_release, from_database, to_release)
+        except InputError:
+            return False
+        return bool(found.taken) or bool(self.graph.versions_of(text))
 
     def _error_result(
         self,

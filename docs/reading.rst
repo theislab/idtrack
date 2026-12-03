@@ -187,9 +187,12 @@ would answer):
 * **Names made unique by single-cell tools.** Tools append ``-1``, ``.1`` or ``_1`` to repeated feature names. In a
   batch (:py:meth:`idtrack.API.convert_many`, and so in the harmonizer), an item that is another item of the batch
   with such a suffix, and is itself no exact name where it is read alone (at ``from_release`` where the graph holds
-  it there, else where :py:meth:`idtrack.API.convert` reads it), is that item's copy: its result is the item's, its
+  it there, else where :py:meth:`idtrack.API.convert` reads it) nor a name at any other release (``RNU6-16``, HGNC's
+  symbol at releases 68 to 72, beside ``RNU6``), is that item's copy: its result is the item's, its
   match prefixed ``copy:`` (``SRF.1`` beside ``SRF``; ``IGHV3-30-2`` beside ``IGHV3-30`` stays a name of its own, and
-  so does pig ``SLA-10``, a name of release 68, beside ``SLA``). Every other item of a batch is answered as a single
+  so does pig ``SLA-10``, a name of release 68, beside ``SLA``; a string the graph reads, as a synonym too, is no
+  copy of an item the graph does not read at all: ``NKX2.2``, a synonym of NKX2-2, beside ``NKX2``, which names nothing,
+  is answered as alone, since a tool repeats the names of an annotation, which the graph reads). Every other item of a batch is answered as a single
   conversion answers it. An Ensembl id with such a suffix (``ENSG00000141510-1`` beside ``ENSG00000141510``) is
   neither a copy nor a version: it stays not found, never another gene. A versioned accession written with a version
   (``NM_000546.5`` beside ``NM_000546``) is that version, read as it is alone, never a copy. In any call, such a string is not read, with its separators taken as one or without letter case, as a synonym of
