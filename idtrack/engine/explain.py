@@ -340,19 +340,21 @@ class PathBuilder:
         def databases(found: tuple[str, ...]) -> tuple[str, ...]:
             return tuple(sorted({ids.public_name(d) for d in found}))
 
-        nodes = tuple(
-            dataclasses.replace(node, id=public[name], label=ids.public_name(name), databases=databases(node.databases))
-            for name, node in self._nodes.items()
-        )
-        steps = tuple(
-            dataclasses.replace(
-                step,
-                source=None if step.source is None else public[step.source],
-                target=public[step.target],
-                databases=databases(step.databases),
-            )
-            for step in self._steps
-        )
+        def node_of(name: str, node: PathNode) -> PathNode:
+            named = (public[name], ids.public_name(name), databases(node.databases))
+            if named == (node.id, node.label, node.databases):
+                return node  # named as results name it already (an Ensembl id, its databases in order): as it is
+            return dataclasses.replace(node, id=named[0], label=named[1], databases=named[2])
+
+        def step_of(step: PathStep) -> PathStep:
+            source = None if step.source is None else public[step.source]
+            named = (source, public[step.target], databases(step.databases))
+            if named == (step.source, step.target, step.databases):
+                return step
+            return dataclasses.replace(step, source=named[0], target=named[1], databases=named[2])
+
+        nodes = tuple(node_of(name, node) for name, node in self._nodes.items())
+        steps = tuple(step_of(step) for step in self._steps)
         bridges = tuple(
             dataclasses.replace(
                 check,
