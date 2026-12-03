@@ -111,6 +111,10 @@ class FakeGraph:
         """The fake holds no place of any gene."""
         return ()
 
+    def meanings(self, label: str, database: str | None = None) -> tuple:
+        """Every id of the fake is its own record: no string of it has meanings of a label."""
+        return ()
+
     def readings(
         self, identifier: str, release: int | None = None, database: str | None = None, target: int | None = None
     ) -> Readings:

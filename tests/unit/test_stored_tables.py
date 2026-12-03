@@ -617,7 +617,11 @@ def test_meanings_against_a_second_reading_of_the_rule(organism, cut):
     labels = {store.names[n] for n in store.meanings.label.tolist()} | set(expected)
     assert len(labels) > 100
     for label in labels:
-        found = [(m.database, tuple(m.key) if m.key else None, m.gene, m.releases.mask) for m in graph.meanings(label)]
+        found = [
+            (m.database, tuple(m.key) if m.key else None, m.gene, m.releases.mask)
+            for m in graph.meanings(label)
+            if m.database in made.label_names or ids.is_synonym_database(m.database)
+        ]  # the stored table's databases (the meanings of a string in other databases are computed beside them)
         assert sorted(found, key=repr) == sorted(expected[label], key=repr), label
 
 

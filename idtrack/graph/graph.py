@@ -70,6 +70,7 @@ from idtrack.graph.types import (
     ReleaseSet,
     _assembly_label,
     _is_release,
+    served_mask,
     serving_line,
 )
 from idtrack.results import AUTHORITY_RELATIONS, PLACE_CLASSES
@@ -2015,6 +2016,22 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         node = store.index.get(label) if isinstance(label, str) else None
         if node is None:
             return ()
+        stored = self._stored_meanings(node, database)
+        if self.node_type(label) != ids.EXTERNAL:
+            return stored  # an Ensembl id: its own record, read where it is listed (no meanings of a label)
+        cached = self.__dict__.setdefault("_c_more_meanings", {})
+        if (label, database) not in cached:
+            cached[(label, database)] = self._meanings_beyond_rows(label, {m.database for m in stored}, database)
+        more = cached[(label, database)]
+        if not more:
+            return stored
+        return tuple(
+            sorted((*stored, *more), key=lambda m: (m.database, min(m.releases, default=0), repr(m.key), m.gene))
+        )
+
+    def _stored_meanings(self, node: int, database: str | None) -> tuple[Meaning, ...]:
+        """Return the meanings the graph's table stores for a label's node (:py:meth:`meanings`, its stored rows)."""
+        store = self._frozen()
         table = store.meanings
         databases = table.databases
         found = []
@@ -2036,6 +2053,128 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
                 )
             )
         return tuple(found)
+
+    def _meanings_beyond_rows(self, label: str, stored: set[str], database: str | None) -> tuple[Meaning, ...]:
+        """Return the meanings of a string in the databases whose rows of it the stored table does not hold.
+
+        The stored table holds the label databases and their synonyms (:py:func:`idtrack.build.stored.meanings`). In any
+        other database that links the string: where the string is that database's record (a key of the graph in a
+        database that names records, :py:meth:`_names_records`: an NCBI gene id, an accession), it has one meaning, the
+        record, over the releases some gene holds it; else (a name that Ensembl displays and files under a database of
+        its own: a clone-based name) the table's own second rule,
+        computed from the graph's look-ups: the gene stable ids that carry it (a gene's own link, or a transcript's or
+        translation's through the genes that hold the part), grouped where Ensembl's gene history joins two of them or
+        two of their places (on their assembly or carried) are identical, closed inside the string's holders; each
+        group one meaning, named by the least gene id that carries the string at the group's first release.
+
+        Args:
+            label: The string's node.
+            stored: The databases of its stored meanings.
+            database: Only this database (``None``: every database).
+
+        Returns:
+            tuple[Meaning, ...]: Ordered by database, first release and gene.
+        """
+        line = self.serving_line
+        gene_type = ids.GENE
+        parts = {ids.ENSEMBL_TYPE["transcript"], ids.ENSEMBL_TYPE["translation"]}
+        links: dict[str, list[tuple[str, str, int]]] = {}  # database: [(target, its node type, releases)]
+        for target, connection in self.xref_edges(label):
+            kind = self.node_type(target)
+            if kind != gene_type and kind not in parts:
+                continue
+            for name in connection.databases:
+                if name in stored or (database is not None and name != database):
+                    continue
+                mask = served_mask(connection.items, line, name)
+                if mask:
+                    links.setdefault(name, []).append((target, kind, mask))
+        found: list[Meaning] = []
+        for name in sorted(links):
+            held = self.key_releases(RecordKey(name, label)) if self._names_records(name) else _NO_RELEASES
+            if held:  # the string is this database's record: one meaning
+                found.append(Meaning(0, name, RecordKey(name, label), None, held))
+                continue
+            per: dict[str, int] = {}  # gene stable id: the releases it carries the string
+            for target, kind, mask in links[name]:
+                if kind == gene_type:
+                    stable = ids.split(target)[0]
+                    per[stable] = per.get(stable, 0) | mask
+                    continue
+                for release in ReleaseSet.from_mask(mask):
+                    for holder in self.holders_of_part(ids.split(target)[0], int(release)):
+                        stable = ids.split(holder.gene)[0]
+                        per[stable] = per.get(stable, 0) | (1 << int(release))
+            if not per:
+                continue
+            groups = self._entities_of(per)
+            rows = []
+            for group in groups:
+                releases = 0
+                for stable in group:
+                    releases |= per[stable]
+                first = (releases & -releases).bit_length() - 1
+                index = self._frozen().index  # the least gene node, in the store's order, as the build names it
+                gene = min((s for s in group if per[s] >> first & 1), key=lambda s: index.get(s, len(index)))
+                rows.append((first, gene, releases))
+            for number, (_first, gene, releases) in enumerate(sorted(rows)):
+                found.append(Meaning(number, name, None, gene, ReleaseSet.from_mask(releases)))
+        return tuple(found)
+
+    def _names_records(self, database: str) -> bool:
+        """Tell whether a database's identifiers are records of their own, as the graph's record states it.
+
+        A database whose rows hold a label apart from the accession (:py:attr:`label_names`, under any name Ensembl gave
+        the database: :py:attr:`idtrack.graph.GraphRecord.database_names`) or whose accessions have a scheme
+        (:py:attr:`identifier_schemes`, ``scheme``) names records: an NCBI gene id, a UniProt or RefSeq accession. A
+        database of neither (the names Ensembl displays and files under a database of their own, as clone-based names)
+        holds labels: a key of the graph that repeats its label names no record apart from the label.
+        """
+        record = self.record
+        names = {database}
+        if record is not None:
+            names |= set(record.database_names.get(database, {}))
+        return bool(names & set(self.label_names)) or bool(self.identifier_schemes.get(database, {}).get("scheme"))
+
+    def _entities_of(self, holders: Mapping[str, int]) -> list[list[str]]:
+        """Group gene stable ids into entities: joined by Ensembl's gene history or an identical place, transitively.
+
+        The rule of the stored meanings (:py:func:`idtrack.build.stored.meanings`), read from the graph: two stable ids
+        are joined where an event of the history of one version of either names the other, or where two of their places
+        (on their own assembly or carried onto a later one) are identical.
+        """
+        parent = {s: s for s in holders}
+
+        def root(s: str) -> str:
+            while parent[s] != s:
+                parent[s] = parent[parent[s]]
+                s = parent[s]
+            return s
+
+        def union(a: str, b: str) -> None:
+            ra, rb = root(a), root(b)
+            if ra != rb:
+                parent[max(ra, rb)] = min(ra, rb)
+
+        by_place: dict[tuple, str] = {}
+        for stable in sorted(holders):
+            for version in self.versions_of(stable):
+                if self.node_type(version) != ids.GENE:
+                    continue
+                for event in (*self.gene_events(version), *self.gene_events(version, reverse=True)):
+                    for other in (ids.split(event.old)[0], ids.split(event.new)[0]):
+                        if other in parent:
+                            union(stable, other)
+                for place in (*self.places(version), *self.carried_places(version)):
+                    key = (place.assembly, place.region, place.strand, place.start, place.end)
+                    if key in by_place:
+                        union(stable, by_place[key])
+                    else:
+                        by_place[key] = stable
+        groups: dict[str, list[str]] = {}
+        for stable in sorted(holders):
+            groups.setdefault(root(stable), []).append(stable)
+        return [groups[r] for r in sorted(groups)]
 
     def genes_at_place(
         self, assembly: int, region: str, strand: int, start: int, end: int, release: int
