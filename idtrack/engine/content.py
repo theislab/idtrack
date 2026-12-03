@@ -179,11 +179,19 @@ def content(
     reverse = read_release > target
     carrier = _Carrier(graph, target, spend)
     transcripts = graph.parts_of(gene, read_release, "transcript")
-    translations_of: dict[str, list[str]] = {}
-    for translation in graph.parts_of(gene, read_release, "translation"):
-        for holder in graph.holders_of_part(ids.split(translation)[0], read_release):
-            if holder.gene == gene and holder.object == translation and holder.via is not None:
-                translations_of.setdefault(holder.via, []).append(translation)
+    translations: dict[str, list[str]] | None = None
+
+    def translations_of(transcript: str) -> list[str]:
+        # the gene read's translations by the transcript that holds them, read once, where a transcript is not carried
+        # by its own record (its translation stands for it): most genes need none
+        nonlocal translations
+        if translations is None:
+            translations = {}
+            for translation in graph.parts_of(gene, read_release, "translation"):
+                for holder in graph.holders_of_part(ids.split(translation)[0], read_release):
+                    if holder.gene == gene and holder.object == translation and holder.via is not None:
+                        translations.setdefault(holder.via, []).append(translation)
+        return translations.get(transcript, [])
 
     # per (kind, gene named, votes): the objects and the events
     grouped: dict[tuple[str, str, bool], tuple[set[str], set[tuple]]] = {}
@@ -194,7 +202,7 @@ def content(
         stable = ids.split(transcript)[0]
         form, carried_as, branches = "transcript", stable, carrier.carry(stable, read_release, "transcript")
         if not branches:
-            for translation in sorted(translations_of.get(transcript, ())):
+            for translation in sorted(translations_of(transcript)):
                 translation_id = ids.split(translation)[0]
                 found = carrier.carry(translation_id, read_release, "translation")
                 if found:
