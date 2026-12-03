@@ -100,9 +100,11 @@ class _Store:
 
         if self.m and (np.any(np.diff(self.e_src) < 0) or np.any(np.diff(self.e_dst[self.in_order]) < 0)):
             raise IntegrityError("Edges must be ordered by their source node, and `in_order` by their target node.")
-        self.out_ptr = np.zeros(self.n + 1, dtype=np.int64)
+        # where each node's edges begin, in 32 bits while the edges fit in them (every graph of Ensembl's organisms)
+        pointer = np.int32 if self.m < 2**31 else np.int64
+        self.out_ptr = np.zeros(self.n + 1, dtype=pointer)
         np.cumsum(np.bincount(self.e_src, minlength=self.n), out=self.out_ptr[1:])
-        self.in_ptr = np.zeros(self.n + 1, dtype=np.int64)
+        self.in_ptr = np.zeros(self.n + 1, dtype=pointer)
         np.cumsum(np.bincount(self.e_dst, minlength=self.n), out=self.in_ptr[1:])
 
         self.backbone_code = node_types.index(_backbone_type()) if _backbone_type() in node_types else -1
