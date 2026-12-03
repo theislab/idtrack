@@ -1061,6 +1061,7 @@ class API:
         inference: bool,
         search: SearchSettings,
         beside: tuple[str, ...] = (),
+        whole: bool = True,
     ) -> ConversionResult:
         """Convert a checked query with the path of every candidate, and give it its change and its notes.
 
@@ -1069,7 +1070,9 @@ class API:
         readings of the string are converted without a path (only their genes are reported). Read at a range of
         releases, the string is answered by :py:func:`idtrack.dating.read_at_range`. A string the graph does not hold
         is read by its form where it has one (:py:meth:`_by_form`); *beside* are the other identifiers the same
-        string embeds, read alike and joined to the answer.
+        string embeds, read alike and joined to the answer. Without *whole*, only the answer is made (its genes, its
+        reading and its status), for a result that is itself one reading listed beside another answer: no path, no
+        change, no notes beyond those of its status, and no readings beside it but those joined to its answer.
         """
         if isinstance(from_release, ReleaseRange):
             from idtrack import dating
@@ -1085,7 +1088,7 @@ class API:
             "from_database": from_database,
             "inference": inference,
             "return_ensembl_alternative": True,
-            "explain": True,
+            "explain": whole,
             "search": search,
         }
         plain = {**arguments, "explain": False}  # for a reading reported beside the answer
@@ -1116,7 +1119,7 @@ class API:
             if isinstance(form, _Inner):
                 return self._answer(
                     identifier, Reading(form.text, (*reading.kinds, form.kind)), from_release, to_release,
-                    to_database, form.database, inference, search, form.beside,
+                    to_database, form.database, inference, search, form.beside, whole,
                 )  # fmt: skip
             if isinstance(form, _Held):
                 found_at = [self._reading(gene, form.release, arguments) for gene in form.genes]
@@ -1144,10 +1147,10 @@ class API:
             if partner is not None and partner.candidates:
                 partners.append(partner)
             others.append(OtherReading(text, reading.prefix + "exact", "same_step", _best_genes(partner)))
-        for node, how, why in found.set_aside:
+        for node, how, why in found.set_aside if whole else ():
             other = self._reading(node, read_at, plain)
             others.append(OtherReading(ids.public_name(node), reading.prefix + how, why, _best_genes(other)))
-        for node, how, releases in found.other_releases:
+        for node, how, releases in found.other_releases if whole else ():
             # what the string meant at other releases only: read where it had that meaning
             other = self._reading(node, releases[-1], plain)
             others.append(
@@ -1155,9 +1158,10 @@ class API:
                     ids.public_name(node), reading.prefix + how, "other_release", _best_genes(other), tuple(releases)
                 )
             )
-        others += self._damaged_readings(
-            query, from_release, from_database, to_release, plain, {o.graph_id for o in others}
-        )
+        if whole:
+            others += self._damaged_readings(
+                query, from_release, from_database, to_release, plain, {o.graph_id for o in others}
+            )
         if partners:
             conversion = _tie_of_readings([c for c in (conversion, *partners) if c is not None and c.candidates])
         lrg = False
@@ -1237,6 +1241,8 @@ class API:
             error=None,
             path=(conversion.path if conversion is not None and conversion.path is not None else _NO_PATH),
         )
+        if not whole:
+            return result
         return self._worded(result, query, to_database, from_database, inference, status_codes)
 
     def _worded(

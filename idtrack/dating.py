@@ -676,8 +676,9 @@ def _with_other_meanings(
             continue  # the answer's own gene
         part = answered.get(at)
         if part is None:
+            # only its genes, its reading and its match are listed: the answer alone, without what lies beside it
             part = answered[at] = api._answer(
-                identifier, reading, at, to_release, to_database, from_database, inference, search
+                identifier, reading, at, to_release, to_database, from_database, inference, search, whole=False
             )
         genes = tuple(dict.fromkeys(c.gene for c in part.candidates if c.best))
         if (genes and genes == own) or (genes, releases) in seen:
