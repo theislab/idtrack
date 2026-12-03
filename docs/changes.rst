@@ -96,6 +96,26 @@ output names and one without stays a tie (0.1.3 converted the feature to the nam
 sentences about the row (in 0.1.3 the field ``reason`` held a code only), and a result can hold more notes and other
 readings.
 
+**The default call answers what a string denotes, its other meanings listed** (:ref:`the two questions
+<reading-two-questions>`). With no release given, a string is read as before (at the target where the graph holds it
+there, else at the latest release at which it does), and every meaning of it (:py:meth:`idtrack.graph.TheGraph.meanings`,
+now for every string the graph links: the records of its issuers, else the genes Ensembl's history or an identical
+place joins) that does not hold there and leads to other genes is listed in ``other_readings`` with its releases, once
+per set of genes, and its note gives the years they span. A release, a range or ``"infer"`` is the other question, read as before.
+
+**Identifiers inside other forms are read** (:ref:`reading-forms`): an isoform accession (``P04637-2``) as written
+where Ensembl attaches the isoform at the release read, else as its entry (match prefix ``isoform``); a label that
+embeds another database's identifier (``LOC7157``) as the identifier inside it, and a header
+(``sp|P04637|P53_HUMAN``) as the accessions inside it, never a name or a number (match prefix ``embedded``); in 0.1.3
+they were not found alone, and an isoform beside its entry in a batch was read as the entry's copy. Brackets that
+enclose a whole identifier (``(CCDC198)``, ``<ENST00000269305>``) and backquotes are removed as
+quotes are (match prefix ``punctuation``).
+
+**A string the graph reads is no copy of an item that names nothing, nor is a name of any release**
+(:ref:`reading-rules`): in a batch, an item with a single-cell tool's suffix that the graph reads (``NKX2.2``, a synonym
+of NKX2-2) beside an item the graph does not read at all (``NKX2``) is answered as alone, and so is a name of another release (``RNU6-16``, HGNC's symbol at
+releases 68 to 72, beside ``RNU6``); in 0.1.3 each was the other item's copy.
+
 **What is new:**
 
 * **An answer says what decided it** (:ref:`concept-ranking`): ``result.decided_by`` (the kind of statement),
@@ -120,8 +140,9 @@ readings.
 * **Deciding by kinds of statement, with rows of evidence, costs time** (:ref:`time-and-memory`): on the samples of
   that page and the graphs of 115, the previous engine, which chose among a split's branches by the product of
   Ensembl's scores and kept no rows of evidence, converts 1,143 (pig), 1,348 (rhesus), 1,603 (cynomolgus), 784
-  (mouse) and 763 (human) strings per second where this version converts 667, 768, 832, 403 and 323; the list of
-  30,000 human identifiers takes 61.9 s where it took 34.4 s.
+  (mouse) and 763 (human) strings per second where this version converts 667, 768, 832, 403 and 323; a list of
+  30,000 human identifiers takes 63.0 s read at a release given and 69.4 s by the default call, which converts each
+  other meaning of a string once more for the reading listed beside its answer (:doc:`performance`).
 * **Readings offered beside the answer** (:ref:`reading-offered`): a name that is also another gene's synonym at the
   release read (``MCM2``, ``TAZ``), a date a spreadsheet made of a symbol (``1-Mar``) and a Greek letter (``IL-1β``)
   are reported in ``result.other_readings`` with a note; the answer stays that of the string as read.
