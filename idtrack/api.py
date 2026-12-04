@@ -1839,7 +1839,11 @@ class API:
         record of a database whose identifiers are records (a key of the graph:
         :py:meth:`idtrack.graph.TheGraph.key_releases`, in a database that :py:meth:`idtrack.graph.TheGraph.meanings`
         counts as naming records: a label of its own beside the accession, or an accession scheme the build measured).
-        A name, a synonym or a bare number is no accession: it is an identifier only as the whole string.
+        A name, a synonym or a bare number is no accession: it is an identifier only as the whole string. A string
+        that is both, a record key and a name that a name authority of the organism gives a gene
+        (:py:attr:`idtrack.graph.TheGraph.authority_databases`), is a name unless it is written in the accession scheme
+        of a database that keeps it as a record (:py:func:`idtrack.ids.identifier_form`): Ensembl's rows list a few
+        symbols in a column of accessions, and a few accessions in a column of names.
         """
         if not (any(c.isalpha() for c in text) and any(c.isdigit() for c in text)):
             return False
@@ -1849,7 +1853,13 @@ class API:
         if graph.node_type(text) != ids.EXTERNAL:
             return True  # an Ensembl id of the graph
         databases = {d for _target, connection in graph.xref_edges(text) for d in connection.databases}
-        return any(graph._names_records(d) and graph.key_releases(RecordKey(d, text)) for d in databases)
+        records = {d for d in databases if graph._names_records(d) and graph.key_releases(RecordKey(d, text))}
+        if not records:
+            return False
+        if not graph.authority_databases & (databases - records):
+            return True
+        form = ids.identifier_form(text)
+        return any(graph.identifier_schemes.get(d, {}).get("scheme") == form for d in records)
 
     def _copies_at(
         self,

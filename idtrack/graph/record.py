@@ -94,7 +94,7 @@ class GraphRecord:
             "spellings": [{"form", "affix", "side", "canonical_form", "older", "newer", "links_leaving", "links_moved",
             "links_arriving", "share", "joined"}, ...], "scheme": form or None}``; a boundary at which no affix relates the
             two forms has ``affix`` and ``side`` ``None``
-            (:py:func:`idtrack.build.continuity.identifier_form`; a spelling's ``share`` is the lesser of the two shares
+            (:py:func:`idtrack.ids.identifier_form`; a spelling's ``share`` is the lesser of the two shares
             that decide whether it joins: :py:func:`idtrack.build.continuity.spelling_boundary`).
         census (dict[str, Any]): For the gene stable ids that the snapshot release no longer lists, which kinds of
             statement can speak (:py:func:`idtrack.graph.census.census`): ``{"retired": n, "relations": {relation:

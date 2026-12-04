@@ -207,6 +207,21 @@ def stable_id_of(identifier: str) -> str:
     return found.group(1) if found is not None else identifier
 
 
+_FORM = re.compile(r"^([^0-9]*)(.*)$", re.DOTALL)
+_NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")
+
+
+def identifier_form(identifier: str) -> str:
+    """Return the form of an identifier: its characters before the first digit, then ``#`` where the rest is a number.
+
+    The number may carry a version (``.<digits>``); any other rest is ``*``: ``NM_000546`` and ``NM_000546.6`` are
+    ``NM_#``, ``OTTMUSG00000003802`` is ``OTTMUSG#``, ``2633`` is ``#``, ``SMURF1`` is ``SMURF#``, ``5S_rRNA`` is ``*``.
+    A database's accession scheme is such a form (:py:attr:`idtrack.graph.TheGraph.identifier_schemes`).
+    """
+    head, rest = _FORM.match(str(identifier)).groups()  # type: ignore[union-attr]
+    return head + ("#" if _NUMBER.fullmatch(rest) else "*" if rest else "")
+
+
 def public_name(name: str) -> str:
     """Return a node name or database name as results show it: without the graph's synonym prefix.
 
@@ -252,6 +267,7 @@ __all__ = [
     "is_synonym_database",
     "is_versioned_name",
     "join",
+    "identifier_form",
     "join_columns",
     "public_name",
     "split",

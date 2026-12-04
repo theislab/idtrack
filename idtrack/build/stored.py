@@ -640,7 +640,7 @@ def record_nodes(
     Returns:
         list[str]: The names, sorted, each once.
     """
-    from idtrack.build.continuity import canonical_spelling, identifier_form
+    from idtrack.build.continuity import canonical_spelling
 
     records = set(records)
     spellings = spellings or {}
@@ -660,7 +660,7 @@ def record_nodes(
                 continue
             canonical = canonical_spelling(key, spellings.get(database, ()))
             scheme = schemes.get(database)
-            if key == label and scheme is not None and identifier_form(canonical) != scheme:
+            if key == label and scheme is not None and ids.identifier_form(canonical) != scheme:
                 continue
             found.add(canonical)
     return sorted(found)
@@ -717,7 +717,7 @@ def record_keys(
         RecordKeys: ``kl`` ordered by ``(label, label database, key, key database)``, ``hk`` by ``(key, database, gene,
         object)``, and the counts ``keys_named_by_scheme``, ``rows_label_in_accession_column``, ``keys_outside_scheme``.
     """
-    from idtrack.build.continuity import canonical_spelling, identifier_form
+    from idtrack.build.continuity import canonical_spelling
 
     words = links.words
     find = NodeFinder(store)
@@ -776,7 +776,7 @@ def record_keys(
         # a label in the accession's column: the accession repeats the label and is not of the database's scheme
         repeat = np.asarray(
             [
-                k == lab and schemes.get(d) is not None and identifier_form(c) != schemes[d]
+                k == lab and schemes.get(d) is not None and ids.identifier_form(c) != schemes[d]
                 for k, lab, c, d in zip(raw_keys, raw_labels, canonical_keys, key_db.tolist())
             ],
             dtype=bool,
@@ -791,7 +791,7 @@ def record_keys(
                 label_in_column += 1
                 continue
             written.add((d, k))
-            if schemes.get(d) is not None and identifier_form(c) != schemes[d]:
+            if schemes.get(d) is not None and ids.identifier_form(c) != schemes[d]:
                 outside.add((d, c))
         present = (objects >= 0) & (keys >= 0)
         bit = bits_of(np.full(len(rows), int(release)), words)
@@ -1274,7 +1274,7 @@ def identifier_schemes(
 ) -> dict[str, dict]:
     """Return, per database of the graph, the forms of its identifiers, its spellings, its scheme, and embedded schemes.
 
-    ``forms`` are the forms of the database's identifiers (:py:func:`idtrack.build.continuity.identifier_form`) with the
+    ``forms`` are the forms of the database's identifiers (:py:func:`idtrack.ids.identifier_form`) with the
     number of distinct identifiers of each: the nodes of its links, and for a database of the records class its key
     nodes (canonical spellings only). ``spellings`` are the boundaries measured where the leading form of a key
     database's accessions changes, joined or not (:py:func:`idtrack.build.continuity.spelling_boundary`), and
@@ -1311,7 +1311,7 @@ def identifier_schemes(
     def form(node: int) -> str:
         found = form_of.get(node)
         if found is None:
-            found = form_of[node] = continuity.identifier_form(names[node].removeprefix(ids.SYNONYM_PREFIX))
+            found = form_of[node] = ids.identifier_form(names[node].removeprefix(ids.SYNONYM_PREFIX))
         return found
 
     nodes_of: dict[str, set[int]] = {}
@@ -1352,7 +1352,7 @@ def identifier_schemes(
         if text.endswith(accession):
             prefixed.setdefault((database, form(node), other), {}).setdefault(text[: -len(accession)], set()).add(node)
         elif text.startswith(accession):
-            suffix = continuity.identifier_form(text[len(accession) :])
+            suffix = ids.identifier_form(text[len(accession) :])
             suffixed.setdefault((database, other), {}).setdefault(suffix, set()).add(node)
 
     # a label against the accession of its own row

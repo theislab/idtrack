@@ -2796,7 +2796,7 @@ class DatabaseManager:
         shown = rows["is_display"].to_numpy(dtype=bool) if "is_display" in rows.columns else np.zeros(len(rows), bool)
         bare_names = [n[len(prefix) :] if n.startswith(prefix) else n for n in names]
         bare_values = [v[len(prefix) :] if v.startswith(prefix) else v for v in values]
-        forms = [continuity.identifier_form(v) for v in bare_values]
+        forms = [ids.identifier_form(v) for v in bare_values]
         release = int(self.release)
         own = {n for f, n in self.external_inst.selected_units() if f == self.form}
         filed: list[str | None] = []

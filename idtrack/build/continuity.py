@@ -38,7 +38,7 @@ the identifier is attached to: a transcript's or a translation's gene):
    each other that moved; the Ensembl transcript names that Ensembl filed under Rfam and miRBase on rhesus transcripts
    at 70 and 71, a run of their own, do not), each by its form (the characters of the identifier before its first
    digit, then ``#`` where the rest is a number with an optional version, ``*`` for any other rest:
-   :py:func:`identifier_form`): those of a form go to the selected database that most of their moved links
+   :py:func:`idtrack.ids.identifier_form`): those of a form go to the selected database that most of their moved links
    went with at the boundaries that decide where that form is that database's identifier scheme (rule 3), others to
    the main continuation (``RefSeq_dna`` holds ``NM_`` and ``NR_`` accessions: they continue ``RefSeq_mRNA`` and
    ``RefSeq_ncRNA``), those of a form that never moved to the database's main continuation, unless the main
@@ -71,13 +71,14 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
-import re
 from collections import Counter
 from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from typing import Any
 
 import numpy as np
 import pandas as pd
+
+from idtrack.ids import identifier_form
 
 #: The least share of a database's links of one identifier form that move to a selected database between two adjacent
 #: releases for the database to be read as the selected one. In the builds of the graphs of Ensembl 115 of pig and
@@ -92,19 +93,6 @@ FILING_RULES_VERSION = 6
 #: The least share of a selected database's identifiers that have one form for that form to be its identifier scheme
 #: (rule 3 of :py:mod:`idtrack.build.continuity`).
 SCHEME_SHARE = 0.99
-
-_FORM = re.compile(r"^([^0-9]*)(.*)$", re.DOTALL)
-_NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")
-
-
-def identifier_form(identifier: str) -> str:
-    """Return the form of an identifier: its characters before the first digit, then ``#`` where the rest is a number.
-
-    The number may carry a version (``.<digits>``); any other rest is ``*``: ``NM_000546`` and ``NM_000546.6`` are
-    ``NM_#``, ``OTTMUSG00000003802`` is ``OTTMUSG#``, ``2633`` is ``#``, ``SMURF1`` is ``SMURF#``, ``5S_rRNA`` is ``*``.
-    """
-    head, rest = _FORM.match(str(identifier)).groups()  # type: ignore[union-attr]
-    return head + ("#" if _NUMBER.fullmatch(rest) else "*" if rest else "")
 
 
 def _hash(values: Iterable[str]) -> np.ndarray:
@@ -126,7 +114,7 @@ def release_links(rows: pd.DataFrame) -> pd.DataFrame:
     Identifiers are compared as written (:py:func:`link_hashes`).
 
     Returns:
-        pandas.DataFrame: ``name``, ``eform`` (the Ensembl form), ``form`` (:py:func:`identifier_form`),
+        pandas.DataFrame: ``name``, ``eform`` (the Ensembl form), ``form`` (:py:func:`idtrack.ids.identifier_form`),
         ``identifier`` and ``gene`` (the hashes).
     """
     rows = rows.dropna(subset=["name", "identifier", "gene"])
@@ -326,7 +314,7 @@ class Filing:
 
         Args:
             name: The database's name.
-            form: The form of the identifier (:py:func:`identifier_form`).
+            form: The form of the identifier (:py:func:`idtrack.ids.identifier_form`).
             eform: The Ensembl form the row is attached to (a selected name on a form the selection does not hold is
                 judged on that form: :py:func:`unit_of_form`).
             release: The release of the row (such a name continues the selected database in the runs that moved).
@@ -742,7 +730,6 @@ __all__ = [
     "SCHEME_SHARE",
     "Filing",
     "database_filing",
-    "identifier_form",
     "link_hashes",
     "moved_links",
     "release_links",

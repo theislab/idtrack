@@ -31,7 +31,9 @@ def world() -> World:
     - UniProt's isoform accessions (a record of the translation, never a link): ``P1-2`` on G1's translation at 113
       to 115 only, ``P2-1`` on G2's at every release, ``P3-2`` on G4's at every release (an isoform that another gene
       than its entry's gene holds);
-    - NCBI gene id ``7157`` and NCBI's label ``LOC5`` on G5, the symbol ``SRF`` on G3 and ``SRF-1`` nowhere.
+    - NCBI gene id ``7157`` and NCBI's label ``LOC5`` on G5, the symbol ``SRF`` on G3 and ``SRF-1`` nowhere;
+    - the RefSeq accession ``NM_5`` on G5, and the symbol ``SRF2`` of G4, which a row of RefSeq also lists on G4 as an
+      accession (as Ensembl's rows of some releases list symbols in RefSeq's column).
     """
     genes = lifetimes({f"ENSSSCG{n}": [(110, 115, 1)] for n in range(1, 6)})
     externals: dict[int, list] = {}
@@ -46,6 +48,9 @@ def world() -> World:
             ("ENSSSCG5.1", "7157", "EntrezGene", 111),
             ("ENSSSCG5.1", "LOC5", "NCBI gene (formerly Entrezgene)", 111),
             ("ENSSSCG3.1", "SRF", "VGNC Symbol", 111),
+            ("ENSSSCG5.1", "NM_5", "RefSeq_mRNA", 111),
+            ("ENSSSCG4.1", "SRF2", "VGNC Symbol", 111),
+            ("ENSSSCG4.1", "SRF2", "RefSeq_mRNA", 111),
         ]
         if r >= 113:
             rows.append(("ENSSSCP1.1", "P1-2", "Uniprot_isoform", 111, "translation"))
@@ -65,6 +70,7 @@ WORLD_SCHEMES = {
         "spellings": [],
         "scheme": None,
     },
+    "RefSeq_mRNA": {"forms": {"NM_#": 1, "SRF#": 1}, "embeds": [], "spellings": [], "scheme": "NM_#"},
     "NCBI gene (formerly Entrezgene)": {
         "forms": {"LOC#": 2},
         "embeds": [{"form": "LOC#", "prefix": "LOC", "suffix": "", "database": "EntrezGene", "rows": 2, "share": 1.0}],
@@ -209,6 +215,24 @@ def test_an_identifier_inside_a_header_is_read(api):
     gene = api.convert("gene|ENSSSCG2|x")  # an Ensembl id is an accession of its own
     assert (best(gene), gene.graph_id, gene.match) == (["ENSSSCG2.1"], "ENSSSCG2", "embedded:exact")
     assert api.convert("SRF 1").status == "not_found"
+
+
+def test_a_name_that_a_records_database_also_lists_as_an_accession_is_no_part(api):
+    """``SRF2`` is G4's VGNC symbol and a key of RefSeq's rows, but not of RefSeq's accession scheme: a name, no part.
+
+    ``NM_5`` beside it, of RefSeq's scheme, is read as a part. Fails if a part is taken for an accession because some
+    database that names records lists it as a key while the organism's name authority gives it a gene as a name.
+    """
+    assert api._accession("NM_5") and not api._accession("SRF2") and api._accession("P2")
+    assert api.convert("X|SRF2").status == "not_found"
+    read = api.convert("SRF2|NM_5")
+    assert (best(read), read.match, read.graph_id, read.other_readings) == (
+        ["ENSSSCG5.1"],
+        "embedded:exact",
+        "NM_5",
+        (),
+    )
+    assert best(api.convert("SRF2")) == ["ENSSSCG4.1"]  # as the whole string it is the symbol
 
 
 @pytest.mark.parametrize(

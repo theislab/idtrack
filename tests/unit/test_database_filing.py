@@ -10,7 +10,8 @@ import pandas as pd
 import pytest
 
 from idtrack.build import continuity
-from idtrack.build.continuity import database_filing, identifier_form, link_hashes
+from idtrack.build.continuity import database_filing, link_hashes
+from idtrack.ids import identifier_form
 
 
 def _links(table: dict[int, list[tuple]]):
@@ -33,7 +34,7 @@ def _genes(n: int, start: int = 1) -> list[str]:
 
 
 class TestIdentifierForm:
-    """The form of an identifier (:py:func:`idtrack.build.continuity.identifier_form`)."""
+    """The form of an identifier (:py:func:`idtrack.ids.identifier_form`)."""
 
     def test_forms(self):
         """The characters before the first digit, then ``#`` for a number (with a version) and ``*`` for any other rest."""

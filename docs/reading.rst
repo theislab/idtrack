@@ -329,7 +329,10 @@ string answers alike alone and in any batch:
   an Ensembl id or a record of a database whose identifiers are records (one whose rows hold a label beside the
   accession, as UniProt's and NCBI's, or whose accessions have a scheme the build measured, as RefSeq's), or an
   isoform of one. A name, a synonym or a bare number is an identifier only as the whole string: ``MAGED4+MAGED4B``,
-  ``7,157``, ``USP2*`` and ``{0}{1}`` stay not found. White space never separates parts.
+  ``7,157``, ``USP2*`` and ``{0}{1}`` stay not found. A string that is both a record of such a database and a name
+  that the organism's name authority (HGNC, MGI, VGNC, NCBI's official symbols) gives a gene is a name, unless it is
+  written in the accession scheme of the database that keeps it as a record: Ensembl's rows of some releases list
+  symbols such as ``DUX4L2`` in RefSeq's column of accessions. White space never separates parts.
 
 The batch's rule for the names a single-cell tool made unique (``SRF-1`` beside ``SRF``, :ref:`reading-rules`) never
 reads a string of such a form as a copy: ``P04637-2`` beside ``P04637`` is an isoform.

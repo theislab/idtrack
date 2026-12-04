@@ -499,8 +499,6 @@ def test_meanings_cover_every_attachment_and_every_record(organism, cut):
 @pytest.mark.parametrize("organism", ORGANISMS_CUT)
 def test_identifier_schemes_count_forms_and_find_embedded_ids(organism, cut):
     """The forms of every database's identifiers are counted; NCBI's ``LOC<gene id>`` labels embed the gene id."""
-    from idtrack.build import continuity
-
     made = cut(organism)
     store = made.store
     keys, _coded, _names = made._made.get("coded") or (made.made("meanings") and made._made["coded"])
@@ -513,7 +511,7 @@ def test_identifier_schemes_count_forms_and_find_embedded_ids(organism, cut):
         nodes = {s for s in src.tolist() if store.ntype_list[s] == store.external_code}
         if database in records:
             nodes |= {k for k, d in zip(keys.hk_key.tolist(), keys.hk_db.tolist()) if keys.databases[d] == database}
-        expected = collections.Counter(continuity.identifier_form(store.names[n].removeprefix(ids.SYNONYM_PREFIX))
+        expected = collections.Counter(ids.identifier_form(store.names[n].removeprefix(ids.SYNONYM_PREFIX))
                                        for n in nodes)  # fmt: skip
         assert entry["forms"] == dict(sorted(expected.items()))
         assert entry["spellings"] == [stored._spelling_entry(e) for e in filing.key_spellings.get(database, ())]
