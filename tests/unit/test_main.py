@@ -55,6 +55,20 @@ def test_without_a_command_the_help_says_what_the_program_does_and_how_to_start(
     assert "how to start:" in out and "idtrack fetch human" in out and "idtrack convert human " in out
 
 
+def test_no_help_and_no_exit_status_says_a_command_is_not_offered(capsys) -> None:
+    """Every command of the parser is a command of this version: no help, exit status or docstring says otherwise.
+
+    Fails if a word of a command "not offered yet" survives in the module's text, an exit status or a command's help.
+    """
+    texts = [idtrack_main.__doc__ or "", *idtrack_main.EXIT_STATUSES.values()]
+    for command in idtrack_main._COMMANDS:
+        with pytest.raises(SystemExit):
+            idtrack_main.main([command, "--help"])
+        texts.append(capsys.readouterr().out)
+    assert not [text for text in texts if "not offer" in " ".join(text.split())]
+    assert not hasattr(idtrack_main, "_needs") and not hasattr(idtrack_main, "_NotOffered")
+
+
 def test_version_flag_prints_the_version(capsys) -> None:
     """``--version`` prints the version and exits with status 0."""
     with pytest.raises(SystemExit) as exc_info:

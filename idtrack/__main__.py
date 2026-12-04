@@ -27,9 +27,9 @@ Every command that takes a graph takes its name (:py:mod:`idtrack.catalogue`: a 
 ``idtrack_cache``).
 
 **Exit status** (:py:data:`EXIT_STATUSES`): 0 the command did its work; 1 an error of IDTrack (printed as
-``idtrack: error: <message>``), a check that does not hold, or a command this version does not offer yet; 2 a command
-line that cannot be parsed; 3 the input was read but too little of it was found (below ``--min-found``); 4 a
-condition the caller set to stop a pipeline holds (``--fail-on-tie``, ``--max-unresolved``).
+``idtrack: error: <message>``) or a check that does not hold; 2 a command line that cannot be parsed; 3 the input was
+read but too little of it was found (below ``--min-found``); 4 a condition the caller set to stop a pipeline holds
+(``--fail-on-tie``, ``--max-unresolved``).
 """
 
 from __future__ import annotations
@@ -50,10 +50,7 @@ from idtrack import __version__
 #: The exit statuses of the command line: status to meaning.
 EXIT_STATUSES: dict[int, str] = {
     0: "The command did its work.",
-    1: (
-        "An error of IDTrack (printed as `idtrack: error: <message>`), a check that does not hold, or a command this "
-        "version does not offer yet."
-    ),
+    1: "An error of IDTrack (printed as `idtrack: error: <message>`), or a check that does not hold.",
     2: "The command line cannot be parsed.",
     3: "The input was read, but fewer of its distinct identifiers were found than --min-found asks.",
     4: "A condition set to stop a pipeline holds: a tie with --fail-on-tie, more unresolved rows than --max-unresolved.",
@@ -425,20 +422,6 @@ def _build_parser() -> argparse.ArgumentParser:
     releases.add_argument("--json", action="store_true", help="Print the dates as a JSON list.")
     _repository_option(releases)
     return parser
-
-
-# ----------------------------------------------------------------------------------------------------------------------
-# What a command needs that this version may not have
-
-
-class _NotOffered(Exception):
-    """A command, or an option of one, needs a part of IDTrack this version does not have."""
-
-
-def _needs(what: str, available: bool) -> None:
-    """Stop a command whose function is not part of this version, saying so plainly (exit status 1)."""
-    if not available:
-        raise _NotOffered(f"this version of IDTrack does not offer it yet: it needs {what}")
 
 
 def _open(args: argparse.Namespace) -> Any:
@@ -1068,9 +1051,6 @@ def main(argv: list[str] | None = None) -> int:
         if args.command in ("convert", "date", "join", "crosswalk", "vocab", "harmonize"):
             return int(command(args, argv))
         return int(command(args))
-    except _NotOffered as missing:
-        print(f"idtrack: error: `idtrack {args.command}`: {missing}", file=sys.stderr)
-        return 1
     except (IdtrackError, OSError) as error:
         print(f"idtrack: error: {error}", file=sys.stderr)
         return 1
