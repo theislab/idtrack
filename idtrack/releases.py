@@ -33,6 +33,7 @@ import copy
 import functools
 import importlib.resources
 import json
+import numbers
 import operator
 import re
 from collections.abc import Iterator
@@ -323,8 +324,10 @@ class ReleaseRange(_Result):
         return self.last - self.first + 1
 
     def __contains__(self, release: object) -> bool:
-        """Tell whether a release, a Python ``int``, is in the range (any other value, a NumPy integer too, is not)."""
-        return isinstance(release, int) and not isinstance(release, bool) and self.first <= release <= self.last
+        """Tell whether a release, any integral number (a Python or NumPy integer; a boolean is none), is in the range."""
+        if not isinstance(release, numbers.Integral) or isinstance(release, bool):
+            return False
+        return self.first <= int(release) <= self.last
 
     def __str__(self) -> str:
         """Write the range as ``115`` or ``74-75``."""

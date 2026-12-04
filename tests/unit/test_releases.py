@@ -267,3 +267,16 @@ def test_the_archive_site_of_a_release_written_as_text_is_refused():
     """Fails if ``"80"`` is read as release 80."""
     with pytest.raises(ArgumentTypeError):
         releases.archive_site("80")
+
+
+def test_a_release_in_a_range_is_any_integral_number_and_never_a_boolean() -> None:
+    """``np.int64(75) in ReleaseRange(74, 76)`` holds, as ``75`` does; a boolean, a float or a string is no release.
+
+    Fails if a NumPy integer (a release read from an array or a frame) is refused, or if ``True`` counts as release 1.
+    """
+    span = ReleaseRange(74, 76)
+    for release in (75, np.int64(75), np.int32(74), np.uint16(76)):
+        assert release in span, repr(release)
+    for value in (73, np.int64(77), True, np.bool_(True), 75.0, "75", None):
+        assert value not in span, repr(value)
+    assert True not in ReleaseRange(1, 2) and 1 in ReleaseRange(1, 2)
