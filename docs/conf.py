@@ -22,12 +22,11 @@ extensions = [
     "nbsphinx",
 ]
 
-# Notebooks are written as tutorials (mostly narrative) and are not meant to be executed during docs builds.
-# Users can still run them locally in Jupyter.
+# The tutorials (docs/_notebooks) are shown as committed, with the outputs that tools/run_notebooks.py wrote by running
+# every cell on the graphs of the version (SETUP.md); the build never executes them (it has no graphs).
 nbsphinx_execute = "never"
 
-# Make notebooks read like documentation: don't show "In [x]:" / "Out [x]:"
-# (nbsphinx expects a %-template; most of our notebooks are unexecuted so the count is blank anyway).
+# Make notebooks read like documentation: no "In [x]:" / "Out [x]:" beside the cells (nbsphinx takes a %-template).
 nbsphinx_input_prompt = "%s"
 nbsphinx_output_prompt = "%s"
 
