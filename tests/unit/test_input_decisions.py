@@ -352,8 +352,8 @@ def test_every_match_kind_is_documented():
         "punctuation",
         "par_y",
         "lrg",
-        "record",
         "isoform",
+        "isoform_entry",
         "embedded",
         "synonym",
     } == set(MATCH_PREFIXES)

@@ -68,8 +68,8 @@ _MATCH_PREFIX_CODES = {
     "punctuation": "match_punctuation",
     "par_y": "match_par_y",
     "lrg": "match_lrg",
-    "record": "match_record",
     "isoform": "match_isoform",
+    "isoform_entry": "match_isoform_entry",
     "embedded": "match_embedded",
 }
 #: How a string matched, by the last step of :py:attr:`ConversionResult.match`, in words
@@ -1495,9 +1495,9 @@ def _match(row: _Row) -> list[Note]:
         "match_par_y": f"{original}, GENCODE's form of a gene's copy on the Y chromosome's pseudoautosomal region, was "
         "read as its gene",
         "match_lrg": f"{q}, an id of an LRG record, was read as the gene the record describes",
-        "match_record": f"{original} is an isoform accession that Ensembl attaches to translations at the release read; "
+        "match_isoform": f"{original} is an isoform accession that Ensembl attaches to translations at the release read; "
         "it was read as the genes that hold it there",
-        "match_isoform": f"{original} is an isoform accession that no translation holds at the release read; it was "
+        "match_isoform_entry": f"{original} is an isoform accession that no translation holds at the release read; it was "
         f"read as its entry {q}",
         "match_embedded": f"{original} holds {q}, which it was read as",
     }

@@ -1097,7 +1097,7 @@ class API:
                     joined = _tie_of_readings(read) if len(read) > 1 else read[0]
                     conversion = dataclasses.replace(joined, graph_id=query, from_release=form.release)
                     graph_id, match = query, "exact"
-                    reading = Reading(reading.text, (*reading.kinds, "record"))  # read as a record, and said so
+                    reading = Reading(reading.text, (*reading.kinds, "isoform"))  # read as written, and said so
         if graph_id is not None and conversion is None:
             # The engine is given the string (its arguments checked by the engine's checks) and reads it by the same
             # rule at the release decided above.
@@ -1617,7 +1617,7 @@ class API:
             from_database: The database the call names, or ``None``.
 
         Returns:
-            tuple | None: ``(kind, identifier, embedded database, embedding database)``: kind ``isoform`` for a
+            tuple | None: ``(kind, identifier, embedded database, embedding database)``: kind ``isoform_entry`` for a
             suffix after the identifier, ``embedded`` for a prefix before it.
         """
         graph = self.graph
@@ -1631,7 +1631,7 @@ class API:
             if identifier not in graph.nodes or graph.node_type(identifier) != ids.EXTERNAL:
                 continue
             if any(inner in connection.databases for _gene, connection in graph.xref_edges(identifier)):
-                return ("embedded" if prefix else "isoform", identifier, inner, database)
+                return ("embedded" if prefix else "isoform_entry", identifier, inner, database)
         return None
 
     @property
@@ -1665,7 +1665,7 @@ class API:
            written where Ensembl attaches it at the release read (*from_release*; without it the target where it is
            attached there, else the latest release at which it is): the genes that hold it there are the reading.
         2. **The identifier it embeds** (:py:meth:`_embedded`): ``P04637-2`` where no translation holds the isoform at
-           the release read, as its entry ``P04637`` (match prefix ``isoform``); ``LOC7157`` as the NCBI gene id
+           the release read, as its entry ``P04637`` (match prefix ``isoform_entry``); ``LOC7157`` as the NCBI gene id
            ``7157`` (match prefix ``embedded``).
         3. **The parts of a string joined by characters no identifier holds** (:py:attr:`_delimiters`): a part is
            read only where it is an accession (:py:meth:`_accession`: an Ensembl id, or a record of a database whose
@@ -1713,7 +1713,7 @@ class API:
             if part == text:
                 continue
             embedded = self._embedded(part, from_database)
-            if self._accession(part) or (embedded is not None and embedded[0] == "isoform"):
+            if self._accession(part) or (embedded is not None and embedded[0] == "isoform_entry"):
                 found.append(part)
         if not found:
             return None
@@ -2075,7 +2075,7 @@ class _Inner:
     """A string read as an identifier it embeds (:py:meth:`API._by_form`).
 
     Attributes:
-        kind: The match prefix that says so (``isoform`` or ``embedded``).
+        kind: The match prefix that says so (``isoform_entry`` or ``embedded``).
         text: The identifier inside the string.
         database: The database whose identifier it is (``None``: as the call named one, or none).
         beside: The other identifiers the same string embeds (parts of a header), read alike.

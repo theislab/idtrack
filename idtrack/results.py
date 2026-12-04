@@ -194,11 +194,11 @@ NOTE_CODES: dict[str, NoteCode] = {
     "match_punctuation": NoteCode("fact", "The identifier was read with stray punctuation removed."),
     "match_par_y": NoteCode("fact", "A gene's copy on the Y chromosome's pseudoautosomal region was read as its gene."),
     "match_lrg": NoteCode("fact", "An LRG record was read as the gene it describes."),
-    "match_record": NoteCode(
+    "match_isoform": NoteCode(
         "fact",
         "An isoform accession, a record of the graph without links, was read as written: the genes that hold it.",
     ),
-    "match_isoform": NoteCode(
+    "match_isoform_entry": NoteCode(
         "warning",
         "An isoform accession that no translation holds at the release read was read as its entry.",
     ),
@@ -831,11 +831,13 @@ MATCH_PREFIXES: dict[str, str] = {
         "reported apart."
     ),
     "lrg": "An LRG record's id, answered with the gene the record describes.",
-    "record": (
-        "A record of a database that the graph holds without links (an isoform accession), read as written: the genes "
-        "that hold it at the release read."
+    "isoform": (
+        "An isoform accession (<accession>-<n>) that the graph holds without links, read as written: the genes that "
+        "hold it at the release read."
     ),
-    "isoform": "An isoform accession (<accession>-<n>), read as its entry where no link of the isoform itself exists.",
+    "isoform_entry": (
+        "An isoform accession (<accession>-<n>), read as its entry where no link of the isoform itself exists."
+    ),
     "embedded": (
         "A label of a form that embeds another identifier of its database (measured in the graph: a prefix before the "
         "database's own accession), read as that identifier."

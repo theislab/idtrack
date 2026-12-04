@@ -142,8 +142,8 @@ def test_an_isoform_held_as_a_record_is_read_as_written_and_says_so(api, monkeyp
 
     A real build selects UniProt's isoforms as records: the string is no identifier the graph reads, and the rule of
     isoforms reads the genes that hold the record at the release read. Fails if that answer says ``exact`` with no
-    note (a user would not see that a rule of form gave it): the match is ``record:exact`` and the note
-    ``match_record`` says why.
+    note (a user would not see that a rule of form gave it): the match is ``isoform:exact`` and the note
+    ``match_isoform`` says why.
     """
     graph = api.graph
     real = api._read_where
@@ -156,8 +156,8 @@ def test_an_isoform_held_as_a_record_is_read_as_written_and_says_so(api, monkeyp
     monkeypatch.setattr(graph, "key_releases", lambda key: set(RELEASES) if key.accession == "P3-2" else set())
     monkeypatch.setattr(graph, "holders_of_key", lambda key, release, own=False: (holder,))
     result = api.convert("P3-2")
-    assert (best(result), result.match, result.graph_id) == (["ENSSSCG4.1"], "record:exact", "P3-2")
-    (record,) = (n for n in result.notes if n.code == "match_record")
+    assert (best(result), result.match, result.graph_id) == (["ENSSSCG4.1"], "isoform:exact", "P3-2")
+    (record,) = (n for n in result.notes if n.code == "match_isoform")
     assert record.tone == "fact" and record.text == (
         "P3-2 is an isoform accession that Ensembl attaches to translations at the release read; it was read as the "
         "genes that hold it there."
@@ -167,13 +167,13 @@ def test_an_isoform_held_as_a_record_is_read_as_written_and_says_so(api, monkeyp
 def test_an_isoform_not_attached_at_the_release_read_is_read_as_its_entry(api):
     """``P1-2`` at 111 (attached from 113 only) and ``P2-7`` (never attached) are read as their entries.
 
-    The match carries the prefix ``isoform``. Fails if the isoform is read at another release than the one given
+    The match carries the prefix ``isoform_entry``. Fails if the isoform is read at another release than the one given
     (``P1-2`` at 111 as written at 115), or if a suffix of a string that is no accession is cut (``SRF-1``).
     """
     at_111 = api.convert("P1-2", from_release=111)
-    assert (best(at_111), at_111.match, at_111.graph_id) == (["ENSSSCG1.1"], "isoform:exact", "P1")
+    assert (best(at_111), at_111.match, at_111.graph_id) == (["ENSSSCG1.1"], "isoform_entry:exact", "P1")
     never = api.convert("P2-7")
-    assert (best(never), never.match, never.graph_id) == (["ENSSSCG2.1"], "isoform:exact", "P2")
+    assert (best(never), never.match, never.graph_id) == (["ENSSSCG2.1"], "isoform_entry:exact", "P2")
     assert api.convert("SRF-1").status == "not_found"  # SRF is no accession of the database the form embeds
     assert api.convert("P9-2").status == "not_found"  # P9 is no accession of the graph
 
@@ -253,18 +253,18 @@ def test_every_string_answers_alike_alone_and_in_any_batch(api):
 
 
 def test_a_reading_by_form_says_so_in_a_note(api):
-    """An isoform read as its entry is a warning (``match_isoform``); an identifier inside a label a fact.
+    """An isoform read as its entry is a warning (``match_isoform_entry``); an identifier inside a label a fact.
 
     Fails if the reading by form is silent (a match prefix with no note), or if the two notes have other tones.
     """
     entry = api.convert("P2-7")
-    (isoform,) = (n for n in entry.notes if n.code == "match_isoform")
+    (isoform,) = (n for n in entry.notes if n.code == "match_isoform_entry")
     assert isoform.tone == "warning" and isoform.text == (
         "P2-7 is an isoform accession that no translation holds at the release read; it was read as its entry P2."
     )
     (embedded,) = (n for n in api.convert("LOC7157").notes if n.code == "match_embedded")
     assert embedded.tone == "fact" and embedded.text == "LOC7157 holds 7157, which it was read as."
-    assert "match_isoform" not in api.convert("P3-2").note_codes()  # read as written: no note of a form
+    assert "match_isoform_entry" not in api.convert("P3-2").note_codes()  # read as written: no note of a form
 
 
 def test_a_synonym_written_in_brackets_is_held_without_them(monkeypatch, tmp_path):
