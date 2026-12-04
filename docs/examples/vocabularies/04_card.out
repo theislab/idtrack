@@ -1,0 +1,46 @@
+{
+ "sha256": "37f29bf4e00a8d2b171345dba92df976f2a2336121cb6e7e65d213a73be4fcd7",
+ "size": 20271,
+ "dated": {
+  "range": {
+   "first": 110,
+   "last": 113
+  },
+  "assembly": "GRCh38",
+  "datable": true,
+  "sentence": "written at Ensembl 110 (July 2023) to 113 (October 2024), GRCh38; by its gene ids, 20270 of 20271 identifiers found"
+ },
+ "fates": {
+  "unchanged": 20251,
+  "renamed": 0,
+  "reassigned": 0,
+  "replaced": 11,
+  "split": 0,
+  "merged": 9,
+  "retired": 0,
+  "none": 0
+ },
+ "two_tokens": [
+  {
+   "gene": "ENSG00000006194.12",
+   "symbol": "ZNF263",
+   "tokens": "ENSG00000006194;ENSG00000290183",
+   "positions": "126;20224",
+   "cause": "history"
+  },
+  {
+   "gene": "ENSG00000107077.22",
+   "symbol": "KDM4C",
+   "tokens": "ENSG00000107077;ENSG00000293552",
+   "positions": "3353;20269",
+   "cause": "history"
+  },
+  {
+   "gene": "ENSG00000162039.19",
+   "symbol": "MEIOB",
+   "tokens": "ENSG00000162039;ENSG00000289722",
+   "positions": "10501;20205",
+   "cause": "history"
+  }
+ ]
+}

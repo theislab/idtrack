@@ -14,9 +14,12 @@ tokens that were measured. :py:meth:`idtrack.API.vocabulary_card` describes a vo
 print.
 
 The examples use the released human graph of 115 (:doc:`installation`), the 2016 10x dataset ``pbmc3k`` of
-:doc:`joining` and, as the vocabulary, the gene ids of Geneformer's second token dictionary
-(``token_dictionary_gc104M.pkl`` of ``https://huggingface.co/ctheodoris/Geneformer``), one id per line in
-``tokens.txt``.
+:doc:`joining`, unpacked into ``pbmc3k/``, and, as the vocabulary, the gene ids of Geneformer's second token dictionary
+(``https://huggingface.co/ctheodoris/Geneformer/resolve/main/geneformer/token_dictionary_gc104M.pkl``), written one per
+line, in the dictionary's order, to ``tokens.txt`` by the example's first lines.
+
+.. literalinclude:: examples/vocabularies/01_unpack.out
+    :language: console
 
 
 .. _vocabularies-map:
@@ -24,41 +27,20 @@ The examples use the released human graph of 115 (:doc:`installation`), the 2016
 The map
 -------
 
-.. code-block:: python
+.. literalinclude:: examples/vocabularies/02_map.py
+    :language: python
 
-    from scipy import io
+.. literalinclude:: examples/vocabularies/02_map.out
+    :language: text
 
-    from idtrack import API, read_gene_list
-
-    api = API.load(API.graph_path("homo_sapiens", 115, "./idtrack_cache"))
-    features = read_gene_list("pbmc3k/filtered_gene_bc_matrices/hg19")    # in the order of the matrix's rows
-    tokens = read_gene_list("tokens.txt")
-    mapped = api.map_to_vocabulary(features, tokens)                         # ties="none"
-    print(mapped.provenance.options["vocabulary_read_at"], mapped.provenance.options["to_release"])
-    for name, entry in mapped.report()["classes"].items():
-        print(name, entry["features"], int(entry["counts"]))
-    counts = io.mmread("pbmc3k/filtered_gene_bc_matrices/hg19/matrix.mtx").T.tocsr()   # cells by features
-    x, measured = mapped.apply(counts)                                       # cells by tokens, and the mask
-    print(x.shape, int(measured.sum()), int(x.sum()), int(counts.sum()))
-
-.. code-block:: text
-
-    110-113 113
-    fed 18973 6134318
-    fed_after_history 307 1463
-    dropped 13153 224819
-    zero_filled 226 29479
-    another_token 0 0
-    tie 79 552
-    (2700, 20271) 19184 6165260 6390631
-
-The tokens date to Ensembl 110 to 113, so the map's release is 113; the features of 2014 are read at 74 or 75. Of the
-32,738 features, 18,973 feed the token of their own id; 307 feed a token only through history that another feature
-fills by its id; 226 feed a token that exact matching would leave empty although it was measured (29,479 molecules);
-79 reach several tokens and, under the default policy, feed none; 13,153 reach no token (the vocabulary holds no token
-for their gene). 19,184 tokens receive a measured feature, and 96.5 % of the matrix's molecules reach a token.
-Mapping took 291 s and applying the map to the sparse matrix 0.03 s (2.0 s for the dense one), with 3.0 GB of memory,
-on the human graph of 115.
+The tokens date to Ensembl 110 to 113, so the map's release is 113; the features of 2014 are read at 74 or 75. Most
+features feed the token of their own id (``fed``); some feed a token only through history that another feature fills
+by its id (``fed_after_history``); some feed a token that exact matching would leave empty although it was measured
+(``zero_filled``); a feature that reaches several tokens feeds none under the default policy (``tie``); and a feature
+whose gene has no token, or that has no gene at the vocabulary's release, reaches none (``dropped``). The last line
+gives the tokens that receive a measured feature and the share of the matrix's molecules that reach a token. Mapping
+converts both lists (:doc:`performance` gives the cost of a batch); applying the map is one product of sparse
+matrices.
 
 **How a feature feeds a token.** The tokens are read as a gene list: dated from their own identifiers
 (``vocabulary_release="infer"``, :doc:`dating`) unless a release or a range is given, and carried to the vocabulary's
@@ -152,77 +134,17 @@ model's tokens are:
 
 On the command line, with the card:
 
-.. code-block:: console
-
-    $ idtrack vocab human pbmc3k/filtered_gene_bc_matrices/hg19 tokens.txt --card card.json
-
-.. code-block:: text
-
-    # IDTrack 0.2.0
-    # graph homo_sapiens 48-115 format 7 digest 97663fd230269d95c19890b4c7a396d40cf382f5e2ee3e6366a300066c9a47a9
-    # command idtrack vocab human pbmc3k/filtered_gene_bc_matrices/hg19 tokens.txt --card card.json
-    # options {"dating": "written at Ensembl 74 (December 2013) or 75 (February 2014), GRCh37; by its gene ids, 32738 of 32738 identifiers found", "features": 32738, "from_release": "infer", "inference": true, "read_at": "74-75", "set_apart": 0, "ties": "none", "to_release": 113, "tokens": 20271, "vocabulary_dating": "written at Ensembl 110 (July 2023) to 113 (October 2024), GRCh38; by its gene ids, 20270 of 20271 identifiers found", "vocabulary_read_at": "110-113", "vocabulary_release": "infer"}
-    # written 2026-12-02T18:09:04Z
-    class	features	counts
-    fed	18973	6,134,318
-    fed_after_history	307	1,463
-    dropped	13153	224,819
-    zero_filled	226	29,479
-    another_token	0	0
-    tie	79	552
-    tokens	20271	measured	19184
+.. literalinclude:: examples/vocabularies/03_command_line.out
+    :language: console
 
 and ``card.json`` (its fields, the dating shortened to its range and sentence):
 
-.. code-block:: json
+.. literalinclude:: examples/vocabularies/04_card.py
+    :language: python
 
-    {
-     "sha256": "37f29bf4e00a8d2b171345dba92df976f2a2336121cb6e7e65d213a73be4fcd7",
-     "size": 20271,
-     "dated": {
-      "range": {
-       "first": 110,
-       "last": 113
-      },
-      "assembly": "GRCh38",
-      "datable": true,
-      "sentence": "written at Ensembl 110 (July 2023) to 113 (October 2024), GRCh38; by its gene ids, 20270 of 20271 identifiers found"
-     },
-     "fates": {
-      "unchanged": 20251,
-      "renamed": 0,
-      "reassigned": 0,
-      "replaced": 11,
-      "split": 0,
-      "merged": 9,
-      "retired": 0,
-      "none": 0
-     },
-     "two_tokens": [
-      {
-       "gene": "ENSG00000006194.12",
-       "symbol": "ZNF263",
-       "tokens": "ENSG00000006194;ENSG00000290183",
-       "positions": "126;20224",
-       "cause": "history"
-      },
-      {
-       "gene": "ENSG00000107077.22",
-       "symbol": "KDM4C",
-       "tokens": "ENSG00000107077;ENSG00000293552",
-       "positions": "3353;20269",
-       "cause": "history"
-      },
-      {
-       "gene": "ENSG00000162039.19",
-       "symbol": "MEIOB",
-       "tokens": "ENSG00000162039;ENSG00000289722",
-       "positions": "10501;20205",
-       "cause": "history"
-      }
-     ]
-    }
+.. literalinclude:: examples/vocabularies/04_card.out
+    :language: json
 
-Three genes have two tokens of Geneformer's dictionary each: two ids that Ensembl's history carries to one gene at 115.
-Between the vocabulary's releases and 115, 11 tokens were replaced by another id and 9 merged; the vocabulary dates to
-Ensembl 110 to 113, on one assembly.
+The genes that two tokens of Geneformer's dictionary reach are each two ids that Ensembl's history carries to one gene
+(cause ``history``). Between the vocabulary's releases and the graph's snapshot release, some tokens were replaced by
+another id or merged (``fates``); the vocabulary dates to Ensembl 110 to 113, on one assembly.
