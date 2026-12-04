@@ -12,8 +12,9 @@ Version numbers follow ``pyproject.toml``; the package, its web app (`idtrack-we
 0.2.0 (not yet released)
 ------------------------
 
-**What you must do:** rename what your code calls, as the table says; nothing is kept under its old name. Build your
-graphs again: a graph file of 0.1.3 (graph format 6) is not read.
+**What you must do:** rename what your code calls, as the table says; nothing is kept under its old name. Fetch or
+build your graphs again: a graph file of 0.1.3 (graph format 7 replaces 6) is not read, and a graph of 0.2.0 has
+another content digest than the 0.1.3 graph of the same organism and release.
 
 .. list-table::
     :header-rows: 1
@@ -46,7 +47,14 @@ graphs again: a graph file of 0.1.3 (graph format 6) is not read.
     * - ``idtrack convert --final-database``, ``--no-bridges``; its column ``reason``
       - ``--to-database``, ``--no-inference``; the column ``notes`` (the codes of the notes)
     * - ``idtrack verify --repository``
-      - ``idtrack verify --tables``
+      - ``idtrack verify --tables``; ``--repository`` (``-r``) of every command is now the folder of graph files
+        (:doc:`graphs`)
+    * - ``idtrack convert <graph file>``, ``info <graph file>``, ``verify <graph file>``
+      - a graph's name: a file, an organism (``human``), ``<organism>@<release>`` or the start of its content digest,
+        resolved in the repository (:doc:`graphs`)
+    * - ``idtrack convert --json``; its output of four columns
+      - ``--format json`` (or ``tsv``, the default, or ``xlsx``), ``-o``; a table of the standard columns with its
+        provenance (:ref:`cli-outputs`)
     * - ``Candidate.bridges``, ``Candidate.bridge_gap``
       - removed; with ``explain=True`` a bridge is two steps of the kind ``shared_identifier`` on the candidate's
         path, and no release distance between its two sides is stated
@@ -55,6 +63,9 @@ graphs again: a graph file of 0.1.3 (graph format 6) is not read.
     * - ``result.path.bridges``, ``idtrack.results.BridgeCheck``, ``BRIDGE_RULES``, ``BRIDGE_RULES_TAKEN``
       - ``result.path.shared_identifiers``, :py:class:`idtrack.results.SharedIdentifierCheck`,
         :py:data:`idtrack.results.SHARED_IDENTIFIER_RULES`, ``SHARED_IDENTIFIER_RULES_TAKEN``
+    * - the rule and the relation of places ``same_place`` (``BridgeCheck.through``, ``PathStep.places``,
+        :py:data:`idtrack.results.PLACE_RELATIONS`)
+      - ``places_overlap``: the two places share a base, beside ``places_apart``
     * - ``result.decided_by`` as a criterion of the ranking; ``idtrack.results.CRITERIA``
       - ``result.decided_by`` is the kind of statement that produced the answer
         (:py:data:`idtrack.results.DECIDED_BY`); ``CRITERIA`` is removed
@@ -89,7 +100,7 @@ path (the score orders the tie and chooses nothing; each branch's place against 
 transcripts are rows of evidence); an id still listed at the target whose transcripts of a release given one other gene
 holds more of is, within one assembly, a tie of the id and that gene; a gene at the identical place answers before a
 shared identifier; the release distance between two carriers of an identifier and the richness of a gene's annotation
-decide nothing. The graphs of human, mouse, pig and the macaques keep their content digests. The harmonizer reads each
+decide nothing. The harmonizer reads each
 dataset at its own date by default (dated from its own features, where 0.1.3 read every feature at the target
 release), and decides a feature's gene as Ensembl genes, so that a tie of a gene with a name in the database of the
 output names and one without stays a tie (0.1.3 converted the feature to the named gene). The texts of the notes are
@@ -120,6 +131,23 @@ releases 68 to 72, beside ``RNU6``); in 0.1.3 each was the other item's copy.
 
 **What is new:**
 
+* **Graphs by name, fetched and checked** (:doc:`graphs`): ``idtrack fetch human`` and :py:meth:`idtrack.API.fetch`
+  download a released graph of this version's catalogue into the repository and accept it only when the content
+  digest computed from it is the catalogue's; ``idtrack graphs`` lists the catalogue and the repository;
+  :py:meth:`idtrack.API.open` and every command take a graph by its name, without the network; the repository is
+  ``-r``, else the environment variable ``IDTRACK_REPOSITORY``, else ``idtrack_cache``
+  (:py:mod:`idtrack.catalogue`).
+* **Every output carries its provenance** (:ref:`cli-outputs`): the version of IDTrack, the graph's organism, releases,
+  format and content digest, the command, the options that change an answer and the time
+  (:py:class:`idtrack.results.Provenance`, :py:meth:`idtrack.API.provenance`), as the comment lines of a table, a ``provenance`` object of a JSON file, a
+  sheet of a workbook or ``uns["idtrack"]`` of an ``.h5ad`` file. ``idtrack convert`` writes the standard columns
+  (:py:data:`idtrack.results.STANDARD_COLUMNS`) as TSV, JSON or a workbook, reads files with ``-f`` by their form, and
+  ends with exit status 3 when fewer identifiers than ``--min-found`` are found and 4 with ``--fail-on-tie`` or
+  ``--max-unresolved`` (:ref:`cli-exit-status`); the commands ``fetch``, ``graphs``, ``date``, ``join``,
+  ``crosswalk``, ``harmonize`` and ``vocab`` are new (:doc:`cli`).
+* **The evidence of an answer is checked again**: :py:meth:`idtrack.API.verify_evidence` and ``idtrack verify
+  --results`` find every row of evidence of a result again in the graph's stored tables and decide its answer again
+  from the rows.
 * **An answer says what decided it** (:ref:`concept-ranking`): ``result.decided_by`` (the kind of statement),
   ``result.record_answer`` (what Ensembl's gene record alone gives, beside every answer), ``result.agreement`` with
   the origins for and against, and ``result.evidence``, rows a program can check against the graph: the record's
@@ -131,7 +159,9 @@ releases 68 to 72, beside ``RNU6``); in 0.1.3 each was the other item's copy.
   with its meaning: :py:data:`idtrack.results.STATUSES`, :py:data:`idtrack.results.ROUTES` (what an answer rests on),
   :py:data:`idtrack.results.CHANGES` (what became of the identifier), :py:data:`idtrack.results.NOTE_CODES` with
   their tones, :py:data:`idtrack.results.REPORT_CLASSES`, :py:data:`idtrack.results.STEP_KINDS`. A result has the
-  fields ``route`` and ``change`` beside its ``status``, and each candidate ``route``, ``links`` and its places.
+  fields ``route`` and ``change`` beside its ``status``, and each candidate ``route``, ``links`` and its places;
+  ``result.genes``, ``result.gene`` and ``result.target`` give the answer's genes and target directly, and
+  ``result.answer_genes`` and ``result.genes_read`` the genes of the answer and the genes read it rests on.
 * **A batch's provenance**: ``convert_many`` gives the version of IDTrack, the graph's content digest and the options
   of the call (:py:class:`idtrack.results.Provenance`).
 * **Every answer says what happened, in words** (:doc:`notes`): ``result.change`` names in one word what became of the
@@ -139,12 +169,10 @@ releases 68 to 72, beside ``RNU6``); in 0.1.3 each was the other item's copy.
   note's text is a sentence with the row's own identifiers, genes and releases (one per gene of a tie), the warnings
   before the facts. A conversion builds the path of every candidate for its notes, whether or not ``explain`` is asked
   (:ref:`known-costs`).
-* **Deciding by kinds of statement, with rows of evidence, costs time** (:ref:`time-and-memory`): on the samples of
-  that page and the graphs of 115, the previous engine, which chose among a split's branches by the product of
-  Ensembl's scores and kept no rows of evidence, converts 1,143 (pig), 1,348 (rhesus), 1,603 (cynomolgus), 784
-  (mouse) and 763 (human) strings per second where this version converts 667, 768, 832, 403 and 323; a list of
-  30,000 human identifiers takes 63.0 s read at a release given and 69.4 s by the default call, which converts each
-  other meaning of a string once more for the reading listed beside its answer (:doc:`performance`).
+* **Deciding by kinds of statement, with rows of evidence, costs time**: every conversion reads, for each gene read,
+  the record, the content and the place at the target release and keeps their rows of evidence, and the default call
+  converts each other meaning of a string once more for the reading listed beside its answer; :doc:`performance` gives
+  what a conversion and a batch cost with this version.
 * **Readings offered beside the answer** (:ref:`reading-offered`): a name that is also another gene's synonym at the
   release read (``MCM2``, ``TAZ``), a date a spreadsheet made of a symbol (``1-Mar``) and a Greek letter (``IL-1β``)
   are reported in ``result.other_readings`` with a note; the answer stays that of the string as read.
@@ -215,6 +243,8 @@ releases 68 to 72, beside ``RNU6``); in 0.1.3 each was the other item's copy.
 * **A release without cross references** (:ref:`limitation-no-cross-references`): Ensembl's tables of marmoset release
   105 hold none; the build reads them (empty tables are read as such), says that the release has no cross references
   at Ensembl, and the self-test of external identifiers checks that the graph holds none there.
+* **Seven tutorials replace the nine of 0.1.3** (:doc:`tutorials`), from the two questions to the externals
+  configuration, each written by one command that runs it on the released graphs.
 * **The harmonizer records what it did** (:doc:`harmonization`): each dataset is read at its own date (a release, a
   range, ``"infer"`` or a year of writing per dataset); the merged object holds where each feature was measured
   (``varm["idtrack_measured"]``) and the provenance (``uns["idtrack"]``: the version, the graph's digest, each
