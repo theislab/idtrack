@@ -12,9 +12,9 @@ Usage (from the root of the repository, with the package importable)::
 Each measure writes one JSON file; ``page`` reads every file of a folder and writes the data the page includes
 (``docs/performance/`` by default): ``organisms.csv``, the table of human, mouse, pig and the two macaques, one column
 per organism measured; ``other.inc``, the table of the other organisms measured, or a sentence where none was; and
-``values.inc``, the substitutions the page's sentences use (``|perf_batch_ids_default_s|``). Run each measure in a process of its own on
-an otherwise idle machine (a batch job with the cores it asks for); every time is the wall time of the process that
-measures it.
+``values.inc``, the substitutions the page's sentences use (``|perf_batch_ids_default_s|``). Run each measure in a
+process of its own on an otherwise idle machine (a batch job with the cores it asks for); every time is the wall time
+of the process that measures it.
 
 - ``build``: the two builds of a graph from Ensembl's tables (``API.build``), each in a new process: the **first
   build**, in a new repository under ``--work`` whose table folders hold only Ensembl's own tables, linked from the
@@ -47,6 +47,7 @@ measures it.
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import os
@@ -167,7 +168,11 @@ def first_build_repository(tables: Path, work: Path) -> Path:
     repository = work / "repository"
     if repository.exists():
         raise SystemExit(f"measure_performance: {repository} exists; give an empty work folder")
-    folders = sorted(p for p in (tables / "idtrack_tables").iterdir() if p.is_dir()) if (tables / "idtrack_tables").is_dir() else []
+    folders = (
+        sorted(p for p in (tables / "idtrack_tables").iterdir() if p.is_dir())
+        if (tables / "idtrack_tables").is_dir()
+        else []
+    )
     if not folders:
         raise SystemExit(f"measure_performance: {tables} holds no table folder (idtrack_tables/)")
     for folder in folders:
@@ -287,10 +292,15 @@ def sample(api: Any) -> list[tuple[str, int, str | None]]:
         list[tuple[str, int, str | None]]: The sample.
     """
     graph = api.graph
-    rng = random.Random(SAMPLE_SEED)
+    rng = random.Random(SAMPLE_SEED)  # noqa: S311 - a seeded sample, not a secret
     releases = set(api.releases())
     target = graph.snapshot_release
-    kinds: dict[str, list[str]] = {"ensembl_gene": [], "ensembl_transcript": [], "ensembl_translation": [], "external": []}
+    kinds: dict[str, list[str]] = {
+        "ensembl_gene": [],
+        "ensembl_transcript": [],
+        "ensembl_translation": [],
+        "external": [],
+    }
     for node in graph.nodes:
         kind = graph.node_type(node)
         if kind in kinds and not str(node).endswith((".Void", ".Retired")):
@@ -403,7 +413,7 @@ def batch_identifiers(api: Any) -> list[str]:
         for n in graph.nodes
         if graph.node_type(n) == ids.EXTERNAL and str(n).isupper() and str(n).isalnum() and 3 <= len(str(n)) <= 8
     )
-    rng = random.Random(BATCH_SEED)
+    rng = random.Random(BATCH_SEED)  # noqa: S311 - a seeded sample, not a secret
     items = rng.sample(genes, min(20000, len(genes))) + rng.sample(names, min(10000, len(names)))
     rng.shuffle(items)
     return items
@@ -563,16 +573,17 @@ ROWS: tuple[tuple[str, Any], ...] = (
 
 def _organism_table(path: Path, organisms: list[str], by_organism: dict[str, dict[str, Any]]) -> None:
     """Write a table of :py:data:`ROWS`, one column per organism; a cell not measured is written ``not measured``."""
-    lines = ['"",' + ",".join(f'"{ORGANISMS[o]}"' for o in organisms)]
-    for label, cell in ROWS:
-        values = []
-        for organism in organisms:
-            try:
-                values.append(cell(by_organism[organism]))
-            except KeyError:
-                values.append("not measured")
-        lines.append(f'"{label}",' + ",".join(f'"{v}"' for v in values))
-    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    with open(path, "w", encoding="utf-8", newline="") as handle:
+        table = csv.writer(handle, quoting=csv.QUOTE_ALL, lineterminator="\n")
+        table.writerow(["", *(ORGANISMS[o] for o in organisms)])
+        for label, cell in ROWS:
+            values = []
+            for organism in organisms:
+                try:
+                    values.append(cell(by_organism[organism]))
+                except KeyError:
+                    values.append("not measured")
+            table.writerow([label, *values])
 
 
 def page(folder: Path, out: Path) -> None:
@@ -683,7 +694,10 @@ def main(argv: list[str] | None = None) -> int:
     write.add_argument("--out", default=str(ROOT / "docs" / "performance"))
     arguments = parser.parse_args(argv)
     if arguments.command == "build":
-        _write(arguments.out, measure_build(arguments.organism, arguments.release, Path(arguments.tables), Path(arguments.work)))
+        _write(
+            arguments.out,
+            measure_build(arguments.organism, arguments.release, Path(arguments.tables), Path(arguments.work)),
+        )
     elif arguments.command == "graph":
         _write(arguments.out, measure_graph(arguments.graph, arguments.catalogue))
     elif arguments.command == "batch":

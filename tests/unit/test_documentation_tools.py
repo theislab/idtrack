@@ -23,7 +23,9 @@ from tests._tools import TOOLS, load_tool
 PIG = "sus_scrofa"
 DOCS = Path(__file__).resolve().parents[2] / "docs"
 needs_pig_tables = pytest.mark.skipif(not tables_path(PIG).is_file(), reason="the cut pig tables are not available")
-pytestmark = pytest.mark.skipif(not TOOLS.is_dir() or not DOCS.is_dir(), reason="tools/ and docs/ are not beside the tests")
+pytestmark = pytest.mark.skipif(
+    not TOOLS.is_dir() or not DOCS.is_dir(), reason="tools/ and docs/ are not beside the tests"
+)
 
 
 @pytest.fixture
@@ -86,7 +88,9 @@ def test_make_doc_examples_fails_a_page_whose_example_raises_and_writes_nothing_
     """
     repository, listed = pig_catalogue
     tool = load_tool("make_doc_examples")
-    examples = _page(tmp_path, {"01_raises.py": "raise ValueError('no')\n", "02_fails.sh": "idtrack info no_such_graph\n"})
+    examples = _page(
+        tmp_path, {"01_raises.py": "raise ValueError('no')\n", "02_fails.sh": "idtrack info no_such_graph\n"}
+    )
     arguments = ["run", "--repository", repository, "--catalogue", listed, "--examples", str(examples)]
     assert tool.main(arguments) == 1
     assert not list((examples / "page").glob("*.out"))

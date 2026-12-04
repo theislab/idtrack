@@ -1,3 +1,7 @@
+# The documentation's examples and the data of its page of time and memory are written by tools/make_doc_examples.py
+# and tools/measure_performance.py, with the outputs exactly as the commands print them (tabs at the end of a row
+# included); the examples of one page share their names, so a linter sees names it cannot resolve.
+exclude: ^docs/(examples|performance)/
 repos:
     - repo: local
       hooks:

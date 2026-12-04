@@ -33,7 +33,8 @@ and linked into the working folder of every page; a page whose examples need a f
 ``run`` writes every output that differs from the one on disk and prints one line per example; an example that raises,
 or a command that names a missing input, fails the run (exit status 1) and writes nothing for its page. ``--check``
 writes nothing and fails where an output differs, the lines that state when an output was written (``# written ...``,
-``"written": ...``) and the durations a command prints (``1.9 s``) aside. ``list`` prints the examples and the inputs each page needs.
+``"written": ...``) and the durations a command prints (``1.9 s``) aside. ``list`` prints the examples and the inputs
+each page needs.
 
 ``README.rst`` is read where no ``literalinclude`` works (on GitHub and PyPI): after the comment line
 ``.. example: <page>/<name>`` it holds the example's code and its output as two code blocks, which ``run`` writes again
@@ -209,7 +210,7 @@ def _run_commands(path: Path, work: Path, environment: dict[str, str]) -> str:
     for command in path.read_text(encoding="utf-8").splitlines():
         if not command.strip() or command.lstrip().startswith("#"):
             continue
-        done = subprocess.run(  # noqa: S603 - the documentation's own command lines
+        done = subprocess.run(  # noqa: S603,S607 - the documentation's own command lines, in bash
             ["bash", "-c", command], cwd=work, env=environment, capture_output=True, text=True, check=False
         )
         lines.append(f"$ {command}")
