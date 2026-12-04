@@ -58,6 +58,9 @@ another content digest than the 0.1.3 graph of the same organism and release.
     * - ``Candidate.bridges``, ``Candidate.bridge_gap``
       - removed; with ``explain=True`` a bridge is two steps of the kind ``shared_identifier`` on the candidate's
         path, and no release distance between its two sides is stated
+    * - ``PathStep.splits`` and ``merges`` counted from the edges of the explained path
+      - the event's stored fork and merge groups, also where Ensembl maps an id to itself at the same step (a step's
+        ``reason`` follows them: ``merge`` where a ``replaced`` was counted)
     * - step kinds ``bridge_near``, ``bridge_far``
       - ``shared_identifier`` for both; ``PathStep.reason`` is ``shared_identifier_out`` or ``shared_identifier_in``
     * - ``result.path.bridges``, ``idtrack.results.BridgeCheck``, ``BRIDGE_RULES``, ``BRIDGE_RULES_TAKEN``
@@ -149,6 +152,12 @@ releases 68 to 72, beside ``RNU6``); in 0.1.3 each was the other item's copy.
   its releases and places, its names, the events between its own versions and those that link it to other ids before
   and after it, and the first release that no longer lists it (:py:class:`idtrack.results.GeneLife`), from the graph's
   stored look-ups.
+* **The names of a gene id as a whole**: :py:meth:`idtrack.API.names_of` takes a gene id without its version too
+  (every version's names; at a release, those of the version listed there), sorted by database, names before
+  synonyms, name and first release.
+* **A batch's table writes its own symbols**: the column ``symbol`` of :py:meth:`idtrack.results.ConversionTable.to_frame`,
+  ``to_tsv`` and ``to_xlsx`` holds the organism's authority symbols of the answers' genes for a table made by
+  :py:meth:`idtrack.API.convert_many`, with no mapping passed (a table read back from JSON leaves it empty).
 * **The evidence of an answer is checked again**: :py:meth:`idtrack.API.verify_evidence` and ``idtrack verify
   --results`` find every row of evidence of a result again in the graph's stored tables and decide its answer again
   from the rows.
