@@ -709,8 +709,8 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         The count at once is per release, so the set does not grow with the number of releases in the graph: an id
         linked to many successive versions of one gene, or to a few genes that change over the years, is not
         hyper-connective, however many edges it has. The threshold was chosen by measurement against Ensembl's own
-        data (pig: with 5, no kind of query is answered worse and 15 kinds better than with the earlier rule, more
-        than 20 edges over all releases; with 10 or 20 the family ids shared by 6 to 20 genes become bridges and
+        data (pig: with 5, no kind of query is answered worse and 15 kinds better than with a count of edges, more
+        than 20 over all releases; with 10 or 20 the family ids shared by 6 to 20 genes become bridges and
         conversions of retired ids get worse). It is the threshold of the graph's settings
         (:py:attr:`idtrack.TheGraph.graph_settings`, given when a graph is loaded), read whenever this property is
         read, so another threshold needs no graph built again: load the file with other settings. Counting by stable id
