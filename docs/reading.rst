@@ -90,7 +90,10 @@ says so (:py:func:`idtrack.reading.read_identifier`; the prefixes are :py:data:`
   stays (``HSP70B'`` is a name), as do other punctuation (``IGH@``) and brackets that do not enclose the whole string
   (``(A)(B)``). A string in quotation marks is answered as the string within, whatever the mark: a quoted short word
   that is a gene's synonym only when letter case is ignored (``id`` in backquotes, for the synonym ``ID``) is
-  answered with that gene, and its notes say each step (``match_punctuation``, ``match_synonym``, ``match_case``);
+  answered with that gene, and its notes say each step (``match_punctuation``, ``match_synonym``, ``match_case``).
+  A graph holds every value of Ensembl's cross references (identifiers, names, synonyms) read in the same way (with
+  the Unicode reading above), so one that Ensembl writes in quotation marks or in brackets (a synonym ``(NOL1)``) is
+  held without them, and a query with them and a query without them both find it;
 * GENCODE's ``<id>_PAR_Y`` (the Y copy of a gene or transcript of a pseudoautosomal region) is read as the id; the
   match is prefixed ``par_y:`` and the Y copy, where Ensembl gives it an id of its own (release 110 on), is listed in
   ``alternative_locus_genes``;

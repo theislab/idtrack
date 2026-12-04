@@ -909,16 +909,16 @@ def test_a_string_without_letter_or_digit_or_with_evidence_text_is_no_identifier
 def test_a_value_is_read_as_a_typed_identifier_is_read(tmp_path, fake):
     """Decisions 83 and 84 where the table is made: the punctuation of a sentence, quotes and invisible characters go.
 
-    UniProt's gene name ``A1BG;`` (as some releases write it), a synonym in quotation marks and one with a zero-width
-    space are the plain names, a synonym keeps its prefix, and a value that is the plain name already gives one row.
-    Fails if the table keeps the values as written (the graph would hold ``A1BG;`` beside ``A1BG``).
+    UniProt's gene name ``A1BG;`` (as some releases write it), a synonym in quotation marks, one in brackets and one
+    with a zero-width space are the plain names, a synonym keeps its prefix, and a value that is the plain name already
+    gives one row. Fails if the table keeps the values as written (the graph would hold ``A1BG;`` beside ``A1BG``).
     """
     _cross_references(
         fake,
         [(1, "Uniprot_gn", "UniProtKB Gene Name")],
         [(10, 1, "Q1", "A1BG;"), (11, 1, "Q2", "A1BG")],
         [(1, 10), (1, 11)],
-        synonyms=[(10, "'TP53'"), (11, "MDM\u200b2"), (11, "14-3-3?")],
+        synonyms=[(10, "'TP53'"), (10, "(NOL1)"), (11, "MDM\u200b2"), (11, "14-3-3?")],
     )
     rows = _rows(_dm(tmp_path))
     gene = "ENSG00000000001.6"
@@ -927,6 +927,7 @@ def test_a_value_is_read_as_a_typed_identifier_is_read(tmp_path, fake):
         (gene, "Q2", "Uniprot_gn"),
         (gene, "A1BG", "UniProtKB Gene Name"),
         (gene, "synonym_id::TP53", "synonym_id::UniProtKB Gene Name"),
+        (gene, "synonym_id::NOL1", "synonym_id::UniProtKB Gene Name"),
         (gene, "synonym_id::MDM2", "synonym_id::UniProtKB Gene Name"),
         (gene, "synonym_id::14-3-3", "synonym_id::UniProtKB Gene Name"),
     }

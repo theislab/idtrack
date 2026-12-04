@@ -8,13 +8,14 @@ fails under.
 
 from __future__ import annotations
 
+import collections
 import os
 import random
 import types
 
 import pytest
 
-from idtrack import API
+from idtrack import API, ids
 from idtrack.build.builder import GraphMaker
 from idtrack.graph.names import Readings
 from tests.unit.test_graph_truth import World, lifetimes
@@ -264,3 +265,50 @@ def test_a_reading_by_form_says_so_in_a_note(api):
     (embedded,) = (n for n in api.convert("LOC7157").notes if n.code == "match_embedded")
     assert embedded.tone == "fact" and embedded.text == "LOC7157 holds 7157, which it was read as."
     assert "match_isoform" not in api.convert("P3-2").note_codes()  # read as written: no note of a form
+
+
+def test_a_synonym_written_in_brackets_is_held_without_them(monkeypatch, tmp_path):
+    """The build reads every name and synonym as a query is read: brackets that enclose one whole are not held.
+
+    A synonym of the cut pig tables that no other row writes, and that leads to one cross reference at the snapshot, is
+    written in brackets at every release where Ensembl writes it. The graph holds it without the brackets, and the
+    query with them and the query without them both find the gene it is a synonym of. Fails if the build keeps a value
+    as written while a query is read without its brackets (the graph would hold ``(<synonym>)``, and neither query
+    would find it).
+    """
+    from tests import _real_tables
+
+    tables = _real_tables.RealTables.load("sus_scrofa")
+
+    def column(entry, name):
+        return dict(zip((c for c, _ in entry["columns"]), entry["data"])).get(name, [])
+
+    written = {
+        str(value)
+        for (_, _, name), entry in tables.tables.items()
+        if name == "xref"
+        for key in ("dbprimary_acc", "display_label")
+        for value in column(entry, key)
+    }
+    holders: dict[str, set[int]] = collections.defaultdict(set)
+    for (_, release, name), entry in tables.tables.items():
+        if name == "external_synonym" and release == tables.snapshot:
+            for xref_id, synonym in zip(column(entry, "xref_id"), column(entry, "synonym")):
+                holders[str(synonym)].add(int(xref_id))
+    synonym = min(
+        s for s, xrefs in holders.items() if len(xrefs) == 1 and s not in written and s.isalnum() and s[0].isalpha()
+    )
+    for (_, _, name), entry in tables.tables.items():
+        if name == "external_synonym":
+            names = [c for c, _ in entry["columns"]]
+            values = entry["data"][names.index("synonym")]
+            entry["data"][names.index("synonym")] = [f"({v})" if str(v) == synonym else v for v in values]
+    monkeypatch.setattr(_real_tables.RealTables, "load", classmethod(lambda cls, organism, path=None: tables))
+    world = _real_tables.RealWorld("sus_scrofa", tmp_path)
+    graph = world.api.graph
+    assert f"{ids.SYNONYM_PREFIX}{synonym}" in graph and f"{ids.SYNONYM_PREFIX}({synonym})" not in graph
+    plain, bracketed = world.api.convert(synonym), world.api.convert(f"({synonym})")
+    genes = sorted({c.gene for c in plain.best})
+    assert genes and sorted({c.gene for c in bracketed.best}) == genes
+    assert all(synonym in [m.name for m in graph.names_of(gene) if m.synonym] for gene in genes)
+    assert "synonym" in str(plain.match) and str(bracketed.match).startswith("punctuation:")
