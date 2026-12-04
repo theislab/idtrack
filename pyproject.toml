@@ -106,6 +106,9 @@ sphinx-design = ">=0.3.0"
 types-PyMySQL = ">=1.0.19"
 types-PyYAML = ">=6.0.11"
 ipython = ">=8.4.0"
+nbclient = ">=0.10"  # tools/run_notebooks.py runs the tutorials with it, in a kernel of ipykernel
+nbformat = ">=5.10"
+ipykernel = ">=6.29"
 isort = ">=5.12.0"
 poetry-plugin-export = ">=1.8"
 
