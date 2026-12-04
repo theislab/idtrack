@@ -16,10 +16,13 @@ A join adds columns and classes to conversions and never decides a gene: every r
 :py:meth:`idtrack.API.convert_many` (:doc:`concepts`).
 
 The example below uses the released human graph of 115 (:doc:`installation`) and two public files of 10x Genomics: the
-2016 dataset ``pbmc3k`` (``https://cf.10xgenomics.com/samples/cell-exp/1.1.0/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz``,
-unpacked into ``pbmc3k/``) and the 2021 dataset ``500_PBMC_3p_LT_Chromium_X``
-(``https://cf.10xgenomics.com/samples/cell-exp/6.1.0/500_PBMC_3p_LT_Chromium_X/500_PBMC_3p_LT_Chromium_X_filtered_feature_bc_matrix.tar.gz``,
-unpacked into ``pbmc500/``).
+2016 dataset ``pbmc3k`` (``https://cf.10xgenomics.com/samples/cell-exp/1.1.0/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz``)
+and the 2021 dataset ``500_PBMC_3p_LT_Chromium_X``
+(``https://cf.10xgenomics.com/samples/cell-exp/6.1.0/500_PBMC_3p_LT_Chromium_X/500_PBMC_3p_LT_Chromium_X_filtered_feature_bc_matrix.tar.gz``),
+each unpacked into a folder of its own:
+
+.. literalinclude:: examples/joining/01_unpack.out
+    :language: console
 
 
 .. _joining-example:
@@ -27,80 +30,35 @@ unpacked into ``pbmc500/``).
 The public pair
 ---------------
 
-.. code-block:: console
+.. literalinclude:: examples/joining/02_command_line.out
+    :language: console
 
-    $ idtrack join human pbmc3k/filtered_gene_bc_matrices/hg19 pbmc500/filtered_feature_bc_matrix \
-        --to-database "HGNC Symbol" --table join.tsv --report join.html
-
-.. code-block:: text
-
-    # IDTrack 0.2.0
-    # graph homo_sapiens 48-115 format 7 digest 97663fd230269d95c19890b4c7a396d40cf382f5e2ee3e6366a300066c9a47a9
-    # command idtrack join human pbmc3k/filtered_gene_bc_matrices/hg19 pbmc500/filtered_feature_bc_matrix --to-database 'HGNC Symbol' --table join.tsv --report join.html
-    # options {"dating_a": "written at Ensembl 74 (December 2013) or 75 (February 2014), GRCh37; by its gene ids, 32738 of 32738 identifiers found", "dating_b": "written at Ensembl 98 (September 2019), GRCh38; by its gene ids, 36601 of 36601 identifiers found", "from_release_a": "infer", "from_release_b": "infer", "inference": true, "read_at_a": "74-75", "read_at_b": "98", "to_database": "HGNC Symbol", "to_release": 115}
-    # written 2026-12-02T17:36:51Z
-    A: hg19/ (a 10x matrix folder: genes.tsv; tab, 2 columns, no header; a 10x feature file; Ensembl ids in column '1' (32738 of 32738); names in column '2' (32643 distinct); counts of matrix.mtx): 32738 features, read at 74-75
-    B: filtered_feature_bc_matrix/ (a 10x matrix folder: features.tsv.gz (gzip); tab, 3 columns, no header; a 10x feature file; Ensembl ids in column '1' (36601 of 36601); names in column '2' (36591 distinct); counts of matrix.mtx.gz): 36601 features, read at 98
-    to: Ensembl 115
-    class	A	B	counts A	counts B
-    kept	28938	29128	6,280,125	6,366,133
-    lost_by_id	703	5457	13,960	53,645
-    lost_by_symbol	0	0	0	0
-    restored	93	114	1,282	2,706
-    another_gene_by_symbol	23	34	434	1,259
-    merged_in_list	2008	1666	91,671	79,165
-    tie	104	65	615	4,241
-    unresolved	869	137	2,544	15,563
-    not_found	0	0	0	0
-    method	list	kept	lost	another_gene
-    by_id	A	30358	2380	0
-    by_id	B	30358	6243	0
-    by_symbol	A	19980	12373	385
-    by_symbol	B	19960	16311	330
-    by_id_then_symbol	A	30641	2063	34
-    by_id_then_symbol	B	30639	5927	35
-    release_aware	A	30287	2451	0
-    release_aware	B	30509	6092	0
-    history	A	31122	1616	0
-    history	B	30893	5708	0
-    Methods: Gene lists were joined with IDTrack 0.2.0 (graph homo_sapiens 48-115, content digest 97663fd230269d95c19890b4c7a396d40cf382f5e2ee3e6366a300066c9a47a9): the first list (32738 features) was read at Ensembl 74 to 75 and the second (36601 features) at Ensembl 98, as their identifiers date them, and each feature was carried to Ensembl 115 through the identifier history; of the features with one gene, 67154 on the identifier itself or Ensembl's gene id history, 689 on Ensembl's record of the gene's transcripts and 321 on IDTrack's inference (the identical place, or an identifier two genes carried); 169 features were ties of several genes, 1006 had no gene at Ensembl 115, and 207 features that exact matching lost were joined through identifier history.
-
-The first list was written at Ensembl 74 or 75 (GRCh37), the second at 98 (GRCh38); both are carried to 115. Joined
-by gene id, 2,380 of the first list's features find no row; by gene id and then by symbol, 2,063 find none and 34 join
-another gene; through identifier history, 1,616 have no partner, and none joins another gene. The numbers were measured
-on a graph of human built by this version; the released graph has a digest of its own (:doc:`graphs`).
+The first list was written at Ensembl 74 or 75 (GRCh37), the second at 98 (GRCh38); both are carried to 115. The rows
+``by_id``, ``by_id_then_symbol`` and ``history`` of the summary say, per list, how many features each method joins
+(``kept``), leaves without a partner (``lost``) and joins only to another gene (``another_gene``): exact matching
+joins some features to another gene, the join through identifier history none, and history leaves the fewest features
+without a partner.
 
 From Python, the same:
 
-.. code-block:: python
+.. literalinclude:: examples/joining/03_python.py
+    :language: python
 
-    from idtrack import API, read_gene_list
-
-    api = API.load(API.graph_path("homo_sapiens", 115, "./idtrack_cache"))
-    a = read_gene_list("pbmc3k/filtered_gene_bc_matrices/hg19")       # a matrix folder: its features and counts
-    b = read_gene_list("pbmc500/filtered_feature_bc_matrix")
-    joined = api.join(a, b, to_database="HGNC Symbol")
-    joined.to_html("join.html")
-    joined.to_tsv("join.tsv")                                          # or "join.parquet"
-    print(joined.methods_sentence())
+.. literalinclude:: examples/joining/03_python.out
+    :language: text
 
 A few rows of ``join.tsv`` (some columns), with what the methods do to them:
 
-.. code-block:: text
+.. literalinclude:: examples/joining/04_rows.py
+    :language: python
 
-    side  query            written_symbol  counts  gene                symbol     route              by_id  by_symbol     history  report_class
-    a     ENSG00000161570  CCL5            5491    ENSG00000271503.7   CCL5       gene_record        lost   kept          kept     kept
-    a     ENSG00000117289  TXNIP           4846    ENSG00000265972.7   TXNIP      transcript_record  lost   kept          kept     kept
-    a     ENSG00000108294  PSMB3           1445    ENSG00000277791.6   PSMB3      inferred           lost   kept          kept     kept
-    a     ENSG00000128534  NAA38           458     ENSG00000128534.9   LSM8       same_id            kept   another_gene  kept     kept
-    b     ENSG00000183011  NAA38           631     ENSG00000183011.15  NAA38      same_id            kept   another_gene  kept     kept
-    a     ENSG00000213240  NOTCH2NL        322     ENSG00000264343.8   NOTCH2NLA  transcript_record  lost   lost          kept     restored
-    a     ENSG00000233276  GPX1            3471    ENSG00000233276.9   GPX1       same_id            lost   lost          lost     lost_by_id
+.. literalinclude:: examples/joining/04_rows.out
+    :language: text
 
 CCL5's gene id of 2014 is no id of 2019: lost by gene id, joined by its symbol and through Ensembl's gene record.
 NAA38 is joined by gene id, and by symbol to another gene: in the list of 2014, NAA38 names the gene named LSM8 at
-115. NOTCH2NL
-is joined only through history (the gene that holds its transcripts at 115). The second list holds no GPX1.
+115. NOTCH2NL is joined only through history (the gene that holds its transcripts at 115). The second list holds no
+GPX1.
 
 
 .. _joining-reading:
@@ -142,7 +100,7 @@ the answers alone:
         own and stays). Where both lists hold names (a list of symbols alone, or a column of names beside the ids).
     * - ``by_id_then_symbol``
       - By gene id; a feature that this joins to nothing, by its symbol among the features of the other list whose gene
-        ids are not in its own list.
+        ids are not in its own list. Where only one of the two applies, that one.
     * - ``release_aware``
       - Those whose genes Ensembl's gene record alone gives at the target share one with this feature's: each list
         read at its own release and the gene record walked (the column ``record_answer``), the release-aware baseline.
@@ -150,7 +108,7 @@ the answers alone:
       - Those whose answers share a gene with this feature's answer: the join through identifier history.
 
 What a method does with a feature is one of :py:data:`idtrack.report.METHOD_OUTCOMES`, judged by IDTrack's reading
-of both features: ``kept`` (joined to a feature of the same gene, or of one whose gene the reading cannot give),
+of both features: ``kept`` (joined to a feature of the same gene, or where one side has no answer to compare),
 ``lost`` (joined to nothing) or ``another_gene`` (joined only to features that IDTrack's reading puts on other genes).
 A method that does not apply leaves its column empty.
 

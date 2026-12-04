@@ -1,0 +1,32 @@
+$ idtrack join human pbmc3k/filtered_gene_bc_matrices/hg19 pbmc500/filtered_feature_bc_matrix --to-database "HGNC Symbol" --table join.tsv --report join.html
+# IDTrack unknown
+# graph homo_sapiens 48-115 format 7 digest 46ce488403860835f2066ae4315dd957815f41e195203c337390e1a55d893d4b
+# command idtrack join human pbmc3k/filtered_gene_bc_matrices/hg19 pbmc500/filtered_feature_bc_matrix --to-database 'HGNC Symbol' --table join.tsv --report join.html
+# options {"dating_a": "written at Ensembl 74 (December 2013) or 75 (February 2014), GRCh37; by its gene ids, 32738 of 32738 identifiers found", "dating_b": "written at Ensembl 98 (September 2019), GRCh38; by its gene ids, 36601 of 36601 identifiers found", "from_release_a": "infer", "from_release_b": "infer", "inference": true, "read_at_a": "74-75", "read_at_b": "98", "to_database": "HGNC Symbol", "to_release": 115}
+# written 2026-12-04T14:30:02Z
+A: hg19/ (a 10x matrix folder: genes.tsv; tab, 2 columns, no header; a 10x feature file; Ensembl ids in column '1' (32738 of 32738); names in column '2' (32643 distinct); counts of matrix.mtx): 32738 features, read at 74-75
+B: filtered_feature_bc_matrix/ (a 10x matrix folder: features.tsv.gz (gzip); tab, 3 columns, no header; a 10x feature file; Ensembl ids in column '1' (36601 of 36601); names in column '2' (36591 distinct); counts of matrix.mtx.gz): 36601 features, read at 98
+to: Ensembl 115
+class	A	B	counts A	counts B
+kept	28938	29128	6,280,125	6,366,133
+lost_by_id	703	5457	13,960	53,645
+lost_by_symbol	0	0	0	0
+restored	93	114	1,282	2,706
+another_gene_by_symbol	23	34	434	1,259
+merged_in_list	2008	1666	91,671	79,165
+tie	104	65	615	4,241
+unresolved	869	137	2,544	15,563
+not_found	0	0	0	0
+error	0	0	0	0
+method	list	kept	lost	another_gene
+by_id	A	30358	2380	0
+by_id	B	30358	6243	0
+by_symbol	A	19980	12373	385
+by_symbol	B	19960	16311	330
+by_id_then_symbol	A	30641	2063	34
+by_id_then_symbol	B	30639	5927	35
+release_aware	A	30287	2451	0
+release_aware	B	30509	6092	0
+history	A	31122	1616	0
+history	B	30893	5708	0
+Methods: Gene lists were joined with IDTrack unknown (graph homo_sapiens 48-115, content digest 46ce488403860835f2066ae4315dd957815f41e195203c337390e1a55d893d4b): the first list (32738 features) was read at Ensembl 74 to 75 and the second (36601 features) at Ensembl 98, as their identifiers date them, and each feature was carried to Ensembl 115 through the identifier history; of the features with one gene, 67154 on the identifier itself or Ensembl's gene id history, 689 on Ensembl's record of the gene's transcripts and 321 on IDTrack's inference (the identical place, or an identifier two genes carried); 169 features were ties of several genes, 1006 had no gene at Ensembl 115, and 207 features that exact matching lost were joined through identifier history.
