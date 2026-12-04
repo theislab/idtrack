@@ -1,7 +1,8 @@
 """A dataset's features carried onto a model's fixed vocabulary, with a written rule for ties, and the vocabulary's card.
 
 :py:func:`map_to_vocabulary` reads the vocabulary's tokens as a gene list (dated from its own tokens unless a release
-is given) and carries them to the vocabulary's release: the last release of its range (:py:attr:`ListDate.range`),
+is given) and carries them to the vocabulary's release: the last release of its range
+(``range`` of :py:class:`idtrack.results.ListDate`; the graph's snapshot release where the tokens date to no range),
 where each token is its own gene. The dataset's features are read by the package's default reading of a list
 (:py:func:`idtrack.report.read_list`) and carried to the same release. A feature **feeds** the tokens whose genes its
 answer names; IDTrack never chooses among them:
@@ -130,8 +131,32 @@ def map_to_vocabulary(
 ) -> VocabularyMap:
     """Map a dataset's features onto a vocabulary's tokens. See :py:meth:`idtrack.API.map_to_vocabulary`.
 
+    Args:
+        api: The API with the graph.
+        features: The dataset's features: a sequence, taken position by position (``adata.var_names``), or a path or a
+            :py:class:`idtrack.results.GeneList`, read as a gene list (whose counts, where it has them, fill the
+            column ``counts`` and the report's counts).
+        vocabulary: The vocabulary's tokens, in order: a sequence, a path or a gene list.
+        from_release: Where the features are read: ``"infer"`` (dated from them), a release, a range or ``None``
+            (each feature where the graph holds it).
+        vocabulary_release: Where the tokens are read: ``"infer"`` (dated from them; the vocabulary's release is the
+            last of their range), a release or a range (the vocabulary's release: it, or the range's last), or ``None``
+            (the vocabulary's release is the graph's snapshot release).
+        ties: The tie policy, a key of :py:data:`idtrack.results.TIE_POLICIES`: ``"none"`` (default), ``"split"`` or
+            ``"each"``.
+
     Returns:
-        VocabularyMap: The map.
+        VocabularyMap: The map: ``index``, ``plan``, ``measured``, ``table`` (the standard columns and
+        :py:data:`VOCABULARY_COLUMNS` per feature), ``ties`` and the provenance (its options name the releases read
+        and the datings of the features and of the tokens).
+
+    Raises:
+        idtrack.errors.InvalidArgumentError: For a tie policy that is not one of
+            :py:data:`idtrack.results.TIE_POLICIES`, or a vocabulary or a list of features without an item.
+        idtrack.errors.ArgumentTypeError: For features or a vocabulary that are neither a sequence, a path nor a gene
+            list, or a *vocabulary_release* of another type.
+        idtrack.errors.InputError: For a path :py:func:`idtrack.lists.read_gene_list` cannot read, or a release or
+            range the graph does not cover.
     """
     import numpy as np
     import pandas as pd
@@ -301,7 +326,8 @@ def apply(vocabulary_map: VocabularyMap, data: Any) -> tuple[Any, np.ndarray]:
         kept as integers where every weight of the plan is 1; under the policy ``split`` the matrix holds floats.
 
     Raises:
-        idtrack.errors.InvalidArgumentError: For a matrix whose columns are not the map's features.
+        idtrack.errors.ArgumentTypeError: For *data* that is neither an AnnData object nor a two-dimensional matrix.
+        idtrack.errors.InvalidArgumentError: For a matrix whose number of columns is not the map's number of features.
     """
     import numpy as np
 
@@ -350,8 +376,23 @@ def _cause(tokens: Sequence[str]) -> str:
 def vocabulary_card(api: API, vocabulary: Any) -> VocabularyCard:
     """Describe a vocabulary. See :py:meth:`idtrack.API.vocabulary_card`.
 
+    The tokens are dated as a gene list and read at their range (``"infer"``), each carried to the graph's snapshot
+    release; a token whose answer is one gene counts towards that gene in ``two_tokens``.
+
+    Args:
+        api: The API with the graph.
+        vocabulary: The tokens, in order: a sequence, a path or a :py:class:`idtrack.results.GeneList`.
+
     Returns:
-        VocabularyCard: The card.
+        VocabularyCard: The sha256 of the tokens (one per line, each line ended by a newline, UTF-8), their number,
+        their dating, the tokens per change (:py:data:`idtrack.results.CHANGES`, and ``none`` for a token without a
+        change), the genes that two or more tokens reach with their tokens, positions and cause
+        (:py:data:`TWO_TOKEN_CAUSES`), and the provenance.
+
+    Raises:
+        idtrack.errors.InvalidArgumentError: For a vocabulary without a token.
+        idtrack.errors.ArgumentTypeError: For a vocabulary that is neither a sequence, a path nor a gene list.
+        idtrack.errors.InputError: For a path :py:func:`idtrack.lists.read_gene_list` cannot read.
     """
     import pandas as pd
 
