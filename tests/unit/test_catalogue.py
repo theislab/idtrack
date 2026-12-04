@@ -236,7 +236,35 @@ def test_another_graph_under_the_released_name_is_never_taken_for_it(released) -
     with pytest.raises(GraphMismatchError, match="not replaced"):
         catalogue.fetch(entry, None, str(released.mirror))
     assert catalogue.computed_digest(str(target)) == released.entry.digest
-    assert [row["state"] for row in catalogue.states(listed=listed)] == ["other_graph"]
+    rows = catalogue.states(listed=listed)
+    assert [(row["state"], row["digest"]) for row in rows] == [
+        ("other_graph", entry.digest),
+        ("not_listed", released.entry.digest),
+    ]
+    assert rows[1]["file"] == str(target)
+
+
+@needs_pig_tables
+@needs_tools
+def test_a_graph_under_the_name_of_an_entry_of_another_format_is_listed_as_the_repositorys(released) -> None:
+    """The repository's graph under the name of an entry this version cannot read is listed as its own, with its digest.
+
+    A file counts as an entry's only when its content is the entry's. Fails if the entry's name hides the graph the
+    repository holds (it opens by the name of its organism, so ``idtrack graphs`` must list it).
+    """
+    released.repository.mkdir()
+    target = released.repository / released.entry.file
+    shutil.copyfile(released.mirror / released.entry.file, target)
+    older = dataclasses.replace(released.entry, graph_format=GRAPH_FORMAT_VERSION - 1, digest="2" * 64)
+    listed = catalogue.Catalogue((older,), "test")
+    assert catalogue.resolve("pig", listed=listed) == str(target)
+    rows = catalogue.states(listed=listed)
+    assert [(row["state"], row["digest"], row["file"]) for row in rows] == [
+        ("not_readable", older.digest, str(target)),
+        ("not_listed", released.entry.digest, str(target)),
+    ]
+    same = dataclasses.replace(released.entry, graph_format=GRAPH_FORMAT_VERSION - 1)
+    assert [row["state"] for row in catalogue.states(listed=catalogue.Catalogue((same,), "test"))] == ["not_readable"]
 
 
 @needs_pig_tables

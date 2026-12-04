@@ -36,8 +36,9 @@ repository holds the graph) and loads in one call:
 each: the name, the releases, the graph format, the first 12 characters of the content digest (itself a name of the
 graph), the size, and the state. ``present``: the repository holds the graph; ``absent``: it does not; ``other_graph``:
 a file under the released graph's name records another digest (a graph of your own, which the released graph's name
-never opens); ``not_readable``: the graph is of a format this version does not read; ``not_listed``: a graph of the
-repository that the catalogue does not list (one you built). ``--json`` gives the full digests and the paths.
+never opens); ``not_readable``: the graph is of a format this version does not read; ``not_listed``: a graph file of
+the repository that is no entry of the catalogue (one you built, or another graph under a released graph's name, which
+is then also listed on a line of its own). ``--json`` gives the full digests and the paths.
 :py:func:`idtrack.catalogue.states` is the same list in Python.
 
 ``idtrack fetch --digest <digest>`` fetches the graph of a digest (12 or more of its characters), ``--all`` every

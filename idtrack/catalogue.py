@@ -78,7 +78,10 @@ STATES: dict[str, str] = {
         "graph (a build of one's own), which a name of the released graph does not open."
     ),
     "not_readable": "The catalogue lists the graph in another graph format than this version of IDTrack reads.",
-    "not_listed": "A graph file of the repository that the catalogue does not list (built with ``idtrack build``).",
+    "not_listed": (
+        "A graph file of the repository that is no entry of the catalogue (its record states no entry's digest): a "
+        "graph built with ``idtrack build``, or another graph under a released graph's name."
+    ),
 }
 
 _HEX = re.compile(r"^[0-9a-f]+$")
@@ -688,30 +691,34 @@ class _Refused(Exception):
 def states(repository_path: str | None = None, listed: Catalogue | None = None) -> list[dict[str, Any]]:
     """Return what the catalogue lists and what the repository holds, one row per graph (``idtrack graphs``).
 
-    The repository's files are judged by the digest their records state (fast); ``idtrack verify`` recomputes it.
+    The repository's files are judged by the digest their records state (fast); ``idtrack verify`` recomputes it. A
+    file counts as an entry's only where it lies under the entry's name and its digest is the entry's; every other graph
+    file of the repository is listed as the repository's own (``not_listed``), whatever its name, beside the entry.
 
     Args:
         repository_path: The repository (:py:func:`repository`).
         listed: The catalogue; ``None`` for the one that ships with the package.
 
     Returns:
-        list[dict]: Per catalogue entry, then per file of the repository the catalogue does not list: ``name``,
+        list[dict]: Per catalogue entry, then per graph file of the repository that is no entry's: ``name``,
         ``organism``, ``first_release``, ``snapshot_release``, ``graph_format``, ``digest``, ``size``, ``state`` (a key
         of :py:data:`STATES`) and ``file`` (its path in the repository).
     """
     folder = repository(repository_path)
     listed = catalogue() if listed is None else listed
     rows = []
-    released_files = set()
+    entries_files = set()
     for entry in listed.graphs:
         path = os.path.join(folder, entry.file)
-        released_files.add(os.path.abspath(path))
+        recorded = _recorded(path) if os.path.isfile(path) else None
+        if recorded == entry.digest:
+            entries_files.add(os.path.abspath(path))
         if not entry.readable:
             state = "not_readable"
         elif not os.path.isfile(path):
             state = "absent"
         else:
-            state = "present" if _recorded(path) == entry.digest else "other_graph"
+            state = "present" if recorded == entry.digest else "other_graph"
         rows.append(
             {
                 "name": entry.name,
@@ -726,7 +733,7 @@ def states(repository_path: str | None = None, listed: Catalogue | None = None) 
             }
         )
     for found in files.list_graph_files(folder):
-        if os.path.abspath(found["path"]) in released_files:
+        if os.path.abspath(found["path"]) in entries_files:
             continue
         rows.append(
             {
