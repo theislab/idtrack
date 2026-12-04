@@ -82,6 +82,9 @@ def row(result: ConversionResult, symbols: Mapping[str, str] | None = None, stra
 
     Returns:
         dict[str, Any]: Column to value: text (empty where there is none), and for ``candidates`` an integer.
+
+    Raises:
+        idtrack.errors.InvalidArgumentError: For a *strategy* other than ``"best"`` or ``"all"``.
     """
     genes, targets = _genes_and_targets(result, strategy)
     symbol = ""
@@ -114,6 +117,17 @@ def rows(
 
     ``symbols`` ``None`` reads the symbols through the table's
     :py:attr:`~idtrack.results.ConversionTable.symbols_from` where it has one (the column stays empty where not).
+
+    Args:
+        table: The table.
+        symbols: See :py:func:`row`; ``None``: the table's own, as above.
+        strategy: See :py:func:`row`.
+
+    Yields:
+        dict[str, Any]: The columns of one result.
+
+    Raises:
+        idtrack.errors.InvalidArgumentError: For a *strategy* other than ``"best"`` or ``"all"``.
     """
     strategy = check_strategy(strategy)
     if symbols is None and table.symbols_from is not None:
@@ -136,6 +150,9 @@ def authority_symbols(api: API, table: ConversionTable, strategy: str = "best") 
 
     Returns:
         dict[str, str]: Gene to symbol, for the genes that have one.
+
+    Raises:
+        idtrack.errors.InvalidArgumentError: For a *strategy* other than ``"best"`` or ``"all"``.
     """
     from idtrack import organisms
 
@@ -168,6 +185,9 @@ def to_frame(table: ConversionTable, symbols: Mapping[str, str] | None = None, s
 
     Returns:
         pandas.DataFrame: One row per result, the columns of :py:data:`COLUMNS`.
+
+    Raises:
+        idtrack.errors.InvalidArgumentError: For a *strategy* other than ``"best"`` or ``"all"``.
     """
     import pandas as pd
 
@@ -205,6 +225,12 @@ def header_lines(provenance: Provenance | None) -> list[str]:
 
 def read_header(lines: list[str]) -> Provenance | None:
     """Read the provenance back from the comment lines of :py:func:`header_lines` (``None`` without any).
+
+    Args:
+        lines: The comment lines, without their line ends.
+
+    Returns:
+        Provenance | None: The provenance.
 
     Raises:
         idtrack.errors.IntegrityError: If the lines are not a provenance header.
@@ -270,9 +296,13 @@ def to_tsv(
 
     Args:
         table: The table.
-        target: A file path, or an open text handle (standard output).
+        target: A file path (a regular file is written under a temporary name and renamed when complete), or an
+            open text handle (standard output).
         symbols: See :py:func:`rows`.
         strategy: See :py:func:`row`.
+
+    Raises:
+        idtrack.errors.InvalidArgumentError: For a *strategy* other than ``"best"`` or ``"all"``.
     """
     with _text(target) as handle:
         for line in header_lines(table.provenance):
@@ -289,7 +319,11 @@ def read_tsv(source: str) -> tuple[pd.DataFrame, Provenance | None]:
         source: The file.
 
     Returns:
-        tuple[pandas.DataFrame, Provenance | None]: The rows and the provenance.
+        tuple[pandas.DataFrame, Provenance | None]: The rows and the provenance (``None`` for a file without comment
+        lines).
+
+    Raises:
+        idtrack.errors.IntegrityError: If the file's comment lines are not a provenance header.
     """
     import pandas as pd
 
@@ -329,6 +363,10 @@ def read_json(source: str) -> ConversionTable:
 
     Returns:
         ConversionTable: The table.
+
+    Raises:
+        idtrack.errors.IntegrityError: If a result holds a word outside its vocabulary.
+        KeyError: If the document or a result lacks a field.
     """
     with open(source, encoding="utf-8") as handle:
         document = json.load(handle)
@@ -416,9 +454,12 @@ def to_xlsx(
 
     Args:
         table: The table.
-        target: The file.
+        target: The file (a regular file is written under a temporary name and renamed when complete).
         symbols: See :py:func:`rows`.
         strategy: See :py:func:`row`.
+
+    Raises:
+        idtrack.errors.InvalidArgumentError: For a *strategy* other than ``"best"`` or ``"all"``.
     """
     body: list[list[Any]] = [list(COLUMNS)]
     body.extend([values[c] for c in COLUMNS] for values in rows(table, symbols, strategy))

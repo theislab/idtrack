@@ -639,9 +639,7 @@ def _renamed(row: _Row) -> list[Candidate]:
 def _changes(row: _Row) -> list[str]:
     """Every word of :py:data:`idtrack.results.CHANGES` that holds for a row with candidates, in :py:data:`CHANGE_ORDER`.
 
-    The one place where ``change`` is derived: from the best answer's candidates, their paths and the names. Once the
-    engine states the kinds of every link (:py:attr:`idtrack.results.Candidate.links`) and the rows of evidence, the
-    rule reads those instead, here alone.
+    The one place where ``change`` is derived: from the best answer's candidates, their paths and the names.
     """
     held = []
     if _reassigned(row) is not None:
@@ -1998,6 +1996,9 @@ def notes_of(
 ) -> tuple[Note, ...]:
     """Return the notes of a result: the notes of its status first, then the warnings, then the facts.
 
+    Each tone's notes come in the order of :py:data:`RULES`, each note once; a result of status ``error`` has the notes
+    of its status alone.
+
     Args:
         result: The result, with its path (rules that read the path hold no note without one).
         facts: The graph's look-ups.
@@ -2026,8 +2027,16 @@ def worded(
 ) -> ConversionResult:
     """Return a result with its :py:attr:`~ConversionResult.change` and its :py:attr:`~ConversionResult.notes`.
 
-    The two of :py:func:`change_of` and :py:func:`notes_of` at once, each look-up made once (the arguments are
-    theirs).
+    The two of :py:func:`change_of` and :py:func:`notes_of` at once, each look-up made once.
+
+    Args:
+        result: The result, with its path.
+        facts: The graph's look-ups.
+        status_codes: The codes of :py:data:`idtrack.results.STATUS_NOTE_CODES` that apply, in that order.
+        text: The identifier as read (default: the result's ``query_id`` without surrounding white space).
+        asked: The database asked for (``to_database``).
+        inference: Whether inferred links were allowed.
+        source: The database named as the identifier's source (``from_database``).
 
     Returns:
         ConversionResult: The result, its change and its notes set.

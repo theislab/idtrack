@@ -511,9 +511,9 @@ SHARED_IDENTIFIER_RULES_TAKEN: frozenset[str] = frozenset({"places_overlap", "ne
 
 #: The kinds of statement an answer is decided by, in the order in which they are read: statement to meaning. For a
 #: gene read at one release and a target release, each names the genes of the target release it supports; the first
-#: that names a gene gives the answer, and where it names several the kinds below it separate them
-#: (:py:attr:`ConversionResult.decided_by`). ``shared_identifier`` is the last kind and is asked only where the four
-#: above it are silent.
+#: that names a gene gives the answer, and where it names several the answer is a tie of them, which no kind below it
+#: separates (:py:attr:`ConversionResult.decided_by`). ``keys`` names no gene. ``shared_identifier`` is the last kind
+#: and is asked only where every kind above it is silent.
 STATEMENTS: dict[str, str] = {
     "record": (
         "The genes of the target release that Ensembl's gene-level events reach from the gene read; its own id where "
@@ -678,7 +678,8 @@ AGREEMENTS: dict[str, str] = {
 }
 
 #: How near two places are (:py:attr:`EvidenceRow.place`), the nearest first: class to meaning. Only ``identical``
-#: asserts that two genes are one; the others select among genes that another kind of statement names.
+#: asserts that two genes are one; the others are rows of evidence on genes that another kind of statement names, and
+#: decide nothing.
 PLACE_CLASSES: dict[str, str] = {
     "identical": (
         "The same assembly (or carried by Ensembl's mapping of the assemblies), sequence region, strand, first and last "
@@ -1015,6 +1016,12 @@ STANDARD_COLUMNS: dict[str, str] = {
 def check_strategy(strategy: Any) -> str:
     """Return a ``strategy`` argument, checked: one of :py:data:`STRATEGIES`.
 
+    Args:
+        strategy: The argument.
+
+    Returns:
+        str: The strategy.
+
     Raises:
         idtrack.errors.InvalidArgumentError: For anything else.
     """
@@ -1113,6 +1120,10 @@ class _Result:
 
         Returns:
             The result, equal to the one that wrote the data.
+
+        Raises:
+            idtrack.errors.IntegrityError: If the data hold a word outside its vocabulary.
+            KeyError: If the data lack a field.
         """
         scope = _scope()
         hints = _hints(cls)
@@ -1236,9 +1247,9 @@ class GenePlace(_Result):
 class SharedIdentifierCheck(_Result):
     """A link through a shared identifier that the search considered between two genes, and the rule that took or refused it.
 
-    The search considers such links only where Ensembl's history leads to no gene at the target release, from every
-    gene the history reached, and only those it can place in time (the far side holds at a release between the near
-    side's and the target release); every such pair of genes is listed once.
+    The search considers such links only where every kind of statement (:py:data:`STATEMENTS`) is silent about every
+    gene read, from every gene Ensembl's history reached, and only those it can place in time (the far side holds at a
+    release between the near side's and the target release); every such pair of genes is listed once.
 
     Attributes:
         source (str): The gene the walk would leave.
@@ -1358,8 +1369,8 @@ class ExplainedPath(_Result):
             considered, ordered by first use.
         steps (tuple[PathStep, ...]): The steps of every candidate's path, each once, ordered by first use.
         shared_identifiers (tuple[SharedIdentifierCheck, ...]): Every link through a shared identifier the search
-            considered, taken or refused, with its rule (empty when Ensembl's history alone reached the target
-            release); ordered by source and target.
+            considered, taken or refused, with its rule (empty where a kind of statement named a gene: the search
+            asks a shared identifier only where every kind is silent); ordered by source and target.
         refused (tuple[PathStep, ...]): The history steps of Ensembl the search did not follow, in the direction of the
             walk, each with the rule that refused it as its :py:attr:`PathStep.reason` (a step between the
             mitochondrial genome and a nuclear sequence); ordered by source, target and key.
@@ -1474,12 +1485,12 @@ class EvidenceRow(_Result):
             graph where that group names more than one id, else ``None``; ordered by old release, earlier id and
             later id. For ``gene_record``: one walk from the gene read to the gene, the one with the fewest events.
         read_release (int): The release at which the gene read holds the objects.
-        held_release (int): The release at which :py:attr:`gene` holds them: the target release; for a record of
-            another database, the release nearest the target release that attaches it (the events then lead on).
+        held_release (int): The release at which :py:attr:`gene` holds them: the target release.
         votes (bool): The row counts for its statement (``False`` for a branch of a part's fork, for a place that is
-            not identical, for a gene that only overlaps, and for a gene named only across the mitochondrial genome
-            and a nuclear sequence: Ensembl gave the id of a gene of one to a gene of the other, and the two are not
-            one gene).
+            not identical, for a gene that only overlaps, for a record of another database, and for a gene named only
+            across the mitochondrial genome and a nuclear sequence: Ensembl gave the id of a gene of one to a gene of
+            the other, and the two are not one gene). Rows of the kinds ``record_key`` and ``nearest_place`` name no
+            gene by themselves, whatever this field.
         place (str | None): For the kinds of place: how near the two places are, a key of :py:data:`PLACE_CLASSES`;
             ``None`` otherwise.
 
@@ -1543,18 +1554,22 @@ class ConversionResult(_Result):
             the genes reached have no id in it (``no_target``: the genes stand in), ``None`` without a candidate.
         candidates (tuple[Candidate, ...]): Every target reached, ranked, the best first and marked.
         status (str): What came back, a key of :py:data:`STATUSES`.
-        route (str | None): What the best answer rests on, a key of :py:data:`ROUTES` (the weakest link on its path);
-            ``None`` without an answer, or where the conversion did not state it.
+        route (str | None): What the best answer rests on, a key of :py:data:`ROUTES`: the route of the strongest kind
+            of evidence that counts and names a gene of the answer (:py:func:`route_of`); ``None`` without an answer,
+            or where the conversion did not state it.
         change (str | None): What became of the identifier between :py:attr:`read_at` and :py:attr:`to_release`, a
             key of :py:data:`CHANGES`; ``None`` where the conversion did not state it.
         notes (tuple[Note, ...]): What a reader should weigh, in words: first the notes of
             :py:data:`STATUS_NOTE_CODES` that apply, in that order (why the result has no target in the database
             asked; that the identifier was read at another release than the one given; that a version written was not
             judged), then the others. Empty for a result with targets read as asked and nothing to weigh.
-        tie (bool): The best answer is shared by several genes or targets equal in all evidence.
+        tie (bool): The best answer holds several genes (the kind of statement that spoke first names several, or the
+            readings of the string or the releases of a range read give several), or several ids of one gene in the
+            database asked; nothing chooses among them.
         decided_by (str | None): The kind of statement that produced the answer, a key of :py:data:`DECIDED_BY`
-            (``tie`` where no kind names exactly one gene); ``None`` without an answer, or where the conversion did
-            not state it.
+            (``tie`` where the kind that spoke first names several genes, or the first exception makes a tie);
+            ``None`` without an answer, where the answers of the releases of a range differ, or where the conversion
+            did not state it.
         record_answer (tuple[str, ...] | None): What Ensembl's gene record alone gives: the genes of the target
             release (``<id>.<version>``, ascending) that the gene-level events reach from the gene or genes read,
             their own ids where listed there; empty where the record names none; ``None`` where no gene was read, or
@@ -1583,10 +1598,13 @@ class ConversionResult(_Result):
         answer_read (tuple[str, ...]): For each gene of :py:attr:`answer_genes`, in its order, the gene read it rests
             on: the gene read whose decision names it (for a shared identifier, the gene read its path leaves).
             :py:attr:`genes_read` and :py:meth:`gene_read_of` read it.
-        other_readings (tuple[OtherReading, ...]): The other nodes the identifier was read as: those a rule of name
-            resolution put after :py:attr:`graph_id`, with what they would answer, those read by the same step,
-            whose candidates are part of a tie, and those the string has at other releases only, with those releases
-            (:py:meth:`idtrack.graph.TheGraph.readings`).
+        other_readings (tuple[OtherReading, ...]): The other readings of the string, each with its reason (a key of
+            :py:data:`READING_REASONS`) and the genes it would answer: those read by the same step, whose candidates are
+            part of the answer (``same_step``); those a rule of name resolution set aside
+            (:py:meth:`idtrack.graph.TheGraph.readings`); its meanings at other releases only, with those releases
+            (``other_release``: without a release given, every meaning the graph holds of the string,
+            :py:func:`idtrack.dating.read_by_meanings`); and the forms a spreadsheet or a Greek letter made
+            (``spreadsheet_date``, ``greek_letter``). Only ``same_step`` changes the answer.
         evidence (tuple[EvidenceRow, ...]): The evidence of every candidate, each row once: ordered by the position
             of its gene among the candidates, then the gene read, then the kind (:py:data:`EVIDENCE_KINDS`), the rows
             that count first. Without an answer, the rows that name a gene and count for nothing (a gene the record
@@ -2119,11 +2137,12 @@ class ListDate(_Result):
 
     Attributes:
         range (ReleaseRange | None): The releases the list's identifiers fit alike; ``None`` when nothing of the list
-            is found at any release.
+            is found at any release, or none of the releases it fits was in use when it was written (``written``).
         assembly (str | None): The name of the assembly that serves the range; ``None`` when the range spans two
             assemblies or there is no range.
-        datable (bool): The range is narrow enough to read the list at it: it spans one assembly and few enough years
-            (else :py:attr:`sentence` says the list is too short to date).
+        datable (bool): The range is narrow enough to read the list at it: it spans one assembly and at most
+            :py:data:`idtrack.dating.DATABLE_YEARS` years (else :py:attr:`sentence` says that it cannot tell when the
+            list was written).
         years (tuple[int, int] | None): The years Ensembl published the range's first and last releases; ``None``
             without a range (or where the table of release dates states none).
         rests_on (str): Which kinds of identifier the dating rests on: ``"gene ids"``, ``"symbols"`` or
@@ -2142,8 +2161,9 @@ class ListDate(_Result):
         differ_within_range (int | None): The identifiers whose answers differ between releases of the range (each a
             tie with the note ``answers_differ_in_range`` when the list is read at the range); ``None`` where it was
             not counted.
-        sentence (str): The dating in one sentence for a reader (for example "written at Ensembl 74 or 75 (December
-            2013 or February 2014), GRCh37", or "too short to date: ..." with the releases the list fits alike).
+        sentence (str): The dating in one sentence for a reader: "written at Ensembl 74 (December 2013) or 75
+            (February 2014), GRCh37; by its gene ids, ... of ... identifiers found", or "cannot tell when it was
+            written: ..." with the releases the list fits alike and why.
     """
 
     range: ReleaseRange | None
@@ -2286,7 +2306,14 @@ class Crosswalk:
         report.write_table(self.table, self.provenance, target)
 
     def to_parquet(self, target: str) -> None:
-        """Write the table as Parquet with its provenance in the metadata (the extra ``parquet``)."""
+        """Write the table as Parquet with its provenance in the metadata (the extra ``parquet``).
+
+        Args:
+            target: The file, its name ending in ``.parquet``.
+
+        Raises:
+            idtrack.errors.InvalidArgumentError: If the name does not end in ``.parquet``.
+        """
         from idtrack import report
 
         if not target.endswith(".parquet"):
@@ -2345,9 +2372,12 @@ class VocabularyCard:
         sha256 (str): The sha256 of the token list as given (one token per line, in order, UTF-8).
         size (int): The number of tokens.
         dated (ListDate): The vocabulary dated as a gene list.
-        fates (dict[str, int]): The tokens per key of :py:data:`CHANGES` at the graph's snapshot release.
-        two_tokens (pandas.DataFrame): Tokens that reach one gene, by cause (an assembly, a patch copy, a name and
-            an id).
+        fates (dict[str, int]): The tokens per key of :py:data:`CHANGES`, read at their dated range and carried to the
+            graph's snapshot release, and ``none`` for the tokens whose result states no change (no candidate, and not
+            ``retired``).
+        two_tokens (pandas.DataFrame): The genes that two or more tokens reach (tokens of status ``converted`` or
+            ``no_target``): ``gene``, ``symbol``, ``tokens``, ``positions`` and ``cause`` (a key of
+            :py:data:`idtrack.vocabulary.TWO_TOKEN_CAUSES`).
         provenance (Provenance): The call.
     """
 
