@@ -13,24 +13,21 @@ Every command and function that takes a graph then takes its **name**.
 Fetch a graph
 -------------
 
-.. code-block:: console
-
-    $ idtrack fetch human
-    $ idtrack graphs
+.. literalinclude:: examples/graphs/01_fetch.out
+    :language: console
 
 ``idtrack fetch human`` downloads the newest graph this version lists for human into the repository (below), then
 prints the file, its size, where it came from and the time, and the line ``content digest: ok (<digest>)``. The file
 is written under a temporary name; the content digest is computed from its content and only when it is the
 catalogue's does the file take its name, so a broken or tampered download is never taken for the graph. A graph the
-repository holds already is checked and kept. From Python, :py:meth:`idtrack.API.fetch` fetches (unless the
+repository holds already is checked and kept (as above). From Python, :py:meth:`idtrack.API.fetch` fetches (unless the
 repository holds the graph) and loads in one call:
 
-.. code-block:: python
+.. literalinclude:: examples/graphs/02_fetch.py
+    :language: python
 
-    from idtrack import API
-
-    api = API.fetch("human")                # the newest graph this version lists; API.fetch("human", 115) pins it
-    print(api.provenance().graph_digest)
+.. literalinclude:: examples/graphs/02_fetch.out
+    :language: text
 
 ``idtrack graphs`` lists what this version's catalogue holds and what the repository holds, one tab-separated line
 each: the name, the releases, the graph format, the first 12 characters of the content digest (itself a name of the
@@ -56,22 +53,21 @@ The names of a graph
     * - Name
       - The graph
     * - ``idtrack_cache/graph_homo_sapiens_assembly38_min48_max115.npz``
-      - That file (any path; a string that holds a path separator or ends in ``.npz`` is a path).
+      - That file (any path: a string that names an existing file or folder, holds a path separator or ends in
+        ``.npz`` is a path).
     * - ``human``, ``homo_sapiens``, ``Homo sapiens``
       - The organism's released graph of the newest snapshot release the catalogue lists (:doc:`organisms`).
     * - ``human@115``
       - The organism's released graph of that snapshot release.
-    * - ``f922779314f8`` (12 to 64 characters)
+    * - ``<digest>``: 12 to 64 characters of a content digest
       - The graph whose content digest starts so, of the catalogue or of the repository.
 
-``idtrack convert human TP53``, ``idtrack info human@115``, ``idtrack verify f922779314f8``,
-``API.open("human")``: each resolves the name in the repository and never uses the network. A released graph the
-repository does not hold is an error that names the command that fetches it:
+``idtrack convert human TP53``, ``idtrack info human@115``, ``idtrack verify <digest>``, ``API.open("human")``: each
+resolves the name in the repository and never uses the network. A released graph the repository does not hold is an
+error that names the command that fetches it (here in an empty folder given as the repository):
 
-.. code-block:: text
-
-    idtrack: error: The repository `idtrack_cache` does not hold the graph homo_sapiens@115 (content digest
-    f922779314f8); fetch it with `idtrack fetch homo_sapiens@115`.
+.. literalinclude:: examples/graphs/03_not_held.out
+    :language: console
 
 Where the catalogue lists no graph of an organism (or of that release), its name means the graph ``idtrack build``
 writes for the organism's whole window (the newest snapshot the repository holds, for an organism alone), so that a
@@ -93,15 +89,11 @@ which graph a file holds. It is what a paper cites: every output of IDTrack carr
 (:ref:`cli-outputs`), and ``idtrack verify <graph>`` computes it again from the file and says whether the graph is one
 this version lists:
 
-.. code-block:: text
+.. literalinclude:: examples/graphs/04_verify.out
+    :language: console
 
-    format and record: ok (homo_sapiens, releases 48 to 115)
-    content digest: ok (f922779314f8a27dd1d1a7a4f24e7b6a316fa7fb8f7b071f3d66857095682cfb)
-    released graph: homo_sapiens@115 of this version's catalogue
-    verified
-
-To pin a project to one graph, name it by its digest (``idtrack fetch --digest f922779314f8`` and
-``idtrack convert f922779314f8 ...``): another graph never answers under that name.
+To pin a project to one graph, name it by its digest (``idtrack fetch --digest <digest>`` and
+``idtrack convert <digest> ...``): another graph never answers under that name.
 
 
 Mirrors
@@ -110,16 +102,11 @@ Mirrors
 ``--from`` (``source=`` of :py:meth:`idtrack.API.fetch`) fetches from a mirror instead of the catalogue's addresses:
 a folder (a copy on a shared disk, for a cluster without internet access), a ``file://`` address, or the address of a
 folder on a web server (an institute's copy, a deposit of the files). The digest still decides: a mirror can serve a
-file only if its content is the released graph.
+file only if its content is the released graph. Here the repository of the examples above serves as the mirror of a
+repository that does not hold the cynomolgus graph:
 
-.. code-block:: console
-
-    $ idtrack fetch human --from /shared/idtrack_graphs
-
-.. code-block:: text
-
-    idtrack_cache/graph_homo_sapiens_assembly38_min48_max115.npz	155.6 MB	from /shared/idtrack_graphs/graph_homo_sapiens_assembly38_min48_max115.npz (the published file)	7.1 s
-    content digest: ok (f922779314f8a27dd1d1a7a4f24e7b6a316fa7fb8f7b071f3d66857095682cfb)
+.. literalinclude:: examples/graphs/05_mirror.out
+    :language: console
 
 ``(the published file)`` says that the file's bytes are those of the published file (its sha256 is the catalogue's);
 a file of the same content built elsewhere reads ``(a file of the same content)``.
@@ -132,10 +119,10 @@ The catalogue ships with the package (``idtrack/default_config/released_graphs.j
 :py:func:`idtrack.catalogue.catalogue`). Each entry (:py:class:`idtrack.catalogue.ReleasedGraph`) holds the organism,
 the primary assembly, the first and the snapshot release, the graph format, the content digest, the file's name, size
 and sha256, the IDTrack version and commit that built it, and the addresses it can be fetched from, tried in order.
-The addresses are the assets of the GitHub release of IDTrack's repository that published the graph; a graph that
-does not change between two versions keeps its address. The maintainers write the catalogue from the graph files
+The addresses are the assets of the release that published the graph; a graph that does not change between two
+versions keeps its address. The maintainers write the catalogue from the graph files
 themselves (``tools/make_catalogue.py``), never by hand.
 
-A version of IDTrack reads one graph format (:py:data:`idtrack.graph.record.GRAPH_FORMAT_VERSION`): it fetches by name only
-the graphs of that format, and a graph file of another format is refused when it is loaded. A graph fetched with one
-version therefore serves every version that lists its digest.
+A version of IDTrack reads one graph format (:py:data:`idtrack.graph.record.GRAPH_FORMAT_VERSION`): it fetches by
+name only the graphs of that format, and a graph file of another format is refused when it is loaded. A graph fetched
+with one version therefore serves every version that lists its digest.

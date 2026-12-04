@@ -1,0 +1,5 @@
+$ idtrack verify human
+format and record: ok (homo_sapiens, releases 48 to 115)
+content digest: ok (46ce488403860835f2066ae4315dd957815f41e195203c337390e1a55d893d4b)
+released graph: homo_sapiens@115 of this version's catalogue
+verified

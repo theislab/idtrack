@@ -1,0 +1,10 @@
+$ idtrack fetch human
+idtrack_cache/graph_homo_sapiens_assembly38_min48_max115.npz	204.7 MB	already in the repository	11.4 s
+content digest: ok (46ce488403860835f2066ae4315dd957815f41e195203c337390e1a55d893d4b)
+$ idtrack graphs
+name	releases	format	digest	size	state
+homo_sapiens@115	48-115	7	46ce48840386	204.7 MB	present
+macaca_fascicularis@115	91-115	7	44720c2b65b2	27.8 MB	present
+macaca_mulatta@115	48-115	7	1339673e0246	43.1 MB	present
+mus_musculus@115	48-115	7	389c54e1b037	131.9 MB	present
+sus_scrofa@115	56-115	7	370c458855c0	51.5 MB	present
