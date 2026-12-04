@@ -88,7 +88,9 @@ says so (:py:func:`idtrack.reading.read_identifier`; the prefixes are :py:data:`
   Terminal_Punctuation: ``;``, ``,``, ``.``, ``:``, ``!``, ``?``) are removed (``'Agt'``, ``ADORA3;`` and ``CCDC39.``
   are ``Agt``, ``ADORA3`` and ``CCDC39``); the match is prefixed ``punctuation:``. A quotation mark at one end only
   stays (``HSP70B'`` is a name), as do other punctuation (``IGH@``) and brackets that do not enclose the whole string
-  (``(A)(B)``);
+  (``(A)(B)``). A string in quotation marks is answered as the string within, whatever the mark: a quoted short word
+  that is a gene's synonym only when letter case is ignored (``id`` in backquotes, for the synonym ``ID``) is
+  answered with that gene, and its notes say each step (``match_punctuation``, ``match_synonym``, ``match_case``);
 * GENCODE's ``<id>_PAR_Y`` (the Y copy of a gene or transcript of a pseudoautosomal region) is read as the id; the
   match is prefixed ``par_y:`` and the Y copy, where Ensembl gives it an id of its own (release 110 on), is listed in
   ``alternative_locus_genes``;
