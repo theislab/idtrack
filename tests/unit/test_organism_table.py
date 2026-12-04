@@ -341,14 +341,14 @@ class TestValidator:
 
 
 class TestArchiveFolders:
-    """I138 (F15): the HTTPS folder of an assembly that Ensembl keeps beside its successor is read from the table."""
+    """The HTTPS folder of an assembly that Ensembl keeps beside its successor is read from the table."""
 
     def test_an_assembly_kept_beside_its_successor_is_read_from_its_archive_folder(self):
         """Human GRCh37 from 76 on its archive folder first; before 76, and GRCh38, on the release's folder only.
 
         A registered organism whose table keeps an assembly beside its successor gets the same rule, by its name.
-        Fails if the branch names an organism, an assembly or a release in code (the rule before: only
-        ``homo_sapiens``, assembly 37, from 76).
+        Fails if the branch names an organism, an assembly or a release in code (``homo_sapiens``, assembly 37,
+        from 76, as the only case).
         """
         roots = DatabaseManager._ftp_mysql_root_candidates
         host = settings.ENSEMBL.https_host
@@ -451,7 +451,7 @@ class TestRegisterOrganism:
             assert organisms.SYMBOL_DATABASES["takifugu_rubripes"] == ()
 
     def test_aliases_are_declared_with_the_organism(self):
-        """Decision 22: an alias belongs to one organism of the table and is registered with it."""
+        """An alias belongs to one organism of the table and is registered with it."""
         assert organisms.ALIASES == {
             "homo_sapiens": ("human",),
             "mus_musculus": ("mouse",),
@@ -821,7 +821,7 @@ class TestIndexCacheFollowsTable:
 
 
 class TestFirstRelease:
-    """Decision 22: one default start of the release window, the organism's first release in the table."""
+    """One default start of the release window: the organism's first release in the table."""
 
     def test_first_release_is_over_all_assemblies_of_the_organism(self):
         """The first release of an organism is that of its earliest assembly."""

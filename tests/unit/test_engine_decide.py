@@ -330,7 +330,7 @@ def test_content_does_not_vote_for_a_holder_that_lies_apart_where_places_are_com
     """A is retired without a successor; its transcript is C's at 9, and C lies apart from A's place on one assembly.
 
     C is a candidate whose row does not vote: no answer. A holder that overlaps A answers; across assemblies that no
-    mapping joins (nothing compares the places) the holder answers as before; the measurement's other word lets the
+    mapping joins (nothing compares the places) the holder answers anyway; the measurement's other word lets the
     apart holder vote. Fails where a kept transcript id found elsewhere in the genome answers, or where the rule
     reaches beyond the places it compares.
     """

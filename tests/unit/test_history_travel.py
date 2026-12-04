@@ -180,7 +180,7 @@ class TestBridgeLimit:
         assert nothing(chain.track().convert("A.1", from_release=1, to_release=9, inference=False))
 
 
-# ----------------------------------------------------------------------------------------- decision 57's scope
+# ----------------------------------------------------------------- the record's answer is the id at the target
 
 
 def test_the_id_listed_at_the_target_is_the_record_s_answer_beside_an_unscored_branch():
@@ -245,7 +245,7 @@ class TestBackwardAcrossAnAssemblyChange:
         assert genes(back, best=True) == ["A.1"]
 
 
-# ------------------------------------------------------------------------------------- the copies' rule (interim)
+# ------------------------------------------------------------------ a copy bridges only through an id of one gene
 
 
 class TestCopiesBridgeOnlyThroughAnIdOfOneGene:
@@ -265,8 +265,8 @@ class TestCopiesBridgeOnlyThroughAnIdOfOneGene:
     def test_an_id_two_reference_genes_carry_is_no_bridge_from_a_copy(self):
         """R (chromosome 1) and Q (chromosome 2) both carry ``L`` while the copy does: two genes, no bridge.
 
-        Fails if a copy bridges through any id it carried at a release with another gene (the rule before: R and Q
-        both answer, one of them a gene elsewhere).
+        Fails if a copy bridges through any id it carried at a release with another gene (R and Q would both answer,
+        one of them a gene elsewhere).
         """
         result = self.graph(("2", 100, 200)).track().convert("P.1", to_release=9, explain=True)
         assert nothing(result)
@@ -394,7 +394,7 @@ def test_guards_on_the_graph_of_a_real_organism(real_world, organism):
     present: dict[str, dict[int, str]] = {}
     for release in api.releases():
         for gene, version in oracle.genes(int(serving[release]), release).items():
-            if not ids.LRG_ID.match(gene):  # an LRG record answers the gene it describes (decision 96)
+            if not ids.LRG_ID.match(gene):  # an LRG record answers the gene it describes, not itself
                 present.setdefault(gene, {})[release] = f"{gene}.{version}"
     rng = random.Random(115)  # noqa: S311 - a seeded sample of test cases, not a secret
     sample = rng.sample(sorted(present), min(60, len(present)))

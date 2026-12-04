@@ -2,7 +2,7 @@
 """The cached tables of DatabaseManager: complete keys, atomic storage, no stale table served, strict discovery.
 
 A fake Ensembl (tables per release, faked downloads and core-database index) stands in for the network. Each test
-names the review finding it guards.
+states the rule it holds and the fault it catches.
 """
 
 import io
@@ -226,7 +226,10 @@ def _dm(repo, release=115, before=110, after=115, form="gene") -> DatabaseManage
 
 
 def test_id_history_of_a_wider_window_is_not_the_cached_narrower_one(tmp_path, fake):
-    """access-2, accuracy-new-1, accuracy-11: a history cached for 113..115 is not served to 110..115."""
+    """A history cached for the window 113..115 is not served when the window 110..115 is asked.
+
+    Fails if the key of a stored table leaves out the window it was made for.
+    """
     narrow = _dm(tmp_path, before=113).get_db("idhistory_narrow")
     assert sorted(narrow["old_release"].unique()) == [113.0, 114.0]
     wide = _dm(tmp_path, before=110).get_db("idhistory_narrow")
@@ -236,7 +239,10 @@ def test_id_history_of_a_wider_window_is_not_the_cached_narrower_one(tmp_path, f
 
 
 def test_external_relevant_follows_the_externals_yaml(tmp_path, fake):
-    """access-1, organisms_externals-5: a changed selection is applied, for a removed and for an added database."""
+    """A changed selection of the externals YAML is applied, for a removed and for an added database.
+
+    Fails if a table made under one selection is served under another.
+    """
     _write_yaml(str(tmp_path), ["EntrezGene"])
     first = _dm(tmp_path).get_db("external_relevant")
     assert set(first["name_db"]) == {"EntrezGene"}
@@ -248,7 +254,10 @@ def test_external_relevant_follows_the_externals_yaml(tmp_path, fake):
 
 
 def test_forced_rebuild_replaces_the_stored_table(tmp_path, fake, monkeypatch):
-    """access-new-1: after `create_even_if_exist=True` the next ordinary call returns the rebuilt table."""
+    """After `create_even_if_exist=True` the next ordinary call returns the rebuilt table.
+
+    Fails if the rebuilt table is returned once while the stored table stays the old one.
+    """
     dm = _dm(tmp_path)
     dm.get_db("idhistory")
     real = DatabaseManager.create_id_history
@@ -264,11 +273,14 @@ def test_forced_rebuild_replaces_the_stored_table(tmp_path, fake, monkeypatch):
     pd.testing.assert_frame_equal(_dm(tmp_path).get_db("idhistory"), rebuilt)
 
 
-# ---------------------------------------------------------------- ids without versions (decision 27)
+# ------------------------------------------------------------------------------ ids without versions
 
 
 def test_release_without_id_versions_is_refused_and_no_table_is_made_up_for_it(tmp_path, fake):
-    """Decision 27: ids without versions are not supported; the manager serves no table of such a release."""
+    """Ids without versions are not supported: the manager serves no table of a release whose ids have none.
+
+    Fails if such a release gets a table, its ids read as versionless where IDTrack follows `<id>.<version>`.
+    """
     fake.versions[112] = False
     refused = _dm(tmp_path, release=112)
     for table in ("idsraw_gene", "ids", "relationcurrent", "external", "generegion"):
@@ -323,11 +335,14 @@ def test_id_history_refuses_an_event_of_an_id_without_version(tmp_path, fake):
         _dm(other).get_db("idhistory")
 
 
-# ---------------------------------------------------------------- what is stored (access-7)
+# --------------------------------------------------------------------------- what is stored
 
 
 def test_ids_of_a_form_are_not_stored_per_asking_form(tmp_path, fake):
-    """access-7: relationcurrent and the external tables of three forms store no per-form copies of the ids."""
+    """The table relationcurrent and the external tables of three forms store no per-form copy of the ids.
+
+    Fails if each form that asks stores its own copy of the raw ids or of the gene annotation.
+    """
     _write_yaml(str(tmp_path), ["EntrezGene"])
     for form in ids.FORMS:
         _dm(tmp_path, form=form).get_db("relationcurrent")
@@ -344,20 +359,24 @@ def test_ids_of_a_form_are_not_stored_per_asking_form(tmp_path, fake):
 
 
 def test_a_cached_raw_table_comes_back_in_the_order_of_usecols(tmp_path, fake):
-    """access-16: `get_table` returns the columns in the order asked for, whoever stored the table."""
+    """`get_table` returns the columns in the order asked for, whoever stored the table.
+
+    Fails if a table stored with one order of columns comes back in that order when another is asked.
+    """
     dm = _dm(tmp_path)
     dm.get_table("gene", usecols=["gene_id", "stable_id", "version"])
     again = dm.get_table("gene", usecols=["version", "gene_id", "stable_id"])
     assert list(again.columns) == ["version", "gene_id", "stable_id"]
 
 
-# ---------------------------------------------------------------- genes beside the reference sequence (decision 18)
+# ------------------------------------------------------------------------------ genes beside the reference sequence
 
 
 def test_gene_region_marks_the_genes_on_regions_outside_the_reference_sequence(tmp_path, fake):
-    """Decision 18: a gene is marked when its sequence region carries Ensembl's `non_ref` attribute, and only then.
+    """A gene is marked when its sequence region carries Ensembl's `non_ref` attribute, and only then.
 
-    Decision 72 (c): the table gives every gene's place, the region by its name; I133: and what the region is.
+    The table gives every gene's place, the region by its name, and what the region is. Fails if a gene is marked by
+    the name of its region, or left unmarked on a region that carries the attribute.
     """
     table = _dm(tmp_path).get_db("generegion")
     assert list(table.columns) == [
@@ -404,7 +423,7 @@ def test_gene_region_of_a_release_that_marks_no_region(tmp_path, fake):
 
 
 def test_gene_region_tells_chromosomes_the_mitochondrial_genome_and_scaffolds_apart(tmp_path, fake):
-    """I133 and I134: what a region is, read from Ensembl's tables, never from its name.
+    """What a region is, read from Ensembl's tables, never from its name.
 
     A region of the coordinate system ``chromosome`` is a chromosome; in an assembly loaded with one level
     (``primary_assembly``) a region Ensembl ranks in the karyotype is one; a region translated with an alternate
@@ -441,18 +460,24 @@ def test_gene_region_refuses_a_gene_without_a_sequence_region(tmp_path, fake):
         _dm(tmp_path).get_db("generegion")
 
 
-# ---------------------------------------------------------------- node names (access-12)
+# ---------------------------------------------------------------------------- node names
 
 
 def test_id_ver_from_df_checks_the_columns_exactly(tmp_path, fake):
-    """access-12: a frame with one wrong column is refused."""
+    """A frame with one wrong column is refused.
+
+    Fails if a frame whose columns are not exactly those expected is read (a transcript version as a gene's).
+    """
     dm = _dm(tmp_path)
     with pytest.raises(TableFormatError, match="not as expected"):
         dm.id_ver_from_df(pd.DataFrame({"gene_stable_id": ["A"], "transcript_version": [1]}))
 
 
 def test_id_ver_from_df_keeps_version_zero_and_equals_the_row_wise_names(tmp_path, fake):
-    """access-12: version 0 names `<id>.0`, not the versionless base node; output equals the row-wise rule."""
+    """Version 0 names `<id>.0`, not the versionless base node; the output equals the row-wise rule.
+
+    Fails if version 0 is read as no version, or if the names made at once differ from `ids.join` row by row.
+    """
     dm = _dm(tmp_path)
     df = pd.DataFrame({"gene_stable_id": ["A", "B", "C", "D"], "gene_version": [0, 3, np.nan, 12.0]})
     assert dm.id_ver_from_df(df) == ["A.0", "B.3", "C", "D.12"]
@@ -471,11 +496,14 @@ def test_id_ver_from_df_keeps_version_zero_and_equals_the_row_wise_names(tmp_pat
     assert dm.id_ver_from_df(alt) == [f"A.{ids.VOID}", "B.2"]
 
 
-# ---------------------------------------------------------------- external tables (access-8, access-18)
+# -------------------------------------------------------------------------------------- external tables
 
 
 def test_external_ids_and_synonyms_are_stripped(tmp_path, fake):
-    """access-18: padded labels and synonyms become the bare id once; a blank-only label is dropped."""
+    """Padded labels and synonyms become the bare id once; a blank-only label is dropped.
+
+    Fails if the blanks around a label are kept, or if a label of blanks alone becomes an identifier.
+    """
     ext = _dm(tmp_path).get_db("external")
     labels = set(ext["id_db"])
     assert "TP53" in labels and "TP53 " not in labels
@@ -502,7 +530,10 @@ def test_a_release_whose_cross_reference_tables_are_empty_has_no_cross_reference
 
 
 def test_relevant_rows_equal_the_filtered_full_join(tmp_path, fake):
-    """access-8: restricting before the join gives the table the full join gives after filtering, row for row."""
+    """Restricting before the join gives the table the full join gives after filtering, row for row.
+
+    Fails if the restricted join loses or adds a row, a synonym of a selected database included.
+    """
     selection = ["EntrezGene", "HGNC Symbol", f"{ids.SYNONYM_PREFIX}UniProtKB/Swiss-Prot"]
     _write_yaml(str(tmp_path), selection)
     dm = _dm(tmp_path)
@@ -515,7 +546,10 @@ def test_relevant_rows_equal_the_filtered_full_join(tmp_path, fake):
 
 
 def test_create_external_db_checks_its_mode_first_and_names_missing_databases(tmp_path, fake):
-    """access-8, access-16: a wrong mode raises before any download; a missing database is named."""
+    """A wrong mode raises before any download; a selected database the release lacks is named.
+
+    Fails if the mode is checked only after a download, or if the error does not name the missing database.
+    """
     dm = _dm(tmp_path)
     with pytest.raises(InvalidArgumentError, match="'relevant'"):
         dm.create_external_db("everything")
@@ -525,11 +559,14 @@ def test_create_external_db_checks_its_mode_first_and_names_missing_databases(tm
         _dm(tmp_path).create_external_db("relevant")
 
 
-# ---------------------------------------------------------------- repository access (access-4, storage)
+# --------------------------------------------------------------------------- repository access, storage
 
 
 def test_read_only_repository_serves_what_it_holds(tmp_path, fake):
-    """access-4: a read-only repository is accepted; computing a new table names the reason."""
+    """A read-only repository is accepted; computing a new table names the reason.
+
+    Fails if opening a read-only repository raises, or if a table it lacks fails without saying it is not writable.
+    """
     _dm(tmp_path).get_db("idhistory")
     mode = os.stat(tmp_path).st_mode
     tables = _dm(tmp_path).tables_directory
@@ -546,14 +583,17 @@ def test_read_only_repository_serves_what_it_holds(tmp_path, fake):
 
 
 def test_tables_live_in_one_file_each(tmp_path, fake):
-    """access-6, storage_net-1: every table is a file of its own (a crash costs at most the table being written)."""
+    """Every table is a file of its own (a crash costs at most the table being written).
+
+    Fails if tables share a file.
+    """
     _dm(tmp_path).get_db("idhistory_narrow")
     names = sorted(os.listdir(_dm(tmp_path).tables_directory))
     assert "ens115_mysql_stable_id_event.h5" in names and "ens115_mysql_mapping_session.h5" in names
     assert all(n.endswith(".h5") for n in names)
 
 
-# ---------------------------------------------------------------- discovery (access-3, access-15)
+# -------------------------------------------------------------------------------------- discovery
 
 
 @pytest.fixture
@@ -602,7 +642,10 @@ def _scan(transport, monkeypatch):
 
 
 def test_one_failed_probe_is_retried_not_read_as_absent(monkeypatch, no_wait):
-    """access-3 (a): a release whose probe fails once is still in the index."""
+    """A release whose probe fails once is still in the index.
+
+    Fails if a failed probe is read as the release's absence.
+    """
     monkeypatch.setattr(organisms, "ORGANISM_TABLE", organisms.ORGANISM_TABLE)
     t = _Transport()
     url = "https://ftp.ensembl.org/pub/release-101/mysql/sus_scrofa_core_101_111/"
@@ -613,7 +656,10 @@ def test_one_failed_probe_is_retried_not_read_as_absent(monkeypatch, no_wait):
 
 @pytest.mark.parametrize("status", [None, 503, 429])
 def test_an_unanswered_release_makes_the_scan_raise(monkeypatch, no_wait, status):
-    """access-3 (a): a release that stays unknown raises instead of vanishing from the index."""
+    """A release that stays unknown raises instead of vanishing from the index.
+
+    Fails if a release that never answers is left out without an error.
+    """
     t = _Transport(status_on_fail=status)
     for url in (
         "https://ftp.ensembl.org/pub/release-101/mysql/sus_scrofa_core_101_111/",
@@ -626,13 +672,19 @@ def test_an_unanswered_release_makes_the_scan_raise(monkeypatch, no_wait, status
 
 
 def test_a_404_still_means_absent(monkeypatch, no_wait):
-    """access-3: Ensembl's "not found" answer leaves a release out without an error."""
+    """Ensembl's "not found" answer leaves a release out without an error.
+
+    Fails if a 404 is treated as a failure to answer.
+    """
     monkeypatch.setattr(DatabaseManager, "_release_window", staticmethod(lambda o, a: (99, None)))
     assert _scan(_Transport(), monkeypatch)["releases"] == [100, 101, 102]
 
 
 def test_a_failed_index_never_selects_another_primary_assembly(tmp_path, monkeypatch):
-    """access-3 (c): if GRCh38's index cannot be built, the manager raises instead of choosing GRCh37."""
+    """If GRCh38's index cannot be built, the manager raises instead of choosing GRCh37.
+
+    Fails if a failed index makes another assembly the primary one.
+    """
 
     def index(cls, *, organism, assembly, **_):
         if int(assembly) == 38:
@@ -645,7 +697,10 @@ def test_a_failed_index_never_selects_another_primary_assembly(tmp_path, monkeyp
 
 
 def test_all_assemblies_raise_when_one_index_fails(tmp_path, fake, monkeypatch):
-    """access-3 (b): `available_releases_all_assemblies` does not leave a failed assembly out."""
+    """`available_releases_all_assemblies` does not leave a failed assembly out.
+
+    Fails if an assembly whose index cannot be read is dropped from the releases instead of raising.
+    """
     dm = _dm(tmp_path)
     real = DatabaseManager._get_core_db_index
 
@@ -660,7 +715,10 @@ def test_all_assemblies_raise_when_one_index_fails(tmp_path, fake, monkeypatch):
 
 
 def test_create_external_all_skips_only_assemblies_without_the_release(tmp_path, fake, monkeypatch):
-    """access-3 (b), organisms_externals-2: an assembly without the release is passed over; a failure raises."""
+    """An assembly without the release is passed over; a failure to read an assembly's index raises.
+
+    Fails if a failure is passed over like an assembly that lacks the release.
+    """
     from idtrack.build.externals import ExternalDatabases
 
     _write_yaml(str(tmp_path), ["EntrezGene"])
@@ -684,7 +742,10 @@ def test_create_external_all_skips_only_assemblies_without_the_release(tmp_path,
 
 
 def test_latest_release_memory_expires(monkeypatch):
-    """access-15: a long-running process asks for the latest release again once the answer is old."""
+    """A long-running process asks for the latest release again once the answer is old.
+
+    Fails if the latest release is remembered for the life of the process.
+    """
     asked = []
     monkeypatch.setattr(
         "idtrack.build.database_manager.rest_get_json", lambda path, what: asked.append(path) or {"releases": [116]}
@@ -701,7 +762,10 @@ def test_latest_release_memory_expires(monkeypatch):
 
 
 def test_open_ended_index_is_scanned_again_when_old(monkeypatch):
-    """access-15: an index for "the latest release" is not kept for ever."""
+    """An index for "the latest release" is not kept for ever; one of a closed window is.
+
+    Fails if an open-ended index is never scanned again.
+    """
     fresh = {"scanned_up_to": 115, "scanned_live_at": time.monotonic()}
     old = {
         "scanned_up_to": 115,
@@ -712,11 +776,14 @@ def test_open_ended_index_is_scanned_again_when_old(monkeypatch):
     assert DatabaseManager._index_covers(old, "sus_scrofa", 111, 110)  # a closed window never changes
 
 
-# ---------------------------------------------------------------- downloads (access-9, -10, -11, storage_net-10)
+# ----------------------------------------------------------------------------------------------------- downloads
 
 
 def test_schema_is_resolved_once_and_each_table_is_one_request(tmp_path, monkeypatch, no_wait):
-    """access-10: n tables of one database cost n requests plus the schema (one probe, one download)."""
+    """The n tables of one database cost n requests plus the schema (one probe, one download).
+
+    Fails if the schema is fetched again for each table.
+    """
     import gzip as gz
 
     schema = (
@@ -759,12 +826,15 @@ def test_schema_is_resolved_once_and_each_table_is_one_request(tmp_path, monkeyp
     b = dm._download_table_from_ftp("xref")
     assert calls.count("table") == 2
     assert len([c for c in calls if c != "table"]) == 2  # schema probe + schema download, once
-    # storage_net-10: an all-digit varchar stays text, leading zeros included.
+    # An all-digit varchar stays text, leading zeros included.
     assert a["stable_id"].tolist() == ["007"] and b["dbprimary_acc"].tolist() == ["007"]
 
 
 def test_both_routes_give_the_same_types(tmp_path):
-    """access-9, storage_net-10: rows from MySQL and the same rows from a dump give equal frames."""
+    """Rows from MySQL and the same rows from a dump give equal frames.
+
+    Fails if the two routes give a column different types.
+    """
     import datetime
     import io
 
@@ -790,7 +860,10 @@ def test_both_routes_give_the_same_types(tmp_path):
 
 
 def test_a_mysql_connection_failure_falls_back_with_a_warning(monkeypatch, caplog):
-    """access-9: only a connection failure moves to the dumps, and the warning names the cause."""
+    """A connection failure moves to the dumps, and the warning names the cause.
+
+    Fails if the move to the dumps is silent or does not name the cause.
+    """
     import pymysql
 
     from idtrack.build.ensembl_access import reachability
@@ -815,7 +888,10 @@ def test_a_mysql_connection_failure_falls_back_with_a_warning(monkeypatch, caplo
 
 
 def test_a_failed_gene_download_names_gene_not_an_old_schema(tmp_path, monkeypatch):
-    """access-11: a time-out while reading `gene` is reported as such, never as a missing `gene_stable_id`."""
+    """A time-out while reading `gene` is reported as such, never as a missing `gene_stable_id`.
+
+    Fails if a failed download is read as a table of an older schema.
+    """
     ens = FakeEnsembl()
     monkeypatch.setattr(DatabaseManager, "_get_core_db_index", classmethod(lambda cls, **kw: ens.core_index(**kw)))
 
@@ -827,21 +903,27 @@ def test_a_failed_gene_download_names_gene_not_an_old_schema(tmp_path, monkeypat
         _dm(tmp_path).create_ids("gene")
 
 
-# ---------------------------------------------------------------- arguments (organisms_externals-12, N4)
+# --------------------------------------------------------------------------------------------- arguments
 
 
 @pytest.mark.parametrize(
     "bad", [True, 38.9, "38a", pytest.param(None.__class__, marks=pytest.mark.wrong_argument_type)]
 )
 def test_assembly_keys_that_only_look_like_one_are_refused(tmp_path, fake, bad):
-    """organisms_externals-N4: `assembly=True` or `38.9` no longer names another assembly."""
+    """`assembly=True` or `38.9` names no assembly: only integral keys do.
+
+    Fails if a boolean or a fractional float is cast to an integer key (`True` would name assembly 1).
+    """
     with pytest.raises(InvalidArgumentError, match="integer key"):
         DatabaseManager(organism="homo_sapiens", form="gene", local_repository=str(tmp_path), assembly=bad)
 
 
 @pytest.mark.parametrize("good", [38, "38", 38.0, np.int64(38)])
 def test_integral_assembly_keys_are_accepted(tmp_path, fake, good):
-    """organisms_externals-N4: integers, integral floats and digit strings are assembly keys."""
+    """Integers, integral floats and digit strings are assembly keys.
+
+    Fails if a key that is not a Python `int` (`"38"`, `38.0`, a NumPy integer) is refused.
+    """
     dm = DatabaseManager(
         organism="homo_sapiens", form="gene", local_repository=str(tmp_path), assembly=good, first_release=110
     )
@@ -849,14 +931,17 @@ def test_integral_assembly_keys_are_accepted(tmp_path, fake, good):
 
 
 def test_class_docstring_names_existing_methods():
-    """access-16: every method the class docstring points to exists."""
+    """Every method the class docstring points to exists.
+
+    Fails if a method is renamed or removed while the docstring still names it.
+    """
     import re
 
     names = re.findall(r":py:meth:`~?(?:DatabaseManager\.)?([A-Za-z_]+)`", DatabaseManager.__doc__)
     assert names and all(hasattr(DatabaseManager, n) for n in names), names
 
 
-# ---------------------------------------------------------------- what a cross reference is (decisions 52, 53, 73, 74)
+# ------------------------------------------------------------------------------------------- what a cross reference is
 
 
 def _cross_references(fake, external_db, xref, object_xref, synonyms=(), gene_columns=None):
@@ -886,7 +971,7 @@ def _rows(dm) -> set[tuple[str, str, str]]:
 
 
 def test_a_string_without_letter_or_digit_or_with_evidence_text_is_no_identifier(tmp_path, fake):
-    """Decision 52: ``.``, ``-`` and UniProt's evidence text are no identifiers, dropped where the table is made.
+    """``.``, ``-`` and UniProt's evidence text are no identifiers, dropped where the table is made.
 
     Without the rule the gene would carry the id ``.`` and the synonym ``BHMT {ECO:...}``.
     """
@@ -907,7 +992,7 @@ def test_a_string_without_letter_or_digit_or_with_evidence_text_is_no_identifier
 
 
 def test_a_value_is_read_as_a_typed_identifier_is_read(tmp_path, fake):
-    """Decisions 83 and 84 where the table is made: the punctuation of a sentence, quotes and invisible characters go.
+    """A value is cleaned as a typed identifier is: the punctuation of a sentence, quotes, invisible characters go.
 
     UniProt's gene name ``A1BG;`` (as some releases write it), a synonym in quotation marks, one in brackets and one
     with a zero-width space are the plain names, a synonym keeps its prefix, and a value that is the plain name already
@@ -934,7 +1019,7 @@ def test_a_value_is_read_as_a_typed_identifier_is_read(tmp_path, fake):
 
 
 def test_labels_that_share_their_accessions_name_take_a_name_of_their_own(tmp_path, fake):
-    """Decision 53: one database name means one kind of identifier at every release, read from Ensembl's names.
+    """One database name means one kind of identifier at every release, read from Ensembl's names.
 
     ``EntrezGene`` names its labels like its accessions up to 111, ``NCBI gene`` at 112 and 113 and ``NCBI gene
     (formerly Entrezgene)`` from 114 (as Ensembl does at 87, 88 to 99 and from 100): the labels take the display name of
@@ -1004,7 +1089,7 @@ def test_labels_that_share_their_accessions_name_take_a_name_of_their_own(tmp_pa
 
 
 def test_a_family_label_names_only_the_gene_whose_display_name_it_is(tmp_path, fake):
-    """Decision 74: ``5S_rRNA`` is the RFAM label of genes 1 and 2, the display name of gene 1 only.
+    """``5S_rRNA`` is the RFAM label of genes 1 and 2, the display name of gene 1 only: it names gene 1 alone.
 
     The label stays on gene 1; gene 2 keeps the accession. Without the rule the label names both genes (human
     ``5S_rRNA`` named 531 genes where Ensembl names 10 with it).
@@ -1022,14 +1107,14 @@ def test_a_family_label_names_only_the_gene_whose_display_name_it_is(tmp_path, f
 
 
 def test_a_display_name_is_a_name_of_its_gene_whatever_its_database(tmp_path, fake):
-    """I129: a gene's display name at a release is a name of the gene there, whatever database Ensembl filed it under.
+    """A gene's display name at a release is a name of the gene there, whatever database Ensembl filed it under.
 
     Pig before 61 (``SMURF1`` of ``HGNC_curated_gene``, an HGNC projection) and genes named by a UniProt entry name
     through their translation (``F1RP48_PIG``): the YAML selects neither database, and the names are rows of their
     genes all the same, under the name of their database's labels (the projection told from the authority's own
     name). A display name the gene has already (``TP53`` of ``HGNC Symbol``) adds no row; the accession of the
     projection (``16807``) is not a display name and stays out. Fails if the names of a release are read only from the
-    databases the YAML names today (the rule before: ``SMURF1`` at pig 56 was read at 115 and lost).
+    databases the YAML names today (``SMURF1`` at pig 56 would be read at 115 and lost).
     """
     _write_yaml(str(tmp_path), ["HGNC", "HGNC Symbol"])
     _cross_references(
@@ -1063,11 +1148,12 @@ def test_a_display_name_is_a_name_of_its_gene_whatever_its_database(tmp_path, fa
 
 
 def test_a_mirna_name_shown_on_another_gene_is_not_its_name(tmp_path, fake):
-    """I129 with decision 73's biotype rule: a miRBase name Ensembl displays on its host gene is the miRNA's name.
+    """A miRBase name that Ensembl displays on a gene of another biotype is the miRNA's name, not that gene's.
 
     Human ``hsa-mir-107`` was the display name of an antisense gene at 68 to 72 beside its miRNA gene; as a name of
-    both it named two genes on two strands, and decision 73 left the entry out of every release. The display name
-    of the miRNA gene stays. Fails if display names skip the definitions of their databases.
+    both it named two genes on two strands, and a miRBase entry that names genes at two loci is left out of every
+    release. The display name of the miRNA gene stays. Fails if display names skip the definitions of their
+    databases.
     """
     _write_yaml(str(tmp_path), [])
     _cross_references(
@@ -1084,7 +1170,7 @@ def test_a_mirna_name_shown_on_another_gene_is_not_its_name(tmp_path, fake):
 
 
 def test_display_names_are_read_where_the_yaml_selects_nothing_for_the_genes(tmp_path, fake):
-    """I129: at a release whose genes the YAML gives no database (pig 56 to 60), the display names are still read.
+    """At a release whose genes the YAML gives no database (pig 56 to 60), the display names are still read.
 
     The graph reads the cross references of the assemblies the YAML selects something on at the release; the genes'
     display names are held whatever the YAML, so every assembly with a core database at the release is read for the
@@ -1106,7 +1192,7 @@ def test_display_names_are_read_where_the_yaml_selects_nothing_for_the_genes(tmp
 
 
 def test_mirbase_names_only_genes_of_a_mirna_biotype(tmp_path, fake):
-    """Decision 73: miRBase's ids are kept on miRNA genes, not on the protein-coding gene that hosts the miRNA.
+    """The ids of miRBase are kept on miRNA genes, not on the protein-coding gene that hosts the miRNA.
 
     Without the rule rhesus ``mml-mir-127`` named its host gene beside the miRNA gene (two right answers became wrong).
     """
@@ -1142,16 +1228,16 @@ def test_a_stored_table_of_other_rules_is_derived_again(tmp_path, fake, monkeypa
     assert derived == ["all", "all"]  # derived again under the new rules
 
 
-# ---------------------------------------------------------- the versions of accessions, the display names (I140, I144)
+# ----------------------------------------------------------------------- the versions of accessions, the display names
 
 
 def test_an_accession_row_keeps_the_version_ensembl_attached(tmp_path, fake):
-    """I140: the version of an accession is Ensembl's ``xref.version`` of the cross reference, kept on its rows.
+    """The version of an accession is Ensembl's ``xref.version`` of the cross reference, kept on its rows.
 
     ``XM_1`` attached with version 3 by one cross reference and with version 4 by another (two rows, one link with two
     versions); a label that is the accession itself carries the version of its cross reference (Havana's labels); a
     label that is a name (``TP53``), a synonym and a database that gives no version (``0``, or no digits) carry none.
-    Fails if the version is dropped (the rule before: every version of an accession was one row without it) or
+    Fails if the version is dropped (every version of an accession would be one row without it) or
     attached to labels and synonyms.
     """
     _cross_references(
@@ -1184,7 +1270,7 @@ def test_an_accession_row_keeps_the_version_ensembl_attached(tmp_path, fake):
 
 
 def test_the_display_name_of_a_gene_is_marked_on_its_rows(tmp_path, fake):
-    """I144: every row whose identifier is the gene's display name at the release is marked, held or added.
+    """Every row whose identifier is the gene's display name at the release is marked, held or added.
 
     ``TP53`` is gene 1's display name and a row of HGNC Symbol it holds: that row is marked, its accession is not;
     gene 2's display name ``SMURF1`` (an HGNC projection the YAML does not select) is added and marked; gene 3 carries
@@ -1208,12 +1294,12 @@ def test_the_display_name_of_a_gene_is_marked_on_its_rows(tmp_path, fake):
 
 
 def test_a_mirbase_name_filed_under_another_database_obeys_mirbase(tmp_path, fake, monkeypatch):
-    """I146: a miRBase name that Ensembl files under ``miRBase_gene_name`` obeys miRBase's definitions.
+    """A miRBase name that Ensembl files under ``miRBase_gene_name`` obeys miRBase's definitions.
 
     At human and mouse 61 and 62 Ensembl displays miRBase's names under the database ``miRBase_gene_name``: shown on
     a gene of another biotype (the host) it is not that gene's name (the biotype rule), and its entries are judged by
     the one-gene rule with miRBase's (:py:meth:`DatabaseManager.one_gene_only_names`). Fails if the rules are keyed by
-    the database name ``miRBase`` alone (the rule before: the host gene took the name).
+    the database name ``miRBase`` alone (the host gene would take the name).
     """
     _write_yaml(str(tmp_path), [])
     _cross_references(

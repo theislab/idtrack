@@ -30,7 +30,7 @@ def handoff():
     """Three genes across the assembly change, their places of a kind.
 
     M: mitochondrial at 37, a chromosome-8 gene at 38 (rhesus MT-ND1); N: mitochondrial on both; O: chromosome 2, then
-    chromosome 5 (another move of place, which the walk follows: decision 89); S: mitochondrial at 37, a gene of a
+    chromosome 5 (another move of place, which the walk follows and marks); S: mitochondrial at 37, a gene of a
     nuclear scaffold at 38 (cynomolgus ND4 from 102); U: mitochondrial at 37, no place at 38.
     """
     builder = GraphBuilder(ALL, assembly_of={r: (37 if r <= 4 else 38) for r in ALL})
@@ -75,7 +75,7 @@ def test_a_step_from_the_mitochondrial_genome_to_a_nuclear_gene_is_not_followed(
 
 
 def test_steps_within_the_mitochondrial_genome_and_between_chromosomes_are_followed():
-    """N stays on the mitochondrial genome; O moves from chromosome 2 to 5 (decision 89 follows it and marks it).
+    """N stays on the mitochondrial genome; O moves from chromosome 2 to 5 (the walk follows it and marks it).
 
     Fails if the rule refuses every step across an assembly change or every move of place.
     """
@@ -108,7 +108,7 @@ def test_a_step_to_a_version_without_a_place_is_followed():
     assert genes(handoff().convert("U.1", from_release=2, to_release=9)) == ["U.2"]
 
 
-# ------------------------------------------------------------------- an id reused across the two genomes (decision 100)
+# ---------------------------------------------------------------------------------- an id reused across the two genomes
 
 
 def reused():
@@ -190,7 +190,7 @@ def test_a_bridge_between_the_two_genes_of_a_reused_id_is_refused():
 def test_an_id_without_such_a_step_is_one_gene_over_all_its_versions():
     """P is one gene on chromosome 3 of both assemblies; Q lies apart from P.2 on chromosome 3 of 38.
 
-    The stable id has no step between the genomes, so its places are those of every version, as before: the bridge
+    The stable id has no step between the genomes, so its places are those of every version, as for any id: the bridge
     from P.1 to Q through PN is ``places_apart``. Fails if the places of one version are compared for every id (the
     bridge taken across the assembly change).
     """

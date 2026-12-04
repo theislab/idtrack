@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The answers of ``Track.convert`` do not depend on the hash seed of the process (tracking-4, docs-13)."""
+"""The answers of ``Track.convert`` do not depend on the hash seed of the process."""
 
 from __future__ import annotations
 

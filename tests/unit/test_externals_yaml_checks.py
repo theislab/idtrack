@@ -38,18 +38,27 @@ def _write(path, data):
 
 @pytest.mark.parametrize("path", SHIPPED, ids=os.path.basename)
 def test_every_shipped_file_agrees_with_the_organism_table(path):
-    """organisms_externals-2: shipped assembly keys and releases lie inside the organism table's windows."""
+    """Shipped assembly keys and releases lie inside the organism table's windows.
+
+    Fails if a shipped file names an assembly at a release the organism table does not give it.
+    """
     assert load_externals_yaml(path, shipped=True)
 
 
 def test_pig_releases_90_to_99_have_only_sscrofa11(tmp_path):
-    """organisms_externals-2: at pig release 95 the YAML names assembly 111 only (102 ends at 89)."""
+    """At pig release 95 the YAML names assembly 111 only (102 ends at 89).
+
+    Fails if an assembly is selected at a release outside its window.
+    """
     e = ExternalDatabases("sus_scrofa", 95, "gene", str(tmp_path), 111)
     assert e.give_list_for_case("assembly") == [111]
 
 
 def test_a_shipped_file_outside_the_table_is_an_error(tmp_path):
-    """organisms_externals-2: a shipped file with a release outside its assembly's window does not load."""
+    """A shipped file with a release outside its assembly's window does not load.
+
+    Fails if a shipped file is trimmed in silence like a user's.
+    """
     path = tmp_path / "f.yml"
     _write(path, {"sus_scrofa": {"gene": {"EntrezGene": _entry("88,89,90", assembly="102")}}})
     with pytest.raises(ExternalsError, match="outside its window"):
@@ -57,7 +66,10 @@ def test_a_shipped_file_outside_the_table_is_an_error(tmp_path):
 
 
 def test_a_user_file_outside_the_table_is_warned_and_trimmed(tmp_path, caplog):
-    """organisms_externals-2: a user file's unknown assembly and out-of-window releases are named and left out."""
+    """A user file's unknown assembly and out-of-window releases are named and left out.
+
+    Fails if they are kept, or left out without a warning that names them.
+    """
     path = tmp_path / "sus_scrofa_externals_modified.yml"
     _write(
         path,
@@ -99,7 +111,10 @@ def test_releases_before_the_first_release_of_ensembl_s_databases_are_left_out(t
 
 @pytest.mark.parametrize("bad", ["false", "no", 0, None, 1])
 def test_include_must_be_a_boolean(tmp_path, bad):
-    """organisms_externals-9: a quoted "false" (or a number) is an error naming the entry, never "enabled"."""
+    """A quoted "false" (or a number) is an error naming the entry, never "enabled".
+
+    Fails if `include` is read by its truth value (the text "false" is true).
+    """
     path = tmp_path / "f.yml"
     _write(path, {"sus_scrofa": {"gene": {"EntrezGene": _entry("110", include=bad)}}})
     with pytest.raises(ExternalsError, match="sus_scrofa/gene/EntrezGene assembly '111'"):
@@ -107,7 +122,10 @@ def test_include_must_be_a_boolean(tmp_path, bad):
 
 
 def test_the_file_is_parsed_once_and_the_fallback_announced_once(tmp_path, monkeypatch, caplog):
-    """organisms_externals-8: 100 look-ups parse the file once and log the fallback to the shipped file once."""
+    """A hundred look-ups parse the file once and log the fallback to the shipped file once.
+
+    Fails if each look-up parses the file again or repeats the warning.
+    """
     parsed = []
     real = ext.validate_externals_yaml
     monkeypatch.setattr(ext, "validate_externals_yaml", lambda d, p, s: parsed.append(p) or real(d, p, s))
@@ -134,7 +152,10 @@ def test_a_changed_file_is_read_again(tmp_path):
 
 
 def test_an_interrupted_write_leaves_the_file_as_it_was(tmp_path, monkeypatch):
-    """organisms_externals-10: writing goes to a temporary file that replaces the original only when complete."""
+    """Writing goes to a temporary file that replaces the original only when complete.
+
+    Fails if the file is written in place, or if the temporary file stays behind.
+    """
     path = str(tmp_path / "f.yml")
     original = {"sus_scrofa": {"gene": {"EntrezGene": _entry("110")}}}
     write_externals_yaml(original, path)
@@ -153,7 +174,10 @@ def test_an_interrupted_write_leaves_the_file_as_it_was(tmp_path, monkeypatch):
 
 
 def test_extending_the_curated_file_keeps_a_backup(tmp_path):
-    """organisms_externals-10: the replaced curated file is kept as `.bak`."""
+    """The replaced curated file is kept as `.bak`.
+
+    Fails if extending the curated file overwrites it without a copy.
+    """
     path = tmp_path / "sus_scrofa_externals_modified.yml"
     write_externals_yaml({"sus_scrofa": {"gene": {"EntrezGene": _entry("110")}}}, str(path))
     before = path.read_text()
@@ -166,7 +190,10 @@ def test_extending_the_curated_file_keeps_a_backup(tmp_path):
 
 
 def test_template_merges_assembly_keys_given_as_text_and_as_numbers(tmp_path):
-    """organisms_externals-13: assemblies 111 and "111" are one assembly entry of the template."""
+    """Assemblies 111 and "111" are one assembly entry of the template.
+
+    Fails if assembly keys are grouped as written, a number apart from its text.
+    """
     df = pd.DataFrame(
         {
             "organism": ["sus_scrofa"] * 2,

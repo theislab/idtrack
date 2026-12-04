@@ -267,7 +267,7 @@ def _form_of(identifier: str) -> str:
 
 
 def read_as_typed(text: str) -> str:
-    """Return an identifier of the tables as decisions 83 and 84 read every identifier, written apart from the package.
+    """Return an identifier of the tables as a conversion reads what is typed, written apart from the package.
 
     Format and control characters (Unicode categories Cf, Cc) go, NFKC applies, dashes (category Pd) and the minus sign
     read as ``-``; then, repeatedly, the punctuation that ends a sentence (``;`` ``,`` ``.`` ``:`` ``!`` ``?``) goes from
@@ -364,7 +364,7 @@ class Ensembl:
 
         The selection is the package's configuration file ``<organism>_externals_modified.yml``, read here as
         plain YAML. A synonym's database is named with the prefix ``synonym_id::``. A gene's display name is held
-        whatever the selection (I129): the database of a display name that no selected database gives its gene is
+        whatever the selection: the database of a display name that no selected database gives its gene is
         selected for the genes at that release (:py:meth:`links` gives that database's rows there as display names
         only).
         """
@@ -375,7 +375,7 @@ class Ensembl:
     def _selected_by_yaml(self, form: str, database: str, assembly: int, release: int) -> bool:
         """Tell whether the shipped externals YAML includes a database for a form, assembly and release.
 
-        Or whether the rows are filed under a database it includes (:py:meth:`filed_as`, decision 104): a row the graph
+        Or whether the rows are filed under a database it includes (:py:meth:`filed_as`): a row the graph
         holds under a selected database is reported under that database, which this then names.
         """
         if self._selection is None:
@@ -397,7 +397,7 @@ class Ensembl:
                             self._selection[(the_form, name, int(key))] = releases
         if int(release) in self._selection.get((form, database, int(assembly)), ()):
             return True
-        # decision 104: a row filed under a selected database by the continuity of its links (:py:meth:`filed_as`) is
+        # a row filed under a selected database by the continuity of its links (:py:meth:`filed_as`) is
         # that database's wherever it lies
         return (form, database, int(assembly), int(release)) in self._filed_keys
 
@@ -482,7 +482,7 @@ class Ensembl:
         }
 
     def y_twins(self, assembly: int, release: int) -> dict[str, set[str]]:
-        """Return the genes in a pseudoautosomal region of Y with the genes of X at their place (decision 95's copies).
+        """Return the genes in a pseudoautosomal region of Y with the genes of X at their place (their copies).
 
         A gene lies in such a region when its place lies inside it; its place read on the region of X the region repeats
         (the same offset from the region's first base) is at the place of an X gene when the two share a base on one
@@ -513,7 +513,7 @@ class Ensembl:
         A cross reference of a transcript or translation is reported for its gene; ``form`` says what it is
         attached to in Ensembl (``gene``, ``transcript`` or ``translation``). The synonyms of a cross reference
         are reported under the database of its label. A row is reported under the selected database it is
-        (decision 104, :py:meth:`filed_as`).
+        (:py:meth:`filed_as`).
         """
         where = (int(assembly), int(release))
         if where not in self._raw_links:
@@ -548,7 +548,7 @@ class Ensembl:
     def _cross_references(self, assembly: int, release: int) -> list[tuple[str, str, str, str]]:
         """Return ``(gene, name, identifier, form)`` of every cross reference of a release as Ensembl's tables write it.
 
-        The links decision 104 reads: every cross reference's accession under its database's name and its label under
+        The links the filing reads: every cross reference's accession under its database's name and its label under
         the name of the database's labels, the identifier as written (but for surrounding white space), on every form
         (a transcript's or a translation's for its gene); no synonym, nothing left out.
         """
@@ -697,7 +697,7 @@ class Ensembl:
         self._unfiled_rows[where] = (sorted(set(rows)), sorted(set(shown)), changed)
         return self._unfiled_rows[where]
 
-    # ------------------------------------------------------------------ decision 104, read here on its own
+    # ---------------------------------------------- the filing of rows by continuity, read here on its own
 
     def _selected_units(self) -> set[tuple[str, str]]:
         """Return the ``(form, name)`` the externals YAML enables anywhere, a synonym's by its entry's name (kept)."""
@@ -718,7 +718,7 @@ class Ensembl:
     def filing(
         self,
     ) -> tuple[dict[str, dict[str, str]], dict[str, str], dict[str, dict[tuple[str, str], tuple[int, int]]]]:
-        """Return which of Ensembl's names each selected database holds (decision 104), read from the cut tables.
+        """Return which of Ensembl's names each selected database holds by continuity, read from the cut tables.
 
         The selected databases are the ``(form, name)`` pairs the YAML enables (every selected form of a name
         together). The candidates: a name none of whose Ensembl databases has a selected name, and a selected name on a
@@ -828,7 +828,7 @@ class Ensembl:
         self._runs = {}
         for (candidate, at, base, target, there), count in totals.items():
             after = order[order.index(at) + 1]
-            # decision 107: a candidate that holds no link at the next release hands its links over to the selected
+            # a candidate that holds no link at the next release hands its links over to the selected
             # database whose links at that release they are at least the share of
             ending = base == candidate and after not in held_at.get(candidate, set())
             if ending and count >= CONTINUITY_SHARE * sizes.get(("selected::" + target, after), 0) > 0:
@@ -938,7 +938,7 @@ class Ensembl:
                 "translation": dict(zip(translation["translation_id"], translation["gene"])),
             }
             versioned = self.genes(assembly, release)
-            # every Ensembl object as its node is named (<stable id>.<version>), for the links of decision 101
+            # every Ensembl object as its node is named (<stable id>.<version>), for the links compared
             node = {}
             for form in ("gene", "transcript", "translation"):
                 table = self._ids(assembly, release, form)
@@ -959,7 +959,7 @@ class Ensembl:
                 database, accession, version = record.get(int(xref_id), (None, "", "0"))
                 if stable_id is None or database is None or not version.isdigit() or int(version) == 0:
                     continue
-                # the database the row is filed under (decision 104: RefSeq_dna's NM_ accessions are RefSeq_mRNA's)
+                # the database the row is filed under (RefSeq_dna's NM_ accessions are RefSeq_mRNA's)
                 database = self.filed_as(database, accession, stable_id, int(release), "id", form)
                 if not (
                     self._selected_by_yaml(form, database, assembly, release)
@@ -975,7 +975,7 @@ class Ensembl:
         return found
 
     def edit_counter_databases(self, bound: float) -> dict[str, tuple[int, int]]:
-        """Return the databases whose number of an accession is an edit counter, with the pairs counted (decision 101).
+        """Return the databases whose number of an accession is an edit counter, with the pairs counted.
 
         A database's number differs in more than ``bound`` of the pairs of consecutive releases of one link (accession,
         Ensembl object with version, database); read from the tables: ``{database: (pairs, pairs in which the version
@@ -1003,7 +1003,7 @@ class Ensembl:
     def refiled(self, assembly: int, release: int) -> set[tuple[str, str, str, str, str]]:
         """Return the rows of :py:meth:`_links_of_release` that Ensembl wrote under another database or form.
 
-        The rows of a database that continues a selected one (decision 104, :py:meth:`filed_as`): pig HGNC projections
+        The rows of a database that continues a selected one (:py:meth:`filed_as`): pig HGNC projections
         filed as ``HGNC_curated_gene`` up to release 60 are rows of ``HGNC Symbol``.
         """
         self._links_of_release(assembly, release)
@@ -1012,7 +1012,7 @@ class Ensembl:
     def read_changed(self, assembly: int, release: int) -> set[tuple[str, str, str, str, str]]:
         """Return the rows of :py:meth:`_links_of_release` whose value the tables write otherwise (:py:func:`read_as_typed`).
 
-        UniProt's ``A1BG;`` is the row of ``A1BG``: the rows a reading of decisions 83 and 84 made.
+        UniProt's ``A1BG;`` is the row of ``A1BG``: the rows that reading what is typed changed.
         """
         self._links_of_release(assembly, release)
         return self._read_changed[(int(assembly), int(release))]
@@ -1043,7 +1043,7 @@ class Ensembl:
         """Return the names of miRBase's accessions and labels, and of the databases of names derived from it.
 
         Ensembl files miRBase's names that it displays on genes at some releases under ``miRBase_gene_name``; they are
-        miRBase's names (I146).
+        miRBase's names.
         """
         if self._mirbase_databases is None:
             names = self.label_names()
@@ -1348,7 +1348,7 @@ class Ensembl:
         A cross reference of a transcript or translation is reported for its gene; ``form`` says what it is
         attached to in Ensembl (``gene``, ``transcript`` or ``translation``). The synonyms of a cross reference are
         reported under the database of its labels. A gene's display name that no selected database gives the gene
-        itself is reported as a cross reference of the gene in the database of its labels (I129: held whatever the
+        itself is reported as a cross reference of the gene in the database of its labels (held whatever the
         selection); where that database is not selected for the genes at the release, its other rows of the genes
         there are not reported (the graph holds that database's display names only).
         """
@@ -1626,7 +1626,7 @@ def verdict(query: dict[str, Any], result: Any) -> str | None:
 def with_y_copies_apart(world, query):
     """Return a query whose expected Y copies of pseudoautosomal genes are reported apart beside the gene on X.
 
-    Decision 95: a name the X and Y copies of a pseudoautosomal gene share answers the X copy, the Y copy listed
+    A name the X and Y copies of a pseudoautosomal gene share answers the X copy, the Y copy listed
     apart (Ensembl's tables give the name to both, from release 110); a Y copy is one at the place of an X gene expected
     (:py:meth:`Ensembl.y_twins`). The places are read from the tables, the regions from the package.
     """

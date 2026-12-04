@@ -1,4 +1,4 @@
-"""Decision 104: which of Ensembl's databases a selected database is at each release (:py:mod:`idtrack.build.continuity`).
+"""Which of Ensembl's databases a selected database is at each release (:py:mod:`idtrack.build.continuity`).
 
 The links are hand-made: per release, rows ``(name, identifier, gene)`` as :py:meth:`DatabaseManager._release_links`
 gives them (accessions by their database's name, labels by the name of its labels, every form together).
@@ -118,7 +118,7 @@ class TestRenamedDatabase:
         assert not database_filing(_links(world(4)), [60, 61], _on("gene", "HGNC Symbol"), {}).renamed
 
     def test_a_database_that_ends_hands_over_to_the_one_its_links_make(self):
-        """Decision 107: a database that ends at a boundary continues the selected one its moved links are half of.
+        """A database that ends at a boundary continues the selected one its moved links are half of.
 
         Human ``RefSeq_dna_predicted`` (to 63) moves 31 % of its links at 63 to 64 (Ensembl dropped the rest), and they
         are 59 % of ``RefSeq_mRNA_predicted``'s links at 64: 3 of 10 links move here, the receiver has 4 at 64. Fails if
@@ -232,8 +232,8 @@ class TestAnotherForm:
     def test_ncbi_ids_on_translations_continue_ncbi_ids_on_genes(self):
         """Ensembl attached NCBI's ids to translations up to 62 and to genes from 63: the translations' are NCBI's.
 
-        Fails if a selected database is read only on the forms the selection names (round 1 listed NCBI on every form
-        to hold them; the same holds for Rfam and miRBase on transcripts up to 62).
+        Fails if a selected database is read only on the forms the selection names (NCBI would have to be listed on
+        every form to hold them; the same holds for Rfam and miRBase on transcripts up to 62).
         """
         genes = _genes(10)
         table = {
@@ -288,7 +288,7 @@ class TestScheme:
     """Rule 3: an identifier of another selected database's scheme, whose link that database holds, is its."""
 
     def test_a_havana_id_given_as_a_symbol_is_a_havana_id(self):
-        """R2-6: MGI gave OTTMUSG00000003802 as a mouse gene's symbol at 48 to 53; Havana holds it on the gene at 57.
+        """MGI gave OTTMUSG00000003802 as a mouse gene's symbol at 48 to 53; Havana holds it on the gene at 57.
 
         Fails if an identifier keeps the database it was filed under whatever its form and link (the version of the
         Havana id is then not read: the id counts as a symbol).

@@ -534,7 +534,10 @@ class TestEvidence:
             EvidenceRow("nearest_place", "A.1", "B.1", (), (), 4, 9, False, "near")
 
     def test_a_result_carries_its_evidence_its_decision_and_the_records_own_answer(self):
-        """D1 by hand: the content decides against the record; the record's answer and the dissent stand beside it."""
+        """By hand, the content decides against the record; the record's answer and the dissent stand beside it.
+
+        Fails if a field of the decision, the record's own answer or the rows of evidence is lost or renamed.
+        """
         answered = result(
             candidates=(candidate("B.1", "B.1"), candidate("A.2", "A.2", best=False)),
             decided_by="content",

@@ -334,10 +334,10 @@ class TestValidateYamlFileUpToDate:
             edb.validate_yaml_file_up_to_date(yaml_data)
 
     def test_a_release_after_the_last_listed_takes_its_settings(self, temp_dir):
-        """Decision 68: release 117 takes the settings of the last listed release, 115; 113 (a gap) takes none.
+        """Release 117 takes the settings of the last listed release, 115; 113 (a gap) takes none.
 
-        Under the earlier rule a release after the last listed one had no external databases at all (accuracy_build-10:
-        the next Ensembl release would have been built without symbols, silently).
+        Fails if a release after the last listed one has no external databases at all (the next Ensembl release would
+        be built without symbols, silently).
         """
         from idtrack.build.externals import ExternalDatabases, settings_release_of, write_externals_yaml
 
@@ -672,10 +672,10 @@ class TestShippedFiles:
                     assert set(assemblies) == configured, organism
 
     def test_ncbi_gene_ids_are_selected_on_every_form(self):
-        """I129: NCBI's gene ids, symbols and synonyms are selected on whatever form Ensembl attached them.
+        """NCBI's gene ids, symbols and synonyms are selected on whatever form Ensembl attached them.
 
-        Ensembl attached EntrezGene to translations up to release 62 (pig, Sscrofa9: 56 to 62); the selection by
-        today's form left them out. Fails if the allowlist names NCBI's databases on the gene form only.
+        Ensembl attached EntrezGene to translations up to release 62 (pig, Sscrofa9: 56 to 62); a selection by
+        today's form leaves them out. Fails if the allowlist names NCBI's databases on the gene form only.
         """
         from idtrack.build.default_externals import DEFAULT_EXTERNALS, NCBI_GENE, apply_allowlist
 

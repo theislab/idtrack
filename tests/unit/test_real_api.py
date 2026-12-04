@@ -62,7 +62,7 @@ def test_listings_of_the_graph_are_those_of_ensembls_tables(real_world, organism
     forms: dict[str, collections.Counter] = collections.defaultdict(collections.Counter)
     synonyms: dict[int, set[str]] = collections.defaultdict(set)
     for assembly, _release, _gene, database, _value, form in selected_links(world):
-        # decision 56: a database's synonyms are listed under its own name, the database marked as recording them
+        # a database's synonyms are listed under its own name, the database marked as recording them
         databases[assembly].add(ids.public_name(database))
         if database.startswith(SYNONYM):
             synonyms[assembly].add(ids.public_name(database))
@@ -108,10 +108,10 @@ def test_listings_of_the_graph_are_those_of_ensembls_tables(real_world, organism
 def test_source_of_a_list_of_identifiers_is_inferred_from_where_they_exist(real_world, organism):
     """The gene ids of one release, with their versions, exist together at the releases Ensembl had them all.
 
-    Decision 79: a release counts for an id where the assembly that serves it has the id there, each id once; the
-    answer is the band of releases that a one-sided sign test on the ids found at one release and not at the other
-    cannot tell from the best (:py:data:`idtrack.dating.SIGNIFICANCE`), best first, and the range is its first to last
-    release.
+    A release counts for an id where the assembly that serves it has the id there, each id once; the answer is the
+    band of releases that a one-sided sign test on the ids found at one release and not at the other cannot tell
+    from the best (:py:data:`idtrack.dating.SIGNIFICANCE`), best first, and the range is its first to last release.
+    Fails if an id counts at a release whose serving assembly does not have it, or if the band is not the oracle's.
     """
     from idtrack.dating import SIGNIFICANCE
 
@@ -269,7 +269,7 @@ def test_wrong_arguments_are_refused_before_any_search_and_say_what_is_valid(rea
         api.convert(gene, from_database="No Such Database")
     with pytest.raises(errors.MissingValueError, match="`identifier` is empty"):
         api.convert("   ")
-    # decisions 81 and 46 (g): in a batch, an empty string is that item's error
+    # in a batch, an empty string is that item's error
     refused = api.convert_many([gene, " "])[1]
     assert (refused.status, refused.error.type) == ("error", "MissingValueError")
     # the same refusals for an identifier that is not in the graph: nothing is searched first
@@ -364,7 +364,7 @@ def test_dataset_of_an_old_release_keeps_every_count_and_sums_what_ensembl_merge
         if gene not in now:
             continue
         if gene.startswith("LRG_"):
-            # decision 96: an LRG record's counts go to the gene the record describes, never to the record
+            # an LRG record's counts go to the gene the record describes, never to the record
             holders = [i for i, query in enumerate(data.var["Query ID"]) if gene in str(query).split(";")]
             assert len(holders) == 1 and not data.var_names[holders[0]].startswith("LRG_"), gene
             continue

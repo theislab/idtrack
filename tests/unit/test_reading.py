@@ -1,4 +1,4 @@
-"""How a user's identifier is read before it is looked up (:py:mod:`idtrack.reading`; decisions 52, 56, 81, 83 to 85, 93).
+"""How a user's identifier is read before it is looked up (:py:mod:`idtrack.reading`).
 
 Each test names the plausible wrong version it fails under.
 """
@@ -120,7 +120,7 @@ def test_what_is_part_of_an_identifier_stays(typed):
     ],
 )
 def test_missing_values_are_refused(typed):
-    """Decisions 52 and 81: refused before any lookup, naming the value. Fails if a spelling or a reading is missed."""
+    """A missing value is refused before any lookup, naming the value. Fails if a spelling or a reading is missed."""
     with pytest.raises(MissingValueError) as caught:
         read_identifier(typed)
     assert caught.value.argument == "identifier"
@@ -129,12 +129,12 @@ def test_missing_values_are_refused(typed):
 
 @pytest.mark.parametrize("typed", ["nan", "NA", "unknown", "NaT"])
 def test_missing_values_are_looked_up_in_a_named_database(typed):
-    """Decision 52: a caller who names the source database has the string looked up. Fails without the exemption."""
+    """A caller who names the source database has the string looked up. Fails if it is refused there too."""
     assert read_identifier(typed, from_database="HGNC Symbol") == Reading(typed, ())
 
 
 def test_an_empty_string_is_missing_even_with_a_database():
-    """An empty string is nothing in any database. Fails if the exemption of decision 52 reaches it."""
+    """An empty string is nothing in any database. Fails if the exemption of a named database reaches it."""
     with pytest.raises(MissingValueError):
         read_identifier("  ", from_database="HGNC Symbol")
 
@@ -143,7 +143,7 @@ def test_an_empty_string_is_missing_even_with_a_database():
     "typed", ["nil", "missing", "-", "?", "inf", "NA1", "NAT1", "NANOG", "unknowns", "NA_character_"]
 )
 def test_other_strings_are_not_missing_values(typed):
-    """Only the spellings of pandas' list and decision 81, whole.
+    """Only the spellings of pandas' list and ``NaT`` and ``unknown``, whole.
 
     R's ``NA_character_`` is in neither. Fails if a prefix, a substring or another spelling is taken.
     """
@@ -153,7 +153,7 @@ def test_other_strings_are_not_missing_values(typed):
 def test_the_missing_values_are_pandas_list_and_decision_81s_two():
     """The table is pandas' default list of missing values (case-folded) and ``NaT`` and ``unknown``.
 
-    Fails if a spelling is picked by hand from pandas' list (as ``<NA>`` and ``#N/A`` were left out), or if pandas
+    Fails if a spelling is picked by hand from pandas' list (``<NA>`` and ``#N/A`` would be left out), or if pandas
     changes its list and the copy does not follow.
     """
     from pandas._libs.parsers import STR_NA_VALUES
@@ -182,7 +182,7 @@ def test_the_missing_values_are_pandas_list_and_decision_81s_two():
     ],
 )
 def test_internal_names_are_refused(typed):
-    """Decision 56: the graph's bookkeeping is no identifier. Fails if a spelling or separator variant gets through."""
+    """The graph's bookkeeping is no identifier. Fails if a spelling or separator variant gets through."""
     with pytest.raises(InvalidArgumentError) as caught:
         read_identifier(typed)
     assert caught.value.argument == "identifier"
@@ -195,7 +195,7 @@ def test_names_that_end_like_a_mark_are_read(typed):
 
 
 def test_a_string_longer_than_any_identifier_is_refused():
-    """Decision 85: bounded where it is read, after surrounding white space. Fails without the bound."""
+    """The length is bounded where it is read, after surrounding white space. Fails without the bound."""
     longest = "A" * reading.MAX_IDENTIFIER_LENGTH
     assert read_identifier(longest).text == longest
     assert read_identifier(" " * 100_000 + "TP53").text == "TP53"
@@ -206,7 +206,7 @@ def test_a_string_longer_than_any_identifier_is_refused():
 
 
 def test_a_version_longer_than_any_ensembl_version_is_refused():
-    """Decision 85: five digits at most. Fails if the bound is off by one, or if no bound is kept."""
+    """A version has five digits at most. Fails if the bound is off by one, or if no bound is kept."""
     reading.version_digits_refused("ENSG00000141510.65535", "65535")
     with pytest.raises(InvalidArgumentError):
         reading.version_digits_refused("ENSG00000141510.999999", "999999")

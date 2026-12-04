@@ -291,7 +291,7 @@ def _fresh_species_cache(monkeypatch):
 def _no_assembly_chain_download(monkeypatch):
     """Answer that Ensembl publishes no mapping of two assemblies, so that no test build fetches a chain file.
 
-    And that no database continues a selected one (decision 104): the synthetic tables of the unit tests hold only the
+    And that no database continues a selected one: the synthetic tables of the unit tests hold only the
     tables their test reads. A manager of a repository that reads the cut real tables (which hold every table a build
     reads) gets both from them; a test of either rule puts back the method it tests
     (``tests._real_tables.REAL_METHODS``).

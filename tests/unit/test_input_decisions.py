@@ -1,4 +1,4 @@
-"""What a conversion makes of what users type (decisions 52, 55, 56, 80 to 85, 87, 93), on small graphs written by hand.
+"""What a conversion makes of what users type (case, suffixes, separators, missing values), on graphs by hand.
 
 Each test names the plausible wrong version it fails under. The graphs are written with the writer of
 :py:mod:`tests.unit.test_explained_path` (releases 1 to 9; assembly 37 serves 1 to 4, 38 serves 5 to 9).
@@ -21,34 +21,34 @@ def graph(organism: str = "homo_sapiens") -> _Writer:
     w = _Writer()
     w.graph.graph["organism"] = organism
     symbol = organisms.SYMBOL_DATABASES[organism][0]
-    # decisions 55 and 80: a symbol of one gene, and the same string in capitals an exact synonym of another
+    # a symbol of one gene, and the same string in capitals an exact synonym of another
     w.gene("G1", [(1, 1, 9)]).xref("Ar", "G1.1", symbol, ALL)
     w.gene("G2", [(1, 1, 9)]).xref("synonym_id::AR", "G2.1", "synonym_id::EntrezGene", ALL)
     # ... and a symbol that two genes carry (no single gene): the rule does not apply
     w.gene("G4", [(1, 1, 9)]).xref("Cck", "G4.1", symbol, ALL)
     w.gene("G5", [(1, 1, 9)]).xref("Cck", "G5.1", symbol, ALL)
     w.gene("G6", [(1, 1, 9)]).xref("synonym_id::CCK", "G6.1", "synonym_id::EntrezGene", ALL)
-    # decision 82: a name, and that name with a make-unique suffix (another separator) a synonym of another gene
+    # a name, and that name with a make-unique suffix (another separator) a synonym of another gene
     w.gene("G7", [(1, 1, 9)]).xref("SRF", "G7.1", "HGNC Symbol", ALL)
     w.gene("G8", [(1, 1, 9)]).xref("synonym_id::SRF-1", "G8.1", "synonym_id::HGNC Symbol", ALL)
     # ... a numbered name of its own beside the name it extends, and a numbered name whose stem is no name
     w.gene("G9", [(1, 1, 9)]).xref("IGHV3-30-2", "G9.1", "HGNC Symbol", ALL)
     w.gene("G10", [(1, 1, 9)]).xref("IGHV3-30", "G10.1", "HGNC Symbol", ALL)
     w.gene("G11", [(1, 1, 9)]).xref("MIR486-2", "G11.1", "HGNC Symbol", ALL)
-    # decision 87: two names equal up to separators, of two genes
+    # two names equal up to separators, of two genes
     w.gene("G12", [(1, 1, 9)]).xref("AY1-1", "G12.1", "Clone_based_ensembl_gene", ALL)
     w.gene("G13", [(1, 1, 9)]).xref("AY1.1", "G13.1", "Clone_based_ensembl_gene", ALL)
-    # decision 87 (ids): a transcript without a gene id node of its own
+    # an Ensembl id: a transcript without a gene id node of its own
     w.gene("G14", [(1, 1, 9)]).transcript("ENST00000000014.3", "G14.1", ALL)
-    # decision 52: a real synonym spelt like a missing value
+    # a real synonym spelt like a missing value
     w.gene("G15", [(1, 1, 9)]).xref("synonym_id::NA", "G15.1", "synonym_id::HGNC Symbol", ALL)
-    # decision 82: a symbol written in capitals, and a synonym of another gene that extends it in small letters
+    # a symbol written in capitals, and a synonym of another gene that extends it in small letters
     w.gene("G16", [(1, 1, 9)]).xref("GAL", "G16.1", "HGNC Symbol", ALL)
     w.gene("G17", [(1, 1, 9)]).xref("synonym_id::gal-2", "G17.1", "synonym_id::EntrezGene", ALL)
-    # decision 56: a name of one database and a synonym of another, spelt alike
+    # a name of one database and a synonym of another, spelt alike
     w.gene("G18", [(1, 1, 9)]).xref("DUAL", "G18.1", "UniProtKB Gene Name", ALL)
     w.gene("G19", [(1, 1, 9)]).xref("synonym_id::DUAL", "G19.1", "synonym_id::HGNC Symbol", ALL)
-    # decision 82: a name, and that name with a make-unique suffix a synonym of another gene at old releases only
+    # a name, and that name with a make-unique suffix a synonym of another gene at old releases only
     w.gene("G20", [(1, 1, 9)]).xref("TEF", "G20.1", "HGNC Symbol", ALL)
     w.gene("G21", [(1, 1, 9)]).xref("synonym_id::TEF-1", "G21.1", "synonym_id::HGNC Symbol", range(1, 5))
     # a numbered name of its own at old releases only, a synonym of the same gene since, beside a name it extends
@@ -75,14 +75,15 @@ def best(result: ConversionResult) -> list[str]:
     return sorted({c.gene for c in result.best})
 
 
-# --------------------------------------------------------------------------------------- decisions 55 and 80
+# ----------------------------------------------------------- a symbol by letter case before an exact synonym
 
 
 @pytest.mark.parametrize("typed", ["AR", "ar"])
 def test_mouse_reads_a_one_case_string_as_its_symbol_first(mouse, typed):
     """Mouse: ``AR`` and ``ar`` are the MGI symbol ``Ar`` (G1), the exact synonym of G2 reported beside it.
 
-    Fails if the exact synonym comes first (decisions 28/38 alone), or if the synonym reading is not reported.
+    Fails if the exact synonym comes first (an exact match always before a match by letter case), or if the synonym
+    reading is not reported.
     """
     result = mouse.convert(typed)
     assert best(result) == ["G1.1"]
@@ -107,7 +108,7 @@ def test_the_symbol_rule_is_mouse_s(human):
 
 def test_a_named_database_that_is_no_symbol_database_turns_the_rule_off(mouse):
     """``from_database`` names a database: only its ids count. Fails if the symbol rule ignores the database named."""
-    result = mouse.convert("AR", from_database="EntrezGene")  # the synonyms EntrezGene records (decision 56)
+    result = mouse.convert("AR", from_database="EntrezGene")  # the synonyms EntrezGene records
     assert best(result) == ["G2.1"]
 
 
@@ -126,7 +127,7 @@ def test_the_convention_of_letter_case_is_read_from_the_symbols(mouse, human):
     assert human.engine.graph.symbol_case() == "capitals"
 
 
-# --------------------------------------------------------------------------------------------- decision 82
+# ------------------------------------------------------------------------------------ make-unique suffixes
 
 
 @pytest.mark.parametrize("typed", ["SRF.1", "SRF_1"])
@@ -221,13 +222,13 @@ def test_a_name_of_another_release_is_no_copy(human):
     assert human.convert_many(["RNX", "RNX-16"])[1] == alone
 
 
-# ------------------------------------------------------------------------------------------ decision 87
+# -------------------------------------------------------------------------- several names by separators
 
 
 def test_a_separator_reading_of_several_names_is_a_tie(human):
     """``AY1_1`` is ``AY1-1`` (G12) and ``AY1.1`` (G13) alike: a tie of both, the second reading named.
 
-    Fails if one name is taken silently (the first in sort order), as before decision 87.
+    Fails if one name is taken silently (the first in sort order).
     """
     result = human.convert("AY1_1", explain=True)
     assert result.status == "tie" and result.tie
@@ -264,13 +265,13 @@ def test_a_tie_of_readings_keeps_the_bridges_of_every_reading():
 def test_a_transcript_id_without_version_is_found_in_any_case(human, typed, match):
     """Ensembl writes its ids in capitals: an unversioned transcript id in lower case is found by case.
 
-    Fails if only the exact prefix is searched (not found, IN-5).
+    Fails if only the exact prefix is searched (not found).
     """
     result = human.convert(typed)
     assert (best(result), result.match) == (["G14.1"], match)
 
 
-# ------------------------------------------------------------------------------------ decisions 52, 56, 81 to 85, 93
+# ------------------------------------------------------------ missing values, internal names, what a reading changed
 
 
 @pytest.mark.parametrize("typed", ["NA", "nan", "N/A", "unknown", "NaT", "None.", "  null "])
@@ -281,7 +282,7 @@ def test_a_missing_value_is_refused_by_a_single_call(human, typed):
 
 
 def test_a_missing_value_is_looked_up_in_a_named_database(human):
-    """Decision 52: with its source database named, ``NA`` is G15's synonym. Fails without the exemption."""
+    """With its source database named, ``NA`` is G15's synonym. Fails if a missing value is refused there too."""
     assert best(human.convert("NA", from_database="HGNC Symbol")) == ["G15.1"]
 
 
@@ -300,7 +301,7 @@ def test_a_spelling_of_a_missing_value_in_a_named_database_is_looked_up_as_writt
 
 
 def test_a_batch_answers_every_item_and_refuses_the_missing_ones_alone(human):
-    """Decision 81 with 46 (g): every refused item is that item's error, the other items are answered.
+    """In a batch, every refused item is that item's error, and the other items are answered.
 
     A missing value, an empty string, an internal name and a string longer than any identifier are refused. Fails if
     the batch stops or if they convert.
@@ -317,7 +318,7 @@ def test_a_batch_answers_every_item_and_refuses_the_missing_ones_alone(human):
 
 
 def test_internal_names_are_refused(human):
-    """Decision 56: the synonym prefix and an Ensembl id's birth mark are no identifiers."""
+    """The graph's synonym prefix is no identifier: it is refused. Fails if ``synonym_id::SRF-1`` is looked up."""
     with pytest.raises(InvalidArgumentError):
         human.convert("synonym_id::SRF-1")
 
@@ -335,7 +336,7 @@ def test_internal_names_are_refused(human):
     ],
 )
 def test_what_a_reading_changed_is_named_in_the_match(human, typed, match):
-    """Decisions 83 and 84: found, and the match says the string was read. Fails if a reading claims ``exact``."""
+    """Found, and the match says how the string was read. Fails if a reading claims ``exact``."""
     result = human.convert(typed)
     assert (best(result), result.match) == (["G7.1"], match)
     assert result.query_id == typed

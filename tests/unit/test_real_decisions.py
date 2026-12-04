@@ -74,7 +74,7 @@ class Release:
         self.assembly = world.backbone[release]
         self.genes = world.genes_at(release)
         self.outside = world.ensembl.non_reference_genes(self.assembly, release)
-        # decision 95: the Y copies of pseudoautosomal genes, apart beside the genes they copy on X
+        # the Y copies of pseudoautosomal genes, apart beside the genes they copy on X
         self.twins = world.ensembl.y_twins(self.assembly, release)
         self.ids_of_gene: dict[tuple[str, str], set[str]] = collections.defaultdict(set)
         self.genes_of_id: dict[tuple[str, str], set[str]] = collections.defaultdict(set)
@@ -89,7 +89,7 @@ class Release:
                 self.databases_of[value.lower()][gene].add(name)
                 self.attached[value.lower()].add((gene, form, name))
         self.databases = sorted({name for _gene, name in self.ids_of_gene})
-        # I144: the genes whose display name (gene.display_xref_id) an identifier is at the release, letter case
+        # the genes whose display name (gene.display_xref_id) an identifier is at the release, letter case
         # ignored (the graph keeps one node per identifier), where the graph keeps the identifier on the gene
         self.displayed: dict[str, set[str]] = collections.defaultdict(set)
         for gene, _database, value in world.ensembl.display_names(self.assembly, release):
@@ -119,8 +119,8 @@ class Release:
         """Return the genes an identifier stands for, the best of them, and the copies reported apart.
 
         Copies outside the reference sequence leave an answer that holds a gene of the reference sequence, and so do
-        the Y copies of pseudoautosomal genes beside a gene on X (decision 95); among the genes left, those whose
-        display name the identifier is at the release come first (I144), and of those the best are those that most
+        the Y copies of pseudoautosomal genes beside a gene on X; among the genes left, those whose
+        display name the identifier is at the release come first, and of those the best are those that most
         databases attach the identifier to.
         """
         reference = owners - self.outside
@@ -307,7 +307,7 @@ def test_every_gene_id_of_a_release_is_itself_at_that_release(real_world, organi
             given = api.convert(identifier, from_release=release, to_release=release)
             for result, inferred, strategy in ((free, True, "best"), (given, False, "all")):
                 if gene.startswith("LRG_"):
-                    # decision 96: an LRG id answers the gene its record describes, the record listed apart
+                    # an LRG id answers the gene its record describes, the record listed apart
                     right = (
                         result.match == "lrg:exact"
                         and node in result.alternative_locus_genes
@@ -349,7 +349,7 @@ def test_gene_id_that_exists_at_the_target_release_is_its_own_answer(real_world,
     asked = versions_changed = 0
     for gene, releases in sorted(releases_of.items()):
         if gene.startswith("LRG_"):
-            continue  # decision 96: an LRG id answers the gene its record describes (test_every_gene_id_...)
+            continue  # an LRG id answers the gene its record describes (test_every_gene_id_...)
         first, last, middle = releases[0], releases[-1], releases[len(releases) // 2]
         for source, target in {(first, last), (last, first), (middle, last), (first, middle)}:
             if source == target:
@@ -538,7 +538,7 @@ def test_databases_of_an_id_attached_on_several_forms_are_all_reported(real_worl
     assert not wrong, wrong[:10]
 
 
-# --------------------------------------------------------------------------- a named database (decisions 33, 36)
+# ---------------------------------------------------------------------------------------------- a named database
 
 
 def symbols_of(world) -> tuple[str, dict[str, tuple[set[str], set[str]]]]:
@@ -582,7 +582,7 @@ def test_naming_the_database_removes_the_ties_it_should_and_makes_none(real_worl
         )
         cases["several genes in the symbol database"] += len(view_owners(world, symbol, database)) > 1
     assert len(symbols) > 100
-    # Ensembl's display name ranks first (I144): of the ties of equal support only those where both genes or neither
+    # Ensembl's display name ranks first: of the ties of equal support only those where both genes or neither
     # display the symbol are left (pig: one in the cut tables)
     assert cases["tie without the database, one gene with it"] >= 1, dict(cases)
     assert cases["another gene with the database than without"] >= 2, dict(cases)
@@ -602,10 +602,11 @@ def test_harmonizer_reads_a_dataset_in_the_database_it_is_told(real_world, organ
     A dataset of symbols of the snapshot release, among them every symbol on which naming the database matters,
     converted to the same symbol database. Each feature's gene is compared with the tables: with the database
     named, the gene that the database gives the symbol to (the best supported, should it give it to several);
-    without, the best of all genes that carry the string (I151: the answer is a gene before it is an id of the target
+    without, the best of all genes that carry the string (the answer is a gene before it is an id of the target
     database, ``converted_no_final_id`` where it has none), and ``tie`` when two are equal, whether or not each has a
     symbol there (the database of the output names never decides the gene). The dataset is read at the snapshot
-    release, the release its symbols are of.
+    release, the release its symbols are of. Fails if the database named is not read, or if the database of the
+    output names decides the gene.
     """
     ad = pytest.importorskip("anndata")
     pytest.importorskip("scipy")
@@ -630,7 +631,7 @@ def test_harmonizer_reads_a_dataset_in_the_database_it_is_told(real_world, organ
         return {name: (row["status"], row["ensembl_gene"]) for name, row in table.iterrows()}
 
     def expected(owners, symbol):
-        # the answer is a gene, ranked as Ensembl genes (I151: a target in a database is an id of the gene answered),
+        # the answer is a gene, ranked as Ensembl genes (a target in a database is an id of the gene answered),
         # and the database of the output names does not change which: a tie stays a tie
         best = view.answer(set(owners), symbol)[1]
         base = {view.node(gene): gene for gene in owners}
@@ -654,7 +655,7 @@ def test_harmonizer_reads_a_dataset_in_the_database_it_is_told(real_world, organ
         if pairs[0][1] != pairs[1][1]:
             statuses["changed by naming the database"] += 1
     # a symbol whose gene changes with the database named: where one of the genes displays the symbol, it is the
-    # answer with the database named and without (I144), so fewer such symbols are left (human: one in the cut tables)
+    # answer with the database named and without, so fewer such symbols are left (human: one in the cut tables)
     assert statuses["changed by naming the database"] >= 1, dict(statuses)
 
 
@@ -683,7 +684,7 @@ def ask(api, query, **more):
 def _considered(result, nodes: set) -> list[tuple[str, str, str]]:
     """Return the bridges a conversion considered between two genes (two stable ids) through one of the nodes.
 
-    The explained path names the ids between two genes as results name nodes (decision 56: a synonym without the
+    The explained path names the ids between two genes as results name nodes (a synonym without the
     graph's prefix, its node of kind ``synonym``), so each is read back as the graph's node through the explanation's
     nodes. Returns ``(source, target, rule)`` per bridge and node.
     """
@@ -702,8 +703,8 @@ def _considered(result, nodes: set) -> list[tuple[str, str, str]]:
 def _shown_by_one_of_two_rules(query, result, nodes: set) -> None:
     """Check that a truth line shows the rule lifted in ``result``.
 
-    The answer is wrong, or the bridge rule of decision 72 (which the line predates) refuses the same bridge, through
-    one of ``nodes``, at least once and takes none.
+    The answer is wrong, or the rule of bridges (a shared identifier bridges two genes only where it is evidence of a
+    lineage) refuses the same bridge, through one of ``nodes``, at least once and takes none.
     """
     if verdict(query, result) is not None:
         return
@@ -815,10 +816,11 @@ def test_engine_is_strict_about_the_release_and_the_api_falls_back_with_a_flag(r
 
 @pytest.mark.parametrize("organism, query", lines(shows="mirna_name"))
 def test_mirna_name_is_read_at_its_release(real_world, organism, query):
-    """A miRNA's miRBase name is a name of its gene at every release that Ensembl lists it (decision 73).
+    """A miRNA's miRBase name is a name of its gene at every release that Ensembl lists it.
 
     Ensembl attaches the miRBase cross reference to the miRNA gene; read at the release asked, without a fall-back,
-    the name gives the gene that the truth expects.
+    the name gives the gene that the truth expects. Fails if the name is read at another release than the one
+    asked, or gives another gene.
     """
     world = real_world(organism)
     world.api.engine.convert(query["id"], from_release=query["from_release"], to_release=query["to_release"])
@@ -839,18 +841,19 @@ def test_engine_raises_for_a_version_that_never_existed(real_world, organism, qu
 
 @pytest.mark.parametrize("organism", AVAILABLE)
 def test_version_suffix_is_cut_off_an_accession_and_never_off_a_symbol(real_world, organism):
-    """An accession is read with the version Ensembl's cross references attached; a symbol is never cut (I140).
+    """An accession is read with the version Ensembl's cross references attached; a symbol is never cut.
 
     ``<accession>.<version>`` of a version that a link attached at the snapshot is that accession as those links carry
     it; a version above every version attached is the latest, flagged; a version below the latest that no link
     attached is ``unknown_version`` naming the versions there are (Ensembl's ``xref.version``, read by the oracle from
-    the cut tables). A symbol followed by ``.<digits>`` is no identifier.
+    the cut tables). A symbol followed by ``.<digits>`` is no identifier. Fails if a symbol's ``.<digits>`` is cut
+    as a version, or if an accession's version is read otherwise than its links attached it.
     """
     world = real_world(organism)
     view = at(world, SNAPSHOT)
     written = world.ensembl.written(None)
     versions = world.ensembl.accession_versions()
-    # decision 101: the databases whose number is an edit counter, read from the tables by the oracle
+    # the databases whose number is an edit counter, read from the tables by the oracle
     counters = world.ensembl.edit_counter_databases(settings.VERSION_EDIT_COUNTER_SHARE)
     assert set(counters) == set(world.api.graph.edit_counter_databases())
     assert {d for d in counters if d.startswith("Uniprot/")} and not {d for d in counters if d.startswith("RefSeq")}
@@ -962,7 +965,7 @@ def names_that_are_also_synonyms(world) -> list[tuple[int, str, set[str], bool]]
 
     Each item: the release, the string exactly as a database writes it there as an identifier, the genes that
     carry it so written as an identifier there (a gene whose databases write it only in another letter case is not
-    one of them: decision 75), and whether this is the one way in which the identifier is written at the last
+    one of them), and whether this is the one way in which the identifier is written at the last
     release at which a database has it (``False`` also when two databases write it in two ways there). Taken are
     the strings whose genes as a synonym are not the genes of the name, so that the reading matters.
     """
@@ -1093,7 +1096,7 @@ def test_copy_asked_by_its_own_id_is_the_answer(real_world, organism):
     """A gene on a patch or a haplotype, asked by its id, is itself, and nothing is listed apart.
 
     An LRG record's id answers the gene of the reference sequence the record describes, the record itself listed
-    apart (decision 96).
+    apart. Fails if a copy asked by its own id answers another gene, or if an LRG id answers its record.
     """
     world = real_world(organism)
     view = at(world, SNAPSHOT)

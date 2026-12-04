@@ -1,4 +1,4 @@
-"""What the graph says of places and families, as conversions read it (I131, I133, I134), on graphs written by hand.
+"""What the graph says of places and families, as conversions read it, on graphs written by hand.
 
 Releases 1 to 9; assembly 37 serves 1 to 4 and 38 serves 5 to 9 (the writer of :py:mod:`tests.unit.test_explained_path`).
 Each test names the plausible wrong version it fails under.
@@ -52,10 +52,10 @@ def genes_of(api: API, query: str) -> list[str]:
 
 
 def test_a_bridge_across_an_assembly_change_to_another_chromosome_is_refused():
-    """I133: the pig ``RPL28`` bridge of F16 (a retired gene of chromosome 15, a gene of chromosome 6 in the next assembly).
+    """A bridge of a retired gene of chromosome 15 to a gene of chromosome 6 in the next assembly is refused.
 
-    Fails if places on two assemblies are never compared (the rule before: the bridge was taken, ``never_shared``).
-    The same name on chromosomes of one name is taken as before (the control).
+    The pig ``RPL28`` case. Fails if places on two assemblies are never compared (the bridge is then taken,
+    ``never_shared``). The same name on chromosomes of one name is taken (the control).
     """
     apart = retired_and_named_again("HGNC Symbol", "RPL28", "15", "6")
     assert genes_of(apart, "OLD.1") == []
@@ -66,10 +66,10 @@ def test_a_bridge_across_an_assembly_change_to_another_chromosome_is_refused():
 
 
 def test_an_rfam_accession_is_no_bridge():
-    """I133: an Rfam accession names a family of RNA genes; a retired gene does not travel through it.
+    """An Rfam accession names a family of RNA genes; a retired gene does not travel through it.
 
     Fails if a family accession bridges like a gene's id (pig ENSSSCG00000020242.1 to a gene of another chromosome
-    through ``RF00049``). The label of the same family, the display name of each gene, bridges as before.
+    through ``RF00049``). The label of the same family, the display name of each gene, bridges (the control).
     """
     accession = retired_and_named_again("RFAM", "RF00049", "14", "14")
     assert genes_of(accession, "OLD.1") == []
@@ -78,7 +78,7 @@ def test_an_rfam_accession_is_no_bridge():
 
 
 def test_a_move_from_the_mitochondrial_genome_to_a_chromosome_is_apart():
-    """I134: rhesus ``MT-ND1``: version 1 on the mitochondrial genome of one assembly, version 2 on chromosome 8 of the next.
+    """Rhesus ``MT-ND1``: version 1 on the mitochondrial genome of one assembly, version 2 on chromosome 8 of the next.
 
     The relation of the two versions is ``places_apart``, the region's kind read from the graph, not its name (here
     ``chrM``). Fails if the mitochondrial genome is compared by its name or not at all (``other_assemblies``).
@@ -102,7 +102,7 @@ def test_a_move_from_the_mitochondrial_genome_to_a_chromosome_is_apart():
 
 
 def test_the_graph_counts_two_genes_after_a_split_whatever_their_shared_ancestor():
-    """I131 on a graph: ``A`` splits into ``B`` and ``C``, which live side by side apart: two genes, at 7 and overall.
+    """On a graph: ``A`` splits into ``B`` and ``C``, which live side by side apart: two genes, at 7 and overall.
 
     Fails if history joins through the shared ancestor (one gene), or if ``count_genes(release=)`` counts ids that do
     not live at the release.

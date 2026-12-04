@@ -69,7 +69,7 @@ def test_no_checkout_has_no_commit(tmp_path):
 
 
 def test_a_graph_built_from_a_source_folder_says_so(monkeypatch):
-    """I138: code that is not the installed idtrack has no version; a graph records that plainly, not ``unknown``.
+    """Code that is not the installed idtrack has no version; a graph records that plainly, not ``unknown``.
 
     Fails if a source-folder build records ``unknown`` (a graph that cannot tell what built it), or if an installed
     version is not recorded as it is.

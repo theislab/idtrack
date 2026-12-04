@@ -26,7 +26,7 @@ def test_an_unconverted_feature_named_like_a_converted_gene_is_renamed(tmp_path)
 
 
 def test_a_missing_value_is_left_unconverted_with_its_reason(tmp_path):
-    """Decision 81: ``nan`` beside a gene is never summed into a gene; it stays ``missing_value`` with the reason.
+    """``nan`` beside a gene is never summed into a gene; it stays ``missing_value`` with the reason.
 
     Fails if the harmonizer reads a missing value as a name (``nan`` is a synonym of SCN11A in human), or if the
     status says only ``error``.
@@ -42,7 +42,7 @@ def test_a_missing_value_is_left_unconverted_with_its_reason(tmp_path):
 
 
 def test_a_feature_made_unique_is_a_copy_of_its_feature(tmp_path):
-    """Decision 82: ``TP53.1`` beside ``TP53`` is TP53's copy; with ``merge="sum"`` the two are summed into TP53.
+    """``TP53.1`` beside ``TP53`` is TP53's copy; with ``merge="sum"`` the two are summed into TP53.
 
     Fails if the copy is read on its own (here: it would be another gene, ``TP53-1``'s), or if no reason says so.
     """

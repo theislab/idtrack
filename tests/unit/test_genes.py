@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What one gene is (:py:mod:`idtrack.graph.genes`): the one rule behind decisions 72, 73 and 74.
+"""What one gene is (:py:mod:`idtrack.graph.genes`): the one rule behind bridges, one-gene entries and families.
 
 Each test names the plausible wrong rule it tells apart from the one built.
 """
@@ -61,7 +61,7 @@ class TestSamePlace:
 
 
 class TestRelation:
-    """Where two genes lie relative to each other, the relation the rule of bridges reads (decision 72)."""
+    """Where two genes lie relative to each other, the relation the rule of bridges reads."""
 
     def test_every_relation(self):
         """Each key in the order of the rule: one assembly's reference decides first, then copies, then no place.
@@ -84,8 +84,8 @@ class TestCountGenes:
     def test_a_copy_outside_the_reference_sequence_adds_no_gene(self):
         """A gene and its copy on a patch are one gene; copies alone stand for one.
 
-        Fails if genes are counted by stable id (2: the review's 247 human miRBase entries of decision 73 and 636
-        labels of decision 74).
+        Fails if genes are counted by stable id (2: a miRBase entry or a label held by a gene and its copy would
+        seem to name two genes).
         """
         facts = {"REF": at((38, "1", 100, 200, 1)), "COPY": COPY, "COPY2": COPY}
         assert count_genes(["REF", "COPY"], facts, {}) == 1
@@ -101,7 +101,7 @@ class TestCountGenes:
         """An id Ensembl's history carried to another id, or an id whose place the next one overlaps, is one gene.
 
         ``OLD`` and ``NEW`` lie apart (Ensembl's history moved the gene); ``FIRST`` and ``SECOND`` overlap without an
-        event. Fails if either join is left out (the review's 500 human miRBase entries of successive ids).
+        event. Fails if either join is left out (500 human miRBase entries name successive ids).
         """
         facts = {
             "OLD": at((38, "1", 100, 200, 1)),
@@ -157,8 +157,8 @@ class TestCountGenes:
     def test_ids_without_places_are_two_genes_only_where_they_live_at_once(self):
         """A graph made in memory holds no places: ids that live at one release are two genes, others are no evidence.
 
-        Fails if an id without facts is counted as a gene of its own whatever its releases (the rule before I131:
-        ``X`` and ``Y`` that never live at once, without a history link, would be two), or if two ids that live at
+        Fails if an id without facts is counted as a gene of its own whatever its releases (``X`` and ``Y`` that
+        never live at once, without a history link, would be two), or if two ids that live at
         one release without a place are taken as one.
         """
         at_once = {
@@ -186,7 +186,7 @@ class TestCountGenes:
 
 
 class TestRepeatedRegions:
-    """A pseudoautosomal region of Y is read on the region of X it repeats (decisions 93 and 95 on the one rule)."""
+    """A pseudoautosomal region of Y is read on the region of X it repeats, by the one rule of what a gene is."""
 
     REPEATS = {38: (("Y", 10_001, 2_781_479, "X", 10_001), ("Y", 56_887_903, 57_217_415, "X", 155_701_383))}
 
@@ -214,13 +214,13 @@ def lives(assembly: int, region: str, start: int, end: int, strand: int, release
 
 
 class TestOneGeneOverTime:
-    """I131: history joins only ids that follow one another; ids that live at once are one gene only at one place."""
+    """History joins only ids that follow one another; ids that live at once are one gene only at one place."""
 
     def test_a_split_into_two_ids_that_live_side_by_side_is_two_genes(self):
         """Ensembl's history splits ``OLD`` into ``PLUS`` and ``MINUS``, which live together on the same bases, two strands.
 
-        The mouse ``mmu-mir-30f`` case (F3): the two current ids are two genes, with or without their ancestor among the
-        ids counted. Fails if history joins through a shared ancestor over all releases (the rule before: 1 gene).
+        The mouse ``mmu-mir-30f`` case: the two current ids are two genes, with or without their ancestor among the
+        ids counted. Fails if history joins through a shared ancestor over all releases (1 gene).
         """
         facts = {
             "OLD": lives(38, "4", 100, 190, 1, range(68, 103)),
@@ -263,10 +263,10 @@ class TestOneGeneOverTime:
         assert count_genes(["A", "B"], facts, joined) == 1
 
     def test_holders_on_two_assemblies_that_nothing_compares_are_one_gene(self):
-        """The rhesus ``mml-mir-1232`` case (``MI0006322``, F4): one gene id on MMUL_1, another on Mmul_10, no history.
+        """The rhesus ``mml-mir-1232`` case (``MI0006322``): one gene id on MMUL_1, another on Mmul_10, no history.
 
         The two lie on chromosomes of one name, or one of them on a scaffold: no frame tells them apart. Fails if
-        holders without a comparable place are taken as two loci (the rule before: 2).
+        holders without a comparable place are taken as two loci (2).
         """
         facts = {
             "OLD": lives(1, "X", 145_365_733, 145_365_830, 1, range(63, 86)),
@@ -277,7 +277,7 @@ class TestOneGeneOverTime:
         assert count_genes(["OLD", "ON_SCAFFOLD"], facts, {}) == 1
 
     def test_holders_on_chromosomes_of_different_names_are_two_genes(self):
-        """I133 in the count: a gene of chromosome 15 in one assembly and a gene of chromosome 6 in the next are two.
+        """In the count, a gene of chromosome 15 in one assembly and a gene of chromosome 6 in the next are two.
 
         Fails if chromosome names are not compared across assemblies (1), or if a scaffold's name is (the third pair).
         """
@@ -387,12 +387,12 @@ class TestOneGeneOverTime:
 
 
 class TestRelationAcrossAssemblies:
-    """I133 and I134: across assemblies, genes on whole sequences of different names lie apart."""
+    """Across assemblies, genes on whole sequences of different names lie apart."""
 
     def test_chromosomes_of_different_names_are_places_apart(self):
-        """The pig ``RPL28`` bridge of F16 (Sscrofa9 chromosome 15 to Sscrofa11.1 chromosome 6) and rhesus ``MT-ND1``.
+        """The pig ``RPL28`` bridge (Sscrofa9 chromosome 15 to Sscrofa11.1 chromosome 6) and rhesus ``MT-ND1``.
 
-        Fails if two assemblies are never compared (``other_assemblies``, the rule before), if a scaffold's name is
+        Fails if two assemblies are never compared (``other_assemblies``), if a scaffold's name is
         compared, or if the mitochondrial genome is compared by its name rather than by its kind.
         """
         on_15 = lives(9, "15", 100, 900, 1, range(56, 67))

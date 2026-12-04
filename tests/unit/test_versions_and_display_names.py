@@ -86,13 +86,13 @@ def engine_best(conversion) -> list[str]:
     return sorted({c.gene for c in conversion.candidates if c.best})
 
 
-# ------------------------------------------------------------------------------- the versions of accessions (I140)
+# -------------------------------------------------------------------------------------- the versions of accessions
 
 
 def test_the_graph_keeps_the_versions_each_link_attached(graph):
     """The graph keeps per link and release the version Ensembl's cross reference gave the accession.
 
-    Fails if the version is dropped at build (the rule before: ``XM_9`` was one accession without versions).
+    Fails if the version is dropped at build (``XM_9`` would then be one accession without versions).
     """
     year = sum(1 << r for r in (110, 111, 112))
     assert graph.accession_versions("XM_9") == {3: year, 4: (1 << 113) | (1 << 114)}
@@ -103,7 +103,7 @@ def test_the_graph_keeps_the_versions_each_link_attached(graph):
 
 
 def test_a_versioned_accession_is_read_where_that_version_was_attached(graph):
-    """Decision 14's rule for accessions: without a release, at the latest release that attached that version.
+    """An accession's version is read as an Ensembl id's: without a release, at the latest release that attached it.
 
     ``XM_9.3`` is G3's (read at 112), ``XM_9.4`` G1's (read at 114); with a target release that holds the version
     there it is read at the target. Fails if the version is cut off and the accession read where it last is (the rule
@@ -136,12 +136,12 @@ def test_a_version_above_every_version_is_read_as_the_latest_and_flagged(graph):
 
 
 def test_a_version_above_every_version_of_an_accession_no_longer_attached_is_unknown(graph):
-    """I150: decision 14's condition holds for accessions: newer than the graph only where attached at its last release.
+    """A version above every version of an accession is newer than the graph only where attached at its last release.
 
     ``XM_9`` is attached at 110 to 114 only (versions 3 and 4): Ensembl no longer imports it at 115, so ``XM_9.5`` cannot
     be newer than Ensembl's import; it is ``unknown_version`` with the versions there are, as ``ENSSSCG...9`` of a
     retired id is. Fails if a version above every version is read as the latest whatever the accession's last release
-    (the rule before: ``XM_9.5`` answered G1, the gene of version 4).
+    (``XM_9.5`` would then answer G1, the gene of version 4).
     """
     for written in ("XM_9.5", "XM_9.7"):
         assert graph.resolve_name(written) == (None, None), written
@@ -151,14 +151,14 @@ def test_a_version_above_every_version_of_an_accession_no_longer_attached_is_unk
 
 
 def test_a_number_of_two_numbering_schemes_is_never_one_reading_silently(graph, monkeypatch, tmp_path):
-    """I150: ``2633.1`` is read by the database whose ids have that form with that version at the release, else both.
+    """``2633.1`` is read by the database whose ids have that form with that version at the release, else both.
 
     At 111 the Havana number has version 1 there: it is read so, alone (G5). At 115 (no release) no database has
     ``2633`` with a version: the version reading of 110 to 111 is taken by the rule of the latest release of a reading,
     and NCBI's gene id ``2633`` of G6, which the string also is with a suffix, is reported beside it
     (``unversioned_database``). ``2633.2``, a version no link attached, is ``unknown_version``, the other reading
-    reported. Fails if the string is read as one database's id without the other being reported (the rule before: G5
-    alone at 115), or if the other reading is reported where the version holds at the release.
+    reported. Fails if the string is read as one database's id without the other being reported (G5 would then be
+    read alone at 115), or if the other reading is reported where the version holds at the release.
     """
     readings = graph.readings("2633.1")
     assert readings.taken == (("2633", "version"),) and not readings.here
@@ -182,8 +182,8 @@ def test_a_number_of_two_numbering_schemes_is_never_one_reading_silently(graph, 
 def test_a_version_the_accession_never_had_has_no_reading(graph):
     """A version below or between the versions attached is ``unknown_version``, never another version's answer.
 
-    Fails if a version never attached is read as the accession (the rule before: 93 to 100 % of family C's never-had
-    lines were answered with the gene).
+    Fails if a version never attached is read as the accession (93 to 100 % of family C's never-had
+    lines would then be answered with the gene).
     """
     for written in ("XM_9.1", "XM_9.2", "P9.3", "P9.1"):
         assert graph.resolve_name(written) == (None, None), written
@@ -199,7 +199,7 @@ def test_which_databases_carry_versions_is_read_from_ensembl(graph):
     """A database whose cross references give no version is no versioned accession: nothing is cut off its ids.
 
     ``SLA.7`` (a symbol) and ``EMBL9.2`` (a database whose rows carry version 0) match nothing. Fails if a list of
-    database names says which carry versions (the rule before: ``EMBL`` was one, so ``EMBL9.2`` answered G4).
+    database names says which carry versions (``EMBL`` is on such a list, so ``EMBL9.2`` would answer G4).
     """
     assert graph.resolve_name("SLA.7") == (None, None) and graph.known_versions("SLA.7") == ()
     assert graph.resolve_name("EMBL9.2") == (None, None) and graph.known_versions("EMBL9.2") == ()
@@ -209,7 +209,7 @@ def test_the_api_reports_the_version_reading(monkeypatch, tmp_path):
     """The API reads a versioned accession by the same rule and reports the match, a fallback and an unknown version.
 
     Fails if the API and the engine read the string at different releases, or a batch takes ``XM_9.3`` as a copy of
-    ``XM_9`` (decision 82: it would then answer G1).
+    ``XM_9`` (as the copy of a make-unique suffix it would answer G1).
     """
     os.makedirs(tmp_path, exist_ok=True)
     world().install(monkeypatch)
@@ -245,7 +245,7 @@ def test_a_saved_graph_keeps_the_versions_and_the_display_names(graph, tmp_path)
     assert loaded.record.counts["accession_versions"] == graph.record.counts["accession_versions"] > 0
 
 
-# ------------------------------------------------------------------------------- Ensembl's display name first (I144)
+# -------------------------------------------------------------------------------------- Ensembl's display name first
 
 
 def test_the_gene_whose_display_name_it_is_ranks_first(graph):
@@ -322,7 +322,7 @@ def test_a_gene_merged_from_several_entry_genes_has_the_display_name_of_any_of_t
     assert merged.entry_gene == "ENSSSCG11.1" and merged.display_name and merged.display_rank == 0
 
 
-# ----------------------------------------------------------------------------- the facts of a gene in one place (I145)
+# ------------------------------------------------------------------------------------ the facts of a gene in one place
 
 
 def test_the_builder_and_the_graph_assemble_equal_facts(monkeypatch, tmp_path):
@@ -365,7 +365,7 @@ def test_the_builder_and_the_graph_assemble_equal_facts(monkeypatch, tmp_path):
     assert joined["ENSSSCG1"] == frozenset({"ENSSSCG2"}) and facts["ENSSSCG4"].outside_at
 
 
-# ------------------------------------------------------------------- an edit counter is no version (decision 101)
+# ---------------------------------------------------------------------------------- an edit counter is no version
 
 
 def counters_world() -> World:
@@ -407,7 +407,7 @@ def counters_world() -> World:
 
 
 def test_a_number_that_changes_with_nearly_every_release_is_no_version(monkeypatch, tmp_path):
-    """Decision 101: the share of consecutive-release pairs of one link whose version differs, measured from the graph.
+    """An edit counter is told by the share of pairs of releases of one link whose version differs, from the graph.
 
     Above one half (``EDIT1`` and ``EDIT2``: 7 of 7, ``ABOVE1``: 3 of 5) the database's number is an edit counter; at
     the bound (``HALF1``: 2 of 4) and below (``BELOW1``: 2 of 5, ``SEQ1``: 0 of 5) it is a version of the sequence.
@@ -435,10 +435,10 @@ def test_a_number_that_changes_with_nearly_every_release_is_no_version(monkeypat
         conversion = track.convert(written)
         assert engine_best(conversion) == engine_best(plain) == ["ENSSSCG2.1"]
         assert conversion.from_release == plain.from_release == 115  # not where version 20 was attached (110)
-    # versions of the sequence, the bound included: judged as before
+    # versions of the sequence, the bound included: judged as any version
     assert g.resolve_name("HALF1.2") == ("HALF1", "version") and track.convert("HALF1.2").from_release == 113
-    # the latest version plus one of an accession attached at the last release is read as the latest (M18 of the
-    # audit's mutants: a rule that reads only higher versions so is caught); HALF1, no longer attached at 115, is not
+    # the latest version plus one of an accession attached at the last release is read as the latest (a rule that
+    # reads only higher versions so fails here); HALF1, no longer attached at 115, is not
     assert g.resolve_name("SEQ1.4") == ("SEQ1", "version_newer_than_graph")
     assert g.resolve_name("BELOW1.4") == ("BELOW1", "version_newer_than_graph")
     assert g.resolve_name("HALF1.9") == (None, None) and g.known_versions("HALF1.9") == (
@@ -466,16 +466,16 @@ def test_the_api_says_the_version_was_not_judged(monkeypatch, tmp_path):
     )
     assert best(result) == ["ENSSSCG2.1"] and result.known_versions == ()
     batch = api.convert_many(["EDIT1", "EDIT1.1"])
-    assert batch[1].match == "version_not_judged"  # a version of the accession, not decision 82's copy
+    assert batch[1].match == "version_not_judged"  # a version of the accession, not a copy of a make-unique suffix
     assert note_codes(result) == ("version_not_judged",)
 
 
 def test_a_result_carries_every_reason_that_applies(monkeypatch, tmp_path):
-    """I154: a result read at another release whose version was not judged says both, the fallback first.
+    """A result read at another release whose version was not judged says both, the fallback first.
 
     ``EDIT2`` is attached at 113 to 115 only: asked at 110 it is read at 115 (``read_at_another_release``), and its
-    version is an edit counter's (``version_not_judged``). Fails if one reason overwrites the other (the rule before:
-    ``reason`` was ``version_not_judged`` alone, and the fallback was lost to readers of ``reason``).
+    version is an edit counter's (``version_not_judged``). Fails if one reason overwrites the other (``reason``
+    would then be ``version_not_judged`` alone, and the fallback lost to readers of ``reason``).
     """
     os.makedirs(tmp_path, exist_ok=True)
     counters_world().install(monkeypatch)
@@ -491,7 +491,7 @@ def test_a_result_carries_every_reason_that_applies(monkeypatch, tmp_path):
     assert type(result).from_dict(result.to_dict()) == result
 
 
-# -------------------------------------------------------------- the display name holds for the spelling typed (I152)
+# --------------------------------------------------------------------- the display name holds for the spelling typed
 
 
 def spelling_world() -> World:
@@ -554,11 +554,11 @@ def test_the_builder_keeps_the_database_of_each_display_name(spelt):
 
 
 def test_the_display_name_holds_for_the_spelling_typed(spelt):
-    """Decision 102: a string with letters of both cases is the display name only where its database spelt it so.
+    """A string with letters of both cases is the display name only where its database spelt it so.
 
     ``Foxl1`` is G1's display name (MGI) and, for G2, NCBI's label; G2 displays ``FOXL1``. G1 is the answer by the
-    display name. Fails if the mark is read over every spelling of the node (the rule before: both genes displayed it,
-    and support decided or tied).
+    display name. Fails if the mark is read over every spelling of the node (both genes would
+    then display it, and support decide or tie).
     """
     assert spelt.symbol_case() == "mixed"
     conversion = Track(spelt).convert("Foxl1")
@@ -568,7 +568,7 @@ def test_the_display_name_holds_for_the_spelling_typed(spelt):
 
 
 def test_a_string_in_one_case_ranks_the_authority_display_first(spelt):
-    """Decision 102: a string in one letter case carries no evidence of case where symbols are written in mixed case.
+    """A string in one letter case carries no evidence of case where symbols are written in mixed case.
 
     ``GAPD`` is spelt so for G3 (UniProt) and G4 (UniProt, NCBI: more support); G4 displays ``GAPD`` (UniProt), G3
     displays ``Gapd`` (MGI, the authority). The authority's display name, read without case, ranks first: G3, G4 reported
@@ -584,7 +584,7 @@ def test_a_string_in_one_case_ranks_the_authority_display_first(spelt):
 
 
 def test_a_graph_without_the_databases_of_its_display_names_keeps_the_mark(monkeypatch, tmp_path):
-    """Where the graph does not say which database displays a name, the mark holds as before (no spelling to compare).
+    """Where the graph does not say which database displays a name, the mark holds for every spelling (none to compare).
 
     Fails if such a graph loses every display name (``""`` read as no database at all).
     """

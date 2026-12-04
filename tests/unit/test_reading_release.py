@@ -3,9 +3,10 @@
 One release decides both which node a string means and where a conversion reads it; readings of one step are joined
 only where they exist at one release and are ranked by the evidence of their lineage; an Ensembl version is written
 after ``.`` only; an answer read at another release than the one given says so; a batch answers every item as a
-single conversion does, but for the copies of decision 82; a missing value as a table holds it is one item's missing
-value. Each test names the plausible wrong version it fails under. The graphs are written with the writer of
-:py:mod:`tests.unit.test_explained_path` (releases 1 to 9; assembly 37 serves 1 to 4, 38 serves 5 to 9).
+single conversion does, but for copies (an item that is another item with a make-unique suffix is that item's copy);
+a missing value as a table holds it is one item's missing value. Each test names the plausible wrong version it
+fails under. The graphs are written with the writer of :py:mod:`tests.unit.test_explained_path` (releases 1 to 9;
+assembly 37 serves 1 to 4, 38 serves 5 to 9).
 """
 
 from __future__ import annotations
@@ -49,13 +50,13 @@ def api() -> API:
     w.gene("ENSG00000000101", [(1, 1, 4), (2, 5, 9)])
     # a name of H at 1 to 3 only (a name the graph holds at old releases), and H's later name
     w.gene("H", [(1, 1, 9)]).xref("OLDNAME", "H.1", "HGNC Symbol", [1, 2, 3]).xref("NEWNAME", "H.1", "HGNC Symbol", ALL)
-    # decision 82 in a batch: a name, and a name of another gene that extends it with `-10`, at 2 to 3 only
+    # a make-unique suffix in a batch: a name, and a name of another gene that extends it with `-10`, at 2 to 3 only
     w.gene("J", [(1, 1, 9)]).gene("K", [(1, 1, 9)])
     w.xref("SL", "J.1", "HGNC Symbol", ALL).xref("SL-10", "K.1", "HGNC Symbol", [2, 3])
     return API(w.graph)
 
 
-# ------------------------------------------------------------------------------------- one release decides (F2)
+# ------------------------------------------------------------------------------------------ one release decides
 
 
 def test_without_from_release_the_string_is_read_at_the_target_release(api):
@@ -82,7 +83,7 @@ def test_resolve_name_and_readings_ask_at_the_target_release(api):
     assert found.taken == (("SWAP", "exact"),) and found.here
 
 
-# -------------------------------------------------------------------------------- readings of one release (F8)
+# ------------------------------------------------------------------------------------- readings of one release
 
 
 def test_readings_that_never_exist_at_one_release_are_not_joined(api):
@@ -107,7 +108,7 @@ def test_joined_readings_are_ranked_by_the_evidence_of_their_lineage(api):
     """At 2 ``TW_1`` reads ``TW-1`` (E, history alone) and ``TW.1`` (F, which reaches G at 9 only by a bridge).
 
     E is the best answer, G a candidate after it, decided by the bridges. Fails if every reading's best answer is
-    marked best (the tie E, G of the rule before), which ignores the evidence of each reading.
+    marked best (a tie of E and G), which ignores the evidence of each reading.
     """
     result = api.convert("TW_1", from_release=2, to_release=9, explain=True)
     assert best(result) == ["E.1"] and not result.tie
@@ -117,7 +118,7 @@ def test_joined_readings_are_ranked_by_the_evidence_of_their_lineage(api):
     assert [(o.graph_id, o.reason, o.genes) for o in result.other_readings] == [("TW.1", "same_step", ("G.1",))]
 
 
-# ----------------------------------------------------------------------------- an Ensembl version is `.<v>` (F9)
+# ---------------------------------------------------------------------------------- an Ensembl version is `.<v>`
 
 
 @pytest.mark.parametrize("typed", ["ENSG00000000101-1", "ENSG00000000101_2", "ENSG00000000101-9", "ensg00000000101_1"])
@@ -138,7 +139,7 @@ def test_a_version_after_a_dot_is_still_read(api):
     assert newer.match == "version_newer_than_graph" and newer.graph_id == "ENSG00000000101.2"
 
 
-# --------------------------------------------------------------------------- read at another release (F10)
+# --------------------------------------------------------------------------------- read at another release
 
 
 def test_an_answer_read_at_another_release_says_so_in_a_note(api):
@@ -159,14 +160,14 @@ def test_an_answer_read_at_another_release_says_so_in_a_note(api):
     assert summary["notes"] == {"read_at_another_release": 1} and summary["status"]["converted"] == 2
 
 
-# ------------------------------------------------------------------------------- batch against single (H2)
+# ------------------------------------------------------------------------------------ batch against single
 
 
 def test_every_item_of_a_batch_is_answered_as_alone_but_for_the_copies(api):
     """A batch of names, some of them at other releases, and a copy made unique by a single-cell tool.
 
     ``SL-10`` is a name of K at 2 to 3 only: asked at 7 its single conversion reads it at 3 as K's name, so beside
-    ``SL`` it is no copy; ``SL-3`` is no name anywhere, so beside ``SL`` it is SL's copy (decision 82). Every other item
+    ``SL`` it is no copy; ``SL-3`` is no name anywhere, so beside ``SL`` it is SL's copy. Every other item
     is answered as :py:meth:`API.convert` answers it. Fails if the batch asks for an exact name only at the release
     given (``SL-10`` would be SL's copy, J, while alone it is K).
     """
@@ -181,7 +182,7 @@ def test_every_item_of_a_batch_is_answered_as_alone_but_for_the_copies(api):
     assert best(api.convert_many(["SL", "SL-10"], from_release=7)[1]) == ["K.1"]
 
 
-# --------------------------------------------------------------------------------- missing values (F13, F12)
+# -------------------------------------------------------------------------------------------- missing values
 
 
 @pytest.mark.parametrize(
@@ -190,7 +191,7 @@ def test_every_item_of_a_batch_is_answered_as_alone_but_for_the_copies(api):
 def test_a_missing_value_as_a_table_holds_it_is_one_items_missing_value(api, missing):
     """A cell without a value (``None``, NaN, ``pd.NA``, ``NaT``) is that item's ``MissingValueError``.
 
-    The rest of the batch is converted. Fails if such an item fails the whole batch as a non-string (the rule before).
+    The rest of the batch is converted. Fails if such an item fails the whole batch as a non-string.
     """
     results = api.convert_many(["NEWNAME", missing, "NEWNAME"])
     assert best(results[0]) == ["H.1"] and results[2] == results[0]
@@ -217,7 +218,7 @@ def test_other_items_that_are_not_strings_still_fail_the_batch(api, other):
         api.convert_many(["NEWNAME", other])
 
 
-# ----------------------------------------------------------------- a meaning at another time is reported (99)
+# ---------------------------------------------------------------------- a meaning at another time is reported
 
 
 def test_a_reading_that_exists_at_other_releases_only_is_reported_with_them():

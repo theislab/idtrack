@@ -601,7 +601,10 @@ class TestNetworkUse:
         assert len(calls) == 2
 
     def test_declared_aliases_resolve_without_the_network_and_win_over_ensembl(self, monkeypatch):
-        """Decision 22: `pig` is sus_scrofa although Ensembl lists it as the common name of every pig breed."""
+        """`pig` is sus_scrofa although Ensembl lists it as the common name of every pig breed.
+
+        Fails if a declared alias is asked of Ensembl instead of read from the organism table.
+        """
         import idtrack.build.species as vo
 
         calls = []
@@ -732,7 +735,10 @@ class TestRestGetJson:
     ],
 )
 def test_assembly_names_of_the_table_resolve_without_the_network(query, organism, monkeypatch):
-    """organisms_externals-6/-7: every assembly name of the organism table names its organism, offline."""
+    """Every assembly name of the organism table names its organism, offline.
+
+    Fails if an assembly name of the table is looked up on the network or names no organism.
+    """
     from idtrack.build.species import VerifyOrganism
 
     monkeypatch.setattr(

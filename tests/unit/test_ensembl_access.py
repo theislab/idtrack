@@ -163,7 +163,10 @@ class TestDatabaseManagerUsesTheMemory:
         assert probes == [(settings.ENSEMBL.mysql_host, 3306)]
 
     def test_query_error_does_not_mark_port(self, fresh_reachability, monkeypatch):
-        """A query error is raised as it is: no silent HTTPS fallback, and the port stays usable (access-9)."""
+        """A query error is raised as it is: no silent HTTPS fallback, and the port stays usable.
+
+        Fails if any error of a query is read as an unreachable port.
+        """
         _probes, answers = fresh_reachability
         monkeypatch.setattr(settings.ENSEMBL, "access", "auto")
         answers[(settings.ENSEMBL.mysql_host, 3306)] = True
@@ -241,7 +244,10 @@ class TestInvalidAccessMode:
 
 
 def test_an_unreachable_port_is_probed_again_after_a_while(monkeypatch):
-    """storage_net-16: a failed port is retried after `retry_after_seconds`, and the wait doubles per failure."""
+    """A failed port is retried after `retry_after_seconds`, and the wait doubles per failure.
+
+    Fails if a port that failed once is given up for the life of the process, or probed again at every call.
+    """
     import idtrack.build.ensembl_access as ea
 
     clock = [1000.0]
@@ -264,7 +270,10 @@ def test_an_unreachable_port_is_probed_again_after_a_while(monkeypatch):
 
 
 def test_https_get_tells_absent_from_unknown(monkeypatch):
-    """access-3: 404 is "absent" (None); time-outs and 5xx are retried and then raised."""
+    """404 is "absent" (None); time-outs and 5xx are retried and then raised.
+
+    Fails if a failure to answer is read as absence, or a 404 as a failure.
+    """
     import requests
 
     import idtrack.build.ensembl_access as ea

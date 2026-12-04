@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The explained path of a conversion (decision 46 e), as data, on graphs that every test run holds.
+"""The explained path of a conversion, as data, on graphs that every test run holds.
 
 Two graphs: one written by hand (:py:func:`hand_made_graph`), in which every kind of step, both sides of a bridge, a
 split, a merge and both at once, a version change with and without Ensembl's score, a scored self loop, a synonym and
@@ -171,7 +171,7 @@ def gene_node(name: str, first: int, last: int | None) -> PathNode:
 def history(source, target, old, new, weight, splits, merges, reason, kind="history", key=0) -> PathStep:
     """A history step; the assemblies are those that serve its two releases.
 
-    A graph written by hand holds no places, so a step between two genes says ``no_place`` (decision 89).
+    A graph written by hand holds no places, so a step between two genes says ``no_place``.
     """
     return PathStep(
         kind=kind,
@@ -321,10 +321,10 @@ def test_a_bridge_has_two_sides_in_the_direction_of_the_walk(api):
 
 
 def test_a_synonym_is_named_as_it_is(api):
-    """Decision 56: a synonym is read through its node, named in the path as it is.
+    """A synonym is read through its node, named in the path as it is.
 
     The path names the synonym and its database without the graph's prefix ``synonym_id::``; the node's kind says it
-    is a synonym.
+    is a synonym. Fails if the prefix reaches the path, or if the synonym is named under another database.
     """
     result = explained(api, "OLDSYM")
     assert (result.graph_id, result.match, result.from_databases) == ("OLDSYM", "synonym:exact", ("HGNC Symbol",))
@@ -555,7 +555,7 @@ def _assembly_order(world) -> list[int]:
 
 
 def _carry(world, earlier: int, later: int, segment: tuple[str, int, int, int]) -> list[tuple[str, int, int, int]]:
-    """Return where Ensembl's mapping of two assemblies puts a place of the earlier one (decision 103, written here).
+    """Return where Ensembl's mapping of two assemblies puts a place of the earlier one (the rule, written here).
 
     The cut blocks of the chain (0-based start, exclusive end on the earlier assembly; the start on the later one's
     forward strand; the block's strand), the aligned bases of the place per region and strand from the first to the
@@ -592,7 +592,7 @@ def _carry(world, earlier: int, later: int, segment: tuple[str, int, int, int]) 
 
 
 def _relation(world, one: tuple[GenePlace, ...], other: tuple[GenePlace, ...]) -> str:
-    """Where two genes lie relative to each other, from their places (the rule of decisions 72, 89 and 103, written here).
+    """Where two genes lie relative to each other, from their places (the rule, written here again).
 
     On an assembly where both lie on the reference sequence: ``places_overlap`` when two places share a base on one region
     and strand, else ``places_apart``; else, where Ensembl's mapping carries a place of one onto an assembly on whose
@@ -635,7 +635,7 @@ def _disagreements(world, result: ConversionResult, events: dict) -> list:
     A history step leaves its source at a release the source has and enters its target at a release the target has;
     its two assemblies are those that serve the two releases (Ensembl's index of core databases); its weight is the
     score Ensembl gives the event, where Ensembl gives one; ``new_version`` is a change of version of one id; it says
-    where the target lies relative to the source as their places in Ensembl's gene tables say (decision 89). A gene
+    where the target lies relative to the source as their places in Ensembl's gene tables say. A gene
     node is active, served, outside the reference sequence and placed exactly where Ensembl's tables say so.
     """
     from tests._real_tables import SNAPSHOT

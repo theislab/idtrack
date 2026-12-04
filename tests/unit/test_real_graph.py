@@ -181,7 +181,7 @@ def test_external_ids_of_every_release_are_those_of_ensembls_tables(organism, re
 
 
 def test_mirbase_entries_left_out_are_those_of_genes_at_several_loci(organism, real_world):
-    """Decision 73 by the tables: the entries the build leaves out are those that name genes at several loci.
+    """A miRBase entry that names genes at several loci is no name of a gene: the build leaves out exactly those.
 
     The oracle counts loci from the tables alone (:py:meth:`tests._real_tables.Ensembl.one_locus_count`: a copy on a
     ``non_ref`` region adds none, the ids of one locus over time are one, a pseudoautosomal region of Y is read on the
@@ -198,7 +198,7 @@ def test_mirbase_entries_left_out_are_those_of_genes_at_several_loci(organism, r
             for gene, database, value, kind, _form in oracle._links_of_release(assembly, release):
                 if database in oracle._mirbase_names():
                     linked[(value if kind == "id" else SYNONYM + value).lower()].add(gene)
-            for gene, database, value in oracle.display_names(assembly, release):  # I129: display names are held
+            for gene, database, value in oracle.display_names(assembly, release):  # held whatever the selection
                 if database in oracle._mirbase_names():
                     linked[value.lower()].add(gene)
     several = {value for value, genes in linked.items() if len(genes) > 1}
@@ -209,7 +209,7 @@ def test_mirbase_entries_left_out_are_those_of_genes_at_several_loci(organism, r
 
 
 def test_ncbi_gene_symbols_are_an_authority_by_the_name_the_tables_give_them(organism, real_world):
-    """Decision 94 reads NCBI's symbols as an authority under the name decision 53 gives them, not a typed name.
+    """NCBI's symbols are an authority under the name Ensembl's tables give their labels, not a typed name.
 
     The graph names the label rows of Ensembl's ``EntrezGene`` as the oracle reads the tables' ``external_db``
     (:py:meth:`tests._real_tables.Ensembl.label_names`), and that name is among the graph's authority databases. Fails
@@ -224,7 +224,7 @@ def test_ncbi_gene_symbols_are_an_authority_by_the_name_the_tables_give_them(org
 
 
 def test_external_values_are_read_as_a_typed_identifier_is_read(organism, real_world):
-    """Decision 83 on the side of the tables: the graph holds the name a database wrote with punctuation, as the name.
+    """The graph holds the name a database wrote with punctuation as the name, as a typed identifier is read.
 
     The cut tables hold UniProt's gene names written with a semicolon (pig ``ACYP1;``, human ``ABCF1;``); the graph has
     no external id that ends in the punctuation of a sentence, and such values are in the graph as the plain names

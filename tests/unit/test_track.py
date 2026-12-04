@@ -244,7 +244,7 @@ def moved_symbol() -> Track:
 
 
 class TestStartingRelease:
-    """The release a query is read at (tracking-2, tracking-6, tracking-new-2, accuracy-2)."""
+    """The release a query is read at."""
 
     def test_external_id_active_at_target_is_read_there(self, moved_symbol):
         """External id active at target is read there."""
@@ -307,7 +307,7 @@ class TestStartingRelease:
 
 
 class TestUnversionedGeneId:
-    """A gene id without version stands for its own versions only (accuracy-1, api_harmonize-44, -45)."""
+    """A gene id without version stands for its own versions only."""
 
     @pytest.fixture
     def track(self) -> Track:
@@ -379,7 +379,10 @@ class TestUnversionedGeneId:
             )
 
     def test_id_without_version_not_at_the_target_is_read_at_its_latest_release(self, transcripts):
-        """Decision 1 for an id without version: the latest release at which one of its versions is active."""
+        """An id without version not at the target is read at the latest release at which a version of it is active.
+
+        Fails if the id is not read at all, or is read at another release than the last one of its versions.
+        """
         result = transcripts.convert("BT", to_release=9)
         assert genes(result) == ["B.1"]
         assert result.graph_id == "BT.7" and result.from_release == 3
@@ -400,7 +403,10 @@ class TestUnversionedGeneId:
         assert nothing(builder.track().convert("AT", from_database="HGNC Symbol"))
 
     def test_archive_assembly_does_not_keep_a_retired_id_active(self):
-        """accuracy-new-2: the id's gene is retired on the primary line, an archive assembly still lists it."""
+        """The id's gene is retired on the primary line, an archive assembly still lists it: the id stays retired.
+
+        Fails if the archive's releases keep the id active (it would be read at 9 and bridge through ``OTHER``).
+        """
         builder = GraphBuilder(range(1, 10))
         builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)])
         builder.event("A.1", "B.1", 4, 0.95)
@@ -419,7 +425,7 @@ class TestHistory:
     """The walk along Ensembl's history."""
 
     def test_reborn_id_is_not_reported_in_its_gap(self):
-        """tracking-23."""
+        """A reborn id is not reported in its gap; fails if ``X.1`` (1-3 and 7-9) is read as active at 4 to 6."""
         builder = GraphBuilder(range(1, 10))
         builder.gene("X", [(1, 1, 3), (1, 7, 9)])
         track = builder.track()
@@ -482,7 +488,7 @@ class TestHistory:
 
 
 class TestBridges:
-    """Passing from a gene to another through a shared external id (tracking-22, accuracy-3)."""
+    """Passing from a gene to another through a shared external id."""
 
     def test_bridge_is_used_only_without_history_and_is_reported(self):
         """Bridge is used only without history and is reported."""
@@ -497,7 +503,11 @@ class TestBridges:
         assert nothing(track.convert("A.1", to_release=9, inference=False))
 
     def test_external_id_bridges_from_the_gene_it_stands_for_as_that_gene_does(self):
-        """Decision 17: one rule for ids and genes. A symbol of a gene without successor bridges as the gene does."""
+        """One rule for ids and genes: a symbol of a gene without successor bridges as the gene does.
+
+        Fails if the bridge starts at the symbol itself instead of at A, or if a symbol does not bridge where its gene
+        does.
+        """
         builder = GraphBuilder(range(1, 10))
         builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 1, 9)])
         builder.xref("OLDSYM", "A.1", "HGNC Symbol", range(1, 5))
@@ -602,13 +612,16 @@ def checks(result: Conversion) -> dict[tuple[str, str], tuple]:
 
 
 class TestBridgeRules:
-    """When a bridge is evidence of a lineage (decision 72 of the audit; decisions 17, 89 and 92 bound it).
+    """When a bridge is evidence of a lineage: three rules, and an external id bridges from the gene it stands for.
 
-    Each test names the plausible wrong rule it tells apart from the one built.
+    (a) A synonym is no bridge. (b) Without places to compare, an id bridges only where the two stable ids never held
+    it at one release. (c) On one assembly the places decide: an id bridges to a gene at the same place, never to one
+    that lies apart; across assemblies, where places cannot be compared, (b) decides. Each test names the plausible
+    wrong rule it tells apart from the one built.
     """
 
     def test_a_synonym_is_no_bridge(self):
-        """(a) ``OLD`` is a synonym of A (1-4) and of B (5-9): no bridge. Fails if synonyms bridge (the rule before).
+        """(a) ``OLD`` is a synonym of A (1-4) and of B (5-9): no bridge. Fails if synonyms bridge.
 
         The same id as a symbol bridges (the id was never on both genes at once), so it is the synonym that is refused.
         """
@@ -622,7 +635,7 @@ class TestBridgeRules:
             result = builder.track().convert("A.1", to_release=9, explain=True)
             assert genes(result) == expected, name
             rule = "synonym" if name.startswith(ids.SYNONYM_PREFIX) else "never_shared"
-            # the explanation names the synonym as results name it (decision 56): no bookkeeping prefix anywhere
+            # the explanation names the synonym as results name it, under its database: no bookkeeping prefix anywhere
             assert checks(result) == {("A.1", "B.1"): ("no_place", bool(expected), ((ids.public_name(name), rule),))}
             assert ids.SYNONYM_PREFIX not in str(result.path.to_dict())
             if not expected:
@@ -719,7 +732,7 @@ class TestBridgeRules:
 
         ``N`` was the copy's other name; Ensembl gave it to M only after the copy's end (5-9): no bridge, as the copy
         stands for the gene that carries its names while it exists. A synonym is still no bridge. Places on a patch
-        are not compared with the reference sequence (decision 92 would project them first). Fails if the copy's
+        are not compared with the reference sequence (they would have to be carried onto it first). Fails if the copy's
         place is compared by region name or (b) is applied to it (either cuts it from R), or if a copy bridges
         through any id (M kept).
         """
@@ -802,7 +815,7 @@ class TestBridgeRules:
         )
 
     def test_a_history_step_says_where_it_moves_the_gene(self):
-        """Decision 89: Ensembl's history moves A from chromosome 1 to 2 at 3/4 (the walk follows it and says so).
+        """Ensembl's history moves A from chromosome 1 to 2 at 3/4 (the walk follows it and says so).
 
         A.2 -> A.3 keeps the place; A.3 -> A.4 turns to the other strand over the same bases (another place); at the
         assembly change 7/8 the places cannot be compared. Fails if a step's place is compared by region and bases
@@ -828,7 +841,7 @@ class TestBridgeRules:
 
 
 class TestFinalConversion:
-    """Converting the genes found into another database (tracking-3, tracking-13, tracking-17)."""
+    """Converting the genes found into another database."""
 
     @pytest.fixture
     def two_assemblies(self) -> Track:
@@ -937,10 +950,13 @@ class TestFinalConversion:
 
 
 class TestBest:
-    """The best answer (tracking-5, tracking-9, tracking-14, tracking-new-1, decision 8)."""
+    """The best answer."""
 
     def test_external_id_listed_as_versionless_gene_id_does_not_break_the_tie_break(self):
-        """tracking-5: an external database lists a string that is also a gene id without version."""
+        """An external database lists a string that is also a gene id without version; the tie of the split stands.
+
+        Fails if the string is read as the gene id and breaks the tie.
+        """
         builder = GraphBuilder(range(1, 10))
         builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
         builder.event("A.1", "B.1", 4, 0.5).event("A.1", "C.1", 4, 0.5)
@@ -969,7 +985,7 @@ class TestBest:
 
     @pytest.mark.parametrize("forms", [["gene"], ["gene", "transcript"]])
     def test_graph_with_fewer_forms(self, forms):
-        """tracking-14."""
+        """A graph with fewer forms keeps the tie of a split; fails if a missing form breaks the tie or raises."""
         builder = GraphBuilder(range(1, 10))
         builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
         builder.event("A.1", "B.1", 4, 0.5).event("A.1", "C.1", 4, 0.5)
@@ -1005,7 +1021,7 @@ class TestBest:
 
 
 class TestArguments:
-    """Arguments are checked before any search, the same for every identifier (tracking-11, -12, tests-17)."""
+    """Arguments are checked before any search, the same for every identifier."""
 
     @pytest.fixture
     def track(self, moved_symbol) -> Track:
@@ -1072,7 +1088,7 @@ class TestArguments:
 
 
 class TestBudget:
-    """The search is bounded and has a budget (tracking-1, tracking-7, accuracy-9)."""
+    """The search is bounded and has a budget."""
 
     @staticmethod
     def chain(n_genes: int, n_shared: int) -> GraphBuilder:
@@ -1132,7 +1148,7 @@ class TestBudget:
             track.convert("G00.1", to_release=9, search={"budget_states": 5})  # type: ignore[arg-type]
 
     def test_equal_bridges_lead_to_one_result(self):
-        """tracking-7: three ids shared by the same two genes are three ways to one destination."""
+        """Three ids shared by the same two genes are three ways to one destination; fails if each is a result."""
         builder = GraphBuilder(range(1, 10))
         builder.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)])
         for name in ("X1", "X2", "X3"):
@@ -1143,7 +1159,7 @@ class TestBudget:
 
 
 class TestIdentifySource:
-    """Where a list of ids comes from (tracking-15)."""
+    """Where a list of ids comes from."""
 
     def test_ties_are_ordered_latest_release_first_and_no_graph_wide_table_is_built(self):
         """Ties are ordered latest release first and no graph wide table is built."""
@@ -1163,7 +1179,7 @@ class TestIdentifySource:
 
 
 class TestPlainResult:
-    """Results are plain data (decision 8)."""
+    """Results are plain data."""
 
     def test_result_is_json_serialisable(self, moved_symbol):
         """Result is json serialisable."""
@@ -1178,7 +1194,7 @@ class TestPlainResult:
 
 
 class TestQueryDatabase:
-    """An id that belongs to two databases at one release (accuracy-13)."""
+    """An id that belongs to two databases at one release."""
 
     @pytest.fixture
     def track(self) -> Track:
@@ -1211,7 +1227,7 @@ class TestQueryDatabase:
 
 
 class TestSeveralEntryGenes:
-    """An external id that several genes carry at the starting release (decisions 8 and 12)."""
+    """An external id that several genes carry at the starting release."""
 
     def test_better_supported_gene_is_the_best_answer(self):
         """Better supported gene is the best answer."""

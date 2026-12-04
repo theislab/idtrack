@@ -282,7 +282,7 @@ class TestHyperconnectiveNodes:
         assert graph.hyperconnective_nodes == {"FAMILY": 30}
 
     def test_a_label_that_named_many_genes_over_its_releases_is_a_family_name(self):
-        """Decision 74: a label is a family name when it named more genes than the threshold over its releases.
+        """A label is a family name when it named more genes than the threshold over its releases.
 
         ``SCARNA``, a label, names one or two genes at a time, six genes over the releases (mouse ``SCARNA15``:
         9 genes, at most 5 at once, carried a retired id to copies at other loci); the same pattern in a database of
@@ -344,12 +344,12 @@ class TestHyperconnectiveNodes:
         return graph
 
     def test_a_label_of_one_gene_its_copies_and_its_ids_over_time_is_no_family_name(self):
-        """Decisions 74 and 73's notion of one gene: copies outside the reference sequence and successive ids are one.
+        """A family name counts genes by the one rule of a gene: copies elsewhere and successive ids are one gene.
 
         ``ACTB``-like: one gene of chromosome 1, its five copies on patches (one per release). ``MOVED``: six stable
         ids at one locus, each the next one's predecessor in Ensembl's history (one per release). ``FAMILY``: six
-        genes at six loci. Only ``FAMILY`` is a family name. Fails if genes are counted by stable id (the review's 636
-        human labels flagged through patch and haplotype copies; ``MOVED`` would be one too).
+        genes at six loci. Only ``FAMILY`` is a family name. Fails if genes are counted by stable id (636 human
+        labels would be flagged through patch and haplotype copies; ``MOVED`` would be one too).
         """
         threshold = GraphSettings().hyperconnective_threshold
         graph = TheGraph(assembly=38, confident_for_release=list(range(60, 80)), label_databases=["HGNC Symbol"])
@@ -385,9 +385,9 @@ class TestHyperconnectiveNodes:
         """The count at once counts stable ids: a gene and its seven haplotype copies carrying one id at once are 8.
 
         Such an id (the MHC genes' ids on the human haplotypes) stays no bridge, as Ensembl's history gives for an id
-        retired without a successor; the count over the releases (decision 74) reads the one rule of a gene. Fails if
-        the count at once reads :py:meth:`idtrack.TheGraph.count_genes` (the copies would bridge retired copies to
-        other copies) or counts genes at several loci as one.
+        retired without a successor; the count over the releases, which names a family, reads the one rule of a
+        gene. Fails if the count at once reads :py:meth:`idtrack.TheGraph.count_genes` (the copies would bridge
+        retired copies to other copies) or counts genes at several loci as one.
         """
         graph = TheGraph(assembly=38, confident_for_release=[100], label_databases=["HGNC Symbol"])
         places: dict[str, tuple[str, int, int]] = {}

@@ -594,7 +594,7 @@ def test_external_id_that_only_the_graph_has_is_reported(synthetic_track_tests, 
 
 
 def test_an_entry_the_graph_leaves_out_by_the_one_gene_rule_is_no_difference(synthetic_track_tests, monkeypatch):
-    """Decision 73: an entry the build left out because the tables give it to several genes is no id of the tables.
+    """An entry the build left out because the tables give it to several genes is no id of the tables.
 
     The build lists such entries in the record (``entries_of_several_genes``); both checks against the tables leave
     them out for the databases the rule judges (here HGNC stands in for miRBase, which the synthetic world lacks); an

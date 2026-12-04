@@ -1,4 +1,4 @@
-"""What a conversion answers by decisions 56, 57, 79, 86, 94 to 97, on small graphs written by hand.
+"""What a conversion answers of scores, numbers, synonyms, copies on Y, LRG records and lists, on graphs by hand.
 
 Each test names the plausible wrong version it fails under. The graphs are written with the writer of
 :py:mod:`tests.unit.test_explained_path` (releases 1 to 9; assembly 37 serves 1 to 4, 38 serves 5 to 9).
@@ -38,19 +38,19 @@ def mask(releases) -> int:
 def api() -> API:
     """The genes of these tests in one graph (human)."""
     w = _Writer()
-    # decision 57: a split whose two successors are reached by Ensembl's score 0 (stored as no score) and by 0.1
+    # a split whose two successors are reached by Ensembl's score 0 (stored as no score) and by 0.1
     w.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)]).gene("C", [(1, 5, 9)])
     w.event("A.1", "B.1", 4, NAN).event("A.1", "C.1", 4, 0.1)
-    # decision 86: one number in two numbering schemes (two genes), and in one scheme on two genes
+    # one number in two numbering schemes (two genes), and in one scheme on two genes
     w.gene("E", [(1, 1, 9)]).gene("F", [(1, 1, 9)])
     w.xref("123", "E.1", "EntrezGene", ALL).xref("123", "E.1", "WikiGene", ALL)
     w.xref("123", "F.1", "Havana translation", ALL)
     w.gene("H", [(1, 1, 9)]).gene("K", [(1, 1, 9)])
     w.xref("456", "H.1", "EntrezGene", ALL).xref("456", "H.1", "WikiGene", ALL).xref("456", "K.1", "EntrezGene", ALL)
-    # decisions 56 and 94: a symbol, a name of another database, a synonym
+    # a symbol, a name of another database, a synonym
     w.gene("S", [(1, 1, 9)]).xref("SYMS", "S.1", "HGNC Symbol", ALL).xref("NAMEU", "S.1", "UniProtKB Gene Name", ALL)
     w.gene("Z", [(1, 1, 9)]).xref("synonym_id::OLDSYM", "Z.1", "synonym_id::HGNC Symbol", ALL)
-    # decision 95: a pseudoautosomal name on the X gene and its Y copy (places set below)
+    # a pseudoautosomal name on the X gene and its Y copy (places set below)
     w.gene("PX", [(1, 1, 9)]).gene("PY", [(1, 5, 9)])
     w.xref("PARG", "PX.1", "HGNC Symbol", ALL).xref("PARG", "PY.1", "HGNC Symbol", LATE)
     # ... and a name of a gene in that region of Y and of a gene of X outside the region Y repeats
@@ -59,10 +59,10 @@ def api() -> API:
     # ... and a name of a gene in that region of Y and of a gene in the region of X it repeats, at another place
     w.gene("WX", [(1, 1, 9)]).gene("WY", [(1, 5, 9)])
     w.xref("PARW", "WX.1", "HGNC Symbol", ALL).xref("PARW", "WY.1", "HGNC Symbol", LATE)
-    # decision 93: GENCODE's `<id>_PAR_Y` of a gene of X's pseudoautosomal region whose Y copy has an id of its own
+    # GENCODE's `<id>_PAR_Y` of a gene of X's pseudoautosomal region whose Y copy has an id of its own
     w.gene("ENSG00000000093", [(1, 1, 9)]).gene("ENSG00000000094", [(1, 5, 9)])
     w.xref("PARX", "ENSG00000000093.1", "HGNC Symbol", ALL).xref("PARX", "ENSG00000000094.1", "HGNC Symbol", LATE)
-    # decision 96: an LRG record that carries its gene's symbol (the record lies outside the reference sequence)
+    # an LRG record that carries its gene's symbol (the record lies outside the reference sequence)
     w.gene("LRG_9", [(1, 1, 9)]).gene("R", [(1, 1, 9)])
     w.xref("SYMR", "R.1", "HGNC Symbol", ALL).xref("SYMR", "LRG_9.1", "HGNC Symbol", ALL)
     # ... with its transcripts (LRG_9t1-1 is an Ensembl transcript id of its own), and a record of the GRCh37 releases
@@ -70,12 +70,12 @@ def api() -> API:
     w.transcript("LRG_9t1.1", "LRG_9.1", ALL).transcript("LRG_9t1-1.1", "LRG_9.1", ALL)
     w.gene("LRG_8_g1", [(1, 1, 4)]).gene("Q", [(1, 1, 9)])
     w.xref("SYMQ", "Q.1", "HGNC Symbol", ALL).xref("SYMQ", "LRG_8_g1.1", "HGNC Symbol", EARLY)
-    # I151: a name two databases give PG1 (no HGNC symbol) and one database gives PG2 (HGNC symbol OTHERSYM)
+    # a name two databases give PG1 (no HGNC symbol) and one database gives PG2 (HGNC symbol OTHERSYM)
     w.gene("PG1", [(1, 1, 9)]).gene("PG2", [(1, 1, 9)])
     w.xref("TWOGENES", "PG1.1", "NCBI gene (formerly Entrezgene)", ALL)
     w.xref("TWOGENES", "PG1.1", "UniProtKB Gene Name", ALL)
     w.xref("TWOGENES", "PG2.1", "UniProtKB Gene Name", ALL).xref("OTHERSYM", "PG2.1", "HGNC Symbol", ALL)
-    # decision 79: six names of early genes, and eight names renamed at release 5 (synonyms after it)
+    # six names of early genes, and eight names renamed at release 5 (synonyms after it)
     for i in range(6):
         w.gene(f"V{i}", [(1, 1, 4)]).xref(f"EARLY{i}", f"V{i}.1", "HGNC Symbol", EARLY)
     for i in range(8):
@@ -102,7 +102,7 @@ def api() -> API:
     return API(graph)
 
 
-# ---------------------------------------------------------------------------------------------- decision 57
+# ------------------------------------------------------------------- a missing score of Ensembl is no score
 
 
 def test_a_branch_ensembl_scored_0_and_a_scored_branch_are_a_tie(api):
@@ -120,7 +120,7 @@ def test_a_branch_ensembl_scored_0_and_a_scored_branch_are_a_tie(api):
     assert weights["B.1"] is None and weights["C.1"] == pytest.approx(0.1)
 
 
-# ------------------------------------------------------------------------------------------ decisions 86, 94
+# ------------------------------------------------------------------------- numbering schemes and authorities
 
 
 def test_a_number_in_two_numbering_schemes_is_a_tie_with_its_databases_named(api):
@@ -142,14 +142,14 @@ def test_within_one_numbering_the_support_still_decides(api):
 
 
 def test_the_ranking_record_names_the_authority(api):
-    """Decision 94: an HGNC symbol is read from an authority, a UniProt gene name is not. Fails without the record."""
+    """An HGNC symbol is read from an authority, a UniProt gene name is not. Fails if the candidate does not say so."""
     (symbol,) = api.convert("SYMS").best
     (name,) = api.convert("NAMEU").best
     assert (symbol.authority, symbol.entry_databases) == (True, ("HGNC Symbol",))
     assert (name.authority, name.entry_databases) == (False, ("UniProtKB Gene Name",))
 
 
-# ---------------------------------------------------------------------------------------------- decision 56
+# ------------------------------------------------------------------------------------- a synonym as written
 
 
 def test_a_synonym_is_written_as_it_is(api):
@@ -185,7 +185,7 @@ def test_a_database_covers_its_synonyms_and_synonyms_are_no_target(api):
         api.genes_named("synonym_id::OLDSYM")
 
 
-# -------------------------------------------------------------------------------------------- decisions 95, 96
+# ---------------------------------------------------------------------- pseudoautosomal copies and LRG records
 
 
 def test_a_pseudoautosomal_name_answers_the_x_copy_and_lists_the_y_copy_apart(api):
@@ -219,7 +219,7 @@ def test_a_gene_of_y_is_a_copy_only_of_the_gene_at_its_place(api):
 
     The one rule of a gene reads the Y gene's place on X (:py:mod:`idtrack.graph.genes`): it lies elsewhere, so it is
     no copy of that gene, and the answer is a tie. Fails if a gene of the region of Y is taken for a copy beside any
-    gene of the region of X (the rule before: WY would be listed apart).
+    gene of the region of X (WY would then be listed apart).
     """
     result = api.convert("PARW", to_release=9)
     assert best(result) == ["WX.1", "WY.1"] and result.alternative_locus_genes == ()
@@ -229,7 +229,7 @@ def test_a_gene_of_y_is_a_copy_only_of_the_gene_at_its_place(api):
 def test_an_lrg_id_answers_the_gene_its_record_describes(api):
     """``LRG_9`` answers R (whose symbol the record carries), the record listed apart, the match ``lrg:``.
 
-    Fails if an LRG id answers itself (as before decision 96).
+    Fails if an LRG id answers itself, the record, instead of the gene it describes.
     """
     for typed in ("LRG_9", "LRG_9.1"):
         result = api.convert(typed)
@@ -251,12 +251,12 @@ def test_an_lrg_id_records_the_release_given(api):
 
 
 def test_every_id_of_an_lrg_record_answers_as_the_record(api):
-    """I153: a transcript id of the record, and the record's gene id of the GRCh37 releases, answer as the record id.
+    """A transcript id of the record, and the record's gene id of the GRCh37 releases, answer as the record id.
 
     ``LRG_9t1`` (a transcript of LRG_9) answers R with the record listed apart, as ``LRG_9`` does; ``LRG_8_g1`` (the
     gene of the record LRG_8, on the region LRG_8, at 1 to 4) answers Q. In a batch ``LRG_9t1-1``, a transcript id of
     its own, is answered as alone, not as a copy of ``LRG_9t1``. Fails if only the record id answers the gene it
-    describes (the rule before: the transcript answered LRG_9.1 itself, LRG_8_g1 itself), or if the batch makes an
+    describes (the transcript would then answer LRG_9.1 itself, LRG_8_g1 itself), or if the batch makes an
     Ensembl transcript id a copy.
     """
     record = api.convert("LRG_9")
@@ -272,11 +272,11 @@ def test_every_id_of_an_lrg_record_answers_as_the_record(api):
 
 
 def test_a_target_in_a_database_is_an_id_of_the_gene_answered(api):
-    """I151: converted to a database, the answer is the gene answered as Ensembl genes, with its ids there or none.
+    """Converted to a database, the answer is the gene answered as Ensembl genes, with its ids there or none.
 
     ``TWOGENES`` is PG1 by support (two databases against one). PG1 has no HGNC symbol: the result is PG1 itself
     (``no_target``), not OTHERSYM, the symbol of PG2, which the name reaches through one database. Fails if the
-    targets are ranked among the genes that have an id only (the rule before: OTHERSYM, status ``converted``), so
+    targets are ranked among the genes that have an id only (then OTHERSYM, status ``converted``), so
     that a gene of a lower rank becomes the certain answer; and the harmonizer would move the feature onto PG2.
     """
     genes = api.convert("TWOGENES")
@@ -290,7 +290,7 @@ def test_a_target_in_a_database_is_an_id_of_the_gene_answered(api):
     assert api.convert("PG2.1", to_database="HGNC Symbol").targets() == ("OTHERSYM",)
 
 
-# --------------------------------------------------------------------------------------------- decisions 79, 97
+# ------------------------------------------------------------------------------------------------ dating a list
 
 
 def test_a_list_is_read_at_each_release_and_answered_as_a_band():
@@ -317,7 +317,7 @@ def test_a_list_is_read_at_each_release_and_answered_as_a_band():
     assert inference.identifiers == 14 and inference.not_found == 0
     assert dated.range == ReleaseRange(1, 4) and (dated.found, dated.distinct) == (14, 14)
     assert (dated.next_best, dated.margin, dated.assembly) == (5, 14, "GRCh37")
-    # decision 97: each distinct identifier counts once; repeats and spellings of one identifier change nothing
+    # each distinct identifier counts once; repeats and spellings of one identifier change nothing
     again = api.date_list(names + names[:7] + [" EARLY0", "'EARLY1'"])
     assert again.by_kind == dated.by_kind and again.range == dated.range
     assert ListDate.from_dict(dated.to_dict()) == dated

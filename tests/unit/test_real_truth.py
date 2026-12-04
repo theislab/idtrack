@@ -208,7 +208,7 @@ def test_external_id_is_matched_and_read_as_ensembls_tables_say(real_world, orga
     if result.status == "unresolved":
         assert list(result.from_databases) == []  # read, but it leads to no gene at the target: nothing to report
     elif databases is not None:
-        # decision 56: a synonym's database by its own name
+        # a synonym's database by its own name
         assert sorted(result.from_databases) == sorted({ids.public_name(d) for d in databases})
 
     # The node read and the release it is read at, for a string matched as it is written or up to letter case.
@@ -221,7 +221,7 @@ def test_external_id_is_matched_and_read_as_ensembls_tables_say(real_world, orga
     latest = spellings[max(spellings)]
     if len(latest) == 1:
         # one node per identifier, named as Ensembl writes it at the last release that has it
-        assert result.graph_id == next(iter(latest))  # a synonym as it is (decision 56)
+        assert result.graph_id == next(iter(latest))  # a synonym as it is, without the graph's prefix
     if query["from_release"] is None:
         # read at the target release if it exists there, else at the last release that has it
         expected = query["to_release"] if query["to_release"] in spellings else max(spellings)

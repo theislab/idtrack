@@ -1,4 +1,4 @@
-"""Decision 103 and I148: places carried across an assembly change by Ensembl's mapping, copies at their region.
+"""Places carried across an assembly change by Ensembl's mapping, and copies outside the reference at their region.
 
 Hand-made chain files and facts: :py:mod:`idtrack.build.assembly_chain`, :py:func:`idtrack.graph.genes.relation`,
 the builder's carrying (:py:func:`idtrack.build.builder._carried_places`) and the manager's table of assembly
@@ -90,7 +90,7 @@ class TestRelationThroughTheMapping:
 
 
 class TestCopiesAtTheirRegion:
-    """I148: a copy on a patch or a haplotype stands for its assembly exception's region of the reference."""
+    """A copy on a patch or a haplotype stands for its assembly exception's region of the reference."""
 
     EXCEPTIONS = {
         (1, "CHR_PATCH"): ((49_000_000, 49_600_000, 1 << 10, "Y", 49_216_909, 49_556_418, genes.CHROMOSOME, ()),),
@@ -113,9 +113,9 @@ class TestCopiesAtTheirRegion:
         return at(1, region, start, end, outside=1 << 10, exceptions=self.EXCEPTIONS)
 
     def test_a_copy_and_a_gene_outside_its_region_are_apart(self):
-        """H5: the copy on CHR_MG4213_PATCH stands for Y:49.2-49.6 Mb; a Y gene 29 Mb away is apart.
+        """The copy on CHR_MG4213_PATCH stands for Y:49.2-49.6 Mb; a Y gene 29 Mb away is apart.
 
-        Fails if a copy is compared with nothing (``outside_reference``: the interim rule takes the bridge).
+        Fails if a copy is compared with nothing (``outside_reference``, which does not refuse the bridge).
         """
         copy = self.copy("CHR_PATCH", 49_392_584, 49_394_900)
         assert copy.regions == {1: (("Y", 49_216_909, 49_556_418),)}
@@ -123,7 +123,10 @@ class TestCopiesAtTheirRegion:
         assert relation(at(1, "Y", 20_000_000, 20_001_000), copy) == "places_apart"
 
     def test_inside_its_region_the_interim_rule_stays(self):
-        """A gene inside the region (either strand) is not told apart: ``outside_reference`` (round 1's interim rule)."""
+        """A gene inside the region (either strand) is not told apart from the copy: ``outside_reference``.
+
+        Fails if a gene inside the region is read as at the copy's place or as apart from it.
+        """
         copy = self.copy("CHR_PATCH", 49_392_584, 49_394_900)
         assert relation(copy, at(1, "Y", 49_300_000, 49_301_000, -1)) == "outside_reference"
 
@@ -178,7 +181,7 @@ class TestCarryingAtBuild:
 
 
 def test_the_assembly_exceptions_of_a_release(tmp_path, monkeypatch):
-    """``create_assembly_exceptions`` names both regions and the reference region's kind (I148)."""
+    """``create_assembly_exceptions`` names both regions and the reference region's kind."""
     from idtrack.build.database_manager import DatabaseManager
 
     tables = {

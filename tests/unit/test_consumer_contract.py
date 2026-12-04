@@ -244,7 +244,7 @@ class GraphView:
         """Return the genes that a text names, per tier, with the mask of the releases of each."""
         out: dict[str, dict[str, int]] = {t: {} for t in TIERS}
         for match in self.api.genes_named(text, fold_case=fold):
-            # decision 56: a synonym is reported under its database's own name, marked `synonym`
+            # a synonym is reported under its database's own name, marked `synonym`, so it falls in the synonym tier
             tier = self.tier.get(match.database)
             if tier is not None and match.synonym:
                 tier = "synonym"
@@ -285,7 +285,7 @@ class GraphView:
 
 
 def decided(world, rows: list[dict]) -> list[dict]:
-    """Return d4c2dda's answers as this version's decisions change them: decision 95.
+    """Return d4c2dda's answers as one rule of this version changes them: the X copy of a pseudoautosomal gene.
 
     A name that the X and Y copies of a pseudoautosomal gene share answers the X gene, the Y copy listed apart (from
     release 110 Ensembl gives the Y copies ids of their own); a Y copy is at the place of an X gene of the answer, read
@@ -324,10 +324,10 @@ def decided(world, rows: list[dict]) -> list[dict]:
 
 
 def tiers_decided(world, view: GraphView, text: str, fold: bool, got: dict, expected: dict) -> None:
-    """Check rosetta's names of a text per tier against d4c2dda's, as decisions 83 and 104 on the side of the tables change them.
+    """Check rosetta's names of a text per tier against d4c2dda's, as two rules of reading the tables change them.
 
     The graph holds a value a database wrote with the punctuation of a sentence as the plain name (UniProt's ``CLCN5;``
-    is ``CLCN5``), and a row of a database that continues a selected one under the selected database (decision 104:
+    is ``CLCN5``), and a row of a database that continues a selected one under the selected database (for example,
     pig HGNC projections filed as ``HGNC_curated_gene`` up to release 60 are ``HGNC Symbol``'s), so a gene can be
     named by the text at more releases than before. A release a gene gained in a tier is accepted only where the tables
     give the gene, at that release and in a database of that tier, a value that reads as the text and is written
@@ -353,7 +353,7 @@ def tiers_decided(world, view: GraphView, text: str, fold: bool, got: dict, expe
 
 
 def symbols_decided(world, view: GraphView, key: str, got: list[str], expected: list[str]) -> None:
-    """Check rosetta's symbols of a gene at a release against d4c2dda's, as decision 104 on the side of the tables changes them.
+    """Check rosetta's symbols of a gene at a release against d4c2dda's, as a database that continues another adds some.
 
     A symbol gained is accepted only where the tables give a version of the gene, at that release, the symbol under a
     database that Ensembl wrote otherwise and that continues a symbol database (:py:meth:`tests._real_tables.Ensembl.
@@ -583,7 +583,7 @@ def test_graph_is_the_one_the_expectations_were_made_on(real_world, organism):
     assert {str(a.assembly): list(a.external_databases) for a in described.assemblies} == {
         a: sorted({ids.public_name(d) for d in names}) for a, names in expected["external_databases"].items()
     }
-    for a in described.assemblies:  # decision 56: the databases that record synonyms, by their own names
+    for a in described.assemblies:  # the databases that record synonyms, by their own names, never by the prefix
         assert set(a.synonym_databases) <= set(a.external_databases)
         assert not any(d.startswith(ids.SYNONYM_PREFIX) for d in a.external_databases)
     assert api.databases_by_assembly() == {str(a.assembly): list(a.external_databases) for a in described.assemblies}

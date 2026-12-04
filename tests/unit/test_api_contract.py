@@ -40,7 +40,10 @@ def api(tmp_path):
 
 
 def test_candidates_with_mixed_fallbacks_are_the_genuine_targets(api):
-    """api_harmonize-1: one candidate without an id in the database does not raise; it is listed apart."""
+    """One candidate without an id in the database does not raise; it is listed apart.
+
+    Fails if a gene without a target raises, or if it is counted among the targets instead of in ``no_target_genes``.
+    """
     r = api.convert("MIXED", to_database="HGNC Symbol")
     assert r.targets("all") == ("SYM1",)
     assert pairs(r, "all") == [("ENSG00000000001.2", "SYM1")]
@@ -52,7 +55,10 @@ def test_candidates_with_mixed_fallbacks_are_the_genuine_targets(api):
 
 
 def test_tied_best_targets_are_flagged_and_keep_the_order_of_the_engine(tmp_path):
-    """api_harmonize-2, -3: several tied targets are an explicit tuple in the engine's order, never a set's."""
+    """Several tied targets are an explicit tuple in the engine's order, never a set's.
+
+    Fails if a tie is not flagged, or if the targets come in an order other than the engine's ranking.
+    """
     a = fake_api(tmp_path, ANSWERS).convert("ENSG00000000009.1", to_database="HGNC Symbol")
     assert a.tie is True and a.status == "tie" and a.targets() == ("NINE", "TEN")
     assert pairs(a) == [("ENSG00000000009.2", "NINE"), ("ENSG10.1", "TEN")]
@@ -66,7 +72,7 @@ def test_tied_best_targets_are_flagged_and_keep_the_order_of_the_engine(tmp_path
         "TEN",
         "NINE",
     )
-    # several targets ("ambiguous" in d4c2dda); a tie is a property of the best view of the one search (decision 46 d)
+    # several targets are not a tie by themselves: a tie is a property of the best view of the one search
     assert len(ranked.targets("all")) > 1 and ranked.tie is (len(ranked.view("best")) > 1)
     one = fake_api(tmp_path, ANSWERS).convert("QSER1")
     assert len(one.targets()) == 1 and one.tie is False and one.status == "converted"
@@ -104,7 +110,10 @@ def test_result_says_how_the_identifier_was_read(api):
     ],
 )
 def test_invalid_arguments_raise_before_any_search(api, kwargs, error):
-    """api_harmonize-4, -13: arguments are checked at the boundary, for found and unknown ids alike."""
+    """Arguments are checked at the boundary, for found and unknown ids alike.
+
+    Fails if a wrong argument reaches the engine, or is checked only for identifiers the graph holds.
+    """
     for identifier in ("QSER1", "zzz_unknown"):
         with pytest.raises(error) as info:
             api.convert(identifier, **kwargs)
@@ -116,7 +125,10 @@ def test_invalid_arguments_raise_before_any_search(api, kwargs, error):
 
 
 def test_per_call_budget_reaches_the_engine(api):
-    """A call's budget is the call's own (decision 46 g); the API's settings are unchanged."""
+    """A call's budget is the call's own; the API's settings are unchanged.
+
+    Fails if a budget given to one call is not passed to the engine, or if it changes the budget of later calls.
+    """
     api.convert("QSER1", budget_states=7, budget_seconds=2.5)
     used = api.engine.calls[-1]["search"]
     assert (used.budget_states, used.budget_seconds) == (7, 2.5)
@@ -127,14 +139,17 @@ def test_per_call_budget_reaches_the_engine(api):
 
 @pytest.mark.wrong_argument_type
 def test_identifier_that_is_not_a_string_is_an_error_naming_the_argument(api):
-    """api_harmonize-13: a non-string identifier is an error that names the argument."""
+    """A non-string identifier is an error that names the argument; fails if it reaches the engine."""
     with pytest.raises(errors.ArgumentTypeError, match="`identifier` must be a string"):
         api.convert(None)
     assert api.engine.calls == []
 
 
 def test_identifier_input_is_checked_and_stripped(api):
-    """api_harmonize-13: white space is ignored, an empty string is a missing value naming the argument."""
+    """White space is ignored, an empty string is a missing value naming the argument.
+
+    Fails if surrounding white space changes the answer, or if a blank identifier is searched for.
+    """
     assert api.convert(" QSER1 ").targets() == ("ENSG00000000003.4",)
     assert api.convert(" QSER1 ").query_id == " QSER1 "
     with pytest.raises(errors.MissingValueError, match="empty"):
@@ -143,14 +158,18 @@ def test_identifier_input_is_checked_and_stripped(api):
 
 
 def test_releases_are_those_of_the_graph(tmp_path):
-    """api_harmonize-6: the releases come from the graph, not from the network state at start."""
+    """The releases come from the graph, not from the network state at start; fails if they are asked of Ensembl."""
     api = fake_api(tmp_path, ANSWERS, releases=[56, 57, 58, 90, 101])
     assert api.releases() == [56, 57, 58, 90, 101]
     assert api.convert("QSER1", to_release=56).to_release == 56
 
 
 def test_batch_validates_first_converts_each_id_once_and_keeps_per_item_errors(tmp_path):
-    """api_harmonize-7: a bad item fails before any work; an error of one identifier does not lose the batch."""
+    """A bad item fails before any work; an error of one identifier does not lose the batch.
+
+    Fails if a batch with an item of the wrong type starts converting, if a missing value stops the batch, or if an
+    identifier repeated in a batch is converted more than once.
+    """
     inactive = InactiveAtReleaseError("ENSG00000000003", 100, [[101, 101]])
     api = fake_api(tmp_path, ANSWERS, errors={("ENSG00000000003", 100): inactive})
     with pytest.raises(errors.ArgumentTypeError, match=r"positions \[1\]"):
@@ -158,7 +177,7 @@ def test_batch_validates_first_converts_each_id_once_and_keeps_per_item_errors(t
     with pytest.raises(errors.ArgumentTypeError, match="sequence of strings"):
         api.convert_many("QSER1")
     assert api.engine.calls == []
-    # decisions 81 and 46 (g): an empty string or a missing value is that item's error; the batch goes on
+    # an empty string or a missing value is that item's error, as a single call would raise it; the batch goes on
     refused = api.convert_many(["", "nan", None, "NOGENE"])
     assert [r.error.type for r in refused[:3]] == ["MissingValueError"] * 3
     assert all(r.status == "error" and r.error.input_error for r in refused[:3]) and refused[3].error is None
@@ -182,7 +201,10 @@ def test_batch_validates_first_converts_each_id_once_and_keeps_per_item_errors(t
 
 
 def test_batch_accepts_any_sequence_of_strings(api):
-    """accuracy_track-11: a NumPy array or a pandas Index of strings is a batch; a string is not."""
+    """A NumPy array or a pandas Index of strings is a batch; a string is not.
+
+    Fails if a batch must be a list, or if a string is read as a sequence of one-letter identifiers.
+    """
     import numpy as np
     import pandas as pd
 
@@ -192,7 +214,10 @@ def test_batch_accepts_any_sequence_of_strings(api):
 
 
 def test_every_error_of_one_identifier_is_kept_per_item(tmp_path):
-    """web_setup-11: a search over its budget, and any other error of one identifier, are that item's answer."""
+    """A search over its budget, and any other error of one identifier, are that item's answer.
+
+    Fails if an error of one identifier raises out of the batch or loses the answers of the other identifiers.
+    """
     over = SearchBudgetExceededError("QSER1", 10, 0.5, 10, 30.0)
     out = fake_api(tmp_path, ANSWERS, errors={"QSER1": over}).convert_many(["QSER1", "ENSG00000000003"])
     assert out[0].error.type == "SearchBudgetExceededError" and "budget: 10 states" in out[0].error.message
@@ -217,7 +242,10 @@ def test_unknown_version_is_answered_with_nothing_and_the_versions_that_exist(ap
 
 
 def test_results_are_strict_json_and_read_back_equal(api):
-    """api_harmonize-8: every result survives a strict JSON round trip unchanged, with and without explain."""
+    """Every result survives a strict JSON round trip unchanged, with and without explain.
+
+    Fails if a result holds a value JSON cannot carry (a NaN, a set, a tuple read back as a list) or loses a field.
+    """
     for identifier in ("MIXED", "ENSG00000000009.1", "QSER1", "NOGENE", "zzz"):
         for explain in (False, True):
             r = api.convert(identifier, to_database="HGNC Symbol", explain=explain)
@@ -242,7 +270,10 @@ def test_results_are_strict_json_and_read_back_equal(api):
 
 
 def test_configure_logger_leaves_the_root_logger_alone(api):
-    """api_harmonize-9: only the package logger is configured, idempotently, with a changeable level."""
+    """Only the package logger is configured, idempotently, with a changeable level.
+
+    Fails if configuring touches the root logger, or if a second call adds a second handler.
+    """
     root = logging.getLogger()
     before = (root.level, list(root.handlers))
     package = logging.getLogger("idtrack")
@@ -260,7 +291,7 @@ def test_configure_logger_leaves_the_root_logger_alone(api):
 
 
 def test_dating_names_every_tied_release_and_says_when_nothing_is_found(api):
-    """api_harmonize-10: no IndexError; tied releases are all in the range; a string is not a list (accuracy_track-11).
+    """No IndexError; tied releases are all in the range; a string is not a list.
 
     Fails if an empty list or a list found nowhere raises instead of saying that it cannot tell, or if one release of
     two that the list fits alike is chosen.
@@ -278,7 +309,10 @@ def test_dating_names_every_tied_release_and_says_when_nothing_is_found(api):
 
 
 def test_list_methods_return_copies(api):
-    """api_harmonize-11: editing a returned value does not change the graph; assemblies are JSON keys."""
+    """Editing a returned value does not change the graph; assemblies are JSON keys.
+
+    Fails if a listing returns the graph's own containers, or keys assemblies by integers.
+    """
     by_assembly = api.databases_by_assembly()
     assert by_assembly == {"37": ["Old DB"], "38": ["HGNC Symbol"]}
     by_assembly["38"].remove("HGNC Symbol")
@@ -317,7 +351,7 @@ def test_a_batch_is_a_table_of_results_with_its_provenance(api):
 
 
 def test_import_idtrack_and_api_does_not_load_anndata():
-    """api_harmonize-40: the conversion core imports without anndata and scipy."""
+    """The conversion core imports without anndata and scipy; fails if importing ``idtrack`` loads either."""
     code = "import sys, idtrack; idtrack.API; print(sorted(m for m in ('anndata', 'scipy') if m in sys.modules))"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout  # noqa: S603
     assert out.strip() == "[]"
@@ -328,7 +362,10 @@ def test_import_idtrack_and_api_does_not_load_anndata():
 
 
 def test_conversions_from_threads_equal_serial_ones(api):
-    """api_harmonize-46: conversions only read the graph; threads give the serial answers."""
+    """Conversions only read the graph; threads give the serial answers.
+
+    Fails if a conversion writes state that another conversion running at the same time reads.
+    """
     from concurrent.futures import ThreadPoolExecutor
 
     identifiers = ["MIXED", "ENSG00000000009.1", "QSER1", "ENSG00000000003", "NOGENE", "zzz"] * 20
@@ -339,7 +376,7 @@ def test_conversions_from_threads_equal_serial_ones(api):
 
 
 def test_a_renamed_database_is_an_error_that_names_its_new_name(api):
-    """Decision 53: a name Ensembl gave a database's labels and the graph does not is an error naming the graph's name.
+    """A name Ensembl gave a database's labels and the graph does not is an error naming the graph's name.
 
     The names come from the graph (its record's ``renamed_databases``, read from Ensembl's tables when it was built),
     not from a list in the package.

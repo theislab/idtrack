@@ -316,7 +316,7 @@ def lifetimes(genes_by_release):
     return {r: {g: v for g, spans in genes_by_release.items() for a, b, v in spans if a <= r <= b} for r in releases}
 
 
-# --------------------------------------------------------------------------- the history tells the truth (graph-1)
+# ------------------------------------------------------------------------------------- the history tells the truth
 
 
 def pig_like(recorded_old, recorded_new):
@@ -453,7 +453,7 @@ def test_id_mapped_only_to_another_id_has_no_self_event(monkeypatch, tmp_path):
 
 
 def test_imperfect_self_event_is_kept_whatever_else_the_session_holds(monkeypatch, tmp_path):
-    """A self event with a score below 1 is a re-mapping of the id and is kept, as before."""
+    """A self event with a score below 1 is a re-mapping of the id and is kept, whatever else the session holds."""
     world = split_and_merge_world(0.8)
     world.events.append((2, "G9", 1, "G9", 1, 0.9))
     world.events.remove((2, "G9", 1, "G9", 1, 1.0))
@@ -486,10 +486,10 @@ def test_event_that_fits_no_release_pair_stops_the_build(monkeypatch, tmp_path):
 
 
 def test_session_that_two_pairs_fit_equally_stops_the_build(monkeypatch, tmp_path):
-    """Decision 66: a session whose events fit two pairs equally, the recorded one not among them, is refused.
+    """A session whose events fit two pairs equally, the recorded one not among them, is refused.
 
-    No such session exists in the five organisms' graphs; under the earlier rule the build took the pair nearest to
-    the recorded old release (here 101 to 102) without a word.
+    No such session exists in the five organisms' graphs. Fails if the build takes the pair nearest to the recorded
+    old release (here 101 to 102) without a word.
     """
     genes = lifetimes({"G1": [(101, 102, 1)], "G2": [(102, 103, 1)], "G9": [(100, 103, 1)]})
     world = World("homo_sapiens", {38: genes}, events=[(1, "G1", 1, "G2", 1, 0.9)], sessions=[(1, 100, 101)])
@@ -530,12 +530,12 @@ def test_version_changes_do_not_move_a_session_with_a_valid_recorded_pair(monkey
 
 
 def test_event_naming_a_version_that_did_not_exist_is_placed_with_the_version_of_the_release(monkeypatch, tmp_path):
-    """Decision 76: Ensembl's event names the gene; a version the id did not have at the old release is its slip.
+    """Ensembl's event names the gene; a version the id did not have at the old release is its slip.
 
     ``G1`` had version 1 at 100 and version 2 at 101; the session 101 to 102 splits it into ``G2`` and ``G3``, and
     the event to ``G3`` names version 1 (human ``ENSG00000233776`` at 107 to 108). The event is placed as
-    ``G1.2 -> G3.1``, counted and listed in the report; under the earlier rule it was left out as contradicting the
-    id tables, so ``G1.2`` reached ``G2`` only.
+    ``G1.2 -> G3.1``, counted and listed in the report. Fails if the event is left out as contradicting the id
+    tables (``G1.2`` would reach ``G2`` only).
     """
     genes = lifetimes({"G1": [(100, 100, 1), (101, 101, 2)], "G2": [(102, 103, 1)], "G3": [(102, 103, 1)]})
     events = [(1, "G1", 2, "G2", 1, 0.8), (1, "G1", 1, "G3", 1, 0.7)]
@@ -573,7 +573,10 @@ def test_id_history_computed_for_another_window_stops_the_build(monkeypatch, tmp
 
 
 def test_retired_reborn_and_retired_again_has_complete_ranges(monkeypatch, tmp_path):
-    """The ``Retired`` node of an id with two stays ends its second range at the last release (graph-7)."""
+    """The ``Retired`` node of an id with two stays ends its second range at the last release.
+
+    Fails if the second range of the ``Retired`` node is left open or missing.
+    """
     genes = lifetimes({"G1": [(77, 81, 1), (87, 91, 1)], "G9": [(76, 96, 1)]})
     g = build(World("homo_sapiens", {38: genes}), monkeypatch, tmp_path, 38)
 
@@ -587,7 +590,10 @@ def test_retired_reborn_and_retired_again_has_complete_ranges(monkeypatch, tmp_p
 
 
 def test_open_range_of_a_version_is_an_error():
-    """A version whose last range never ends is a malformed history, named in the error (graph-7)."""
+    """A version whose last range never ends is a malformed history, named in the error.
+
+    Fails if such a history is accepted, or its error does not name the version.
+    """
     g = TheGraph(assembly=38, confident_for_release=[60, 61, 62, 63, 64])
     for name in ("G.Void", "G.1", "G.Retired"):
         g.add_node(name, **{ids.NODE_TYPE_KEY: ids.ENSEMBL_TYPE["gene"]})
@@ -600,7 +606,7 @@ def test_open_range_of_a_version_is_an_error():
 
 
 def test_a_mirbase_entry_on_a_transcript_counts_for_the_gene_that_holds_it_then(monkeypatch, tmp_path):
-    """Decision 108: a link read on a transcript counts for the gene that holds the transcript at the link's releases.
+    """A link read on a transcript counts for the gene that holds the transcript at the link's releases.
 
     ``MI0000010`` is on transcript ENSSSCT10 at 113, which gene 1 holds then, and on gene 1 itself at 114 and 115; from
     114 Ensembl puts the transcript in gene 2 (human: the miRNA transcript ENST00000384838 of ENSG00000207570, which
@@ -633,7 +639,7 @@ def test_a_mirbase_entry_on_a_transcript_counts_for_the_gene_that_holds_it_then(
     assert g.record.entries_of_several_genes == ("mi0000011",)
 
 
-# --------------------------------------------------------------------------- spelling (graph-2, graph-8, new-1)
+# ----------------------------------------------------------------------------------------------------- spelling
 
 
 def symbols_world():
@@ -655,9 +661,9 @@ def symbols_world():
 
 
 def test_releases_after_the_externals_settings_take_the_last_settings_and_say_so(monkeypatch, tmp_path):
-    """Decision 68: with settings listed up to 114, release 115 takes those of 114, and the record says so.
+    """With settings listed up to 114, release 115 takes those of 114, and the record says so.
 
-    Under the earlier rule release 115 got no external ids (``SLA`` was found nowhere) and the record named nothing.
+    Fails if release 115 gets no external ids (``SLA`` would be found nowhere) or the record names nothing.
     """
     from idtrack.build.externals import write_externals_yaml
 
@@ -703,19 +709,19 @@ def test_a_release_before_the_listed_ones_is_one_the_file_does_not_cover(monkeyp
 
 
 def test_a_mirbase_entry_links_only_where_it_names_one_gene_over_the_releases(monkeypatch, tmp_path):
-    """Decision 73: a miRBase entry given to genes at several loci, at once or one after the other, links no gene.
+    """A miRBase entry given to genes at several loci, at once or one after the other, links no gene.
 
     ``MI0000002`` and its label name genes 1 and 3 at 113 (rhesus ``mml-mir-663-7`` named many copies at 69 to 85);
     ``MI0000003`` names gene 2 at 114 and gene 3 at 115 (mouse ``MI0000399`` carried a retired gene back to another
     locus). Both are no nodes; ``MI0000001``, gene 1's own, stays, and the VGNC symbol that shares a node's text with
-    nothing is untouched. Judged per release only, the moving entry stayed and the shared label read the name at
-    another release (two right answers became wrong).
+    nothing is untouched. Fails if entries are judged per release only (the moving entry would stay and the shared
+    label would read the name at another release: two right answers would be wrong).
 
     One gene is not one stable id (:py:func:`idtrack.graph.genes.count_genes`): ``MI0000004`` names gene 1 and its
     copy on a patch (gene 4) at once; ``MI0000005`` names gene 5 at 113 and gene 6, which Ensembl's history made of it,
     at 114 and 115, at another place; ``MI0000007`` names gene 7 at 113 and gene 8, at an overlapping place without an
-    event, after it. All three stay. Fails if genes are counted by stable id (the three are left out: the review's
-    247 human entries of copies and 500 of successive ids).
+    event, after it. All three stay. Fails if genes are counted by stable id (the three would be left out; human has
+    247 such entries of copies and 500 of successive ids).
     """
     genes = lifetimes(
         {
@@ -776,7 +782,10 @@ def test_a_mirbase_entry_links_only_where_it_names_one_gene_over_the_releases(mo
 
 
 def test_external_id_keeps_the_spelling_of_its_latest_release(monkeypatch, tmp_path):
-    """One node per identifier whatever the case; its name is the spelling Ensembl gives last (graph-2)."""
+    """One node per identifier whatever the case; its name is the spelling Ensembl gives last.
+
+    Fails if each spelling is a node of its own, or the node is named by an earlier spelling.
+    """
     g = build(symbols_world(), monkeypatch, tmp_path, 111)
 
     assert "WNT4" in g and "Wnt4" not in g  # `Wnt4` was last seen at 113, `WNT4` at 115
@@ -823,7 +832,7 @@ def test_spelling_of_a_release_is_how_the_database_wrote_the_id_at_that_release(
         assert [g.spelling("ZNF1", name, release) for release in (113, 114, 115)] == ["ZNF1", "Znf1", "Znf1"]
         assert g.spelling("ZNF1", name, 112) == "Znf1"  # a release at which the database does not have it
         assert "Abc" in g and "ABC" not in g  # two links write `Abc`, one `ABC`
-        # decision 75: the spelling belongs to the link; one gene given both spellings at one release has one value,
+        # the spelling belongs to the link; one gene given both spellings at one release has one value,
         # the one with more upper-case letters
         assert g.spelling("Abc", name, 115, via="ENSSSCG2.1") == "Abc"
         assert g.spelling("Abc", name, 115, via="ENSSSCG3.1") == "ABC"
@@ -837,12 +846,12 @@ def test_spelling_of_a_release_is_how_the_database_wrote_the_id_at_that_release(
 
 
 def test_a_spelling_belongs_to_its_link(monkeypatch, tmp_path):
-    """Decision 75: ``Tc`` is a synonym of one mouse gene and ``tc`` one of Noto, in one database at one release.
+    """``Tc`` is a synonym of one mouse gene and ``tc`` one of Noto, in one database at one release.
 
     The graph keeps one node for the two strings and the spelling of every link. ``Tc`` typed exactly is the
     synonym of the first gene only, ``tc`` of Noto only; ``TC`` is neither exactly and is both by letter case. Each
-    gene's id in the database is spelt as its own link writes it. Under the earlier rule (one spelling per database
-    and release) ``Tc`` was matched "exactly" and answered both genes, and both genes' ids were spelt alike.
+    gene's id in the database is spelt as its own link writes it. Fails if one spelling is kept per database and
+    release (``Tc`` would match "exactly" and answer both genes, and both genes' ids would be spelt alike).
     """
     genes = lifetimes({"ENSMUSG1": [(113, 115, 1)], "ENSMUSG2": [(113, 115, 1)]})
     synonym = "synonym_id::MGI Symbol"
@@ -873,9 +882,9 @@ def test_a_spelling_belongs_to_its_link(monkeypatch, tmp_path):
     assert {(m.name, m.gene) for m in g.genes_named("TC", fold_case=True)} == {
         ("Tc", "ENSMUSG1.1"),
         ("tc", "ENSMUSG2.1"),
-    }  # each name as its link writes it (decision 56: a synonym without the graph's prefix)
+    }  # each name as its link writes it (a synonym without the graph's prefix)
     assert [m.name for m in g.names_of("ENSMUSG2.1") if m.synonym] == ["tc"]
-    # decision 56: synonyms are no target database
+    # synonyms are no target database
     with pytest.raises(UnknownDatabaseError, match="no target"):
         track.gene_to_database("ENSMUSG1.1", synonym)
     path = os.path.join(str(tmp_path), "links.npz")
@@ -886,7 +895,10 @@ def test_a_spelling_belongs_to_its_link(monkeypatch, tmp_path):
 
 
 def test_frozen_parallel_assembly_does_not_supply_the_spelling_of_a_release_it_does_not_serve(monkeypatch, tmp_path):
-    """Decision 29: GRCh37 still lists ``FEAT`` at the releases of GRCh38, which writes ``feat`` now."""
+    """GRCh37 still lists ``FEAT`` at the releases of GRCh38, which writes ``feat`` now.
+
+    Fails if the frozen assembly supplies the spelling of a release it does not serve.
+    """
     grch37 = lifetimes({"ENSG1": [(74, 77, 1)], "ENSG5": [(74, 77, 1)]})
     grch38 = lifetimes({"ENSG1": [(76, 77, 1)]})
     name = "UniProtKB Gene Name"
@@ -947,7 +959,10 @@ def respelled_names_world():
 
 
 def test_name_as_a_database_wrote_it_at_the_release_is_an_exact_match(monkeypatch, tmp_path):
-    """Decision 38: the step "exact" is judged against the spelling of the release, before any synonym step."""
+    """The step "exact" is judged against the spelling of the release, before any synonym step.
+
+    Fails if a name as a database wrote it at the release is matched by letter case or as a synonym.
+    """
     from idtrack import API
 
     world = respelled_names_world()
@@ -965,7 +980,7 @@ def test_name_as_a_database_wrote_it_at_the_release_is_an_exact_match(monkeypatc
     assert g.resolve_name("prr2", 115) == ("prr2", "exact") and g.resolve_name("prr2") == ("prr2", "exact")
     # today's spelling typed for a release that wrote it otherwise: the name by letter case (no synonym is `prr2`)
     assert g.resolve_name("prr2", 113) == ("prr2", "case") and g.resolve_name("Prr2", 113) == ("prr2", "case")
-    # without a release the spelling is that of the release a conversion reads the name at (decision 1): the
+    # without a release the spelling is that of the release a conversion reads the name at: the
     # target release where the name exists there
     assert g.resolve_name("PRR2", None, None, 113) == ("prr2", "exact")
     assert g.resolve_name("PRR2", None, None, 115) == (f"{synonym}PRR2", "synonym:exact")
@@ -1030,7 +1045,10 @@ def frozen_names_world():
 
 
 def test_string_exists_at_a_release_only_on_the_assembly_that_serves_it(monkeypatch, tmp_path, caplog):
-    """Decision 37: a name that only the frozen assembly still lists does not exist at a release of GRCh38."""
+    """A name that only the frozen assembly still lists does not exist at a release of GRCh38.
+
+    Fails if a string exists at a release by the lists of an assembly that does not serve it.
+    """
     import logging
 
     from idtrack import API
@@ -1057,7 +1075,7 @@ def test_string_exists_at_a_release_only_on_the_assembly_that_serves_it(monkeypa
         assert g.resolve_name("oldn", release) == (f"{synonym}OLDN", "synonym:case")
     assert g.resolve_name("OLDN", 75) == ("OLDN", "exact") and g.resolve_name("OLDN", 74) == ("OLDN", "exact")
     assert g.resolve_name("OLDN", None, symbol) == ("OLDN", "exact")  # named as a symbol: the symbol it was
-    # decision 56: the database's synonyms come after all its names (a name of it at another release first)
+    # the database's synonyms come after all its names (a name of it at another release first)
     assert g.resolve_name("OLDN", 77, symbol) == ("OLDN", "exact")
     # a name that GRCh38 gave up and nothing replaced: found where it exists, which is not at release 77
     assert g.resolve_name("GONE") == ("GONE", "exact") and g._exists_at("GONE", 77, None) == (False, True)
@@ -1097,7 +1115,10 @@ def test_string_exists_at_a_release_only_on_the_assembly_that_serves_it(monkeypa
 
 
 def test_external_ids_are_stripped_of_surrounding_white_space(monkeypatch, tmp_path):
-    """An identifier with a trailing space in Ensembl's table is the identifier without it (graph-16)."""
+    """An identifier with a trailing space in Ensembl's table is the identifier without it.
+
+    Fails if the white space is kept in a node's name.
+    """
     g = build(symbols_world(), monkeypatch, tmp_path, 111)
 
     assert "14-3-3" in g and "14-3-3 " not in g
@@ -1105,7 +1126,10 @@ def test_external_ids_are_stripped_of_surrounding_white_space(monkeypatch, tmp_p
 
 
 def test_separator_variant_wins_over_a_cut_suffix(monkeypatch, tmp_path):
-    """``SLA_1`` is ``SLA-1``, never ``SLA`` (graph-new-1); the match is reported as a separator variant."""
+    """``SLA_1`` is ``SLA-1``, never ``SLA``; the match is reported as a separator variant.
+
+    Fails if a suffix after a separator is cut off before the separator variants are tried.
+    """
     g = build(symbols_world(), monkeypatch, tmp_path, 111)
 
     assert g.resolve_name("SLA_1") == ("SLA-1", "separator")
@@ -1114,7 +1138,10 @@ def test_separator_variant_wins_over_a_cut_suffix(monkeypatch, tmp_path):
 
 
 def test_suffix_of_an_external_id_is_never_cut_off(monkeypatch, tmp_path):
-    """An unknown ``X-12`` is not ``X`` and ``NM_713028147`` is not ``NM`` (graph-16)."""
+    """An unknown ``X-12`` is not ``X`` and ``NM_713028147`` is not ``NM``.
+
+    Fails if an unknown string is read as the identifier before its last separator.
+    """
     g = build(symbols_world(), monkeypatch, tmp_path, 111)
 
     assert g.resolve_name("SLA-12") == (None, None)
@@ -1160,7 +1187,10 @@ def versions_world():
 
 
 def test_version_newer_than_the_graph_is_read_as_the_latest_version(monkeypatch, tmp_path):
-    """Decision 14: a higher version of an id that is active at the last release may be newer than the graph."""
+    """A higher version of an id that is active at the last release may be newer than the graph.
+
+    Fails if such a version is not read as the latest version, flagged, or if a string without a version is.
+    """
     world = versions_world()
     os.makedirs(tmp_path, exist_ok=True)
     world.install(monkeypatch)
@@ -1184,7 +1214,10 @@ def test_version_newer_than_the_graph_is_read_as_the_latest_version(monkeypatch,
 
 
 def test_other_unknown_versions_match_nothing_and_the_versions_that_exist_are_named(monkeypatch, tmp_path):
-    """Decision 13 and 14: a lower version, one in a gap, or any version of a retired id is not another version."""
+    """A lower version, one in a gap, or any version of a retired id is not another version.
+
+    Fails if such a version is read as a version the graph holds, or its error does not name those versions.
+    """
     from idtrack import UnknownVersionError
 
     world = versions_world()
@@ -1214,10 +1247,11 @@ def test_other_unknown_versions_match_nothing_and_the_versions_that_exist_are_na
 
 
 def test_version_suffix_is_cut_only_off_ids_of_accession_databases(monkeypatch, tmp_path):
-    """Decision 20 with I140: `NM_0001.9` is `NM_0001` with the version its link attached; a symbol is never cut.
+    """`NM_0001.9` is `NM_0001` with the version its link attached; a symbol is never cut.
 
     A version above every version the links attached is the latest, flagged (`NM_0001.12`); a symbol, a gene name, or
-    a string that is also a symbol is not cut, whatever version a link of it attaches (`BOTH.3`).
+    a string that is also a symbol is not cut, whatever version a link of it attaches (`BOTH.3`). Fails if a version
+    is cut off a symbol, or an accession's version is not read with what its link attached.
     """
     world = versions_world()
     os.makedirs(tmp_path, exist_ok=True)
@@ -1257,7 +1291,10 @@ def test_synonym_is_found_and_reported_as_such():
 
 
 def test_each_step_is_tried_on_names_and_then_on_synonyms_before_the_next_step(monkeypatch, tmp_path):
-    """Decision 28: an exact synonym wins over a separator variant of another gene's name; a name wins in a step."""
+    """An exact synonym wins over a separator variant of another gene's name; a name wins in a step.
+
+    Fails if every step is tried on the names before any step on the synonyms (the separator variant would win).
+    """
     genes = lifetimes({"ENSMUSG1": [(103, 104, 1)], "ENSMUSG2": [(103, 104, 1)], "ENSMUSG3": [(103, 104, 1)]})
     synonym = f"{ids.SYNONYM_PREFIX}"
     externals = {
@@ -1315,7 +1352,10 @@ def reused_strings_world():
 
 
 def test_string_means_the_node_that_exists_at_the_release_asked_about(monkeypatch, tmp_path):
-    """Decision 30: existence at the release decides before the spelling does; then the order of the steps."""
+    """Existence at the release decides before the spelling does; then the order of the steps.
+
+    Fails if the spelling is judged before existence at the release (``slit2`` at 103 would be ``Slit2``).
+    """
     g = build(reused_strings_world(), monkeypatch, tmp_path, 39)
     synonym = ids.SYNONYM_PREFIX
 
@@ -1351,7 +1391,10 @@ def test_string_means_the_node_that_exists_at_the_release_asked_about(monkeypatc
 
 
 def test_ensembl_id_is_never_passed_over_for_a_synonym_spelt_the_same(monkeypatch, tmp_path):
-    """Decision 30: a retired Ensembl id is an id of Ensembl's history, whatever a database lists it as today."""
+    """A retired Ensembl id is an id of Ensembl's history, whatever a database lists it as today.
+
+    Fails if a synonym spelt as the retired id is taken in its place.
+    """
     g = build(reused_strings_world(), monkeypatch, tmp_path, 39)
     synonym = ids.SYNONYM_PREFIX
     assert g.is_active(f"{synonym}ENSMUSG5", 106) and not g.is_active("ENSMUSG5.1", 106)
@@ -1368,7 +1411,10 @@ def test_ensembl_id_is_never_passed_over_for_a_synonym_spelt_the_same(monkeypatc
 
 
 def test_engine_and_api_read_a_string_by_the_one_rule_of_the_graph(monkeypatch, tmp_path):
-    """Decision 30: the engine does not take a string that happens to be a node as that node; the API agrees."""
+    """The engine does not take a string that happens to be a node as that node; the API agrees.
+
+    Fails if the engine and the API read one string differently.
+    """
     from idtrack import API
 
     world = reused_strings_world()
@@ -1392,7 +1438,7 @@ def test_engine_and_api_read_a_string_by_the_one_rule_of_the_graph(monkeypatch, 
     named = track.convert("Apc10", from_database="MGI Symbol")
     assert genes_of(named, best=False) == ["ENSMUSG3.1"] and named.from_release == 104
     assert genes_of(track.convert("slit2", from_database="MGI Symbol"), best=False) == ["ENSMUSG2.1"]
-    # decision 56: a database's synonyms are read under its name; the graph's name of them is no database
+    # a database's synonyms are read under its name; the graph's name of them is no database
     with pytest.raises(UnknownDatabaseError, match="own name"):
         track.convert("Slit2", from_database=f"{synonym}MGI Symbol")
     with pytest.raises(UnknownDatabaseError, match="not an external database of this graph"):
@@ -1415,7 +1461,7 @@ def test_engine_and_api_read_a_string_by_the_one_rule_of_the_graph(monkeypatch, 
         ["ENSMUSG1.1"],
     )
     assert spelt.read_at_fallback is False
-    # decision 56: the graph's name of a synonym is no identifier
+    # the graph's name of a synonym is no identifier
     with pytest.raises(InvalidArgumentError, match="internal prefix"):
         api.convert(f"{synonym}ENSMUSG5", from_release=103)
     as_symbol = api.convert("Apc10", from_database="MGI Symbol")
@@ -1423,14 +1469,17 @@ def test_engine_and_api_read_a_string_by_the_one_rule_of_the_graph(monkeypatch, 
     batch = api.convert_many(["Apc10", "ENSMUSG5"])
     assert [list(item.targets()) for item in batch] == [["ENSMUSG4.1"], ["ENSMUSG3.1"]]
 
-    # decision 79: the source of a list is inferred from what each string means at each release: the old name at 103
+    # the source of a list is inferred from what each string means at each release: the old name at 103
     # and 104; at 105 and 106 it is only today's synonym, which places no list
     counts = dict(api.date_list(["Apc10"]).by_kind["symbols"].counts)
     assert counts == {103: 1, 104: 1}
 
 
 def test_unknown_identifier_with_many_separators_is_answered_at_once(monkeypatch, tmp_path):
-    """Resolution does not enumerate the 2^n dash/underscore variants (graph-8)."""
+    """Resolution does not enumerate the 2^n dash/underscore variants.
+
+    Fails if every variant is tried (2^39 for this string).
+    """
     g = build(symbols_world(), monkeypatch, tmp_path, 111)
     unknown = "-".join(["a_b"] * 20)  # 39 separators: 2^39 variants
 
@@ -1480,7 +1529,7 @@ def test_base_gene_id_listed_as_external_id_stays_a_base_id(monkeypatch, tmp_pat
     assert [n for n, _ in g.xref_edges("ENSMUSG1")] == ["ENSMUSG1.1"]
 
 
-# --------------------------------------------------------------------------- assemblies (graph-6, 9, 10, 13)
+# ------------------------------------------------------------------------------------------------ assemblies
 
 
 def handoff_world(externals=None):
@@ -1491,7 +1540,10 @@ def handoff_world(externals=None):
 
 
 def test_assembly_without_external_ids_still_has_base_ids(monkeypatch, tmp_path):
-    """Base ids exist for every assembly of the graph, not only for those with external edges (graph-13)."""
+    """Base ids exist for every assembly of the graph, not only for those with external edges.
+
+    Fails if base ids are added only where an assembly has external ids.
+    """
     world = handoff_world(externals={91: [("ENSSSCG3.1", "SYM", "VGNC Symbol", 111)]})
     g = build(world, monkeypatch, tmp_path, 111)
 
@@ -1503,7 +1555,10 @@ def test_assembly_without_external_ids_still_has_base_ids(monkeypatch, tmp_path)
 
 
 def test_all_inclusive_ranges_of_a_gene_that_never_lived_on_the_primary_assembly(monkeypatch, tmp_path):
-    """No ``KeyError`` for genes of releases that an earlier assembly serves (graph-9)."""
+    """No ``KeyError`` for genes of releases that an earlier assembly serves.
+
+    Fails if the ranges of such a gene are read on the primary assembly only.
+    """
     g = build(handoff_world(), monkeypatch, tmp_path, 111)
 
     assert g.get_active_ranges_of_id_ensembl_all_inclusive("ENSSSCG1.1") == [[88, 89]]
@@ -1515,7 +1570,10 @@ def test_all_inclusive_ranges_of_a_gene_that_never_lived_on_the_primary_assembly
 
 
 def test_relation_of_a_transcript_is_named_after_the_assembly_of_the_edge():
-    """A transcript of an earlier assembly is reported on that assembly, like its gene (graph-10)."""
+    """A transcript of an earlier assembly is reported on that assembly, like its gene.
+
+    Fails if a transcript's relation is named after the primary assembly.
+    """
     g = TheGraph(assembly=111, confident_for_release=[73, 74, 90])
     g.add_node("ENSSSCT1.1", **{ids.NODE_TYPE_KEY: ids.ENSEMBL_TYPE["transcript"]})
     g.add_node("ENSSSCG1.1", **{ids.NODE_TYPE_KEY: ids.ENSEMBL_TYPE["gene"]})
@@ -1536,7 +1594,10 @@ def test_relation_of_a_transcript_is_named_after_the_assembly_of_the_edge():
 
 
 def test_backbone_follows_the_assembly_that_serves_each_release(monkeypatch, tmp_path):
-    """The backbone holds the ids of the default primary assembly where it has the release (graph-6, decision 58)."""
+    """The backbone holds the ids of the default primary assembly where it has the release.
+
+    Fails if an id of a parallel assembly enters the backbone at a release the primary assembly has.
+    """
     grch37 = lifetimes({"ENSG1": [(100, 101, 1)], "ENSG2": [(100, 101, 1)]})
     grch38 = lifetimes({"ENSG1": [(100, 100, 1), (101, 101, 2)], "ENSG2": [(100, 100, 1)]})
     world = World("homo_sapiens", {37: grch37, 38: grch38})
@@ -1551,7 +1612,10 @@ def test_backbone_follows_the_assembly_that_serves_each_release(monkeypatch, tmp
 
 
 def test_graph_of_an_earlier_primary_assembly_ends_at_its_last_release(monkeypatch, tmp_path):
-    """The releases after the snapshot of the primary assembly are not part of the graph (graph-6)."""
+    """The releases after the snapshot of the primary assembly are not part of the graph.
+
+    Fails if releases after the snapshot enter the graph.
+    """
     g = build(handoff_world(), monkeypatch, tmp_path, 102)
 
     assert g.releases == (88, 89)
@@ -1559,12 +1623,15 @@ def test_graph_of_an_earlier_primary_assembly_ends_at_its_last_release(monkeypat
     assert "ENSSSCG3.1" not in g
 
 
-# --------------------------------------------------------------------------- what cannot be built (graph-14)
+# -------------------------------------------------------------------------------------- what cannot be built
 
 
 @pytest.mark.parametrize("unversioned", [True, {100}, {101}])
 def test_organism_without_id_versions_is_refused_before_any_work(monkeypatch, tmp_path, unversioned):
-    """Decision 27: ids without versions, in all releases or in one, are not supported; the error says so (graph-14)."""
+    """Ids without versions, in all releases or in one, are not supported; the error says so.
+
+    Fails if the build starts before it refuses, or the error does not name the first release without versions.
+    """
     genes = lifetimes({"YAL001C": [(100, 101, 1)]})
     world = World("homo_sapiens", {38: genes}, unversioned=unversioned)
     world.install(monkeypatch)
@@ -1579,7 +1646,10 @@ def test_organism_without_id_versions_is_refused_before_any_work(monkeypatch, tm
 
 
 def test_split_id_says_how_many_delimiters_it_found():
-    """The error of a malformed node name states the number of delimiters found (graph-new-2)."""
+    """The error of a malformed node name states the number of delimiters found.
+
+    Fails if the error does not say how many it found.
+    """
     from idtrack.errors import IntegrityError
 
     with pytest.raises(IntegrityError, match="'ENSG000001' has 0 delimiters"):
@@ -1589,11 +1659,14 @@ def test_split_id_says_how_many_delimiters_it_found():
     assert ids.split("ENSG000001.7") == ("ENSG000001", "7")
 
 
-# --------------------------------------------------------------------------- compact and shared (graph-3, graph-4)
+# ---------------------------------------------------------------------------------------------- compact and shared
 
 
 def test_release_sets_are_shared_immutable_and_carry_their_mask(monkeypatch, tmp_path):
-    """Release sets are interned frozen sets with a bit mask; no edge owns a set of its own (graph-3)."""
+    """Release sets are interned frozen sets with a bit mask; no edge owns a set of its own.
+
+    Fails if an edge owns a set of its own, or a set lacks its mask.
+    """
     g = build(symbols_world(), monkeypatch, tmp_path, 111)
 
     stat2 = g.connection("STAT2", "ENSSSCG1.1")
@@ -1642,7 +1715,10 @@ def test_release_set_and_connection_survive_pickling_as_the_same_objects():
 
 
 def test_no_table_over_all_nodes_is_kept_and_answers_are_the_same(monkeypatch, tmp_path):
-    """After ``calculate_caches`` the per-node values are still computed on demand (graph-4)."""
+    """After ``calculate_caches`` the per-node values are still computed on demand.
+
+    Fails if a table with an entry per node is kept, or the answers change.
+    """
     g = build(symbols_world(), monkeypatch, tmp_path, 111)
     before = {n: (g.trios(n), g.active_ranges(n)) for n in g.nodes}
     g.calculate_caches()
@@ -1693,14 +1769,17 @@ def test_built_graph_reads_as_a_networkx_graph(monkeypatch, tmp_path):
 
 
 def test_compact_ranges_leaves_its_argument_alone():
-    """``compact_ranges`` returns new ranges and does not change the list it is given (graph-16)."""
+    """``compact_ranges`` returns new ranges and does not change the list it is given.
+
+    Fails if the list given is changed in place.
+    """
     ranges = [[1, 2], [3, 4], [8, 9]]
 
     assert TheGraph.compact_ranges(ranges) == [[1, 4], [8, 9]]
     assert ranges == [[1, 2], [3, 4], [8, 9]]
 
 
-# --------------------------------------------------------------------------- the file (graph-5, graph-12, access-17)
+# ---------------------------------------------------------------------------------------------------------- the file
 
 
 def test_graph_file_is_self_describing_and_loads_without_network(monkeypatch, tmp_path):
@@ -1759,7 +1838,10 @@ def test_graph_file_is_self_describing_and_loads_without_network(monkeypatch, tm
 
 
 def test_graph_file_name_carries_the_primary_assembly(monkeypatch, tmp_path):
-    """The file name carries the primary assembly, which is the organism's default at the snapshot (graph-5)."""
+    """The file name carries the primary assembly, which is the organism's default at the snapshot.
+
+    Fails if the name omits the assembly, or the file is listed under another one.
+    """
     grch37 = lifetimes({"ENSG1": [(100, 101, 1)]})
     grch38 = lifetimes({"ENSG1": [(100, 100, 1), (101, 101, 2)]})
     world = World("homo_sapiens", {37: grch37, 38: grch38})
@@ -1776,7 +1858,10 @@ def test_graph_file_name_carries_the_primary_assembly(monkeypatch, tmp_path):
 
 
 def test_graph_built_for_another_selection_of_external_databases_is_refused(monkeypatch, tmp_path):
-    """A changed externals YAML makes the stored graph another graph (access-17, docs-1)."""
+    """A changed externals YAML makes the stored graph another graph.
+
+    Fails if a graph built for another selection of external databases is loaded.
+    """
     import yaml
 
     world = symbols_world()
@@ -1825,7 +1910,10 @@ def pig_selection(repository, entries):
 
 
 def test_selection_entries_that_never_produce_an_edge_are_not_part_of_the_identity(monkeypatch, tmp_path):
-    """Decision 24: two YAML files that differ only in entries without effect select the same graph."""
+    """Two YAML files that differ only in entries without effect select the same graph.
+
+    Fails if an entry without effect changes the graph's identity (the stored graph would be refused).
+    """
     tidy = {
         "VGNC Symbol": {111: ([113, 114, 115], True)},
         "UniProtKB Gene Name": {111: ([113, 114, 115], True)},
@@ -1887,7 +1975,10 @@ def test_the_class_of_an_entry_is_part_of_the_selection_fingerprint():
     ],
 )
 def test_selection_difference_that_takes_effect_is_refused(monkeypatch, tmp_path, changed):
-    """Decision 24: a release, an assembly or a database that the selection gains or loses is another graph."""
+    """A release, an assembly or a database that the selection gains or loses is another graph.
+
+    Fails if the stored graph is loaded after such a change.
+    """
     world = symbols_world()
     world.install(monkeypatch)
     first = organisms.first_release("sus_scrofa")
@@ -1902,7 +1993,10 @@ def test_selection_difference_that_takes_effect_is_refused(monkeypatch, tmp_path
 
 
 def test_graph_built_under_another_organism_table_is_refused(monkeypatch, tmp_path):
-    """A graph built when an assembly had other releases is not loaded as the current one (accuracy-4)."""
+    """A graph built when an assembly had other releases is not loaded as the current one.
+
+    Fails if the organism table is not part of the graph's identity.
+    """
     world = handoff_world()
     world.install(monkeypatch)
     GraphMaker(world.manager(tmp_path, 111)).get_graph(forms=["gene"])
@@ -1915,7 +2009,10 @@ def test_graph_built_under_another_organism_table_is_refused(monkeypatch, tmp_pa
 
 
 def test_rebuilding_replaces_the_file(monkeypatch, tmp_path):
-    """``create_even_if_exist`` leaves the new graph on disk, not the old one (graph-12)."""
+    """``create_even_if_exist`` leaves the new graph on disk, not the old one.
+
+    Fails if the old graph stays on disk after the rebuild.
+    """
     world = symbols_world()
     world.install(monkeypatch)
     first = GraphMaker(world.manager(tmp_path, 111)).get_graph(forms=["gene"])
@@ -1928,7 +2025,10 @@ def test_rebuilding_replaces_the_file(monkeypatch, tmp_path):
 
 
 def test_interrupted_write_leaves_the_previous_file(monkeypatch, tmp_path):
-    """A graph is written to a temporary file and renamed: no partial file under the final name (graph-12)."""
+    """A graph is written to a temporary file and renamed: no partial file under the final name.
+
+    Fails if the graph is written in place under its final name, or the temporary file is left behind.
+    """
     world = symbols_world()
     world.install(monkeypatch)
     maker = GraphMaker(world.manager(tmp_path, 111))
@@ -1958,7 +2058,7 @@ def test_interrupted_write_leaves_the_previous_file(monkeypatch, tmp_path):
 def test_file_deflates_the_arrays_that_shrink_and_reads_them_in_threads(monkeypatch, tmp_path):
     """Members that deflating makes a tenth smaller are deflated, arrays of hashes are stored.
 
-    np.load reads the file, and the threaded reader gives the same arrays with one thread and with several (decision 54).
+    np.load reads the file, and the threaded reader gives the same arrays with one thread and with several.
     """
     import zipfile
 
@@ -2052,7 +2152,10 @@ def test_external_table_naming_an_assembly_of_another_organism_stops_the_build(m
 
 
 def test_unreadable_graph_file_names_the_file_and_the_way_out(tmp_path):
-    """A broken or missing file is reported with its path and how to rebuild (graph-12)."""
+    """A broken or missing file is reported with its path and how to rebuild.
+
+    Fails if the error names neither the file nor the way to build it again.
+    """
     path = tmp_path / "graph_broken.npz"
     path.write_bytes(b"not a graph")
 
@@ -2234,7 +2337,7 @@ def _three_forms_world(with_grch37_only_names: bool) -> World:
 
 
 def test_three_forms_beside_a_parallel_assembly(monkeypatch, tmp_path):
-    """The whole build with transcripts and translations; a gene that only GRCh37 has is not a node (decision 58)."""
+    """The whole build with transcripts and translations; a gene that only GRCh37 has is not a node."""
     world = _three_forms_world(with_grch37_only_names=False)
     os.makedirs(tmp_path, exist_ok=True)
     world.install(monkeypatch)
@@ -2295,10 +2398,10 @@ def test_the_form_of_a_database_is_that_of_its_own_links(monkeypatch, tmp_path):
 
 
 def test_build_refuses_an_external_id_of_a_gene_that_only_another_assembly_has(monkeypatch, tmp_path):
-    """Decision 58: no node of one assembly only; a cross reference to such a gene stops the build and names it.
+    """No node of one assembly only; a cross reference to such a gene stops the build and names it.
 
-    Under the removed rule the build added ``ENSG7.1`` as a node of type ``assembly_37_ensembl_gene`` (and its
-    transcripts) and went on; a graph on the primary assembly holds the ids of the assembly that serves each release.
+    A graph on the primary assembly holds the ids of the assembly that serves each release. Fails if the build adds
+    ``ENSG7.1`` as a node of type ``assembly_37_ensembl_gene`` (and its transcripts) and goes on.
     """
     world = _three_forms_world(with_grch37_only_names=True)
     os.makedirs(tmp_path, exist_ok=True)
@@ -2308,7 +2411,10 @@ def test_build_refuses_an_external_id_of_a_gene_that_only_another_assembly_has(m
 
 
 def test_graph_maker_refuses_a_manager_of_another_assembly(monkeypatch, tmp_path):
-    """Decision 58: graphs are built on the organism's default primary assembly of the snapshot only."""
+    """Graphs are built on the organism's default primary assembly of the snapshot only.
+
+    Fails if a manager of another assembly is accepted.
+    """
     world = _three_forms_world(with_grch37_only_names=False)
     os.makedirs(tmp_path, exist_ok=True)
     world.install(monkeypatch)
@@ -2316,7 +2422,7 @@ def test_graph_maker_refuses_a_manager_of_another_assembly(monkeypatch, tmp_path
         GraphMaker(world.manager(tmp_path, 37))
 
 
-# ---------------------------------------------------------------- genes outside the reference sequence (decision 18)
+# ------------------------------------------------------------------------------ genes outside the reference sequence
 
 
 def patches_world(externals=None):
@@ -2336,10 +2442,11 @@ def patches_world(externals=None):
 
 
 def test_every_gene_version_has_its_place_on_the_assembly_that_serves_each_release(monkeypatch, tmp_path):
-    """Decision 72 (c): the graph keeps the place of every gene version (assembly, region, start, end, strand, kind).
+    """The graph keeps the place of every gene version (assembly, region, start, end, strand, kind).
 
     ``ENSG3.1`` lay on a GRCh37 haplotype at 74 and 75 and lies on chromosome 1 of GRCh38 at 76 and 77: two places.
-    The places survive the file, are part of the content digest, and a node that is not a gene has none.
+    The places survive the file, are part of the content digest, and a node that is not a gene has none. Fails if a
+    gene version keeps one place only, or the places are lost in the file or left out of the digest.
     """
     from idtrack.graph import Place
 
@@ -2379,7 +2486,7 @@ def test_every_gene_version_has_its_place_on_the_assembly_that_serves_each_relea
 def test_genes_outside_the_reference_sequence_are_marked_for_the_assembly_that_serves_the_release(
     monkeypatch, tmp_path
 ):
-    """A gene on a patch, a haplotype or an LRG record carries the releases at which it lies there (decision 18)."""
+    """A gene on a patch, a haplotype or an LRG record carries the releases at which it lies there."""
     world = patches_world(externals={77: [("ENSG2.1", "SYM", "HGNC Symbol", 38)]})
     g = build(world, monkeypatch, tmp_path, 38)
 
@@ -2394,7 +2501,7 @@ def test_genes_outside_the_reference_sequence_are_marked_for_the_assembly_that_s
     assert not g.is_non_reference("ENSG1.1", 77) and not g.is_non_reference("ENSG2.1", 200)
     for other in ("ENSG2", "ENSG2.Void", "ENSG5.Retired", "SYM"):  # only genes with a version are marked
         assert g.non_reference_releases(other) == set(), other
-    with pytest.raises(UnknownIdentifierError):  # a node the graph does not hold is the caller's (accuracy_track-17)
+    with pytest.raises(UnknownIdentifierError):  # a node the graph does not hold is the caller's error
         g.non_reference_releases("ENSG9.1")
     assert g.record.counts["non_reference_genes"] == 4
     assert g.record.tables["generegion"] == {"tables": 4, "rows": 3 + 3 + 4 + 4}
@@ -2447,7 +2554,10 @@ def test_graph_made_in_memory_has_no_gene_outside_the_reference_sequence():
 
 
 def test_final_conversion_returns_the_spelling_of_the_asked_database(monkeypatch, tmp_path):
-    """One node per identifier; a conversion returns it as the database asked for writes it (graph-2)."""
+    """One node per identifier; a conversion returns it as the database asked for writes it.
+
+    Fails if a conversion returns the node's name instead of the spelling of the database asked for.
+    """
     track = Track(build(symbols_world(), monkeypatch, tmp_path, 111))
 
     def targets(result):
@@ -2518,13 +2628,16 @@ def copies_world():
 
 
 def test_copies_on_patches_leave_an_answer_that_holds_a_gene_of_the_reference_sequence(monkeypatch, tmp_path):
-    """Decision 18: a name of a gene and of its copy on a patch is the gene; the copy is reported apart."""
+    """A name of a gene and of its copy on a patch is the gene; the copy is reported apart.
+
+    Fails if the copy is part of the answer or ties with the gene.
+    """
     track = Track(build(copies_world(), monkeypatch, tmp_path, 38))
 
     for best in (False, True):
         result = track.convert("SYM")
         assert genes_of(result, best=best) == ["ENSG1.1"]
-        # decision 31: the LRG record is a copy like the gene on the patch, by the graph's mark
+        # the LRG record is a copy like the gene on the patch, by the graph's mark
         assert list(result.alternative_locus_genes) == ["ENSG2.1", "LRG_1.1"]
         assert result.tie is False
     with pytest.raises(TypeError, match="deprioritize_lrg_genes"):  # no rule of its own, so no switch for it
@@ -2568,7 +2681,10 @@ def own_copy_world():
 
 
 def test_gene_id_that_exists_at_the_target_release_is_its_own_answer(monkeypatch, tmp_path):
-    """Decision 35: the rule for copies never removes the queried id's own version at the target release."""
+    """The rule for copies never removes the queried id's own version at the target release.
+
+    Fails if a queried id that lies outside the reference sequence is set aside for a gene of the reference sequence.
+    """
     g = build(own_copy_world(), monkeypatch, tmp_path, 38)
     track = Track(g)
     assert g.is_non_reference("ENSG9.1", 75) and g.is_non_reference("ENSG6.1", 75)
@@ -2590,7 +2706,7 @@ def test_gene_id_that_exists_at_the_target_release_is_its_own_answer(monkeypatch
     assert genes_of(track.convert("ENSG9", from_release=75, to_release=77), best=True) == ["ENSG9.2"]
     assert genes_of(track.convert("ENSG9.1", to_release=77), best=False) == ["ENSG9.2"]
     # the rule is about the queried gene id: another copy that leads here is still reported apart, and a name is
-    # answered by the gene of the reference sequence, with the copies apart (decision 18)
+    # answered by the gene of the reference sequence, with the copies apart
     other = track.convert("ENSG6", from_release=75, to_release=75)
     assert genes_of(other, best=False) == ["ENSG6.1"]
     named = track.convert("SYM9", to_release=75)
@@ -2598,7 +2714,10 @@ def test_gene_id_that_exists_at_the_target_release_is_its_own_answer(monkeypatch
 
 
 def test_api_answers_an_id_that_exists_at_the_target_release_with_itself(monkeypatch, tmp_path):
-    """Decision 35 through the API, for both strategies."""
+    """Through the API too, for both strategies, an id that exists at the target release answers itself.
+
+    Fails if the API sets the queried id's own version aside because it lies outside the reference sequence.
+    """
     from idtrack import API
 
     world = own_copy_world()
@@ -2614,7 +2733,10 @@ def test_api_answers_an_id_that_exists_at_the_target_release_with_itself(monkeyp
 
 
 def test_genes_of_the_reference_sequence_that_carry_an_id_equally_are_a_tie(monkeypatch, tmp_path):
-    """Decision 18: the tie is among the genes of the reference sequence, at the target release."""
+    """The tie is among the genes of the reference sequence, at the target release.
+
+    Fails if a copy joins the tie.
+    """
     track = Track(build(copies_world(), monkeypatch, tmp_path, 38))
 
     best = track.convert("TWO")
@@ -2664,7 +2786,7 @@ def test_api_reports_the_copies_on_alternative_loci_apart(monkeypatch, tmp_path)
     batch = api.convert_many(["SYM", "ENSG2"])
     assert [list(item.alternative_locus_genes) for item in batch] == [["ENSG2.1", "LRG_1.1"], []]
     assert list(api.convert("COPIES").targets("all")) == ["ENSG2.1", "LRG_1.1"]
-    # decision 96: an LRG id answers the gene its record describes (here the gene whose symbol it carries), the
+    # an LRG id answers the gene its record describes (here the gene whose symbol it carries), the
     # record listed apart
     record = api.convert("LRG_1")
     assert (list(record.targets("best")), record.match) == (["ENSG1.1"], "lrg:exact")
@@ -2672,7 +2794,10 @@ def test_api_reports_the_copies_on_alternative_loci_apart(monkeypatch, tmp_path)
 
 
 def test_symbol_that_two_databases_give_to_two_genes_is_one_gene_when_the_database_is_named(monkeypatch, tmp_path):
-    """Decision 33: the harmonizer flags the tie unless it is told which database a dataset's names are from."""
+    """The harmonizer flags the tie unless it is told which database a dataset's names are from.
+
+    Fails if the tie is settled without a named database, or kept where the named database settles it.
+    """
     ad = pytest.importorskip("anndata")
     pytest.importorskip("scipy")
 
@@ -2705,7 +2830,7 @@ def test_symbol_that_two_databases_give_to_two_genes_is_one_gene_when_the_databa
         list(named.targets("best")) == ["Rik1"] and named.tie is False and list(named.from_databases) == ["MGI Symbol"]
     )
 
-    # decision 36: the named database says which genes are entered, not which evidence counts. Both genes carry
+    # the named database says which genes are entered, not which evidence counts. Both genes carry
     # `Arh1` in the named database; the one that a second database also calls so is the better supported, named
     # or not. Where nothing tells the genes apart the tie stays.
     for kwargs in ({}, {"from_database": "MGI Symbol"}):
@@ -2767,7 +2892,10 @@ def test_symbol_that_two_databases_give_to_two_genes_is_one_gene_when_the_databa
 
 
 def test_databases_that_attach_an_id_to_the_products_of_a_gene_count_for_the_gene(monkeypatch, tmp_path):
-    """Decision 39: the databases an id is read through, and the support of its gene, count every attachment."""
+    """The databases an id is read through, and the support of its gene, count every attachment.
+
+    Fails if only what is attached to the gene itself counts (``P100``'s gene would have fewer databases).
+    """
     from idtrack import API
 
     # `P100` is UniProt's gene name of ENSSSCG1, the UniProt accession of its translation and a RefSeq id of its
@@ -2864,13 +2992,13 @@ def test_api_loads_a_graph_file_without_manager_or_network_and_converts(monkeypa
     assert unnamed.no_target is True and unnamed.final_database == "ensembl_gene"
     assert list(unnamed.targets("best")) == ["ENSSSCG3.1"]
     # WNT4 exists at 113 and 115, STAT2 at 113 to 115: two releases hold both; 114, which holds one, is not told
-    # apart by two names (decision 79: the band, best first)
+    # apart by two names (the band, best first)
     dated = api.date_list(["WNT4", "STAT2"])
     inference = dated.by_kind["symbols"]
     assert inference.band == (113, 115, 114) and dated.range == ReleaseRange(113, 115)
     assert inference.counts[:2] == ((113, 2), (115, 2)) and inference.margin is None
 
-    # decision 15: the engine is strict about a release at which the graph does not hold the id; the API reads the id
+    # the engine is strict about a release at which the graph does not hold the id; the API reads the id
     # where the graph holds it and says so
     with pytest.raises(InactiveAtReleaseError, match="it is active at the releases: 115"):
         api.engine.convert("SLA", from_release=113)
@@ -2886,7 +3014,7 @@ def test_api_loads_a_graph_file_without_manager_or_network_and_converts(monkeypa
     assert [item.error for item in batch] == [None, None, None]
     assert list(batch[1].targets()) == ["ENSSSCG2.1"] and batch[2].status == "not_found"
 
-    # decision 14: a version the graph cannot know is flagged; one that never existed is not another version's gene
+    # a version the graph cannot know is flagged; one that never existed is not another version's gene
     newer = api.convert("ENSSSCG1.9")
     assert (newer.graph_id, newer.match) == ("ENSSSCG1.1", "version_newer_than_graph")
     assert list(newer.targets("best")) == ["ENSSSCG1.1"] and list(newer.known_versions) == []
@@ -2906,13 +3034,13 @@ def test_api_loads_a_graph_file_without_manager_or_network_and_converts(monkeypa
     )
     with pytest.raises(ExportedMismatch, match="window_end"):
         API.build("sus_scrofa", 114, str(tmp_path))
-    # decision 19: a graph is built on the organism's assembly order; the API takes no primary assembly
+    # a graph is built on the organism's assembly order; the API takes no primary assembly
     with pytest.raises(TypeError, match="assembly"):
         API.build("sus_scrofa", 115, str(tmp_path), assembly=102)
-    # decision 25: nothing is computed in advance for a graph, so there is no parameter that asks for it
+    # nothing is computed in advance for a graph, so there is no parameter that asks for it
     with pytest.raises(TypeError, match="calculate_caches"):
         API.build("sus_scrofa", 115, str(tmp_path), calculate_caches=True)
-    # decision 32: nor a method that would compute it afterwards; the table that only the self-tests read is
+    # nor a method that would compute it afterwards; the table that only the self-tests read is
     # computed when it is first read
     assert not hasattr(api, "calculate_graph_caches")
     assert "available_releases_given_database_assembly" not in api.graph._frozen().globals

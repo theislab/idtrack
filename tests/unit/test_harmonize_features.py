@@ -132,7 +132,11 @@ def _column(adata, feature, dataset=None):
 
 
 def test_a_dataset_is_harmonized_the_same_alone_and_with_others(tmp_path):
-    """api_harmonize-16: n-to-1 in one dataset is resolved there and never removes the feature from another one."""
+    """N-to-1 in one dataset is resolved there and never removes the feature from another one.
+
+    Fails if a merge found in one dataset is applied to the features of another, so that a dataset harmonized beside
+    others differs from the same dataset harmonized alone.
+    """
     joint = _harmonizer(tmp_path, {"d1": ["TP53", "P53", "GENEA"], "d2": ["P53", "GENEA"]})
     alone = _harmonizer(tmp_path / "alone", {"d2": ["P53", "GENEA"]})
     a, _, _ = joint.feature_harmonizer("d2")
@@ -149,7 +153,11 @@ def test_a_dataset_is_harmonized_the_same_alone_and_with_others(tmp_path):
 
 
 def test_the_gene_itself_is_converted_when_another_id_merges_into_it(tmp_path):
-    """api_harmonize-17: identity is decided on resolved ids (version and case ignored), not on raw strings."""
+    """Identity is decided on resolved ids (version and case ignored), not on raw strings.
+
+    Fails if the gene's own id or symbol, written without its version or in another case, is taken for a partner
+    merged into the gene instead of the gene itself.
+    """
     h = _harmonizer(tmp_path, {"d": ["ENSG00000000007", "OLDID", "tp53", "P53"]})
     adata, _, _ = h.feature_harmonizer("d")
     assert adata.var_names.tolist()[:2] == ["ENSG00000000007.16", "OLDID"]
@@ -161,7 +169,10 @@ def test_the_gene_itself_is_converted_when_another_id_merges_into_it(tmp_path):
 
 
 def test_a_tie_does_not_block_a_clean_query(tmp_path):
-    """api_harmonize-18: only queries with one gene take part in the n-to-1 grouping; a tie is kept and named."""
+    """Only queries with one gene take part in the n-to-1 grouping; a tie is kept and named.
+
+    Fails if a tie that includes a clean query's gene makes that query a merge partner, or if the tie loses its reason.
+    """
     adata, _, _ = _harmonizer(tmp_path, {"d": ["AMB", "OLDNAME"]}).feature_harmonizer("d")
     assert adata.var_names.tolist() == ["AMB", "ENSG01.1"]
     assert adata.var.loc["ENSG01.1", "idtrack_status"] == "converted"
@@ -171,7 +182,10 @@ def test_a_tie_does_not_block_a_clean_query(tmp_path):
 
 
 def test_merged_features_are_summed_on_request_and_flagged_otherwise(tmp_path):
-    """api_harmonize-19: with merge="sum" the gene's values are the sum of its input features, in X and layers."""
+    """With merge="sum" the gene's values are the sum of its input features, in X and layers.
+
+    Fails if the sum drops a layer, changes the dtype, or if merging is done without ``merge="sum"`` being asked.
+    """
     values = np.array([[1, 2, 5], [3, 4, 7]])
     h = _harmonizer(tmp_path, {"d": (["ENSG_OLD_A", "ENSG_OLD_B", "GENEA"], values, np.int32)})
     summed, t0, t1 = h.feature_harmonizer("d", merge="sum")
@@ -194,7 +208,10 @@ def test_merged_features_are_summed_on_request_and_flagged_otherwise(tmp_path):
 
 
 def test_a_name_reached_through_two_genes_keeps_every_dataset(tmp_path):
-    """api_harmonize-20: nothing is deleted for sharing a name; each gene is its own feature."""
+    """Nothing is deleted for sharing a name; each gene is its own feature.
+
+    Fails if two genes reached with the same name of the final database are merged or one of them is dropped.
+    """
     h = _harmonizer(
         tmp_path,
         {"d1": (["ALIAS1"], [[10]]), "d2": (["ALIAS2"], [[20]]), "d3": (["ALIAS3"], [[30]])},
@@ -206,7 +223,10 @@ def test_a_name_reached_through_two_genes_keeps_every_dataset(tmp_path):
 
 
 def test_a_gene_with_two_names_gets_one_name_and_keeps_its_data(tmp_path):
-    """api_harmonize-21: the name is the gene's (first in sorted order), whatever spelling a dataset used."""
+    """The name is the gene's (first in sorted order), whatever spelling a dataset used.
+
+    Fails if the name of the merged feature depends on which dataset comes first, or if a dataset's values are lost.
+    """
     h = _harmonizer(tmp_path, {"d1": (["FAM231C"], [[1]]), "d2": (["FAM231B"], [[2]])})
     merged = h.unify_multiple_anndatas()
     assert merged.var_names.tolist() == ["ENSG_F.2"]
@@ -217,7 +237,10 @@ def test_a_gene_with_two_names_gets_one_name_and_keeps_its_data(tmp_path):
 
 
 def test_unconverted_ids_never_compete_with_converted_ones(tmp_path):
-    """api_harmonize-22: a kept unconverted id spelled like another query's target removes nothing."""
+    """A kept unconverted id spelled like another query's target removes nothing.
+
+    Fails if an unconverted feature and a converted one with the same name are taken for one feature.
+    """
     adata, _, _ = _harmonizer(tmp_path, {"d": ["AAA1", "OLD"]}).feature_harmonizer("d")
     assert adata.var_names.tolist() == ["AAA1", "ENSG_REAL.1"]
     assert adata.var.loc["ENSG_REAL.1", HGNC] == "AAA1"
@@ -225,7 +248,10 @@ def test_unconverted_ids_never_compete_with_converted_ones(tmp_path):
 
 
 def test_a_gene_without_final_id_is_flagged_and_its_name_is_missing(tmp_path):
-    """api_harmonize-new-1: the final-database column never holds an Ensembl id; the status says why it is empty."""
+    """The final-database column never holds an Ensembl id; the status says why it is empty.
+
+    Fails if a gene without an id in the final database is given its Ensembl id in that column.
+    """
     h = _harmonizer(tmp_path, {"d": ["NT", "GENEA"]})
     merged = h.unify_multiple_anndatas()
     assert merged.var_names.tolist() == ["ENSG_NT.1", "ENSGA.1"]
@@ -235,7 +261,10 @@ def test_a_gene_without_final_id_is_flagged_and_its_name_is_missing(tmp_path):
 
 
 def test_every_feature_is_converted_or_flagged_with_a_reason(tmp_path):
-    """api_harmonize-19, -new-2: no feature disappears; every unconverted one has a status and a reason."""
+    """No feature disappears; every unconverted one has a status and a reason.
+
+    Fails if a feature whose conversion failed (an error included) is dropped silently or kept without a reason.
+    """
     names = ["TP53", "P53", "AMB", "NOCONV", "AAA1", "NT", "OLDNAME", "ERR"]
     over_budget = SearchBudgetExceededError("ERR", 200_001, 1.5, 200_000, 30.0)
     h = _harmonizer(tmp_path, {"d": names}, api=_api(tmp_path, errors={"ERR": over_budget}))
@@ -251,7 +280,11 @@ def test_every_feature_is_converted_or_flagged_with_a_reason(tmp_path):
 
 
 def test_the_source_release_of_a_dataset_is_used(tmp_path):
-    """api_harmonize-23: a declared release is passed as from_release; an id the graph lacks there is flagged."""
+    """A declared release is passed as from_release; an id the graph lacks there is flagged.
+
+    Fails if the declared release is ignored, applied to another dataset, or if an id read at another release is
+    not marked as such.
+    """
     api = _api(tmp_path, errors={("OLDNAME", 100): InactiveAtReleaseError("OLDNAME", 100, [[101, 101]])})
     h = _harmonizer(
         tmp_path, {"d": ["GENEA", "OLDNAME"], "e": ["OLDNAME"]}, api=api, from_release_by_dataset={"d": 100}
@@ -270,7 +303,11 @@ def test_the_source_release_of_a_dataset_is_used(tmp_path):
 
 
 def test_the_source_database_of_a_dataset_is_used(tmp_path):
-    """Decision 33: a declared database is passed as from_database for that dataset only; nothing is inferred."""
+    """A declared database is passed as from_database for that dataset only; nothing is inferred.
+
+    Fails if the database is applied to another dataset, guessed for a dataset that declares none, or left out of
+    what a stored result depends on.
+    """
     api = _api(tmp_path)
     h = _harmonizer(
         tmp_path, {"d": ["GENEA", "TP53"], "e": ["GENEA"]}, api=api, from_database_by_dataset={"d": "hgnc symbol"}
@@ -310,7 +347,7 @@ def test_the_source_database_of_a_dataset_must_be_a_name(tmp_path):
 
 
 def test_repeated_feature_names_fail_before_any_conversion(tmp_path):
-    """api_harmonize-24: the constructor names the dataset and the repeated ids."""
+    """The constructor names the dataset and the repeated ids; fails if any conversion starts before the error."""
     api = _api(tmp_path)
     path = tmp_path / "dup.h5ad"
     with pytest.warns(UserWarning, match="not unique"):
@@ -322,7 +359,7 @@ def test_repeated_feature_names_fail_before_any_conversion(tmp_path):
 
 
 def test_arguments_are_checked_before_any_conversion(tmp_path):
-    """api_harmonize-4, -34: releases and the dataset dict are validated first."""
+    """Releases and the dataset dict are validated first; fails if a wrong argument reaches the engine."""
     api = _api(tmp_path)
     with pytest.raises(InvalidArgumentError, match="after the graph snapshot 101"):
         _harmonizer(tmp_path, {"d": ["GENEA"]}, api=api, to_release=102)
@@ -337,19 +374,23 @@ def test_arguments_are_checked_before_any_conversion(tmp_path):
 
 @pytest.mark.wrong_argument_type
 def test_unknown_merge_mode_is_an_error_naming_the_argument(tmp_path):
-    """api_harmonize-34: a merge mode other than "flag" and "sum" is refused."""
+    """A merge mode other than "flag" and "sum" is refused; fails if an unknown mode is read as one of them."""
     with pytest.raises(InvalidArgumentError, match="`merge` must be"):
         _harmonizer(tmp_path, {"d": ["GENEA"]}).unify_multiple_anndatas(merge="mean")
 
 
 def test_result_cache_is_json_written_atomically_and_checked(tmp_path, monkeypatch):
-    """api_harmonize-36: a damaged or stale cache is recomputed; names with '/' work; the folder is created."""
+    """A damaged or stale cache is recomputed; names with '/' work; the folder is created.
+
+    Fails if a truncated or stale stored result is read as valid, or if the cache is keyed by the package's version
+    instead of the rules of conversion and the graph's content.
+    """
     datasets = {"lung/2021": ["GENEA", "TP53"]}
     first = _harmonizer(tmp_path, datasets)
     path = first.result_cache_path("lung/2021")
     assert os.path.dirname(path) == str(tmp_path / "project") and path.endswith(".json")
     stored = json.loads(pathlib.Path(path).read_text())
-    # decision 69: keyed by the rules of conversion and the graph's content, not by the package's version
+    # keyed by what decides the answers, the rules of conversion and the graph's content, not the package's version
     assert "idtrack_version" not in stored["header"]
     assert stored["header"]["rules_version"] == RULES_VERSION
     assert stored["header"]["graph_content_digest"] == _api(tmp_path).graph.record.content_digest
@@ -357,7 +398,7 @@ def test_result_cache_is_json_written_atomically_and_checked(tmp_path, monkeypat
     api = _api(tmp_path)
     again = _harmonizer(tmp_path, datasets, api=api)
     assert api.engine.calls == [] and again.matchings == first.matchings
-    pathlib.Path(path).write_text(pathlib.Path(path).read_text()[:20])  # an interrupted writer of the old code
+    pathlib.Path(path).write_text(pathlib.Path(path).read_text()[:20])  # a file cut short by an interrupted write
     api = _api(tmp_path)
     repaired = _harmonizer(tmp_path, datasets, api=api)
     assert len(api.engine.calls) > 0 and repaired.matchings == first.matchings
@@ -379,9 +420,12 @@ def test_result_cache_is_json_written_atomically_and_checked(tmp_path, monkeypat
 
 
 def test_a_given_api_is_used_and_no_graph_is_kept(tmp_path, monkeypatch):
-    """api_harmonize-37: with an API no graph is loaded; without one, nothing is loaded when all is cached."""
+    """With an API no graph is loaded; without one, nothing is loaded when all is cached.
+
+    Fails if the harmonizer builds or keeps a graph of its own when one is given or when every answer is stored.
+    """
     (tmp_path / "idtrack_repo").mkdir()
-    # a graph file whose record holds the content digest of the fake graph (decision 69: what keys the cache)
+    # a graph file whose record holds the content digest of the fake graph (the digest is what keys the cache)
     digest = _api(tmp_path).graph.record.content_digest
     document = json.dumps({"record": {"content_digest": digest}}).encode()
     np.savez(
@@ -409,7 +453,7 @@ def test_a_given_api_is_used_and_no_graph_is_kept(tmp_path, monkeypatch):
 
 
 def test_reports_are_pure_and_repeatable(tmp_path):
-    """api_harmonize-38: reading the results twice changes nothing."""
+    """Reading the results twice changes nothing; fails if a report returns a frame the harmonizer keeps."""
     h = _harmonizer(tmp_path, {"d1": ["TP53", "P53"], "d2": ["P53"]})
     before = h.conversion_report()
     copy = h.feature_table("d1")
@@ -420,7 +464,7 @@ def test_reports_are_pure_and_repeatable(tmp_path):
 
 
 def test_feature_names_are_read_without_loading_the_datasets(tmp_path, monkeypatch):
-    """api_harmonize-33: the constructor reads only the var index."""
+    """The constructor reads only the var index; fails if it loads a whole dataset."""
     paths = {"d": _write(tmp_path, "d", ["GENEA", "TP53"])}
 
     def _fail(*args, **kwargs):
@@ -432,13 +476,13 @@ def test_feature_names_are_read_without_loading_the_datasets(tmp_path, monkeypat
 
 
 def test_the_package_never_forces_a_garbage_collection():
-    """api_harmonize-30: no explicit gc.collect (about 10 s each with a graph loaded)."""
+    """No explicit gc.collect (about 10 s each with a graph loaded); fails if the package calls one."""
     source = pathlib.Path(idtrack.__file__).parent
     assert not [p.name for p in source.rglob("*.py") if "gc.collect(" in p.read_text()]
 
 
 def test_the_harmonizer_leaves_logging_configuration_alone(tmp_path):
-    """api_harmonize-9: constructing a harmonizer changes neither the root nor the package logger."""
+    """Constructing a harmonizer changes neither the root nor the package logger; fails if it configures either."""
     import logging
 
     root, package = logging.getLogger(), logging.getLogger("idtrack")
