@@ -2,140 +2,95 @@
 Quickstart
 ==========
 
-From a list of gene identifiers to their genes at one Ensembl release, in a few minutes once a graph is on disk.
-Install IDTrack first (``pip install idtrack``; :doc:`installation`). What an answer means is on :doc:`concepts`; when
-it can be wrong, on :doc:`limitations`.
+From a list of gene identifiers to their genes at one Ensembl release, in a few minutes. Install IDTrack first
+(``pip install idtrack``; :doc:`installation`). What an answer means is on :doc:`concepts`; when it can be wrong, on
+:doc:`limitations`. The outputs on this page are written by running its code on the graphs of Ensembl 115.
 
 
-1. Build or load a graph
-------------------------
+1. Get a graph
+--------------
 
-IDTrack answers from a **graph** of one organism's identifier history, built once from Ensembl's tables and then
-loaded from its file (:ref:`concept-graph`). The graph and the tables it is built from live in a folder you choose,
-the **local repository**:
+IDTrack answers from a **graph** of one organism's identifier history, built from Ensembl's tables
+(:ref:`concept-graph`). Each version of IDTrack lists the graphs released with it; ``idtrack fetch`` downloads one into
+the **repository**, a folder of graph files (``idtrack_cache`` in the working folder unless ``-r`` or the environment
+variable ``IDTRACK_REPOSITORY`` names another), and accepts it only when the content digest it computes is the one
+listed (:doc:`graphs`):
 
-.. code-block:: python
+.. literalinclude:: examples/usage/01_fetch.out
+    :language: console
 
-    import os
+Afterwards the graph opens by its name (``human``, ``human@115``, the start of its digest, or its file), without
+network:
 
-    from idtrack import API
+.. literalinclude:: examples/usage/02_open.py
+    :language: python
 
-    os.makedirs("./idtrack_cache", exist_ok=True)  # API.build needs the folder to exist
-    # The first time: downloads Ensembl's tables and builds the graph (minutes for cynomolgus, hours for human).
-    # Afterwards: loads the graph file from the folder in seconds, without network.
-    api = API.build("homo_sapiens", 115, "./idtrack_cache")
+.. literalinclude:: examples/usage/02_open.out
+    :language: text
 
-``115`` is the **snapshot release**, the last Ensembl release of the graph. Pin it in your scripts: the same graph
-gives the same answers in every run, while a script that builds at Ensembl's newest release
-(:py:meth:`idtrack.API.ensembl_organism` gives it) builds a new graph, with possibly other answers, after every Ensembl
-release. A graph of release 115 converts to and from every release from the organism's first one (human 48) to 115.
-Ensembl published release 48 in December 2007 and 115 in September 2025: ``api.release_dates()`` dates every release
-of the graph (:doc:`releases`).
-How long a build takes and how much memory it needs, per organism: :doc:`performance`. To try IDTrack before a
-build of hours, start with the smallest graph, cynomolgus (``API.build("macaca_fascicularis", 115, "./idtrack_cache")``,
-12 to 14 minutes from nothing): every example below works the same on it with cynomolgus identifiers.
-
-A graph file on disk loads alone, with no table and no network (a missing file is an
-:py:class:`idtrack.errors.GraphFileError`):
-
-.. code-block:: python
-
-    api = API.load(API.graph_path("homo_sapiens", 115, "./idtrack_cache"))
-    print(api.describe().organism, api.releases()[0], "to", api.releases()[-1])
-
-.. code-block:: text
-
-    homo_sapiens 48 to 115
-
-:py:meth:`idtrack.API.build` loads the file when it is in the folder, and builds only when it is not; a file under the
-expected name that holds another graph (built with another externals configuration, organism table or graph format)
-raises :py:class:`idtrack.errors.GraphMismatchError` rather than answering from it, and
-``API.build(..., rebuild=True)`` builds the graph again and replaces the file.
+``API.fetch("human")`` does both in Python. ``115`` is the graph's **snapshot release**, the last Ensembl release it
+holds: the same graph gives the same answers in every run, and a graph of release 115 converts to and from every
+release from the organism's first one (human 48) to 115. Ensembl published release 48 in December 2007 and 115 in
+September 2025: ``api.release_dates()`` dates every release of the graph (:doc:`releases`). An organism or a release
+that no version lists is built from Ensembl's tables (``API.build`` or ``idtrack build``; :doc:`installation`): hours
+for human, minutes for the smallest graphs (:doc:`performance`).
 
 
 2. Convert an identifier
 ------------------------
 
-.. code-block:: python
+.. literalinclude:: examples/usage/03_convert.py
+    :language: python
 
-    result = api.convert("TP53")       # to the snapshot release
-    print(result.status, result.targets())
+.. literalinclude:: examples/usage/03_convert.out
+    :language: text
 
-.. code-block:: text
-
-    converted ('ENSG00000141510.20',)
-
-The target is the Ensembl gene id with its version at the target release. ``result.targets()`` is the best answer;
-it holds several targets when they are equal in all evidence (``status == "tie"``: IDTrack returns a tie rather than a
+The target is the Ensembl gene id with its version at the target release; ``result.route`` says what the answer rests
+on and ``result.change`` what became of the identifier (:doc:`notes`). ``result.targets()`` is the best answer; it
+holds several targets when the evidence names several genes (``status == "tie"``: IDTrack returns a tie rather than a
 guess; :ref:`concept-ties` says when). A result without a target says why:
 
-.. code-block:: python
+.. literalinclude:: examples/usage/04_no_target.py
+    :language: python
 
-    for query in ["NOT_A_GENE", "ENSG00000141510.3", "SNORD116"]:
-        result = api.convert(query)
-        print(query, result.status, result.note_codes(), result.targets())
-
-.. code-block:: text
-
-    NOT_A_GENE not_found ('not_in_graph',) ()
-    ENSG00000141510.3 unknown_version ('unknown_version',) ()
-    SNORD116 tie ('tie', 'tie', 'tie') ('ENSG00000202498.1', 'ENSG00000212553.1', 'ENSG00000252985.1')
+.. literalinclude:: examples/usage/04_no_target.out
+    :language: text
 
 ``not_found`` (the string is no identifier of the graph), ``unknown_version`` (a version that does not exist;
 ``result.known_versions`` lists those that do), ``unresolved`` (in the graph, but no gene descends from it at the
-target release: a retired id), ``no_target`` (the gene has no id in the database asked for) and ``tie``: every
-status and note, with what to do, is in :ref:`concept-statuses`; ``result.notes`` hold the sentences (a tie has one
-note per gene, saying what put it there), and ``result.change`` says in one word what became of the identifier
-(:doc:`notes`).
+target release: a retired id), ``no_target`` (the gene has no id in the database asked for) and ``tie``: every status
+and note, with what to do, is in :ref:`concept-statuses`; ``result.notes`` hold the sentences (a tie has one note per
+gene, saying what put it there).
 
 
-3. Another release, another database
-------------------------------------
+3. Two questions: another release, another database
+-----------------------------------------------------
 
-An identifier from a table made with an older release converts to the snapshot release, through Ensembl's history of
-retired, merged and split ids; ``to_release`` converts to any release of the graph, ``to_database`` to another
-database:
+A call without a release asks *what does this label denote?*: the string is read where the graph holds it (at the
+target release where it is an identifier there), and its other meanings at other releases are listed in
+``result.other_readings``, never taken as the answer. A call with ``from_release`` asks *what became of what that
+release called so?*: the identifier is read as that release wrote it and followed through Ensembl's history of
+retired, merged and split ids to the target (:ref:`the two questions <reading-two-questions>`). Give the release your
+table was made with when its identifiers are that release's gene models (a count matrix made with one annotation).
+``to_release`` converts to any release of the graph, ``to_database`` to another database:
 
-.. code-block:: python
+.. literalinclude:: examples/usage/05_release_database.py
+    :language: python
 
-    print(api.convert("ENSG00000141510", from_release=100).targets())
-    print(api.convert("ENSG00000141510", from_release=100, to_release=75).targets())
-    print(api.convert("ENSG00000141510", to_database="HGNC Symbol").targets())
-    print(api.convert("TP53", to_database="base_ensembl_gene").targets())
+.. literalinclude:: examples/usage/05_release_database.out
+    :language: text
 
-.. code-block:: text
-
-    ('ENSG00000141510.20',)
-    ('ENSG00000141510.11',)
-    ('TP53',)
-    ('ENSG00000141510',)
-
-Give the release your table was made with: without ``from_release`` a symbol is read as what it names at the target
-release (or, where it names nothing there, at its latest release), not as what it named years ago
-(:ref:`reading-starting-release`). ``api.final_databases()`` lists the databases you can convert to;
-:ref:`database-names` says which name to pass.
+``api.final_databases()`` lists the databases you can convert to; :ref:`database-names` says which name to pass.
 
 
 4. A batch
 ----------
 
-.. code-block:: python
+.. literalinclude:: examples/usage/06_batch.py
+    :language: python
 
-    genes = ["TP53", "BRCA1", "EGFR", "KRAS", "MYC", "NOT_A_GENE"]
-    results = api.convert_many(genes)          # progress=True shows a progress bar
-    for gene, result in zip(genes, results):
-        print(f"{gene:<10} {result.status:<10} {', '.join(result.targets())}")
-    print(results.summary()["status"])
-
-.. code-block:: text
-
-    TP53       converted  ENSG00000141510.20
-    BRCA1      converted  ENSG00000012048.27
-    EGFR       converted  ENSG00000146648.22
-    KRAS       converted  ENSG00000133703.15
-    MYC        converted  ENSG00000136997.22
-    NOT_A_GENE not_found
-    {'converted': 5, 'tie': 0, 'no_target': 0, 'unresolved': 0, 'not_found': 1, 'unknown_version': 0, 'error': 0}
+.. literalinclude:: examples/usage/06_batch.out
+    :language: text
 
 The arguments are checked once, before any conversion, and each distinct identifier is converted once. An error of
 one item (an empty string, a missing value such as ``nan``, a search past its budget) does not stop the batch: that
@@ -143,7 +98,9 @@ item has ``status == "error"`` and the error in ``result.error``. An item that r
 a suffix of a single-cell tool (``SRF.1`` beside ``SRF``) is that item's copy (:ref:`reading-rules`). The batch is a
 :py:class:`idtrack.results.ConversionTable`: a sequence of results with the provenance of the call
 (``results.provenance``: the version of IDTrack, the graph's content digest and the options); ``summary()`` counts its
-results by status, route, change and note (:ref:`concept-statuses`).
+results by status, route, change and note, and ``to_tsv``, ``to_json``, ``to_xlsx`` and ``to_frame`` write it with
+its provenance (:ref:`cli-outputs`). Gene lists in files (a 10x feature file, an AnnData file, a table) are read by
+:py:func:`idtrack.read_gene_list` (:doc:`dating`).
 
 
 5. Another organism
@@ -151,17 +108,11 @@ results by status, route, change and note (:ref:`concept-statuses`).
 
 One :py:class:`idtrack.API` holds one graph; use one object per organism:
 
-.. code-block:: python
+.. literalinclude:: examples/usage/07_mouse.py
+    :language: python
 
-    mouse = API.build("mus_musculus", 115, "./idtrack_cache")
-    for gene, result in zip(["Trp53", "Brca1", "Egfr"], mouse.convert_many(["Trp53", "Brca1", "Egfr"])):
-        print(gene, result.targets())
-
-.. code-block:: text
-
-    Trp53 ('ENSMUSG00000059552.14',)
-    Brca1 ('ENSMUSG00000017146.13',)
-    Egfr ('ENSMUSG00000020122.17',)
+.. literalinclude:: examples/usage/07_mouse.out
+    :language: text
 
 Human, mouse, rat, zebrafish, pig, rhesus and cynomolgus macaque, common marmoset, chimpanzee, gorilla, rabbit and
 grey mouse lemur are supported (:doc:`organisms`).
@@ -170,44 +121,24 @@ grey mouse lemur are supported (:doc:`organisms`).
 6. Why this answer
 ------------------
 
-``explain=True`` adds the path behind the answer: how the string was read, each step of Ensembl's history, each
-bridge considered (:ref:`concept-explained-path`):
+Every answer says what decided it (``result.decided_by``), what Ensembl's gene record alone gives
+(``result.record_answer``) and its class (:ref:`concept-ranking`). ``explain=True`` adds the path behind the answer:
+how the string was read and each step of Ensembl's history (:ref:`concept-explained-path`):
 
-.. code-block:: python
+.. literalinclude:: examples/usage/08_explain.py
+    :language: python
 
-    result = api.convert("TP53", explain=True)
-    print("Read as:", result.graph_id, "| match:", result.match, "| at release", result.read_at)
-    print("Copies set apart:", list(result.alternative_locus_genes))
-    best = result.view("best")[0]
-    for index in best.path + best.final_path:
-        step = result.path.steps[index]
-        print(step.kind, step.source, "->", step.target, "| release", step.release, "|", ", ".join(step.databases))
-
-.. code-block:: text
-
-    Read as: TP53 | match: exact | at release 115
-    Copies set apart: ['LRG_321.1']
-    entry TP53 -> ENSG00000141510.20 | release 115 | HGNC Symbol, NCBI gene (formerly Entrezgene), UniProtKB Gene Name
+.. literalinclude:: examples/usage/08_explain.out
+    :language: text
 
 Which genes a name names, in which database, at which release, is :py:meth:`idtrack.API.genes_named`;
 :py:meth:`idtrack.API.names_of` gives the names of a gene:
 
-.. code-block:: python
+.. literalinclude:: examples/usage/09_names.py
+    :language: python
 
-    spans = {}
-    for m in api.genes_named("TP53"):  # one NameMatch per name, gene version and database, with its releases
-        spans.setdefault((m.database, m.synonym, m.gene.split(".")[0]), []).extend(m.releases)
-    for (database, synonym, gene), releases in sorted(spans.items()):
-        print(f"{database:<32} {'synonym' if synonym else 'name':<8} {gene} {min(releases)} to {max(releases)}")
-
-.. code-block:: text
-
-    HGNC Symbol                      name     ENSG00000141510 48 to 115
-    NCBI gene (formerly Entrezgene)  name     ENSG00000141510 63 to 115
-    NCBI gene (formerly Entrezgene)  synonym  ENSG00000067369 84 to 87
-    UniProtKB Gene Name              name     ENSG00000141510 63 to 115
-    UniProtKB Gene Name              synonym  ENSG00000141510 63 to 77
-    Vega gene                        name     ENSG00000141510 76 to 88
+.. literalinclude:: examples/usage/09_names.out
+    :language: text
 
 ``TP53`` names ENSG00000141510 in HGNC, NCBI and UniProt, and NCBI recorded it as a synonym of another gene,
 ENSG00000067369 (TP53BP1), at releases 84 to 87; ``fold_case=True`` ignores letter case.
@@ -216,12 +147,11 @@ ENSG00000067369 (TP53BP1), at releases 84 to 87; ``fold_case=True`` ignores lett
 7. Without Python
 -----------------
 
-.. code-block:: console
+.. literalinclude:: examples/usage/10_command_line.out
+    :language: console
 
-    $ idtrack build human 115 --repository idtrack_cache
-    $ idtrack convert idtrack_cache/graph_homo_sapiens_assembly38_min48_max115.npz TP53 BRCA1 --from-release 100
-
-:doc:`cli` describes every command and option.
+The table starts with its provenance (the version of IDTrack, the graph and its content digest, the command, the
+options, the time); :doc:`cli` describes every command, option and column.
 
 
 Where next
@@ -231,12 +161,12 @@ Where next
     :widths: 32 68
 
     * - :doc:`concepts`
-      - What an answer means: history, bridges, ranking, ties, statuses and reasons.
+      - What an answer means: history, content, places, ties, statuses and notes.
     * - :doc:`reading`
-      - Why a string was read as it was: the starting release, cleaning, matching, versions.
+      - Why a string was read as it was: the two questions, cleaning, matching, versions.
     * - :doc:`limitations`
       - When an answer can be wrong or missing, and how often.
     * - :doc:`harmonization`
       - Converting and merging ``.h5ad`` datasets.
     * - :doc:`tutorials`
-      - The tutorials, from installation to production patterns.
+      - The tutorials, from the two questions to the externals configuration.

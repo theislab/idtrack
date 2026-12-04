@@ -40,12 +40,17 @@ Cross-Temporal and Cross-Database Biological Identifier Mapping
 
 .. The documentation's first page (docs/index.rst) includes this file from here on.
 
-**IDTrack** converts gene identifiers (Ensembl gene, transcript and translation ids, symbols, and the ids of external
-databases such as HGNC, NCBI Gene, RefSeq and UniProt) to the genes of one chosen Ensembl release, or to their ids in
-a chosen database. It is for anyone with gene lists or matrices made with different Ensembl releases, genome
-assemblies or databases. It follows each identifier through Ensembl's own history of retired, merged and split ids,
-across assemblies; it says how each string was read and which evidence decided; it returns a tie instead of a guess
-when the evidence cannot decide; and it states its own limits with how often they matter.
+**IDTrack** is a complete tool for matching gene identifiers: history travel, and better matching overall, both from
+one connected graph of an organism's releases. It converts Ensembl gene, transcript and translation ids, symbols, and
+the ids of external databases such as HGNC, NCBI Gene, RefSeq and UniProt to the genes of one chosen Ensembl release,
+or to their ids in a chosen database. An answer is what Ensembl's records support, and it comes with the path that led
+to it.
+
+It answers two questions. Asked without a release, *what does this label denote?*: the string is read where the graph
+holds it, and its other meanings over the releases are listed beside the answer. Asked with a release (or a range of
+releases, or ``"infer"`` to date a list from its own identifiers), *what became of what that release called so?*: the
+identifier is read as that release wrote it and followed through Ensembl's history to the target release. Where the
+evidence names several genes, the answer is a tie of them, never a guess.
 
 It supports human, mouse, rat, zebrafish, pig, rhesus macaque, cynomolgus macaque, common marmoset, chimpanzee,
 gorilla, rabbit and grey mouse lemur, on Python 3.12 to 3.15.
@@ -53,42 +58,46 @@ gorilla, rabbit and grey mouse lemur, on Python 3.12 to 3.15.
 .. code-block:: console
 
     $ pip install idtrack
+    $ idtrack fetch human
+    $ idtrack convert human TP53 ENSG00000141510 --to-database "HGNC Symbol"
+
+``idtrack fetch`` downloads the released graph of an organism once into a local folder (``idtrack_cache``) and checks
+it by its content digest; every conversion after it runs without network. In Python:
+
+.. example: readme/01_python
 
 .. code-block:: python
 
-    import os
-
     from idtrack import API
 
-    os.makedirs("./idtrack_cache", exist_ok=True)              # the local repository: tables and graph files
-    api = API.build("homo_sapiens", 115, "./idtrack_cache")    # built once (hours for human), then loaded in seconds
-    print(api.convert("TP53").targets())                                                    # ('ENSG00000141510.20',)
-    print(api.convert("ENSG00000141510", from_release=100, to_database="HGNC Symbol").targets())   # ('TP53',)
+    api = API.fetch("human")  # downloaded once into the repository (./idtrack_cache), then loaded from there
+    print(api.convert("TP53").targets())
+    print(api.convert("ENSG00000141510", from_release=100, to_database="HGNC Symbol").targets())
 
-The same from the command line:
+.. code-block:: text
 
-.. code-block:: console
-
-    $ idtrack build human 115 --repository idtrack_cache
-    $ idtrack convert idtrack_cache/graph_homo_sapiens_assembly38_min48_max115.npz TP53 BRCA1
+    ('ENSG00000141510.20',)
+    ('TP53',)
 
 What it does
 ------------
 
-* **Across releases**: an identifier of any release from the organism's first one in IDTrack to the graph's
-  snapshot release converts to any other, through Ensembl's id history (versions, replacements, splits, merges, with
-  Ensembl's mapping scores).
+* **Across releases**: an identifier of any release from the organism's first one in IDTrack to the graph's snapshot
+  release converts to any other, through Ensembl's id history (new versions, replacements, splits, merges), and where
+  that history ends, through the gene's transcripts, its place on the genome and the identifiers two genes carried.
 * **Across assemblies**: identifiers of earlier genome builds (human NCBI36 and GRCh37, mouse NCBIM37 and GRCm38, ...)
   convert to the build Ensembl maintains at the target release.
 * **Across databases**: symbols and ids of external databases convert to Ensembl genes and back, read as each
   database wrote them at each release.
-* **Reproducible**: a graph is fixed by its organism, snapshot release and selection of databases; the same graph
-  gives the same answer in every run, and records what built it.
-* **Transparent**: every result has a status and notes that say, in words, why it has no target and what to weigh;
-  ties are returned as ties; with ``explain=True`` the path behind the answer is data.
-* **Fast once built**: a graph loads from disk in 0.5 to 4 seconds into 0.25 to 1.4 GB of memory, without network, and a
-  conversion takes about 0.2 to 0.3 ms at the median.
-* **Harmonization** of ``.h5ad`` datasets onto one release (``pip install "idtrack[harmonize]"``).
+* **Evidence with every answer**: a status, what the answer rests on (its route), what became of the identifier (its
+  change), notes in sentences, rows of evidence a program can check against the graph, and with ``explain=True`` the
+  path as data.
+* **Lists and datasets**: batches, gene lists read from the files people have (10x feature files, AnnData, tables),
+  the dating of a list, the join of two lists with a report of what exact matching loses, the table of what became of
+  every gene id of a release, a dataset mapped onto a model's vocabulary, and the harmonization of ``.h5ad`` datasets
+  onto one release (``pip install "idtrack[harmonize]"``).
+* **Reproducible**: a graph is fixed by its organism, snapshot release and selection of databases and is named by its
+  content digest; every output records the version of IDTrack, the graph's digest and the options that made it.
 
 Documentation
 -------------
@@ -96,7 +105,7 @@ Documentation
 https://idtrack.readthedocs.io/: the `Quickstart <https://idtrack.readthedocs.io/en/stable/usage.html>`_, `how IDTrack
 answers <https://idtrack.readthedocs.io/en/stable/concepts.html>`_, its `limitations
 <https://idtrack.readthedocs.io/en/stable/limitations.html>`_, the `comparison with other tools
-<https://idtrack.readthedocs.io/en/latest/comparison.html>`_, the `command line
+<https://idtrack.readthedocs.io/en/stable/comparison.html>`_, the `command line
 <https://idtrack.readthedocs.io/en/stable/cli.html>`_, the tutorials and the reference. Setting up, building and
 checking graphs, testing and releasing: `SETUP.md`_.
 

@@ -22,15 +22,19 @@ IDTrack
 Start here
 ----------
 
-* :doc:`installation`, then the :doc:`usage`: your first conversions in a few minutes.
-* :doc:`concepts`: what an answer means, how it was found; :doc:`reading`: how a typed string is read; :doc:`glossary`:
-  every word of every output, defined once.
+* :doc:`installation`, then the :doc:`usage`: your first conversions in a few minutes; :doc:`graphs`: getting the
+  graph of an organism by its name.
+* :doc:`concepts`: the two questions IDTrack answers, what an answer means and how it was decided; :doc:`reading`: how
+  a typed string is read; :doc:`notes`: what each answer says in words; :doc:`glossary`: every word of every output,
+  defined once.
 * :doc:`limitations`: when an answer can be wrong or missing, with how often it matters; :doc:`comparison`: IDTrack
   beside the other tools, on the same lines.
-* :doc:`cli`, :doc:`organisms`, :doc:`databases`, :doc:`harmonization`, :doc:`performance`.
-* :doc:`joining` (two lists joined, with a report of every exact join), :doc:`crosswalks` (what became of every gene
-  id of a release), :doc:`vocabularies` (a dataset onto a model's vocabulary).
-* :doc:`tutorials`: notebooks from installation to production patterns.
+* :doc:`cli`, :doc:`organisms`, :doc:`releases`, :doc:`databases`, :doc:`performance`.
+* :doc:`dating` (gene lists read from files, and the release they were written at), :doc:`joining` (two lists joined,
+  with a report of every exact join), :doc:`crosswalks` (what became of every gene id of a release),
+  :doc:`vocabularies` (a dataset onto a model's vocabulary), :doc:`harmonization` (``.h5ad`` datasets onto one
+  release).
+* :doc:`tutorials`: notebooks from the two questions to the externals configuration.
 * :doc:`reference/index`: every public class and function; :doc:`changes`: what changed, and what a user of an
   earlier version must do.
 

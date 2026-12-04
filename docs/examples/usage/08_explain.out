@@ -1,0 +1,4 @@
+Read as: TP53 | match: exact | at release 115
+Decided by: same_release | record's answer: ('ENSG00000141510.20', 'LRG_321.1') | class: same_release/corroborated/same/no_fork
+Copies set apart: ['LRG_321.1']
+entry TP53 -> ENSG00000141510.20 | release 115 | HGNC Symbol, NCBI gene (formerly Entrezgene), UniProtKB Gene Name
