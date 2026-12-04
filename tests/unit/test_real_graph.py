@@ -209,7 +209,7 @@ def test_mirbase_entries_left_out_are_those_of_genes_at_several_loci(organism, r
 
 
 def test_ncbi_gene_symbols_are_an_authority_by_the_name_the_tables_give_them(organism, real_world):
-    """NCBI's symbols are an authority under the name Ensembl's tables give their labels, not a typed name.
+    """The symbols of NCBI are an authority under the name Ensembl's tables give their labels, not a typed name.
 
     The graph names the label rows of Ensembl's ``EntrezGene`` as the oracle reads the tables' ``external_db``
     (:py:meth:`tests._real_tables.Ensembl.label_names`), and that name is among the graph's authority databases. Fails

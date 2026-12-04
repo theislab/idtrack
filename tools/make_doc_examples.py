@@ -52,6 +52,7 @@ import io
 import json
 import os
 import re
+import shlex
 import subprocess  # noqa: S404 - the tool runs the examples' command lines
 import sys
 import tempfile
@@ -184,7 +185,9 @@ def _environment(repository: Path, work: Path, catalogue: Path | None) -> dict[s
     shims.mkdir()
     shim = shims / "idtrack"
     tool = Path(__file__).resolve()
-    shim.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{tool}" _idtrack "$@"\n', encoding="utf-8")
+    shim.write_text(
+        f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(tool))} _idtrack "$@"\n', encoding="utf-8"
+    )
     shim.chmod(0o755)
     environment = dict(os.environ)
     paths = [str(ROOT), *[p for p in environment.get("PYTHONPATH", "").split(os.pathsep) if p]]

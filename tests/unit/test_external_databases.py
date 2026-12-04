@@ -672,7 +672,7 @@ class TestShippedFiles:
                     assert set(assemblies) == configured, organism
 
     def test_ncbi_gene_ids_are_selected_on_every_form(self):
-        """NCBI's gene ids, symbols and synonyms are selected on whatever form Ensembl attached them.
+        """The gene ids, symbols and synonyms of NCBI are selected on whatever form Ensembl attached them.
 
         Ensembl attached EntrezGene to translations up to release 62 (pig, Sscrofa9: 56 to 62); a selection by
         today's form leaves them out. Fails if the allowlist names NCBI's databases on the gene form only.
