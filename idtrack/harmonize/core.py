@@ -57,9 +57,9 @@ TIE_RULES: dict[str, str] = {
 #: The options that take one gene of a tie (each off by default; :py:func:`taken_gene`): option to what it does.
 TIE_OPTIONS: dict[str, str] = {
     "take_transcript_holder": (
-        "For an id still listed whose transcripts of the release read are now mostly another gene's, within one "
-        "assembly, take the gene that holds the transcripts: of the first exception's tie (a release given), and of an "
-        "id that answers itself with the note id_kept_content_moved (a dataset dated from its own features)."
+        "For an id still listed whose transcripts of the release read are now mostly another gene's, take the gene "
+        "that holds the transcripts, of the first exception's tie: a tie that arises within one assembly, where the "
+        "dataset's release is given or found by its dating."
     ),
     "take_nearest_successor": (
         "For a tie of recorded successors, take the successor that lies at the old gene's nearest place, where exactly "

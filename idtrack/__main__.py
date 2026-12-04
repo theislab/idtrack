@@ -97,6 +97,17 @@ in the repository (-r; else IDTRACK_REPOSITORY; else idtrack_cache). Each comman
 idtrack {__version__}
 documentation: https://idtrack.readthedocs.io/"""
 
+#: The values of the release options of a report (``join``, ``vocab``) and what each means (:py:func:`_release_option`).
+_READ_AT_HELP = "a release, a range (74-75), infer (dated from its own identifiers; the default) or none (no release)."
+
+
+def _classes(report: str) -> str:
+    """The classes of a report, in their order, as its help lists them (:py:data:`idtrack.results.REPORT_CLASSES`)."""
+    from idtrack.results import REPORT_CLASSES
+
+    return ", ".join(REPORT_CLASSES[report])
+
+
 _GRAPH_HELP = (
     "The graph: a file, an organism (human, homo_sapiens, ...), <organism>@<release> or the first 12 or more characters "
     "of its content digest, in the repository."
@@ -289,8 +300,8 @@ def _build_parser() -> argparse.ArgumentParser:
             "(dated from its own identifiers unless --from-release-a/-b says otherwise) and every feature carried to "
             "the target; two features are joined where their answers share a gene. Beside it, the exact joins (by gene "
             "id without version, by symbol, by gene id then symbol) and the release-aware baseline are computed by "
-            "stated rules, and every feature gets its class (kept, lost_by_id, lost_by_symbol, restored, "
-            "another_gene_by_symbol, merged_in_list, tie, unresolved, not_found). Prints the summary; --table writes the table "
+            f"stated rules, and every feature gets its class ({_classes('join')}). Prints the summary; --table writes "
+            "the table "
             "of every feature (TSV, or .parquet), --report the one-page report (HTML, no script, no network)."
         ),
     )
@@ -303,8 +314,8 @@ def _build_parser() -> argparse.ArgumentParser:
     join.add_argument(
         "--to-database", help="The database of the targets shown, e.g. 'HGNC Symbol' (default: gene ids)."
     )
-    join.add_argument("--from-release-a", default="infer", help="Where the first list is read (default: infer).")
-    join.add_argument("--from-release-b", default="infer", help="Where the second list is read (default: infer).")
+    join.add_argument("--from-release-a", default="infer", help=f"Where the first list is read: {_READ_AT_HELP}")
+    join.add_argument("--from-release-b", default="infer", help=f"Where the second list is read: {_READ_AT_HELP}")
     join.add_argument("--counts-a", help="A 10x matrix folder giving the counts of the first list's features.")
     join.add_argument("--counts-b", help="A 10x matrix folder giving the counts of the second list's features.")
     join.add_argument("--table", help="Write the table of every feature here (.tsv, or .parquet).")
@@ -317,9 +328,9 @@ def _build_parser() -> argparse.ArgumentParser:
         help="The table of every gene id of one release at another.",
         description=(
             "Write every gene id of release FROM that is not active at TO (every id with --all-ids), converted from "
-            "FROM to TO, with its class (same, replaced, merged_into_present, split, restored_by_transcript, inferred, "
-            "retired, tie) and the conversion's own words beside it (idtrack.API.crosswalk), after the comment lines "
-            "of provenance. Without --out the table goes to standard output; with it, the counts per class do."
+            f"FROM to TO, with its class ({_classes('crosswalk')}) and the conversion's own words beside it "
+            "(idtrack.API.crosswalk), after the comment lines of provenance. Without --out the table goes to standard "
+            "output; with it, the counts per class do."
         ),
     )
     crosswalk.add_argument("graph", help=_GRAPH_HELP)
@@ -386,19 +397,19 @@ def _build_parser() -> argparse.ArgumentParser:
             "Map a dataset's features onto the tokens of a vocabulary (idtrack.API.map_to_vocabulary): the tokens are "
             "dated and carried to the vocabulary's release, the features read as IDTrack reads a list and carried "
             "there, and a feature feeds the tokens its answer's genes have; several tokens go by --ties (none, the "
-            "default: IDTrack never chooses). Prints the counts per class (fed, fed_after_history, dropped, "
-            "zero_filled, another_token, tie) and of the tokens measured; --out writes the table of every feature, "
+            f"default: IDTrack never chooses). Prints the counts per class ({_classes('vocab')}) and of the tokens "
+            "measured; --out writes the table of every feature, "
             "--card the vocabulary's card (JSON: its digest, dating, the fates of its tokens, tokens of one gene)."
         ),
     )
     vocab.add_argument("graph", help=_GRAPH_HELP)
     vocab.add_argument("features", help="The dataset's features (any file `idtrack convert` reads).")
     vocab.add_argument("vocabulary", help="The vocabulary's tokens (a file of gene ids or symbols).")
-    vocab.add_argument("--from-release", default="infer", help="Where the features are read (default: infer).")
+    vocab.add_argument("--from-release", default="infer", help=f"Where the features are read: {_READ_AT_HELP}")
     vocab.add_argument(
         "--vocabulary-release",
         default="infer",
-        help="Where the tokens are read, the vocabulary's release (default: infer).",
+        help=f"Where the tokens are read, the vocabulary's release: {_READ_AT_HELP}",
     )
     vocab.add_argument(
         "--ties", choices=("none", "split", "each"), default="none", help="What a tie feeds (default: none)."

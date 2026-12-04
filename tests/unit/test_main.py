@@ -69,6 +69,23 @@ def test_no_help_and_no_exit_status_says_a_command_is_not_offered(capsys) -> Non
     assert not hasattr(idtrack_main, "_needs") and not hasattr(idtrack_main, "_NotOffered")
 
 
+def test_the_help_of_each_report_lists_its_classes_and_the_values_of_its_release_options(capsys) -> None:
+    """``join``, ``crosswalk`` and ``vocab`` list every class of their report; their release options list ``none``.
+
+    Fails if a class of :py:data:`idtrack.results.REPORT_CLASSES` (``error`` among them) is left out of a report's help,
+    or if a release option that accepts ``none`` does not say so.
+    """
+    from idtrack.results import REPORT_CLASSES
+
+    for command in ("join", "crosswalk", "vocab"):
+        with pytest.raises(SystemExit):
+            idtrack_main.main([command, "--help"])
+        words = " ".join(capsys.readouterr().out.split())
+        assert f"({', '.join(REPORT_CLASSES[command])})" in words, command
+        if command != "crosswalk":
+            assert "infer (dated from its own identifiers; the default) or none (no release)" in words, command
+
+
 def test_version_flag_prints_the_version(capsys) -> None:
     """``--version`` prints the version and exits with status 0."""
     with pytest.raises(SystemExit) as exc_info:
