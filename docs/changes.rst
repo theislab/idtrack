@@ -185,7 +185,7 @@ releases 68 to 72, beside ``RNU6``); in 0.1.3 each was the other item's copy.
   list at its own date, carry every feature to one release and join features whose answers share a gene; beside it,
   what exact matching by gene id, by symbol and by both, and the release-aware walk of Ensembl's record, do with each
   feature, its class (``kept``, ``lost_by_id``, ``lost_by_symbol``, ``restored``, ``another_gene_by_symbol``,
-  ``merged``, ``tie``, ``unresolved``, ``not_found``), the counts by features and by molecules, one self-contained HTML
+  ``merged_in_list``, ``tie``, ``unresolved``, ``not_found``), the counts by features and by molecules, one self-contained HTML
   page and the sentence a Methods section prints (:py:mod:`idtrack.report`).
 * **What became of a whole release** (:doc:`crosswalks`): :py:meth:`idtrack.API.crosswalk` and ``idtrack crosswalk``
   give every gene id of one release with its class at another (``same``, ``replaced``, ``merged_into_present``,

@@ -48,7 +48,7 @@ The public pair
     lost_by_symbol	0	0	0	0
     restored	93	114	1,282	2,706
     another_gene_by_symbol	23	34	434	1,259
-    merged	2008	1666	91,671	79,165
+    merged_in_list	2008	1666	91,671	79,165
     tie	104	65	615	4,241
     unresolved	869	137	2,544	15,563
     not_found	0	0	0	0
@@ -182,7 +182,7 @@ its conversion and of the outcomes above (:py:func:`idtrack.report.join_class`),
     * - ``error``
       - Its conversion raised (a missing value, an exceeded budget).
       - ``status`` ``error``
-    * - ``merged``
+    * - ``merged_in_list``
       - Another feature of the same list, with one gene, reaches one of its genes: one gene, several rows of one list.
       - ``gene`` of the list's features with ``status`` ``converted`` or ``no_target``
     * - ``another_gene_by_symbol``

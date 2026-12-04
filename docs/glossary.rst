@@ -229,7 +229,7 @@ What happens to a join
     report class
         The class of a feature in a report of a join, a crosswalk or a vocabulary
         (:py:data:`idtrack.results.REPORT_CLASSES`): for a join ``kept``, ``lost_by_id``, ``lost_by_symbol``,
-        ``restored``, ``another_gene_by_symbol``, ``merged``, ``tie``, ``unresolved``, ``not_found`` and ``error``
+        ``restored``, ``another_gene_by_symbol``, ``merged_in_list``, ``tie``, ``unresolved``, ``not_found`` and ``error``
         (:doc:`joining`); for a crosswalk and a vocabulary map, :doc:`crosswalks` and :doc:`vocabularies`.
 
     lost

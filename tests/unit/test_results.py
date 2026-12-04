@@ -272,7 +272,7 @@ class TestVocabulary:
             "lost_by_symbol",
             "restored",
             "another_gene_by_symbol",
-            "merged",
+            "merged_in_list",
             "tie",
             "unresolved",
             "not_found",

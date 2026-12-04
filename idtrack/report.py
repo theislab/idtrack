@@ -143,7 +143,7 @@ def join_class(result: ConversionResult, merged: bool, history: str, exact: str,
     """Return the class of a feature in a join (a key of ``REPORT_CLASSES["join"]``), from its result and the outcomes.
 
     In this order: a status of its own (``not_found`` also for a version the graph does not hold, ``unresolved``,
-    ``tie``, ``error``); ``merged`` where another feature of the same list reaches one of its genes; then by what the
+    ``tie``, ``error``); ``merged_in_list`` where another feature of the same list reaches one of its genes; then by what the
     join through identifier history (*history*) and exact matching (*exact*: by gene id, then by symbol) do with it:
     both join it to its gene, ``kept``; exact matching joins it only to another gene, ``another_gene_by_symbol``;
     history joins it and exact matching does not, ``restored``; neither, ``lost_by_id`` where both lists hold gene ids
@@ -163,7 +163,7 @@ def join_class(result: ConversionResult, merged: bool, history: str, exact: str,
     if result.status in STATUS_CLASSES:
         return STATUS_CLASSES[result.status]
     if merged:
-        return "merged"
+        return "merged_in_list"
     if exact == "another_gene":
         return "another_gene_by_symbol"
     if history == "kept":

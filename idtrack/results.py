@@ -911,7 +911,7 @@ REPORT_CLASSES: dict[str, dict[str, str]] = {
             "Exact matching joins it only to features that IDTrack's reading puts on other genes: joined to another "
             "gene; where two genes exchanged a name, the two are swapped."
         ),
-        "merged": "Another feature of the same list, with one gene, reaches one of its genes.",
+        "merged_in_list": "Another feature of the same list, with one gene, reaches one of its genes.",
         "tie": "The feature's identifier gives several genes the evidence cannot rank.",
         "unresolved": "The identifier is in the graph, but no link leads from it to a gene at the target release.",
         "not_found": "The string is no identifier of the graph at any release, or a version the graph does not hold.",

@@ -79,8 +79,8 @@ def test_every_class_stands_where_its_rule_puts_it(joined):
         e(1): "kept",
         e(2): "restored",
         e(4): "another_gene_by_symbol",
-        e(6): "merged",
-        e(7): "merged",
+        e(6): "merged_in_list",
+        e(7): "merged_in_list",
         e(8): "tie",
         e(11): "unresolved",
         "ENSG00000000099": "not_found",
@@ -143,7 +143,7 @@ def test_the_summary_counts_by_features_and_by_counts(joined):
     summary = joined.summary
     a, b = summary["classes"]["a"], summary["classes"]["b"]
     assert list(a) == list(REPORT_CLASSES["join"])
-    assert a["merged"] == {"features": 2, "counts": 90.0} and a["kept"] == {"features": 1, "counts": 10.0}
+    assert a["merged_in_list"] == {"features": 2, "counts": 90.0} and a["kept"] == {"features": 1, "counts": 10.0}
     assert a["another_gene_by_symbol"]["counts"] == 30.0 and a["lost_by_id"]["counts"] == 90.0
     assert sum(entry["features"] for entry in a.values()) == len(A)
     assert all("counts" not in entry for entry in b.values()) and b["restored"]["features"] == 2
@@ -161,7 +161,7 @@ def test_the_most_counted_of_each_class_with_what_their_answers_rest_on(joined):
 
     Fails if the top is not sorted by counts, or the line does not name the events of Ensembl's history.
     """
-    merged = joined.top["merged"]
+    merged = joined.top["merged_in_list"]
     assert list(merged["query"]) == [e(7), e(6)]
     assert list(merged.columns) == ["side", "query", "counts", "gene", "symbol", "route", "rests_on"]
     restored = joined.top["restored"]
@@ -243,7 +243,7 @@ def test_the_page_is_one_well_formed_file_with_no_script_and_no_reference_outsid
     assert not [a for a in tags.attributes if a[0] in ("src", "href")]
     assert "http" not in page and "url(" not in page and "@import" not in page
     assert report.methods_sentence(joined).replace("'", "&#x27;") in page
-    assert "<h3>merged</h3>" in page and joined.provenance.written in page
+    assert "<h3>merged_in_list</h3>" in page and joined.provenance.written in page
 
 
 def test_the_table_is_written_with_its_provenance_and_read_back(joined, tmp_path):

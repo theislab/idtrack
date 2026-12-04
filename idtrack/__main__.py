@@ -293,7 +293,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "the target; two features are joined where their answers share a gene. Beside it, the exact joins (by gene "
             "id without version, by symbol, by gene id then symbol) and the release-aware baseline are computed by "
             "stated rules, and every feature gets its class (kept, lost_by_id, lost_by_symbol, restored, "
-            "another_gene_by_symbol, merged, tie, unresolved, not_found). Prints the summary; --table writes the table "
+            "another_gene_by_symbol, merged_in_list, tie, unresolved, not_found). Prints the summary; --table writes the table "
             "of every feature (TSV, or .parquet), --report the one-page report (HTML, no script, no network)."
         ),
     )
