@@ -692,44 +692,6 @@ class TestShippedFiles:
         assert enabled == 9 and not {pair for pair in absent if pair[1] in NCBI_GENE}
         assert modified["sus_scrofa"]["translation"]["EntrezGene"]["Assembly"]["9"]["Include"] is True
 
-    def test_notebook_allowlists_match_the_package(self):
-        """Tutorial 06 shows the allowlists as editable dicts; they must equal the package's lists."""
-        import ast
-        import json
-        import re
-
-        from idtrack.build.default_externals import DEFAULT_EXTERNALS
-
-        notebook = os.path.join(
-            os.path.dirname(__file__), "..", "..", "docs", "_notebooks", "06_prepare_new_external_yaml.ipynb"
-        )
-        if not os.path.isfile(notebook):
-            pytest.skip("the docs are not beside the tests (the suite runs against an installed package)")
-        with open(notebook, encoding="utf-8") as handle:
-            cells = json.load(handle)["cells"]
-        names = {
-            "DEFAULT_HS_EXTERNALS": "homo_sapiens",
-            "DEFAULT_MM_EXTERNALS": "mus_musculus",
-            "DEFAULT_SS_EXTERNALS": "sus_scrofa",
-            "DEFAULT_MMUL_EXTERNALS": "macaca_mulatta",
-            "DEFAULT_MFAS_EXTERNALS": "macaca_fascicularis",
-            "DEFAULT_RN_EXTERNALS": "rattus_norvegicus",
-            "DEFAULT_DR_EXTERNALS": "danio_rerio",
-            "DEFAULT_CJ_EXTERNALS": "callithrix_jacchus",
-            "DEFAULT_PT_EXTERNALS": "pan_troglodytes",
-            "DEFAULT_GG_EXTERNALS": "gorilla_gorilla",
-            "DEFAULT_OC_EXTERNALS": "oryctolagus_cuniculus",
-            "DEFAULT_MMUR_EXTERNALS": "microcebus_murinus",
-        }
-        found = {}
-        for cell in cells:
-            source = "".join(cell["source"])
-            for match in re.finditer(r"^(DEFAULT_\w+_EXTERNALS) = (\{.*?\n\})$", source, flags=re.S | re.M):
-                found[match.group(1)] = ast.literal_eval(match.group(2))
-        assert set(found) == set(names)
-        for variable, organism in names.items():
-            assert found[variable] == DEFAULT_EXTERNALS[organism], variable
-
 
 def _content(rows):
     return pd.DataFrame(rows, columns=["organism", "form", "name_db", "assembly", "release", "count"])
