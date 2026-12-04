@@ -17,6 +17,7 @@ holds the interpreter lock, so a server scales with processes, not threads.
 from __future__ import annotations
 
 import dataclasses
+import functools
 import logging
 import re
 import string
@@ -24,7 +25,7 @@ import time
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
-from idtrack import _arguments, _gene_life, ids, notes, organisms, reading
+from idtrack import _arguments, _gene_life, ids, notes, organisms, output, reading
 from idtrack.engine import decide as engine_decide
 from idtrack.engine import evidence as engine_evidence
 from idtrack.engine.track import _KIND_RANK, Conversion, Track
@@ -1581,7 +1582,11 @@ class API:
             options["from_release"] = "infer"
             options["read_at"] = None if from_rel is None else str(from_rel)
             options["dating"] = None if dated is None else dated.sentence
-        return ConversionTable(tuple(by_identifier[identifier] for identifier in items), self.provenance(options))
+        return ConversionTable(
+            tuple(by_identifier[identifier] for identifier in items),
+            self.provenance(options),
+            functools.partial(output.authority_symbols, self),
+        )
 
     def _by_default(
         self,

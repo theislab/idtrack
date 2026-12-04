@@ -720,7 +720,6 @@ def _from_release(text: str | None) -> Any:
 def _convert(args: argparse.Namespace, argv: list[str]) -> int:
     """Run ``idtrack convert``."""
     from idtrack import output
-    from idtrack.results import ConversionTable
 
     if args.format == "xlsx" and args.out is None:
         print("idtrack: error: --format xlsx writes a file: give --out", file=sys.stderr)
@@ -778,15 +777,14 @@ def _convert(args: argparse.Namespace, argv: list[str]) -> int:
             options["written"] = args.from_year
             options["dating"] = dated.sentence
         provenance = dataclasses.replace(provenance, command=_command_line(argv), options=options)
-    table = ConversionTable(table.results, provenance)
+    table = dataclasses.replace(table, provenance=provenance)
     strategy = "all" if args.all else "best"
-    symbols = output.authority_symbols(api, table, strategy)
     if args.format == "xlsx":
-        output.to_xlsx(table, args.out, symbols, strategy)
+        output.to_xlsx(table, args.out, strategy=strategy)
     elif args.format == "json":
         output.to_json(table, args.out or sys.stdout)
     else:
-        output.to_tsv(table, args.out or sys.stdout, symbols, strategy)
+        output.to_tsv(table, args.out or sys.stdout, strategy=strategy)
     return _convert_status(args, table, listed)
 
 

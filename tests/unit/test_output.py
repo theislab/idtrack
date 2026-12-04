@@ -77,13 +77,19 @@ def test_target_is_empty_without_an_id_in_the_database_asked(table) -> None:
 
 @needs_pig_tables
 def test_the_symbol_is_the_authoritys_name_of_the_gene_at_the_target(pig, table) -> None:
-    """``symbol`` is VGNC's (pig's first symbol database) where it names the gene; to VGNC symbols it is the target."""
+    """``symbol`` is VGNC's (pig's first symbol database) where it names the gene; to VGNC symbols it is the target.
+
+    The table of :py:meth:`idtrack.API.convert_many` gives the same symbols itself; a table of its results alone has
+    none. Fails if the column of an API's table is empty without ``symbols``.
+    """
     symbols = output.authority_symbols(pig, table)
     assert symbols
     for values in output.rows(table, symbols):
         if values["status"] == "converted" and values["symbol"]:
             assert values["symbol"] == values["target"]
-    assert {values["symbol"] for values in output.rows(table)} == {""}  # without the symbols, none
+    assert list(output.rows(table)) == list(output.rows(table, symbols))  # the API's table fills the column itself
+    alone = ConversionTable(table.results, table.provenance)  # a table of results alone has no source of symbols
+    assert {values["symbol"] for values in output.rows(alone)} == {""}
 
 
 @needs_pig_tables
@@ -181,3 +187,42 @@ def test_a_file_that_is_no_regular_file_is_written_in_place(table) -> None:
     """``/dev/null`` (a device) is written to directly: no temporary file can be made beside it."""
     table.to_tsv("/dev/null")
     table.to_xlsx("/dev/null")
+
+
+@needs_pig_tables
+def test_the_frame_of_a_batch_has_the_symbols_of_the_command_lines_table(real_world, pig, capsys) -> None:
+    """``convert_many(...).to_frame()`` fills ``symbol`` as ``idtrack convert`` does, for both strategies.
+
+    Fails if a table made by the API leaves its standard column ``symbol`` empty without ``symbols``, or fills it with
+    other symbols than the command line's table, or with the best answer's where every candidate's is asked.
+    """
+    from idtrack import __main__ as idtrack_main
+
+    genes = sorted(node for node in pig.graph.nodes if pig.graph.node_type(node) == idtrack.ids.BASE_GENE)[:60]
+    graph = idtrack.API.graph_path(PIG, SNAPSHOT, real_world(PIG).repository)
+    for strategy, flags in (("best", []), ("all", ["--all"])):
+        assert idtrack_main.main(["convert", graph, *genes, *flags]) == 0
+        lines = [line.split("\t") for line in capsys.readouterr().out.splitlines() if not line.startswith("#")]
+        column = lines[0].index("symbol")
+        printed = [line[column] for line in lines[1:]]
+        frame = pig.convert_many(genes).to_frame(strategy=strategy)
+        assert list(frame["symbol"]) == printed and any(printed)
+
+
+@needs_pig_tables
+def test_a_slice_keeps_its_symbols_a_table_read_back_has_none_and_given_symbols_are_used(pig, table, tmp_path) -> None:
+    """A slice of an API's table fills ``symbol``; a table read back from JSON leaves it empty; given ones are used.
+
+    Fails if a slice loses what gives the symbols, if the source is written to (or read back from) JSON, or if
+    explicit ``symbols`` are replaced by the table's own.
+    """
+    full = table.to_frame()
+    assert list(table[:20].to_frame()["symbol"]) == list(full["symbol"][:20]) and any(full["symbol"][:20])
+    path = tmp_path / "table.json"
+    table.to_json(str(path))
+    assert "symbols_from" not in json.loads(path.read_text())["results"][0]
+    back = output.read_json(str(path))
+    assert back == table and back.symbols_from is None and set(back.to_frame()["symbol"]) == {""}
+    gene = next(values["gene"] for values in output.rows(table) if values["gene"] and ";" not in values["gene"])
+    assert set(table.to_frame({gene: "GIVEN"})["symbol"]) == {"", "GIVEN"}
+    assert back.to_frame(output.authority_symbols(pig, back)).equals(full)

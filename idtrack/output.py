@@ -19,7 +19,9 @@ What each column holds (``gene`` is always the gene; ``target`` is empty where t
 never a gene id standing in) is :py:data:`idtrack.results.STANDARD_COLUMNS`. The column ``symbol`` is the organism's
 name authority's symbol of each gene at the target release (:py:data:`idtrack.organisms.SYMBOL_DATABASES`, the first
 database that gives the gene a symbol there), which the graph knows and the table does not: it is given as
-``symbols`` (:py:func:`authority_symbols`), and is empty without it.
+``symbols`` (:py:func:`authority_symbols`), or, where none are given, read through the table's
+:py:attr:`~idtrack.results.ConversionTable.symbols_from`, which a table made by :py:meth:`idtrack.API.convert_many`
+carries; a table read back from a file, or made of results alone, leaves it empty.
 
 The writers read the table alone: no graph, no network.
 """
@@ -108,8 +110,14 @@ def row(result: ConversionResult, symbols: Mapping[str, str] | None = None, stra
 def rows(
     table: ConversionTable, symbols: Mapping[str, str] | None = None, strategy: str = "best"
 ) -> Iterator[dict[str, Any]]:
-    """Yield the standard columns of every result of a table, in order (:py:func:`row`)."""
+    """Yield the standard columns of every result of a table, in order (:py:func:`row`).
+
+    ``symbols`` ``None`` reads the symbols through the table's
+    :py:attr:`~idtrack.results.ConversionTable.symbols_from` where it has one (the column stays empty where not).
+    """
     strategy = check_strategy(strategy)
+    if symbols is None and table.symbols_from is not None:
+        symbols = table.symbols_from(table, strategy)
     for result in table:
         yield row(result, symbols, strategy)
 
@@ -155,7 +163,7 @@ def to_frame(table: ConversionTable, symbols: Mapping[str, str] | None = None, s
 
     Args:
         table: The table.
-        symbols: See :py:func:`row`.
+        symbols: See :py:func:`rows`.
         strategy: See :py:func:`row`.
 
     Returns:
@@ -263,7 +271,7 @@ def to_tsv(
     Args:
         table: The table.
         target: A file path, or an open text handle (standard output).
-        symbols: See :py:func:`row`.
+        symbols: See :py:func:`rows`.
         strategy: See :py:func:`row`.
     """
     with _text(target) as handle:
@@ -409,7 +417,7 @@ def to_xlsx(
     Args:
         table: The table.
         target: The file.
-        symbols: See :py:func:`row`.
+        symbols: See :py:func:`rows`.
         strategy: See :py:func:`row`.
     """
     body: list[list[Any]] = [list(COLUMNS)]

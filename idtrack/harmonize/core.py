@@ -221,7 +221,7 @@ def _read_dataset(
         "read_at": None if releases is None else str(releases),
         "dating": dated.sentence,
     }
-    return ConversionTable(table.results, dataclasses.replace(table.provenance, options=options))
+    return dataclasses.replace(table, provenance=dataclasses.replace(table.provenance, options=options))
 
 
 def convert_features(

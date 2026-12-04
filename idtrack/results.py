@@ -54,7 +54,7 @@ import functools
 import math
 import types
 import typing
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import IO, TYPE_CHECKING, Any, overload
 
@@ -1101,7 +1101,8 @@ class _Result:
         Returns:
             dict[str, Any]: One key per field, in the order of the fields.
         """
-        return {f.name: _plain(getattr(self, f.name)) for f in dataclasses.fields(self)}  # type: ignore[arg-type]
+        fields = dataclasses.fields(self)  # type: ignore[arg-type]
+        return {f.name: _plain(getattr(self, f.name)) for f in fields if f.metadata.get("written", True)}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Any:
@@ -1117,7 +1118,9 @@ class _Result:
         hints = _hints(cls)
         # Every subclass is a dataclass, which the type of this mixin cannot say (as in `to_dict`).
         fields = dataclasses.fields(cls)  # type: ignore[arg-type]
-        return cls(**{f.name: _read(hints[f.name], data[f.name], scope) for f in fields})
+        return cls(
+            **{f.name: _read(hints[f.name], data[f.name], scope) for f in fields if f.metadata.get("written", True)}
+        )
 
 
 @dataclass(frozen=True)
@@ -1758,17 +1761,25 @@ class ConversionTable(_Result, Sequence):
     """The results of a batch (:py:meth:`idtrack.API.convert_many`): a sequence of :py:class:`ConversionResult`.
 
     It is a sequence of its results (``len``, indexing, iteration, ``in``); a slice is a table with the same
-    provenance. Two tables are equal when their results are (the provenance, which holds the time of the call, is not
-    compared).
+    provenance and the same source of symbols. Two tables are equal when their results are (the provenance, which holds
+    the time of the call, is not compared).
 
     Attributes:
         results (tuple[ConversionResult, ...]): One result per item of the batch, in its order.
         provenance (Provenance | None): The call: the package's version, the graph and the options; ``None`` for a
             table made of results alone.
+        symbols_from (Callable[[ConversionTable, str], dict[str, str]] | None): What gives the standard column
+            ``symbol`` of the table's frame and files when no ``symbols`` are passed: set by the API that made the
+            table (:py:func:`idtrack.output.authority_symbols` on its graph, which the table then holds), called only
+            when a frame or a file is asked, not compared and not written by ``to_dict`` or ``to_json``. A table read
+            back from JSON, or made of results alone, has none and leaves the column empty unless ``symbols`` are given.
     """
 
     results: tuple[ConversionResult, ...]
     provenance: Provenance | None = field(default=None, compare=False)
+    symbols_from: Callable[[ConversionTable, str], dict[str, str]] | None = field(
+        default=None, compare=False, repr=False, metadata={"written": False}
+    )
 
     def __len__(self) -> int:
         """Return the number of results."""
@@ -1783,7 +1794,7 @@ class ConversionTable(_Result, Sequence):
     def __getitem__(self, index: int | slice) -> ConversionResult | ConversionTable:
         """Return a result, or a table of a slice of the results with the same provenance."""
         if isinstance(index, slice):
-            return ConversionTable(self.results[index], self.provenance)
+            return ConversionTable(self.results[index], self.provenance, self.symbols_from)
         return self.results[index]
 
     def __iter__(self) -> Iterator[ConversionResult]:
@@ -1791,13 +1802,19 @@ class ConversionTable(_Result, Sequence):
         return iter(self.results)
 
     def to_frame(self, symbols: Mapping[str, str] | None = None, strategy: str = "best") -> pd.DataFrame:
-        """Return the standard columns as a pandas DataFrame (:py:func:`idtrack.output.to_frame`)."""
+        """Return the standard columns as a pandas DataFrame (:py:func:`idtrack.output.to_frame`).
+
+        ``symbols`` (gene to symbol) fills the column ``symbol``; ``None``: those of :py:attr:`symbols_from`, if any.
+        """
         from idtrack import output
 
         return output.to_frame(self, symbols, strategy)
 
     def to_tsv(self, target: str | IO[str], symbols: Mapping[str, str] | None = None, strategy: str = "best") -> None:
-        """Write the table as TSV with its provenance's comment lines (:py:func:`idtrack.output.to_tsv`)."""
+        """Write the table as TSV with its provenance's comment lines (:py:func:`idtrack.output.to_tsv`).
+
+        ``symbols`` as in :py:meth:`to_frame`.
+        """
         from idtrack import output
 
         output.to_tsv(self, target, symbols, strategy)
@@ -1809,7 +1826,10 @@ class ConversionTable(_Result, Sequence):
         output.to_json(self, target)
 
     def to_xlsx(self, target: str, symbols: Mapping[str, str] | None = None, strategy: str = "best") -> None:
-        """Write the table as an xlsx workbook with a sheet of its provenance (:py:func:`idtrack.output.to_xlsx`)."""
+        """Write the table as an xlsx workbook with a sheet of its provenance (:py:func:`idtrack.output.to_xlsx`).
+
+        ``symbols`` as in :py:meth:`to_frame`.
+        """
         from idtrack import output
 
         output.to_xlsx(self, target, symbols, strategy)
