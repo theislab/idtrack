@@ -35,6 +35,10 @@ or a command that names a missing input, fails the run (exit status 1) and write
 writes nothing and fails where an output differs, the lines that state when an output was written (``# written ...``,
 ``"written": ...``) aside. ``list`` prints the examples and the inputs each page needs.
 
+``README.rst`` is read where no ``literalinclude`` works (on GitHub and PyPI): after the comment line
+``.. example: <page>/<name>`` it holds the example's code and its output as two code blocks, which ``run`` writes again
+from the files (``--check`` fails where they differ).
+
 The examples run on the graphs of the release the pages state; ``tools/README.md`` says when they are made again.
 """
 
@@ -55,6 +59,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "docs" / "examples"
+README = ROOT / "README.rst"
+#: The comment line of ``README.rst`` after which an example's code and output stand.
+README_MARKER = re.compile(r"^\.\. example: (\S+)$")
 INPUTS = EXAMPLES / "inputs.tsv"
 KINDS = (".py", ".sh")
 #: The environment variable that passes ``--catalogue`` to the processes of a page.
@@ -290,6 +297,61 @@ def _neutral(text: str, repository: Path, work: Path) -> str:
     return text
 
 
+def _indented(text: str) -> list[str]:
+    return [f"    {line}" if line.strip() else "" for line in text.rstrip("\n").splitlines()]
+
+
+def readme_with_examples(text: str, folder: Path = EXAMPLES) -> str:
+    """Return ``README.rst``'s text with the code and the output of each example it names written again from the files.
+
+    After a line ``.. example: <page>/<name>``, the next two code blocks (``python`` and ``text``; for a command-line
+    example one ``console`` block) are replaced by the example's file and its output.
+
+    Args:
+        text: The text of ``README.rst``.
+        folder: The folder of the examples.
+
+    Returns:
+        str: The text, with the blocks of every example written from its files.
+
+    Raises:
+        SystemExit: If a marker names no example, or is not followed by its code blocks.
+    """
+    lines = text.splitlines()
+    out: list[str] = []
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        out.append(line)
+        index += 1
+        marker = README_MARKER.match(line)
+        if marker is None:
+            continue
+        matches = sorted((folder / marker.group(1)).parent.glob(Path(marker.group(1)).name + ".*"))
+        example = next((m for m in matches if m.suffix in KINDS), None)
+        if example is None:
+            raise SystemExit(f"make_doc_examples: README.rst names {marker.group(1)}, which is no example")
+        output = example.with_suffix(".out")
+        output_text = output.read_text(encoding="utf-8") if output.is_file() else ""
+        blocks = (
+            [("python", example.read_text(encoding="utf-8")), ("text", output_text)]
+            if example.suffix == ".py"
+            else [("console", output_text)]
+        )
+        for _ in blocks:  # skip the blocks written before
+            while index < len(lines) and not lines[index].startswith(".. code-block::"):
+                if lines[index].strip():
+                    raise SystemExit(f"make_doc_examples: README.rst has no code block after {line!r}")
+                index += 1
+            index += 1
+            while index < len(lines) and (not lines[index].strip() or lines[index].startswith(" ")):
+                index += 1
+        for language, body in blocks:
+            out += ["", f".. code-block:: {language}", "", *_indented(body)]
+        out.append("")
+    return "\n".join(out) + ("\n" if text.endswith("\n") else "")
+
+
 def _comparable(text: str) -> list[str]:
     return [line for line in text.splitlines() if not WRITTEN.match(line)]
 
@@ -356,6 +418,15 @@ def main(argv: list[str] | None = None) -> int:
                 if before != output:
                     out.write_text(output, encoding="utf-8")
                 print(f"{page}/{path.name}: {'same' if same else 'written'}")
+    if folder == EXAMPLES and README.is_file():
+        text = README.read_text(encoding="utf-8")
+        made = readme_with_examples(text, folder)
+        if arguments.check:
+            failed += made != text
+            print(f"README.rst: {'same' if made == text else 'DIFFERS'}")
+        elif made != text:
+            README.write_text(made, encoding="utf-8")
+            print("README.rst: written")
     return 1 if failed else 0
 
 

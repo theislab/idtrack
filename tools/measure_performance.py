@@ -10,8 +10,9 @@ Usage (from the root of the repository, with the package importable)::
     python tools/measure_performance.py page <folder of the json files> [--out <folder>]
 
 Each measure writes one JSON file; ``page`` reads every file of a folder and writes the data the page includes
-(``docs/performance/`` by default): ``organisms.csv``, one column per organism measured, and ``values.rst``, the
-substitutions the page's sentences use (``|perf_batch_ids_default_s|``). Run each measure in a process of its own on
+(``docs/performance/`` by default): ``organisms.csv``, the table of human, mouse, pig and the two macaques, one column
+per organism measured; ``other.inc``, the table of the other organisms measured, or a sentence where none was; and
+``values.inc``, the substitutions the page's sentences use (``|perf_batch_ids_default_s|``). Run each measure in a process of its own on
 an otherwise idle machine (a batch job with the cores it asks for); every time is the wall time of the process that
 measures it.
 
@@ -541,8 +542,45 @@ def _minutes(seconds: float) -> str:
     return f"{minutes // 60} h {minutes % 60:02d}" if minutes >= 60 else f"{max(minutes, 1)} min"
 
 
+#: The rows of a table of organisms: label, and the cell of one organism's measures.
+ROWS: tuple[tuple[str, Any], ...] = (
+    ("First build (Ensembl's tables on disk)", lambda m: _minutes(m["first_build_s"])),
+    ("Build with the derived tables stored", lambda m: _minutes(m["stored_build_s"])),
+    (
+        "Peak memory of the build: first / with the derived tables stored",
+        lambda m: f"{m['first_build_peak_gb']:.1f} / {m['stored_build_peak_gb']:.1f} GB",
+    ),
+    ("Tables on disk", lambda m: f"{m['tables_bytes'] / 1e9:.2f} GB"),
+    ("Graph file", lambda m: f"{m['graph_bytes'] / 1e6:.1f} MB"),
+    ("Fetch from a mirror folder", lambda m: f"{m['fetch_s']:.1f} s"),
+    ("Load of the graph file", lambda m: f"{m['load_s']:.2f} s"),
+    ("Resident memory after the load", lambda m: f"{m['rss_after_load_gb']:.2f} GB"),
+    ("Single conversions per second", lambda m: f"{m['per_second']:.0f}"),
+    ("Per conversion: median / 99th percentile", lambda m: f"{m['median_ms']:.2f} / {m['p99_ms']:.1f} ms"),
+    ("Slowest conversion", lambda m: f"{m['slowest_s']:.2f} s"),
+)
+
+
+def _organism_table(path: Path, organisms: list[str], by_organism: dict[str, dict[str, Any]]) -> None:
+    """Write a table of :py:data:`ROWS`, one column per organism; a cell not measured is written ``not measured``."""
+    lines = ['"",' + ",".join(f'"{ORGANISMS[o]}"' for o in organisms)]
+    for label, cell in ROWS:
+        values = []
+        for organism in organisms:
+            try:
+                values.append(cell(by_organism[organism]))
+            except KeyError:
+                values.append("not measured")
+        lines.append(f'"{label}",' + ",".join(f'"{v}"' for v in values))
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def page(folder: Path, out: Path) -> None:
-    """Write the data of the page from the measures of a folder: ``organisms.csv`` and ``values.rst``.
+    """Write the data of the page from the measures of a folder.
+
+    ``organisms.csv``: the table of the five organisms of the first columns of :py:data:`ORGANISMS` that were
+    measured; ``other.inc``: the table of the other organisms measured (``organisms_other.csv``), or a sentence where
+    none was; ``values.inc``: the substitutions of the page's sentences.
 
     Args:
         folder: The folder of the JSON files of the measures.
@@ -553,34 +591,25 @@ def page(folder: Path, out: Path) -> None:
     for measure in measures:
         if measure["measure"] in ("build", "graph"):
             by_organism.setdefault(measure["organism"], {}).update(measure)
-    organisms = [o for o in ORGANISMS if o in by_organism]
-    rows: list[tuple[str, Any]] = [
-        ("First build (Ensembl's tables on disk)", lambda m: _minutes(m["first_build_s"])),
-        ("Build with the derived tables stored", lambda m: _minutes(m["stored_build_s"])),
-        (
-            "Peak memory of the build: first / with the derived tables stored",
-            lambda m: f"{m['first_build_peak_gb']:.1f} / {m['stored_build_peak_gb']:.1f} GB",
-        ),
-        ("Tables on disk", lambda m: f"{m['tables_bytes'] / 1e9:.2f} GB"),
-        ("Graph file", lambda m: f"{m['graph_bytes'] / 1e6:.1f} MB"),
-        ("Fetch from a mirror folder", lambda m: f"{m['fetch_s']:.1f} s"),
-        ("Load of the graph file", lambda m: f"{m['load_s']:.2f} s"),
-        ("Resident memory after the load", lambda m: f"{m['rss_after_load_gb']:.2f} GB"),
-        ("Single conversions per second", lambda m: f"{m['per_second']:.0f}"),
-        ("Per conversion: median / 99th percentile", lambda m: f"{m['median_ms']:.2f} / {m['p99_ms']:.1f} ms"),
-        ("Slowest conversion", lambda m: f"{m['slowest_s']:.2f} s"),
-    ]
     out.mkdir(parents=True, exist_ok=True)
-    lines = ['"",' + ",".join(f'"{ORGANISMS[o]}"' for o in organisms)]
-    for label, cell in rows:
-        values = []
-        for organism in organisms:
-            try:
-                values.append(cell(by_organism[organism]))
-            except KeyError:
-                values.append("")
-        lines.append(f'"{label}",' + ",".join(f'"{v}"' for v in values))
-    (out / "organisms.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    first = list(ORGANISMS)[:5]
+    measured = [o for o in ORGANISMS if o in by_organism]
+    _organism_table(out / "organisms.csv", [o for o in measured if o in first], by_organism)
+    others = [o for o in measured if o not in first]
+    if others:
+        _organism_table(out / "organisms_other.csv", others, by_organism)
+        other = [
+            ".. csv-table::",
+            "    :file: organisms_other.csv",
+            "    :header-rows: 1",
+            "    :stub-columns: 1",
+        ]
+    else:
+        other = [
+            "None of the other organisms' graphs was measured with this version; ``tools/measure_performance.py`` "
+            "measures them as it measures the five above."
+        ]
+    (out / "other.inc").write_text("\n".join(other) + "\n", encoding="utf-8")
     values: dict[str, str] = {}
     for measure in measures:
         if measure["measure"] == "batch":
@@ -602,7 +631,7 @@ def page(folder: Path, out: Path) -> None:
     values["perf_idtrack"] = ", ".join(versions)
     text = [".. The values the page of time and memory states, written by tools/measure_performance.py page."]
     text += [f".. |{key}| replace:: {value}" for key, value in sorted(values.items())]
-    (out / "values.rst").write_text("\n".join(text) + "\n", encoding="utf-8")
+    (out / "values.inc").write_text("\n".join(text) + "\n", encoding="utf-8")
 
 
 # ----------------------------------------------------------------------------------------------------------------------

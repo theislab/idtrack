@@ -97,6 +97,18 @@ def test_make_doc_examples_fails_a_page_whose_example_raises_and_writes_nothing_
     assert "idtrack: error:" in transcript
 
 
+def test_the_readme_holds_the_code_and_the_output_of_the_examples_it_names() -> None:
+    """``README.rst`` shows the files of each example it names, as ``tools/make_doc_examples.py`` writes them.
+
+    Fails if the README's code or output of an example differs from the example's files (an edit by hand, or an output
+    made again and not written into the README).
+    """
+    tool = load_tool("make_doc_examples")
+    text = (DOCS.parent / "README.rst").read_text(encoding="utf-8")
+    assert tool.README_MARKER.pattern and any(tool.README_MARKER.match(line) for line in text.splitlines())
+    assert tool.readme_with_examples(text) == text
+
+
 def test_make_doc_examples_checks_and_links_the_inputs_a_page_names(tmp_path) -> None:
     """A page that names an input of the table gets it linked; a missing or another file fails the page.
 
@@ -122,7 +134,7 @@ def test_make_doc_examples_checks_and_links_the_inputs_a_page_names(tmp_path) ->
 
 
 def test_the_pages_include_every_example_and_its_output_and_nothing_else() -> None:
-    """Each example of ``docs/examples`` is shown on a page with its output, and every included example exists.
+    """Each example of ``docs/examples`` is shown on a page (or in ``README.rst``) with its output; each one shown exists.
 
     Fails if an example is run but shown nowhere, if a page includes an example or output that does not exist, or if an
     example has no output written beside it.
@@ -134,6 +146,11 @@ def test_the_pages_include_every_example_and_its_output_and_nothing_else() -> No
         for name in re.findall(r"literalinclude:: (?:\.\./)*(?:docs/)?(examples/\S+)", path.read_text(encoding="utf-8")):
             assert (DOCS / name).is_file(), f"{path.name} includes {name}, which does not exist"
             included.add(name)
+    for line in (DOCS.parent / "README.rst").read_text(encoding="utf-8").splitlines():
+        marker = tool.README_MARKER.match(line)
+        if marker:
+            for example in (DOCS / "examples").glob(marker.group(1) + ".*"):
+                included.add(example.relative_to(DOCS).as_posix())
     tool.read_inputs()
     for files in tool.examples().values():
         for example in files:
@@ -213,10 +230,15 @@ def test_measure_performance_writes_the_pages_table_and_values_from_the_measures
     tool.page(measures, tmp_path / "out")
     rows = (tmp_path / "out" / "organisms.csv").read_text().splitlines()
     assert rows[0] == '"","Cynomolgus","Human"'
-    assert rows[1] == '"First build (Ensembl\'s tables on disk)","12 min",""'
+    assert rows[1] == '"First build (Ensembl\'s tables on disk)","12 min","not measured"'
     assert '"Graph file","27.8 MB","27.8 MB"' in rows
     assert '"Single conversions per second","843","843"' in rows
-    values = (tmp_path / "out" / "values.rst").read_text()
+    assert "None of the other organisms' graphs was measured" in (tmp_path / "out" / "other.inc").read_text()
+    (measures / "graph_danio_rerio.json").write_text(json.dumps({**graph, "organism": "danio_rerio"}))
+    tool.page(measures, tmp_path / "out")
+    assert (tmp_path / "out" / "organisms_other.csv").read_text().splitlines()[0] == '"","Zebrafish"'
+    assert ":file: organisms_other.csv" in (tmp_path / "out" / "other.inc").read_text()
+    values = (tmp_path / "out" / "values.inc").read_text()
     assert ".. |perf_batch_ids_default_s| replace:: 48.8 s" in values
     assert ".. |perf_batch_ids_given_rate| replace:: 615" in values
     assert ".. |perf_idtrack| replace:: 0.2.0" in values
