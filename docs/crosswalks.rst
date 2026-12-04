@@ -22,42 +22,24 @@ The example uses the released human graph of 115 (:doc:`installation`).
 An example
 ----------
 
-.. code-block:: console
-
-    $ idtrack crosswalk human 110 114 --out crosswalk_110_114.tsv
-
-.. code-block:: text
-
-    crosswalk_110_114.tsv	1254 gene ids of 110 at 114
-    merged_into_present	1046
-    retired	136
-    replaced	33
-    restored_by_transcript	27
-    inferred	10
-    tie	2
+.. literalinclude:: examples/crosswalks/01_command_line.out
+    :language: console
 
 From Python:
 
-.. code-block:: python
+.. literalinclude:: examples/crosswalks/02_python.py
+    :language: python
 
-    from idtrack import API
+.. literalinclude:: examples/crosswalks/02_python.out
+    :language: text
 
-    api = API.load(API.graph_path("homo_sapiens", 115, "./idtrack_cache"))
-    walked = api.crosswalk(110, 114)                     # all_ids=True: every gene id of 110
-    print(walked.table["report_class"].value_counts())
-    walked.to_tsv("crosswalk_110_114.tsv")              # or walked.to_parquet("crosswalk_110_114.parquet")
+A row of each class:
 
-A row of each class (some columns; ``-`` stands for an empty cell):
+.. literalinclude:: examples/crosswalks/03_rows.py
+    :language: python
 
-.. code-block:: text
-
-    old_id           old_symbol  report_class            new_ids                                                new_symbols  new_at_old_release  decided_by         ensembl_scores  place
-    ENSG00000148362  PAXX        replaced                ENSG00000310560.1                                      PAXX         no                  record             0.99            identical
-    ENSG00000131484  -           merged_into_present     ENSG00000267198.2                                      -            yes                 record             0.99            overlap
-    ENSG00000224287  MSL3P1      restored_by_transcript  ENSG00000293137.2                                      MSL3B        no                  content            -               half
-    ENSG00000235795  -           inferred                ENSG00000162695.13                                     SLC30A7      yes                 shared_identifier  -               overlap
-    ENSG00000169763  PRYP3       retired                 -                                                      -            -                   -                  -               -
-    ENSG00000002079  MYH16       tie                     ENSG00000293408.1;ENSG00000293560.3;ENSG00000310567.1  ;MYH16;      no;no;no            tie                ;;              overlap;half;overlap
+.. literalinclude:: examples/crosswalks/03_rows.out
+    :language: text
 
 
 .. _crosswalks-classes:
@@ -77,7 +59,7 @@ is a function of the fields of its conversion (:doc:`concepts`), in this order:
     * - ``error``
       - ``status`` ``error``: the conversion raised (an exceeded budget); the row's ``notes`` say so.
     * - ``retired``
-      - ``status`` ``unresolved``: no gene at the later release.
+      - ``status`` ``unresolved`` (or ``not_found``, ``unknown_version``): no gene at the later release.
     * - ``split``
       - ``status`` ``tie``, and Ensembl's gene record is the kind of statement that spoke first and names several genes
         (rule B: the record's genes, returned together).
@@ -115,7 +97,8 @@ authority symbol at the earlier release), ``old_release``, ``new_release``, ``re
 ``class`` (the class of the answer, :doc:`concepts`) and ``record_answer`` (what Ensembl's gene record alone gives),
 ``links``, ``ensembl_scores`` (per gene of the answer, the scores Ensembl gave the events of its record's rows, listed
 as given, never multiplied), ``place``, ``path`` (what the answer rests on, in one line) and ``notes`` (the codes of the
-conversion's notes, :doc:`notes`). A later release first walks the history backwards (``api.crosswalk(114, 110)``). The
+conversion's notes, :doc:`notes`). With the later release first (``api.crosswalk(114, 110)``), the history is walked
+backwards and each class reads in that direction: ``retired`` is then an id of 114 that no gene of 110 precedes. The
 table is written with the provenance's comment lines (TSV) or in a Parquet file's metadata (the extra ``parquet``) by
 :py:meth:`idtrack.results.Crosswalk.to_tsv` and :py:meth:`~idtrack.results.Crosswalk.to_parquet`.
 
@@ -130,6 +113,5 @@ For readers who never install IDTrack, a release attaches crosswalks as files, w
 with a manifest (``crosswalk_<organism>_manifest.json``) that gives each file's pair, rows, bytes, sha256 and the sha256
 of its table alone (equal between two runs of one version on one graph).
 
-On the human graph of 115, the 67 consecutive pairs of releases 48 to 115 hold 39,562 gene ids that the next release
-no longer lists (10.6 MB as TSV): the tool writes them in 149 s with 2.3 GB of memory, the graph's load included. One
-pair of every gene id takes longer: 71,440 gene ids of 110 at 114 in 139 s.
+The manifest also gives each file's counts per class and the seconds it took, and the peak memory of the run;
+``tools/README.md`` states the time and memory of a whole organism.

@@ -1,0 +1,7 @@
+         old_id old_symbol           report_class                                               new_ids new_symbols new_at_old_release        decided_by ensembl_scores                place
+ENSG00000002079      MYH16                    tie ENSG00000293408.1;ENSG00000293560.3;ENSG00000310567.1     ;MYH16;           no;no;no               tie             ;; overlap;half;overlap
+ENSG00000131484          -    merged_into_present                                     ENSG00000267198.2           -                yes            record           0.99              overlap
+ENSG00000148362       PAXX               replaced                                     ENSG00000310560.1        PAXX                 no            record           0.99            identical
+ENSG00000169763      PRYP3                retired                                                     -           -                  -                 -              -                    -
+ENSG00000224287     MSL3P1 restored_by_transcript                                     ENSG00000293137.2       MSL3B                 no           content              -                 half
+ENSG00000235795          -               inferred                                    ENSG00000162695.13     SLC30A7                yes shared_identifier              -              overlap
