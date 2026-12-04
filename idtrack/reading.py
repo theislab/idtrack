@@ -239,7 +239,10 @@ def read_identifier(value: Any, argument: str = "identifier", from_database: str
     graph's internal names; Unicode is normalised (:py:func:`normalise_unicode`, kind ``"unicode"``); quotes around it
     and stray punctuation at its end are removed (:py:func:`strip_punctuation`, kind ``"punctuation"``); GENCODE's
     ``<id>_PAR_Y`` is read as ``<id>`` (kind ``"par_y"``). The checks of a missing value and of an internal name see
-    the string after the Unicode and punctuation readings too (``'NA'`` in quotes is ``NA``).
+    the string after the Unicode and punctuation readings too (``'NA'`` in quotes is ``NA``). A spelling of a missing
+    value as written (after white space and the Unicode reading: ``<NA>``, ``#N/A``, ``-NaN``) is never changed by a
+    rule of form: without ``from_database`` it is refused as a missing value, and with it, it is looked up exactly as
+    written (``<NA>`` is not read as ``NA``).
 
     Args:
         value: The identifier given.
@@ -273,6 +276,8 @@ def read_identifier(value: Any, argument: str = "identifier", from_database: str
     if normal != text and normal:
         kinds.append("unicode")
         text = normal
+    if from_database is not None and is_missing_value(text):
+        return Reading(text, tuple(kinds))  # a spelling of a missing value as written: looked up as it is, unchanged
     bare = strip_punctuation(text)
     if bare != text:
         kinds.append("punctuation")

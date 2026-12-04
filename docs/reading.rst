@@ -97,7 +97,10 @@ says so (:py:func:`idtrack.reading.read_identifier`; the prefixes are :py:data:`
   case: :py:data:`idtrack.reading.MISSING_VALUES`) is refused with
   :py:class:`idtrack.errors.MissingValueError`, unless ``from_database`` names the database whose identifier it is
   (``NA`` is a synonym of a few genes, ``NaN`` an old one of SCN11A): pandas writes ``nan`` for a missing cell of a
-  column converted to text, and a missing value is never a gene. In a batch (:py:meth:`idtrack.API.convert_many`,
+  column converted to text, and a missing value is never a gene. A spelling as written (after white space and the
+  Unicode reading) is never changed by a rule of form: named with a database, it is looked up exactly as written, so
+  ``<NA>``, pandas' own text of a missing value, is not read as ``NA`` and is found by nothing. In a batch
+  (:py:meth:`idtrack.API.convert_many`,
   :py:meth:`idtrack.API.date_list`) a cell that holds no value as Python, NumPy and pandas hold it (``None``,
   a float NaN, ``pd.NA``, ``NaT``: what ``df[column]`` gives for an empty cell before a cast to text) is that item's
   missing value too, and the rest of the batch is answered; any other value that is not a string refuses the batch;

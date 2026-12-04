@@ -285,6 +285,20 @@ def test_a_missing_value_is_looked_up_in_a_named_database(human):
     assert best(human.convert("NA", from_database="HGNC Symbol")) == ["G15.1"]
 
 
+@pytest.mark.parametrize("typed", ["<NA>", "#N/A", "n/a", "-NaN", "1.#IND", "'NA'"])
+def test_a_spelling_of_a_missing_value_in_a_named_database_is_looked_up_as_written(human, typed):
+    """``<NA>`` with ``HGNC Symbol`` named is looked up as ``<NA>``: found by nothing, never G15 through ``NA``.
+
+    A quoted ``'NA'`` is no spelling as written, so its quotes are removed and ``NA`` is G15's synonym. Fails if a rule
+    of form (brackets, punctuation) turns a spelling of a missing value into another string before it is looked up.
+    """
+    result = human.convert(typed, from_database="HGNC Symbol")
+    if typed == "'NA'":
+        assert best(result) == ["G15.1"] and result.match.startswith("punctuation:")
+    else:
+        assert result.status == "not_found" and result.graph_id is None, typed
+
+
 def test_a_batch_answers_every_item_and_refuses_the_missing_ones_alone(human):
     """Decision 81 with 46 (g): every refused item is that item's error, the other items are answered.
 

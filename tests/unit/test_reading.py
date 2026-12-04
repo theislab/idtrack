@@ -9,7 +9,7 @@ import pytest
 
 from idtrack import reading
 from idtrack.errors import ArgumentTypeError, InputError, InvalidArgumentError, MissingValueError
-from idtrack.reading import Reading, read_identifier
+from idtrack.reading import PANDAS_MISSING_VALUES, Reading, read_identifier
 
 
 @pytest.mark.parametrize(
@@ -251,3 +251,16 @@ def test_brackets_or_quotes_that_enclose_the_whole_string_are_removed(typed, tex
     Fails if a bracket at one end is removed alone, or the inside is read otherwise than as written.
     """
     assert read_identifier(typed) == Reading(text, ("punctuation",))
+
+
+@pytest.mark.parametrize("spelling", sorted(PANDAS_MISSING_VALUES - {""}) + ["NaT", "unknown"])
+def test_a_spelling_of_a_missing_value_is_never_changed_by_a_rule_of_form(spelling):
+    """Every spelling of a missing value is refused alone, and read exactly as written with a database named.
+
+    ``<NA>`` is pandas' own text of a missing value: a column of names with missing cells written as text would be
+    given a gene if its brackets were removed and ``NA`` looked up. Fails if a rule of form (quotes, brackets, stray
+    punctuation) changes a spelling of the list before it is looked up.
+    """
+    with pytest.raises(MissingValueError):
+        read_identifier(spelling)
+    assert read_identifier(spelling, from_database="HGNC Symbol") == Reading(spelling, ())

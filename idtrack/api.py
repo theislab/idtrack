@@ -41,7 +41,7 @@ from idtrack.graph import GRAPH_FORMAT_VERSION, files
 from idtrack.graph.graph import TheGraph
 from idtrack.graph.names import Readings
 from idtrack.graph.types import RecordKey, served_mask
-from idtrack.reading import Reading, read_identifier
+from idtrack.reading import Reading, is_missing_value, read_identifier
 from idtrack.releases import ReleaseRange, release_date
 from idtrack.results import (
     STATUS_NOTE_CODES,
@@ -1699,6 +1699,9 @@ class API:
            ``embedded``), the others beside it, so that parts that name other genes make a tie
            (``sp|P04637|P53_HUMAN`` as ``P04637``; ``MAGED4+MAGED4B`` and ``{0}{1}`` stay not found).
 
+        A spelling of a missing value (:py:func:`idtrack.reading.is_missing_value`, ``<NA>``, ``#N/A``) has no such
+        form: named with a database, it is looked up as written only.
+
         Args:
             text: The string as read.
             from_release: The release given, or ``None``.
@@ -1708,6 +1711,8 @@ class API:
         Returns:
             _Inner | _Held | None: How to read it, or ``None`` where it has no such form.
         """
+        if is_missing_value(text):
+            return None  # a spelling of a missing value is looked up as written only, never by a rule of form
         graph = self.graph
         embedded = self._embedded(text, from_database)
         if embedded is not None:

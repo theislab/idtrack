@@ -109,7 +109,8 @@ embeds another database's identifier (``LOC7157``) as the identifier inside it, 
 (``sp|P04637|P53_HUMAN``) as the accessions inside it, never a name or a number (match prefix ``embedded``); in 0.1.3
 they were not found alone, and an isoform beside its entry in a batch was read as the entry's copy. Brackets that
 enclose a whole identifier (``(CCDC198)``, ``<ENST00000269305>``) and backquotes are removed as
-quotes are (match prefix ``punctuation``).
+quotes are (match prefix ``punctuation``); a spelling of a missing value as written (``<NA>``, ``#N/A``) is
+changed by none of these rules.
 
 **A string the graph reads is no copy of an item that names nothing, nor is a name of any release**
 (:ref:`reading-rules`): in a batch, an item with a single-cell tool's suffix that the graph reads (``NKX2.2``, a synonym
