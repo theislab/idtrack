@@ -33,7 +33,7 @@ Start here
 * :doc:`dating` (gene lists read from files, and the release they were written at), :doc:`joining` (two lists joined,
   with a report of every exact join), :doc:`crosswalks` (what became of every gene id of a release),
   :doc:`vocabularies` (a dataset onto a model's vocabulary), :doc:`harmonization` (``.h5ad`` datasets onto one
-  release).
+  release), :doc:`genes` (a gene id's whole life over the releases).
 * :doc:`tutorials`: notebooks from the two questions to the externals configuration.
 * :doc:`reference/index`: every public class and function; :doc:`changes`: what changed, and what a user of an
   earlier version must do.

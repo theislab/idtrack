@@ -111,8 +111,9 @@ fork, never multiplied along a path, and orders the genes of a tie, the branch o
 (a branch without a score after every scored one). The rows of the record (``result.evidence``) give each event with
 its score and, where it is one, its fork.
 
-The genes of the target release that Ensembl's gene-level events reach from the genes read, and the gene's own id
-where it is listed there, are the **record's answer** (``result.record_answer``): what Ensembl's gene record alone
+Every event of one gene id, before, between and after its own versions, is listed by :py:meth:`idtrack.API.gene_page`
+(:doc:`genes`). The genes of the target release that Ensembl's gene-level events reach from the genes read, and the
+gene's own id where it is listed there, are the **record's answer** (``result.record_answer``): what Ensembl's gene record alone
 gives, every event taken. It is stated beside every answer where a gene was read (empty where the record reaches no
 gene), whatever decided the answer.
 

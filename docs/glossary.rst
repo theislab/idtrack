@@ -239,7 +239,7 @@ What became of the identifier: the change
 
     identifier history
         What became of an identifier from release to release: the part Ensembl records and what IDTrack infers where
-        the record ends.
+        the record ends. The whole recorded life of one gene id is :py:meth:`idtrack.API.gene_page` (:doc:`genes`).
 
 
 What a reader should weigh: the notes

@@ -145,6 +145,10 @@ releases 68 to 72, beside ``RNU6``); in 0.1.3 each was the other item's copy.
   ends with exit status 3 when fewer identifiers than ``--min-found`` are found and 4 with ``--fail-on-tie`` or
   ``--max-unresolved`` (:ref:`cli-exit-status`); the commands ``fetch``, ``graphs``, ``date``, ``join``,
   ``crosswalk``, ``harmonize`` and ``vocab`` are new (:doc:`cli`).
+* **A gene id's whole life** (:doc:`genes`): :py:meth:`idtrack.API.gene_page` gives every version of a gene id with
+  its releases and places, its names, the events between its own versions and those that link it to other ids before
+  and after it, and the first release that no longer lists it (:py:class:`idtrack.results.GeneLife`), from the graph's
+  stored look-ups.
 * **The evidence of an answer is checked again**: :py:meth:`idtrack.API.verify_evidence` and ``idtrack verify
   --results`` find every row of evidence of a result again in the graph's stored tables and decide its answer again
   from the rows.
