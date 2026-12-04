@@ -1,0 +1,6 @@
+$ idtrack convert --help | sed -n '1,/^$/p'
+usage: idtrack convert [-h] [-f FILE] [--column COLUMN] [--from-release FROM_RELEASE] [--from-year FROM_YEAR]
+                       [--to-release TO_RELEASE] [--to-database TO_DATABASE] [--from-database FROM_DATABASE] [--all]
+                       [--no-inference] [--format {tsv,json,xlsx}] [-o OUT] [--explain] [--min-found MIN_FOUND]
+                       [--fail-on-tie] [--max-unresolved MAX_UNRESOLVED] [-r REPOSITORY]
+                       graph [identifiers ...]

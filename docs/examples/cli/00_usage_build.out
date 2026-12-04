@@ -1,0 +1,2 @@
+$ idtrack build --help | sed -n '1,/^$/p'
+usage: idtrack build [-h] [-r REPOSITORY] [--first-release FIRST_RELEASE] [--rebuild] [-q] organism snapshot_release

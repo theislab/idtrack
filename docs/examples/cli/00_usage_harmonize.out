@@ -1,0 +1,6 @@
+$ idtrack harmonize --help | sed -n '1,/^$/p'
+usage: idtrack harmonize [-h] --out OUT [--to-release TO_RELEASE] [--to-database TO_DATABASE]
+                         [--from-release NAME=RELEASE] [--from-year NAME=YEAR] [--merge {flag,sum}]
+                         [--features {union,intersect}] [--take-transcript-holder] [--take-nearest-successor]
+                         [--report REPORT] [--counts COUNTS] [--cache CACHE] [-r REPOSITORY]
+                         graph inputs [inputs ...]

@@ -1,0 +1,2 @@
+$ idtrack date --help | sed -n '1,/^$/p'
+usage: idtrack date [-h] [--column COLUMN] [--format {text,json}] [-r REPOSITORY] graph file

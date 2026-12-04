@@ -1,0 +1,2 @@
+$ idtrack info --help | sed -n '1,/^$/p'
+usage: idtrack info [-h] [--json] [-r REPOSITORY] graph

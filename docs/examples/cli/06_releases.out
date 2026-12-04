@@ -1,0 +1,10 @@
+$ idtrack releases --year 2014 | head -4
+# releases in use for a list written in 2014: 57-78 (published from 4 years before it to its end)
+release	published
+57	March 2010
+58	May 2010
+$ idtrack releases | grep 2012
+66	February 2012
+67	May 2012
+68	July 2012
+69	October 2012

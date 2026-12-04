@@ -1,0 +1,2 @@
+$ idtrack releases --help | sed -n '1,/^$/p'
+usage: idtrack releases [-h] [--year YEAR] [--json] [-r REPOSITORY] [graph]

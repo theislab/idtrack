@@ -1,0 +1,2 @@
+$ idtrack verify --help | sed -n '1,/^$/p'
+usage: idtrack verify [-h] [--tables TABLES] [--results RESULTS] [-r REPOSITORY] graph

@@ -1,0 +1,7 @@
+$ idtrack convert pig ENSSSCG00000025555 --from-release 67 --format json -o results.json
+$ idtrack verify pig --results results.json
+format and record: ok (sus_scrofa, releases 56 to 115)
+content digest: ok (370c458855c0e53dcff997e8640b909da8ce59ec33a975a30fe02012c38b7717)
+released graph: sus_scrofa@115 of this version's catalogue
+evidence: holds (1 results, 25 rows, 0 with a row or field not found again; 0.0 s)
+verified

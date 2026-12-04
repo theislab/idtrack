@@ -1,0 +1,2 @@
+$ idtrack fetch --help | sed -n '1,/^$/p'
+usage: idtrack fetch [-h] [--digest DIGEST] [--all] [--from SOURCE] [-r REPOSITORY] [graph]

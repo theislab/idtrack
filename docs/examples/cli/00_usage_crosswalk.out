@@ -1,0 +1,2 @@
+$ idtrack crosswalk --help | sed -n '1,/^$/p'
+usage: idtrack crosswalk [-h] [--all-ids] [--out OUT] [-r REPOSITORY] graph from_release to_release

@@ -1,0 +1,5 @@
+$ idtrack join --help | sed -n '1,/^$/p'
+usage: idtrack join [-h] [--to-release TO_RELEASE] [--to-database TO_DATABASE] [--from-release-a FROM_RELEASE_A]
+                    [--from-release-b FROM_RELEASE_B] [--counts-a COUNTS_A] [--counts-b COUNTS_B] [--table TABLE]
+                    [--report REPORT] [--format {text,json}] [-r REPOSITORY]
+                    graph a b

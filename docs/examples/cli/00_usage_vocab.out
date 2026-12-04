@@ -1,0 +1,4 @@
+$ idtrack vocab --help | sed -n '1,/^$/p'
+usage: idtrack vocab [-h] [--from-release FROM_RELEASE] [--vocabulary-release VOCABULARY_RELEASE]
+                     [--ties {none,split,each}] [--out OUT] [--card CARD] [-r REPOSITORY]
+                     graph features vocabulary
