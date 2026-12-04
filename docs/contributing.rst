@@ -70,7 +70,7 @@ Bug Report Template
 .. code-block:: markdown
 
     ## Environment
-    - idtrack version: 0.1.x (run `idtrack --version`)
+    - idtrack version: (run `idtrack --version`)
     - Python version: 3.12.x (run `python --version`)
     - OS: Ubuntu 22.04 / macOS 14.x / Windows 11
 
@@ -82,7 +82,7 @@ Bug Report Template
     from idtrack import API
 
     # Minimal code that triggers the bug, with the graph you used
-    api = API.load(API.graph_path("homo_sapiens", 115, "./idtrack_cache"))
+    api = API.open("human")  # the graph you used, by its name or its file (API.load)
     print(api.describe())  # what the graph is and what built it
     result = api.convert("...", explain=True)
     print(result.to_dict())
@@ -133,7 +133,9 @@ Tests are located in the ``tests/`` directory:
     tests/
     ├── conftest.py               # Shared fixtures (among them the graphs of real organisms) and markers
     ├── _real_tables.py           # Serves real Ensembl tables, cut down to a few hundred genes, to DatabaseManager
-    ├── _tools.py                 # Imports a tool of tools/ for its test (test_tools.py)
+    ├── _tools.py                 # Imports a tool of tools/ for its test
+    ├── _report_graph.py          # A graph written by hand for the reports' tests (a join, a crosswalk, a vocabulary map)
+    ├── _results.py               # Reads the fields of a conversion result in a test
     ├── data/real/                # Per organism: the cut tables, the gene list, the expected answers
     ├── unit/                     # Offline tests, one file per module (test_api.py, test_main.py: the command line, ...)
     │                             # and test_real_*.py
@@ -176,9 +178,11 @@ When contributing to the documentation website:
 - **Tutorial notebooks are source of truth for narrative workflows**: notebooks live in ``docs/_notebooks`` and are
   rendered by *nbsphinx* without execution during builds.
 - **Avoid huge notebook outputs**: keep outputs concise and deterministic so the rendered docs remain readable.
-- **Outputs come from running the code**: after changing a notebook, run it in full (with the graphs of the pinned
-  snapshot release the tutorials use, 115) so that every shown output is what the code prints; never edit an output
-  by hand. The examples of the pages and the README show outputs of the same snapshot.
+- **Outputs come from running the code**: a notebook's outputs are written only by ``tools/run_notebooks.py``, never by
+  hand; its ``--check`` and ``tests/unit/test_run_notebooks.py`` fail a notebook that is not the record of one run. The
+  snapshot release a notebook uses is set in its first cell. The examples of the pages and the README are files of
+  ``docs/examples/`` whose outputs ``tools/make_doc_examples.py`` writes (``tools/README.md``), and the numbers of
+  :doc:`performance` are written by ``tools/measure_performance.py``.
 - **One place per concept**: a rule is explained once, on the page where a reader first needs it (:doc:`concepts`,
   :doc:`reading`, :doc:`limitations`), and linked from elsewhere; the table of time and memory is on
   :doc:`performance`, and other pages give a range and link to it.
@@ -311,8 +315,8 @@ idtrack follows these conventions:
     * - **Formatting**
       - Black, line length 120, and isort (applied by the pre-commit hooks)
     * - **Linting**
-      - flake8 with flake8-docstrings, flake8-bugbear, flake8-bandit, flake8-builtins, flake8-rst-docstrings and
-        pep8-naming (``.flake8``), pyupgrade ``--py312-plus``
+      - flake8 with flake8-docstrings, flake8-bugbear, flake8-bandit, flake8-rst-docstrings and pep8-naming (the
+        codes ``.flake8`` selects), pyupgrade ``--py312-plus``
     * - **Type hints**
       - Type annotations for public APIs; mypy (``nox --session=mypy``)
     * - **Docstrings**

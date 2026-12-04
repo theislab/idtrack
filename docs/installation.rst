@@ -19,14 +19,17 @@ In a fresh environment (a venv, or a conda environment):
     $ pip install idtrack
 
 To harmonize ``.h5ad`` datasets (:doc:`harmonization`), add the ``harmonize`` extra, which brings anndata and scipy
-(about 150 MB):
+(about 150 MB); to write the tables of a crosswalk or a join as Parquet files besides TSV, add the ``parquet`` extra
+(pyarrow):
 
 .. code-block:: console
 
     $ pip install "idtrack[harmonize]"
+    $ pip install "idtrack[parquet]"
 
-Conversions, graph building and the pure core of harmonization (:py:mod:`idtrack.harmonize`) do not need the extra;
-without it, using :py:class:`idtrack.harmonize.HarmonizeFeatures` raises an ImportError that names it.
+Conversions, graph building and the pure core of harmonization (:py:mod:`idtrack.harmonize`) do not need the extras;
+without the first, using :py:class:`idtrack.harmonize.HarmonizeFeatures` raises an ImportError that names it, and
+every table is written as TSV without the second.
 
 The same release from GitHub, by its tag (without ``@v0.1.3`` pip installs the current ``main``, which may be ahead
 of these pages):
@@ -51,7 +54,9 @@ in `SETUP.md <https://github.com/theislab/idtrack/blob/main/SETUP.md>`_.
 .. note::
 
     Versions before 0.1.0 (0.0.5 and earlier) have another API, and neither they nor this version read each other's
-    graphs and table caches. :doc:`changes` says what a user of 0.0.5 must do.
+    graphs and table caches. A graph file is read only by a version that reads its graph format: this version reads
+    format 7 and refuses the graphs of 0.1.x (format 6); fetch or build the graph again. :doc:`changes` says what a
+    user of an earlier version must do.
 
 
 .. _python-315:
@@ -98,14 +103,8 @@ Checking the install
     print(f"Resolved organism: {organism}")
     print(f"Latest Ensembl release: {release}")
 
-.. code-block:: text
-
-    idtrack version: 0.1.3
-    Organisms: callithrix_jacchus, danio_rerio, gorilla_gorilla, homo_sapiens, macaca_fascicularis, macaca_mulatta, microcebus_murinus, mus_musculus, oryctolagus_cuniculus, pan_troglodytes, rattus_norvegicus, sus_scrofa
-    Resolved organism: homo_sapiens
-    Latest Ensembl release: 116
-
-The latest release is the one Ensembl serves on the day you run it. ``idtrack.__version__`` reads the installed
+It prints the installed version, the twelve supported organisms by their Ensembl names, ``homo_sapiens`` for
+``"human"``, and the latest release Ensembl serves on the day you run it. ``idtrack.__version__`` reads the installed
 package's metadata (``unknown`` when the code runs from a source folder that is not installed); ``idtrack --version``
 prints the same.
 
@@ -202,8 +201,9 @@ IDTrack reads two environment variables: ``IDTRACK_ENSEMBL_ACCESS`` (``auto`` or
 ``IDTRACK_REPOSITORY``, the folder of graph files where a command has no ``-r`` and :py:meth:`idtrack.API.fetch` or
 :py:meth:`idtrack.API.open` no ``repository`` (default ``idtrack_cache``; :doc:`graphs`). The HTTP library it uses,
 requests, honours ``HTTPS_PROXY`` (and ``REQUESTS_CA_BUNDLE`` for a certificate bundle) for the downloads. The
-tutorials read ``IDTRACK_LOCAL_REPO`` for their local repository (default ``idtrack_cache``); that is a convention of
-the tutorials, which pass it on to :py:meth:`idtrack.API.build`.
+tutorials (:doc:`tutorials`) read ``IDTRACK_REPOSITORY`` as the package does, and ``IDTRACK_GRAPH_MIRROR``, a
+folder of released graph files from which their fetch cells fetch (``idtrack fetch --from``); ``tools/run_notebooks.py``
+sets it where it runs them.
 
 
 Troubleshooting
@@ -233,6 +233,6 @@ proxy, set ``HTTPS_PROXY``.
 
 If something is not covered here, see the `GitHub issues <https://github.com/theislab/idtrack/issues>`_ or open one
 with your operating system, Python and IDTrack versions, the complete error message and the steps that reproduce it
-(:doc:`contributing`). The tutorial :doc:`_notebooks/01_installation_guide` checks an environment step by step.
+(:doc:`contributing`). The :doc:`tutorials` start from a fetched graph.
 
 Next: :doc:`usage`.
