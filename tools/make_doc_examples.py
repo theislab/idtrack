@@ -33,7 +33,7 @@ and linked into the working folder of every page; a page whose examples need a f
 ``run`` writes every output that differs from the one on disk and prints one line per example; an example that raises,
 or a command that names a missing input, fails the run (exit status 1) and writes nothing for its page. ``--check``
 writes nothing and fails where an output differs, the lines that state when an output was written (``# written ...``,
-``"written": ...``) aside. ``list`` prints the examples and the inputs each page needs.
+``"written": ...``) and the durations a command prints (``1.9 s``) aside. ``list`` prints the examples and the inputs each page needs.
 
 ``README.rst`` is read where no ``literalinclude`` works (on GitHub and PyPI): after the comment line
 ``.. example: <page>/<name>`` it holds the example's code and its output as two code blocks, which ``run`` writes again
@@ -352,8 +352,12 @@ def readme_with_examples(text: str, folder: Path = EXAMPLES) -> str:
     return "\n".join(out) + ("\n" if text.endswith("\n") else "")
 
 
+#: A duration a command prints (``idtrack fetch``: ``1.9 s``), compared as ``<seconds>`` by ``--check``.
+SECONDS = re.compile(r"\b[0-9]+(?:\.[0-9]+)? s\b")
+
+
 def _comparable(text: str) -> list[str]:
-    return [line for line in text.splitlines() if not WRITTEN.match(line)]
+    return [SECONDS.sub("<seconds>", line) for line in text.splitlines() if not WRITTEN.match(line)]
 
 
 def main(argv: list[str] | None = None) -> int:
