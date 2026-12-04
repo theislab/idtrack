@@ -166,6 +166,19 @@ def content_digest(path: str) -> str | None:
         str | None: :py:attr:`idtrack.graph.GraphRecord.content_digest`; ``None`` when the file cannot be read as a
         graph file of this format (its loading says why).
     """
+    return recorded_identity(path)[0]
+
+
+def recorded_identity(path: str) -> tuple[str | None, int | None]:
+    """Return the content digest and the graph format a graph file records, reading its record alone (not the graph).
+
+    Args:
+        path: A graph file (:py:meth:`idtrack.graph.TheGraph.save`).
+
+    Returns:
+        tuple[str | None, int | None]: :py:attr:`idtrack.graph.GraphRecord.content_digest` and the file's format
+        version; each ``None`` where the file does not state it or cannot be read as a graph file.
+    """
     import zipfile
     import zlib
 
@@ -174,10 +187,17 @@ def content_digest(path: str) -> str | None:
     try:
         with np.load(path, allow_pickle=False) as arrays:
             document = json.loads(arrays["document"].tobytes().decode("utf-8"))
-        digest = document["record"]["content_digest"]
     except (OSError, ValueError, KeyError, TypeError, zipfile.BadZipFile, EOFError, zlib.error):
-        return None
-    return digest if isinstance(digest, str) else None
+        return None, None
+    if not isinstance(document, dict):
+        return None, None
+    record = document.get("record")
+    digest = record.get("content_digest") if isinstance(record, dict) else None
+    version = document.get("format_version")
+    return (
+        digest if isinstance(digest, str) else None,
+        version if isinstance(version, int) and not isinstance(version, bool) else None,
+    )
 
 
 def table_fingerprint(organism: str) -> str:

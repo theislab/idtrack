@@ -710,8 +710,9 @@ def states(repository_path: str | None = None, listed: Catalogue | None = None) 
 
     Returns:
         list[dict]: Per catalogue entry, then per graph file of the repository that is no entry's: ``name``,
-        ``organism``, ``first_release``, ``snapshot_release``, ``graph_format``, ``digest``, ``size``, ``state`` (a key
-        of :py:data:`STATES`) and ``file`` (its path in the repository).
+        ``organism``, ``first_release``, ``snapshot_release``, ``graph_format`` (the entry's, or the format the file's
+        record states; ``None`` where it states none), ``digest``, ``size``, ``state`` (a key of :py:data:`STATES`)
+        and ``file`` (its path in the repository).
     """
     folder = repository(repository_path)
     listed = catalogue() if listed is None else listed
@@ -744,14 +745,15 @@ def states(repository_path: str | None = None, listed: Catalogue | None = None) 
     for found in files.list_graph_files(folder):
         if os.path.abspath(found["path"]) in entries_files:
             continue
+        digest, graph_format = files.recorded_identity(found["path"])
         rows.append(
             {
                 "name": os.path.basename(found["path"]),
                 "organism": found["organism"],
                 "first_release": found["first_release"],
                 "snapshot_release": found["snapshot_release"],
-                "graph_format": None,
-                "digest": _recorded(found["path"]),
+                "graph_format": graph_format,
+                "digest": digest,
                 "size": os.path.getsize(found["path"]),
                 "state": "not_listed",
                 "file": found["path"],

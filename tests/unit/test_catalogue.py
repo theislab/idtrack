@@ -282,7 +282,11 @@ def test_an_entry_of_another_format_is_listed_and_not_offered(released) -> None:
 @needs_pig_tables
 @needs_tools
 def test_a_graph_built_here_is_named_by_organism_where_the_catalogue_lists_none(released, real_world) -> None:
-    """Without a released graph of the organism, its name means the graph ``idtrack build`` wrote for its window."""
+    """Without a released graph of the organism, its name means the graph ``idtrack build`` wrote for its window.
+
+    ``idtrack graphs`` lists that graph with the format and the digest its record states. Fails if a graph of the
+    repository that is no catalogue entry's is listed without its format.
+    """
     listed = catalogue.Catalogue((), "test")
     world = real_world(PIG)
     built = idtrack.API.graph_path(PIG, SNAPSHOT, world.repository)
@@ -290,6 +294,7 @@ def test_a_graph_built_here_is_named_by_organism_where_the_catalogue_lists_none(
     assert catalogue.resolve(f"pig@{SNAPSHOT}", world.repository, listed=listed) == built
     rows = catalogue.states(world.repository, listed=listed)
     assert [(row["state"], row["file"]) for row in rows] == [("not_listed", built)]
+    assert (rows[0]["graph_format"], rows[0]["digest"]) == (GRAPH_FORMAT_VERSION, world.api.describe().content_digest)
 
 
 @needs_pig_tables
