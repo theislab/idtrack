@@ -178,9 +178,9 @@ class TestVocabulary:
             "same_id",
             "gene_record",
             "kept_transcript",
-            "transcript_record",
+            "transcript_history",
             "kept_translation",
-            "translation_record",
+            "translation_history",
             "same_coordinates",
             "nearest_place",
             "part",
@@ -507,7 +507,7 @@ class TestEvidence:
         """The rows of an answer by hand: the record names A itself, the content and the place name B."""
         return (
             EvidenceRow("kept_transcript", "A.1", "B.1", ("T1", "T2"), (), 4, 9, True),
-            EvidenceRow("transcript_record", "A.1", "B.1", ("T3",), (("T3.1", "T9.1", 5, 6, 0.97, None),), 4, 9, True),
+            EvidenceRow("transcript_history", "A.1", "B.1", ("T3",), (("T3.1", "T9.1", 5, 6, 0.97, None),), 4, 9, True),
             EvidenceRow("same_coordinates", "A.1", "B.1", (), (), 4, 9, True, "identical"),
             EvidenceRow("same_id", "A.1", "A.2", (), (), 4, 9, True),
             EvidenceRow("gene_record", "A.1", "A.2", (), (("A.1", "A.2", 5, 6, None, 3),), 4, 9, True),
@@ -540,7 +540,7 @@ class TestEvidence:
         assert answered.answer_class == "content/contested/same/no_fork"
         assert [row.kind for row in answered.evidence_of("B.1")] == [
             "kept_transcript",
-            "transcript_record",
+            "transcript_history",
             "same_coordinates",
         ]
         assert [row.kind for row in answered.evidence_of("A.2")] == ["same_id", "gene_record"]

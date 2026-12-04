@@ -102,7 +102,7 @@ def test_a_transcript_is_carried_by_its_own_recorded_events():
     said = content.content(graph, "A.1", 2, 9)
     assert named(said.rows, None)["content"] == ("B.1",)
     (row,) = said.rows
-    assert (row.kind, row.objects, row.events) == ("transcript_record", ("T1",), (("T1.1", "T5.1", 4, 5, 0.9, None),))
+    assert (row.kind, row.objects, row.events) == ("transcript_history", ("T1",), (("T1.1", "T5.1", 4, 5, 0.9, None),))
 
 
 def test_a_fork_in_a_parts_record_votes_for_none():
@@ -121,8 +121,8 @@ def test_a_fork_in_a_parts_record_votes_for_none():
     assert said.votes == {"C.1": 1}
     assert named(said.rows, None)["content"] == ("C.1",)
     assert {(row.gene, row.kind, row.votes) for row in said.rows} == {
-        ("B.1", "transcript_record", False),
-        ("C.1", "transcript_record", False),
+        ("B.1", "transcript_history", False),
+        ("C.1", "transcript_history", False),
         ("C.1", "kept_transcript", True),
     }
 
@@ -152,7 +152,7 @@ def test_content_reads_both_directions():
     graph = _with_part_events(w, [("T7.1", "T8.1", 4, 0.7)])
     said = content.content(graph, "B.1", 8, 2)
     assert said.votes == {"A.1": 2}
-    assert {row.kind for row in said.rows} == {"kept_transcript", "transcript_record"}
+    assert {row.kind for row in said.rows} == {"kept_transcript", "transcript_history"}
 
 
 def test_content_does_not_answer_where_the_record_speaks():

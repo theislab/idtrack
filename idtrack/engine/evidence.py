@@ -143,7 +143,7 @@ def _check_row(graph: TheGraph, row: EvidenceRow) -> str | None:
                 else ("it does not vote, and no step joins the mitochondrial genome and a nuclear sequence")
             )
         return None
-    if row.kind in ("kept_transcript", "transcript_record", "kept_translation", "translation_record"):
+    if row.kind in ("kept_transcript", "transcript_history", "kept_translation", "translation_history"):
         form = "transcript" if "transcript" in row.kind else "translation"
         parts = {ids.split(part)[0] for part in graph.parts_of(entry, read, form)}
         if not set(row.objects) <= parts:

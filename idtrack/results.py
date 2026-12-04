@@ -594,7 +594,7 @@ EVIDENCE_KINDS: dict[str, EvidenceKind] = {
         "kept_transcript",
         "Transcripts of the gene read are listed under the gene at the target release, by their own stable ids.",
     ),
-    "transcript_record": EvidenceKind(
+    "transcript_history": EvidenceKind(
         "content",
         "mapping",
         "transcript_record",
@@ -608,7 +608,7 @@ EVIDENCE_KINDS: dict[str, EvidenceKind] = {
         "kept_translation",
         "Translations standing for transcripts that cannot be carried are listed under the gene, by their own ids.",
     ),
-    "translation_record": EvidenceKind(
+    "translation_history": EvidenceKind(
         "content",
         "mapping",
         "transcript_record",

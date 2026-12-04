@@ -598,7 +598,7 @@ def _merges(row: _Row) -> list[tuple[PathStep, list[str]]]:
     return found
 
 
-_CONTENT_KINDS = frozenset({"kept_transcript", "transcript_record", "kept_translation", "translation_record"})
+_CONTENT_KINDS = frozenset({"kept_transcript", "transcript_history", "kept_translation", "translation_history"})
 
 
 def _reached_by(row: _Row, candidate: Candidate) -> str:

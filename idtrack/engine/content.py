@@ -43,9 +43,9 @@ if TYPE_CHECKING:
 #: The kinds of a row of content, per (form, kept): carried by its own id, or by its own recorded events.
 _KINDS = {
     ("transcript", True): "kept_transcript",
-    ("transcript", False): "transcript_record",
+    ("transcript", False): "transcript_history",
     ("translation", True): "kept_translation",
-    ("translation", False): "translation_record",
+    ("translation", False): "translation_history",
 }
 
 

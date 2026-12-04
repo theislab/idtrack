@@ -329,9 +329,9 @@ def path_line(result: ConversionResult) -> str:
             objects = ", ".join(row.objects[:3]) + (" …" if len(row.objects) > 3 else "")
             what = {
                 "kept_transcript": "holds its transcripts",
-                "transcript_record": "holds its transcripts' successors",
+                "transcript_history": "holds its transcripts' successors",
                 "kept_translation": "holds its translations",
-                "translation_record": "holds its translations' successors",
+                "translation_history": "holds its translations' successors",
                 "same_coordinates": "lies at its identical place",
                 "shared_identifier": "carried the same identifier",
             }.get(row.kind, row.kind)
