@@ -1025,6 +1025,14 @@ def _replaced_note(row: _Row) -> list[Note]:
         candidates = by_entry.get(entry, [])
         genes = list(dict.fromkeys([*(c.gene for c in candidates), *without.get(entry, [])]))
         rows = [e for g in without.get(entry, []) for e in r.evidence_of(g) if e.entry_gene == entry and e.votes]
+        # a candidate whose strongest link is a shared identifier names it in its rows (with or without explain)
+        rows += [
+            e
+            for c in candidates
+            if c.links and c.links[0] == "shared_identifier"
+            for e in r.evidence_of(c.gene)
+            if e.entry_gene == entry and e.votes and e.kind == "shared_identifier"
+        ]
         shared = list(
             dict.fromkeys(
                 [
@@ -1051,6 +1059,8 @@ def _replaced_note(row: _Row) -> list[Note]:
                 how = f"as the holder at {row.to} of the transcripts it had at {row.read_words}"
             elif "same_coordinates" in kinds:
                 how = "at its identical place (IDTrack's inference)"
+            elif "shared_identifier" in kinds:
+                how = "through an identifier the two genes carried (IDTrack's inference)"
             else:
                 how = "by the records of other databases that were its own (IDTrack's inference)"
         notes.append(
