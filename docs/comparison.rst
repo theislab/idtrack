@@ -8,8 +8,9 @@ Which tool answers which question about gene identifiers, and how often it is ri
 repository `idtrack-reproducibility <https://github.com/theislab/idtrack-reproducibility>`_ asked the tools people use
 for these questions the same lines IDTrack answers, judged every answer by the same truth and the same scorer, and
 read a sample of every disagreement with IDTrack (its family G, ``docs/families/g.md``). Every number below is copied
-from its published tables at commit ``49f1e31`` (``results/g/main/all/``) and its table of known limitations at commit
-``72eeb8a``; IDTrack's answers are this version's, on its graphs of Ensembl 115.
+from its published tables (``results/g/main/all/``) and its table of known limitations
+(``results/limitations/limitations.tsv``). IDTrack's answers in them are those of IDTrack 0.1.2 (0.1.3 gives the same
+answers), on its graphs of Ensembl 115; this version's answers differ where :doc:`changes` says so.
 
 
 The questions and the lines
@@ -797,8 +798,8 @@ When another tool is the better choice
 * **The current release.** The web services answer at Ensembl's current release (116 when they were asked) and at
   today's state of the authorities; a graph of IDTrack answers up to its snapshot release (115 here) until a graph of a
   later release is built.
-* **No graph to build.** A service or an annotation package answers at once; IDTrack needs its graph, which takes 13
-  minutes (cynomolgus) to about 3.5 hours (human) to build once from Ensembl's tables (:doc:`performance`).
+* **No graph to build.** A service or an annotation package answers at once; IDTrack needs its graph, fetched once or
+  built once from Ensembl's tables in minutes to hours (:doc:`performance`).
 * **Other databases and attributes.** BioMart, MyGene.info, g:Profiler and UniProt's ID mapping reach databases and
   attributes that a graph's selection of databases does not hold (:doc:`databases`); IDTrack converts only between the
   databases its graph holds.
@@ -815,8 +816,8 @@ to the target through Ensembl's own history, with the path that led there and a 
 Where IDTrack was wrong on these lines
 --------------------------------------
 
-Of the sampled lines where IDTrack is wrong (1,015: pig 163, mouse 375, human 408, rhesus 52, cynomolgus 17), every one
-was read to its cause:
+Of the sampled lines where IDTrack 0.1.2 is wrong (1,015: pig 163, mouse 375, human 408, rhesus 52, cynomolgus 17),
+every one was read to its cause:
 
 .. list-table::
     :header-rows: 1
@@ -852,7 +853,10 @@ was read to its cause:
       - 11
       - :ref:`limitation-databases`
     * - miRBase's names on miRNA genes only
-      - 21
+      - 17
+      - :ref:`limitation-mirbase`
+    * - A display name of the list's release that the graph does not hold (pig miRNA names of release 101)
+      - 4
       - :ref:`limitation-mirbase`
     * - A number read in another numbering scheme
       - 6
@@ -892,4 +896,4 @@ The limits of the comparison
 * NCBI's files and the org.*.eg.db packages name no Ensembl release; they are judged at 116 and 115.
 * The reading is a seeded sample of at most 200 lines per tool, task and organism, its shares weighted back to every
   disagreement; a group is what Ensembl's tables show, not a statement of a tool's intent.
-* IDTrack's graphs are of release 115; no graph of 116 was built.
+* IDTrack's answers are those of 0.1.2, on its graphs of release 115; no graph of 116 was built.
