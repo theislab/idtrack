@@ -63,7 +63,7 @@ def named(rows: Iterable[EvidenceRow], assembly_relation: str | None) -> dict[st
     for row in rows:
         statement = EVIDENCE_KINDS[row.kind].statement
         if not row.votes or row.kind in ("record_key", "nearest_place"):
-            continue  # the records of other databases name no gene; the nearest place selects among genes named
+            continue  # the records of other databases and the nearest place name no gene and decide nothing
         if statement == "place" and not (
             defaults.IDENTICAL_PLACE_DECIDES and assembly_relation in defaults.PLACE_RELATIONS
         ):

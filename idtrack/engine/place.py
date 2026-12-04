@@ -3,8 +3,8 @@
 Place asserts that two genes are one only where the places are **identical**: one assembly (or a place carried onto
 the other's assembly by Ensembl's mapping of the two), one sequence region and strand, the same first and last base
 (:py:meth:`idtrack.TheGraph.genes_at_place`). A nearer class of place (each covering at least half of the other; any
-shared base on the strand: :py:data:`idtrack.results.PLACE_CLASSES`) never names a gene: it only selects among genes
-another kind of statement named (:py:meth:`idtrack.TheGraph.place_class`). A gene that only overlaps or contains the
+shared base on the strand: :py:data:`idtrack.results.PLACE_CLASSES`) never names a gene and decides nothing: it is a
+row of evidence on genes another kind of statement named (:py:meth:`idtrack.TheGraph.place_class`). A gene that only overlaps or contains the
 place is a **part**: a row of evidence, never the answer by that fact.
 """
 

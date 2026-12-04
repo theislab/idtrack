@@ -1674,8 +1674,8 @@ class Track(SharedIdentifierSearch):
                 votes[other] = max(votes.get(other, 0), n)
         preferred = {g for gene in stated for g in stated[gene].preferred}
         ahead = {g for gene in leading for g in spoken[gene].ahead} if spoken else set()
-        # the best first, a tie listed with the genes a rule puts ahead first (the nearest place's gene where the
-        # content selects another; the id read under the first exception), then by Ensembl's score (the record's
+        # the best first, a tie listed with the genes a rule puts ahead first (the id read under the first
+        # exception), then by Ensembl's score (the record's
         # preferred branches first, rule E), then by id; the others by the strongest kind that names them, the
         # content's votes, and id
         genes_named = sorted(

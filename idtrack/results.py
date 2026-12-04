@@ -97,8 +97,8 @@ ROUTES: dict[str, str] = {
         "where its transcript cannot be carried)."
     ),
     "inferred": (
-        "The answer is IDTrack's inference where Ensembl's record ends: the gene at the identical place, the gene that "
-        "holds the records of other databases that were the gene's own, or a gene that carried the same identifier."
+        "The answer is IDTrack's inference where Ensembl's record ends: the gene at the identical place, or a gene "
+        "that carried the same identifier."
     ),
 }
 
@@ -624,7 +624,7 @@ EVIDENCE_KINDS: dict[str, EvidenceKind] = {
         "inferred",
         None,
         "Among genes another kind names, the gene lies nearest the place of the gene read (a class of "
-        "PLACE_CLASSES); it selects, and names no gene by itself.",
+        "PLACE_CLASSES); it names no gene and decides nothing.",
     ),
     "part": EvidenceKind(
         "place",
