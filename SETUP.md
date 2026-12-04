@@ -19,10 +19,11 @@ pip install idtrack
 idtrack --version
 ```
 
-`idtrack --version` prints `idtrack 0.1.3`. The same release from GitHub is `pip install "git+https://github.com/theislab/idtrack.git@v0.1.3"` (the release's tag; without `@v0.1.3` pip installs the current `main`, which may be ahead of this guide). To harmonize `.h5ad` datasets (`idtrack.harmonize.HarmonizeFeatures`), add the `harmonize` extra (anndata and scipy, about 150 MB):
+`idtrack --version` prints `idtrack 0.1.3`. The same release from GitHub is `pip install "git+https://github.com/theislab/idtrack.git@v0.1.3"` (the release's tag; without `@v0.1.3` pip installs the current `main`, which may be ahead of this guide). To harmonize `.h5ad` datasets (`idtrack.harmonize.HarmonizeFeatures`), add the `harmonize` extra (anndata and scipy, about 150 MB); to write the tables of a crosswalk or a join as Parquet besides TSV, the `parquet` extra (pyarrow):
 
 ```bash
 pip install "idtrack[harmonize]"
+pip install "idtrack[parquet]"
 ```
 
 **Python 3.15:** h5py publishes no wheels for Python 3.15 yet (h5py 3.16.0), so pip compiles h5py from source, which needs a C compiler and the HDF5 library with its headers: install them first (Debian or Ubuntu `sudo apt-get install build-essential libhdf5-dev`, Fedora or RHEL `sudo dnf install gcc hdf5-devel`, macOS `brew install hdf5`, or `conda install -c conda-forge hdf5` in a conda environment; if pip does not find HDF5, set `HDF5_DIR` to the folder that holds its `include/` and `lib/`). The install then takes about 6 minutes instead of 2.5. Python 3.12 to 3.14 need nothing of this.
@@ -49,7 +50,7 @@ What else the checks need: [pandoc](https://pandoc.org/installing.html) for the 
 
 IDTrack has no configuration file. What it needs:
 
-- **The local repository**: a folder you choose, where IDTrack keeps what it downloads from Ensembl (`idtrack_tables/`, per assembly one compressed HDF5 file per table and release; `ensembl_https_index_*.json`, the listing of Ensembl's dumps; `assembly_chain/`, Ensembl's mappings between assemblies) and the graph files it builds (`graph_<organism>_assembly<key>_min<first>_max<snapshot>.npz`). It is the `local_repository` argument of `idtrack.API.build`, the `repository` of `idtrack.API.fetch` and `idtrack.API.open`, and the `-r`/`--repository` of every command (default: the environment variable `IDTRACK_REPOSITORY`, else `idtrack_cache` in the working folder; `idtrack build` and `idtrack fetch` make it). A graph in it is named by its organism (`human`, `human@115`), its content digest or its file (the documentation's page Graphs by name). The API does not make it: `API.build` refuses a folder that does not exist. A graph file can be copied anywhere and loaded alone (`idtrack.API.load(<file>)`, `idtrack convert <file> ...`): loading needs no tables, no network and no repository. Several graphs (organisms, snapshot releases) share one repository. A file `<organism>_externals_modified.yml` in the repository replaces the selection of external databases shipped with the package (the documentation's page External databases, and tutorial 6); a graph records the selection it was built with and is refused under another.
+- **The local repository**: a folder you choose, where IDTrack keeps what it downloads from Ensembl (`idtrack_tables/`, per assembly one compressed HDF5 file per table and release; `ensembl_https_index_*.json`, the listing of Ensembl's dumps; `assembly_chain/`, Ensembl's mappings between assemblies) and the graph files it builds (`graph_<organism>_assembly<key>_min<first>_max<snapshot>.npz`). It is the `local_repository` argument of `idtrack.API.build`, the `repository` of `idtrack.API.fetch` and `idtrack.API.open`, and the `-r`/`--repository` of every command (default: the environment variable `IDTRACK_REPOSITORY`, else `idtrack_cache` in the working folder; `idtrack build` and `idtrack fetch` make it). A graph in it is named by its organism (`human`, `human@115`), its content digest or its file (the documentation's page Graphs by name). The API does not make it: `API.build` refuses a folder that does not exist. A graph file can be copied anywhere and loaded alone (`idtrack.API.load(<file>)`, `idtrack convert <file> ...`): loading needs no tables, no network and no repository. Several graphs (organisms, snapshot releases) share one repository. A file `<organism>_externals_modified.yml` in the repository replaces the selection of external databases shipped with the package (the documentation's page External databases, and its tutorial on the externals configuration); a graph records the selection it was built with and is refused under another.
 - **How Ensembl is reached**: over HTTPS (`https://ftp.ensembl.org/pub/`, its MySQL dumps, and `https://rest.ensembl.org/`) or over Ensembl's public MySQL server (`ensembldb.ensembl.org`, ports 3306, 5306 and 3337). The tables are the same either way. Many institutional networks and clusters block the MySQL ports; then set `IDTRACK_ENSEMBL_ACCESS=https` (the default, `auto`, probes each port once per process with a short timeout and falls back to HTTPS). The same setting from Python, with the timeouts and retries: `idtrack.settings.configure_ensembl(access="https", reading_timeout=120, rest_attempts=5)`. An HTTPS proxy is read from `HTTPS_PROXY`.
 - **Environment variables**: IDTrack itself reads `IDTRACK_ENSEMBL_ACCESS` (`auto` or `https`) and `IDTRACK_REPOSITORY` (the repository where none is given). The test suite reads `IDTRACK_SKIP_SLOW` (`0` runs the tests marked slow, as `--runslow` does). The tutorial notebooks read `IDTRACK_LOCAL_REPO` for their local repository (default `idtrack_cache`).
 - **Logging**: IDTrack logs through Python's `logging` under the logger `idtrack`; `idtrack.API.configure_logger("INFO")` shows its messages on the console (`idtrack build` does so).
@@ -65,21 +66,16 @@ idtrack graphs
 
 `--from <folder or address>` fetches from a mirror instead (a copy on a cluster without internet access); the digest still decides.
 
-A graph is also built from Ensembl's tables of every release and then loaded from its file. With the environment of section 1 active, in its folder (the smallest organism first: about 13 minutes once its tables are downloaded, docs/performance.rst):
+A graph is also built from Ensembl's tables of every release and then loaded from its file. With the environment of section 1 active, in its folder (the smallest organism first: minutes once its tables are downloaded; the documentation's page Time and memory, `docs/performance.rst`, gives each organism's build):
 
 ```bash
 export IDTRACK_ENSEMBL_ACCESS=https
 idtrack build cynomolgus 115 --repository idtrack_cache
 ```
 
-The last two lines it prints are the graph file and what it holds:
+The last two lines it prints are the graph file (`idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz`) and what it holds: the organism, its releases, the file's size and the seconds the build took.
 
-```text
-idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz
-macaca_fascicularis, releases 91 to 115, 24.1 MB, 700 s
-```
-
-The organisms are `homo_sapiens` (`human`), `mus_musculus` (`mouse`), `rattus_norvegicus` (`rat`), `danio_rerio` (`zebrafish`), `sus_scrofa` (`pig`), `macaca_mulatta` (`rhesus`), `macaca_fascicularis` (`cynomolgus`), `callithrix_jacchus` (`marmoset`), `pan_troglodytes` (`chimpanzee`), `gorilla_gorilla` (`gorilla`), `oryctolagus_cuniculus` (`rabbit`) and `microcebus_murinus` (`"mouse lemur"`); `idtrack build --help` lists the options (`--first-release`, `--rebuild`). Sizes and times vary from build to build and machine to machine (the cynomolgus graph has been 22.5 to 24.1 MB and its build from nothing 700 to 816 s). From tables already downloaded, a build takes 8 to 10 minutes (cynomolgus) to 2 h 16 to 2 h 35 (human) at a peak of 1.1 to 9.6 GB of memory; the documentation's page Time and memory (<https://idtrack.readthedocs.io/en/latest/performance.html>) gives each organism's build, peak memory, tables, graph file, load and conversion times.
+The organisms are `homo_sapiens` (`human`), `mus_musculus` (`mouse`), `rattus_norvegicus` (`rat`), `danio_rerio` (`zebrafish`), `sus_scrofa` (`pig`), `macaca_mulatta` (`rhesus`), `macaca_fascicularis` (`cynomolgus`), `callithrix_jacchus` (`marmoset`), `pan_troglodytes` (`chimpanzee`), `gorilla_gorilla` (`gorilla`), `oryctolagus_cuniculus` (`rabbit`) and `microcebus_murinus` (`"mouse lemur"`); `idtrack build --help` lists the options (`--first-release`, `--rebuild`). Sizes and times vary from build to build and machine to machine; the documentation's page Time and memory (<https://idtrack.readthedocs.io/en/latest/performance.html>) gives each organism's build, peak memory, tables, graph file, load and conversion times.
 
 Run a long build where it may run for hours (a batch job on a cluster, or `nohup`); an interrupted build starts again from the tables already downloaded.
 
@@ -89,7 +85,7 @@ Check a graph file: that this version reads it, that its record fits, and that i
 idtrack verify idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz
 ```
 
-With the repository it was built in, `idtrack verify` also runs the graph's self-tests against those tables (cynomolgus under a minute, human about 8 minutes); the exit status is 0 when everything holds:
+With the repository it was built in, `idtrack verify` also runs the graph's self-tests against those tables (minutes; it prints the seconds of each); the exit status is 0 when everything holds:
 
 ```bash
 idtrack verify idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz --tables idtrack_cache
@@ -103,29 +99,23 @@ idtrack info idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz
 
 ## 4. Use it
 
-From the command line, with the graph of section 3 by its name (to the snapshot release; `--to-database "VGNC Symbol"` for symbols, `--from-release` for identifiers of an older table, `--format json` for the full results, `--file` for a list or a 10x feature file); the table starts with comment lines of its provenance (version, graph and content digest, command, options, time), left out here:
+From the command line, with the graph of section 3 by its name (to the snapshot release; `--to-database "VGNC Symbol"` for symbols, `--from-release` for identifiers of an older table, `--format json` for the full results, `--file` for a list or a 10x feature file):
 
 ```bash
 idtrack convert cynomolgus TP53 BRCA1 MT-CO1 NOT_A_GENE
 ```
 
-```text
-query	read_as	match	read_at	status	gene	target	symbol	route	change	class	record_answer	candidates	notes	note
-TP53	TP53	exact	115	converted	ENSMFAG00000038506.2	ENSMFAG00000038506.2			unchanged			1
-BRCA1	BRCA1	exact	115	converted	ENSMFAG00000043956.2	ENSMFAG00000043956.2			unchanged			1
-MT-CO1	MT-CO1	exact	114	converted	ENSMFAG00000060073.1	ENSMFAG00000060073.1			renamed			1	renamed	MT-CO1 named ENSMFAG00000060073.1 at 114; at 115 the gene no longer carries it and it is named COX1 there.
-NOT_A_GENE				not_found								0	not_in_graph	NOT_A_GENE is not an identifier of this graph at any release (91–115).
-```
+It prints a table that starts with comment lines of its provenance (version, graph and content digest, command, options, time), then one row per identifier: how it was read and at which release, its status, its gene, the target, what the answer rests on, how the identifier changed, and the notes in words (`NOT_A_GENE` is `not_found`, with the note that it is no identifier of this graph at any release). The documentation's page Command line (`docs/cli.rst`) shows such tables as the command prints them.
 
-From Python, with the path behind an answer (`explain=True`): a gene id of release 91, on the assembly Macaca_fascicularis_5.0, that Ensembl's history ends; the search passes to the gene of the next assembly through the NCBI gene id both carried (a bridge):
+From Python, with the path behind an answer (`explain=True`): a gene id of release 91, on the assembly Macaca_fascicularis_5.0, whose history Ensembl ends:
 
 ```bash
 python - <<'EOF'
 from idtrack import API
 
-api = API.load("idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz")
+api = API.open("cynomolgus")
 result = api.convert("ENSMFAG00000000060", from_release=91, explain=True)
-print(result.status, result.targets())
+print(result.status, result.targets(), result.decided_by)
 best = result.best[0]
 for index in best.path + best.final_path:
     step = result.path.steps[index]
@@ -133,14 +123,9 @@ for index in best.path + best.final_path:
 EOF
 ```
 
-```text
-converted ('ENSMFAG00000054957.1',)
-entry ENSMFAG00000000060 -> ENSMFAG00000000060.1 at 91
-shared_identifier ENSMFAG00000000060.1 -> 102131583 at 102
-shared_identifier 102131583 -> ENSMFAG00000054957.1 at 103
-```
+It prints the status, the answer and the kind of statement that decided it, then each step of the answer's path with its kind (`entry`, then the steps that carry the gene to the snapshot release, here through a transcript of the old gene) and the release at which it holds.
 
-The documentation's Quickstart (`docs/usage.rst`), Command line (`docs/cli.rst`) and tutorials (`docs/_notebooks/`) go on from here; its page Limitations and known costs (`docs/limitations.rst`) says what this version does not do, with how often it matters.
+The documentation's Quickstart (`docs/usage.rst`), Command line (`docs/cli.rst`) and tutorials (`docs/tutorials.rst`) go on from here; its page Limitations and known costs (`docs/limitations.rst`) says what this version does not do, with how often it matters.
 
 ## 5. Develop: tests and checks
 
@@ -152,7 +137,7 @@ The test suite (tests marked slow are skipped; about 30 minutes; it builds the g
 make test
 ```
 
-Its last line counts `2629 passed, 57 skipped` and the warnings of other packages (anndata's under pandas 3). One file, or the tests matching a name: `poetry run pytest tests/unit/test_api.py`, `poetry run pytest -k convert`. The tests marked slow (`--runslow`) download from Ensembl for hours; they are not part of a setup. Lint and formatting (black, isort, flake8 with the plugins of `.flake8`), and the documentation, every warning an error (into `docs/_build/html`):
+Its last line counts the tests passed and skipped and the warnings of other packages (anndata's under pandas 3). One file, or the tests matching a name: `poetry run pytest tests/unit/test_api.py`, `poetry run pytest -k convert`. The tests marked slow (`--runslow`) download from Ensembl for hours; they are not part of a setup. Lint and formatting (black, isort, flake8 with the plugins of `.flake8`), and the documentation, every warning an error (into `docs/_build/html`):
 
 ```bash
 make lint
@@ -214,7 +199,7 @@ The version is written in one place, `version` in `[project]` of `pyproject.toml
 
     The last line ends `every graph is right`. Other files the release carries for users (fetched once and cut sources of the build, tables of whole releases) are attached to the same draft. Asset names are one flat namespace: each kind of file has its own name prefix (`graph_`, `crosswalk_`).
 
-    The crosswalks, the tables of what became of every gene id between two releases, for readers who never install IDTrack: for each organism's graph of the folder, `python tools/make_crosswalks.py <graph file> --out <crosswalks folder> --pairs consecutive --all-ids-pairs <A:B,...> --formats tsv,parquet`, with every gene id for the pairs of releases that resources pin (`tools/README.md` lists them and the time: human's consecutive pairs in about 2.5 minutes and 2.3 GB). Each organism's manifest, `crosswalk_<organism>_manifest.json`, gives every file's pair, rows, bytes and sha256. Attach them to the draft (`gh release upload v<version> <crosswalks folder>/crosswalk_*`), download them back with the other assets and compare each file's sha256 with its manifest's.
+    The crosswalks, the tables of what became of every gene id between two releases, for readers who never install IDTrack: for each organism's graph of the folder, `python tools/make_crosswalks.py <graph file> --out <crosswalks folder> --pairs consecutive --all-ids-pairs <A:B,...> --formats tsv,parquet`, with every gene id for the pairs of releases that resources pin (`tools/README.md` lists them; the tool prints its seconds and peak memory). Each organism's manifest, `crosswalk_<organism>_manifest.json`, gives every file's pair, rows, bytes and sha256. Attach them to the draft (`gh release upload v<version> <crosswalks folder>/crosswalk_*`), download them back with the other assets and compare each file's sha256 with its manifest's.
 
 6. Publish the release (`gh release edit v<version> --draft=false`): the only `published` event of the version, which starts `publish_package.yml`; it checks that the tag equals the version, builds and uploads to PyPI with the repository secret `PYPI_TOKEN` (an API token of the PyPI project). A version that is already on PyPI fails: a version is published once, so every check of this section is green before the release is published. Then `python tools/make_catalogue.py check` (no mirror: from the catalogue's public addresses) ends `every graph is right`. Read the Docs builds the documentation of `main` on every push.
 
