@@ -5,7 +5,10 @@ How IDTrack Answers
 ===================
 
 This page says what an answer of :py:meth:`idtrack.API.convert` means, how it was found, and when it can be wrong.
-Each term is defined once, here, and the other pages link to it. How the typed string is read before any of this
+A call answers one of two questions: without a release, *what does this label denote?*; with a release, a range or
+``"infer"``, *what became of what that release called so?* (:ref:`reading-two-questions`). Each term is defined once,
+here, and the other pages link to it. The outputs on this page are written by running its examples on the graphs of
+Ensembl 115. How the typed string is read before any of this
 happens is on its own page, :doc:`reading`; the cases in which the rules below give a wrong or a missing answer,
 with how often they occur, are in :doc:`limitations`.
 
@@ -120,8 +123,14 @@ step, or a version of the id read on the other side of it, stays in the record's
 whose ``votes`` is ``False``, and the note ``mitochondrial_genome`` says so; a transcript held across the two genomes
 gives no vote either. The two sides of such a step are two genes, which no bridge joins (the explained path lists
 such a bridge among ``result.path.refused`` with ``reason == "mitochondrial_genome"``). Human ENSG00000198744 read at
-55, on a chromosome, was at 53 a gene of the mitochondrial genome: ``convert("ENSG00000198744", from_release=55,
-to_release=53)`` has ``record_answer == ("ENSG00000198744.2",)`` and no answer.
+55, on a chromosome, was at 53 a gene of the mitochondrial genome: read at 55 and asked at 53, it has the gene in its
+``record_answer`` and no answer:
+
+.. literalinclude:: examples/concepts/01_mitochondrial.py
+    :language: python
+
+.. literalinclude:: examples/concepts/01_mitochondrial.out
+    :language: text
 
 
 .. _concept-content:
@@ -150,7 +159,14 @@ own region): a transcript id found under another gene elsewhere in the genome wa
 row does not vote and the statements below answer, or none. The gene read's own stable id, at whatever version, holds
 its transcripts wherever it lies. Human
 ``convert("ENSG00000199004", from_release=84)``, a microRNA gene whose last release is 84 and whose one transcript
-VMP1, its host gene, held at 85 to 87 and ENSG00000284190 holds from 88, answers ENSG00000284190 (1 of 1), not VMP1. Content is Ensembl's own record at the level of the transcript, so ``inference=False`` reads it too.
+VMP1, its host gene, held at 85 to 87 and ENSG00000284190 holds from 88, answers ENSG00000284190 (1 of 1), not VMP1.
+Content is Ensembl's own record at the level of the transcript, so ``inference=False`` reads it too.
+
+.. literalinclude:: examples/concepts/02_content.py
+    :language: python
+
+.. literalinclude:: examples/concepts/02_content.out
+    :language: text
 
 
 .. _concept-bridges:
@@ -330,22 +346,35 @@ kind, not by the engine, and decides the answer again from the rows by the rules
 ``decided_by``), with its agreement, fork and class (:py:func:`idtrack.engine.evidence.verify`, which says what no row
 holds and is not checked again).
 
-Among several genes an identifier is read as at the starting release, the reading takes Ensembl's display name of a
-gene there first (``Candidate.display_rank``: rhesus ``ATP6V0C`` at 69 is ENSMMUG00000019094, which Ensembl displays
-so, not ENSMMUG00000005679, which NCBI and UniProt name with it), then the gene that more databases attach the
-identifier to, then the gene whose answer the stronger kind of statement gives; what remains equal is a tie of their
-answers.
+Among several genes an identifier is read as at the starting release, the reading takes, of those for which a kind of
+statement names a gene at the target release, Ensembl's display name of a gene there first
+(``Candidate.display_rank``), then the gene that more databases attach the identifier to, then the gene whose answer
+the stronger kind of statement gives; what remains equal is a tie of their answers. Rhesus ``ATP6V0C`` at 69 is
+ENSMMUG00000019094, which Ensembl displays so, and not ENSMMUG00000005679, which NCBI and UniProt name with it; to
+115, where ENSMMUG00000019094 has no successor, the reading is ENSMMUG00000005679:
+
+.. literalinclude:: examples/concepts/03_display_name.py
+    :language: python
+
+.. literalinclude:: examples/concepts/03_display_name.out
+    :language: text
 
 With ``to_database`` the answer is first a gene, and a target is an id that the database attaches at the target
 release to a gene of that answer. Where no gene of the answer has one, the result is the genes themselves
 (``status == "no_target"``), never an id of another gene: pig ``PSME1`` is ENSSSCG00000002006 (its display name),
 which has no VGNC symbol, so ``convert("PSME1", to_database="VGNC Symbol")`` answers that gene, not ``DCAF11``, the
-symbol of another gene that UniProt names PSME1. The database asked for does not change the decision: where some
+symbol of another gene that UniProt names PSME1 (an example below). The database asked for does not change the decision: where some
 genes of the answer have an id and others do not, the targets are those ids, while ``result.genes``,
 ``decided_by``, ``tie``, the agreement, the rows of evidence and the notes stay those of the genes, and the note
 ``answer_gene_without_id`` names the genes without one (``result.answer_genes`` holds every gene of the answer, and
 ``result.genes_read`` the genes read it rests on, whose rows the agreement, the check of the result and the notes all
 read).
+
+.. literalinclude:: examples/concepts/04_no_target.py
+    :language: python
+
+.. literalinclude:: examples/concepts/04_no_target.out
+    :language: text
 
 
 .. _concept-ties:
@@ -361,7 +390,7 @@ asked for: a gene without an id there stays among the tie's genes (``result.gene
 every gene a statement names, the answer first.
 
 The cases, on the mouse graph of 115 (``convert_many`` returns, for each, what ``convert`` returns; the harmonizer's
-columns are those of :doc:`harmonization`):
+columns are those of :doc:`harmonization`; the conversions are those of the example below the table):
 
 .. list-table::
     :header-rows: 1
@@ -373,24 +402,30 @@ columns are those of :doc:`harmonization`):
       - Harmonizer (``to_database="MGI Symbol"``)
     * - One gene
       - ``Trp53``
-      - ``converted``: ENSMUSG00000059552.14
+      - ``converted``: one gene
       - ``converted``
     * - One gene, several ids in the final database
       - ``Trp53``, ``to_database="RefSeq_mRNA"``
-      - ``tie``: NM_001127233, NM_011640 (one gene)
+      - ``tie``: two RefSeq accessions of one gene
       - ``converted`` (``to_database="RefSeq_mRNA"``): the first id as the gene's name, the other in
         ``<final database>_alternatives``
     * - A split
       - ``ENSMUSG00000001417``
-      - ``tie``: ENSMUSG00000103766.6, which covers half of the old place and holds 2 of the 3 transcripts, and
-        ENSMUSG00000104445.2, which holds the third: rows of evidence that decide nothing
+      - ``tie`` of the two genes Ensembl's record names; where each lies and how many of the old gene's transcripts
+        it holds are rows of evidence that decide nothing
       - ``tie`` in ``conversion_report()``, ``unconverted_tie`` in ``var``, with ``idtrack_tie`` ``record``
     * - A merge
       - ``ENSMUSG00000021874`` and ``ENSMUSG00000090104``
-      - each ``converted``: ENSMUSG00000090104.3
+      - each ``converted`` to the one gene
       - two features of one dataset on one gene: ``merge="flag"`` keeps ``ENSMUSG00000090104`` (it names the gene)
         as the gene's feature and flags the other ``unconverted_merge_partner``; ``merge="sum"`` makes one feature,
         ``merged``
+
+.. literalinclude:: examples/concepts/05_ties.py
+    :language: python
+
+.. literalinclude:: examples/concepts/05_ties.out
+    :language: text
 
 ``result.view("best")`` and ``result.view("all")`` are two views of one conversion; ``result.targets("best")`` (the
 default) and ``result.targets("all")`` their target ids. In ``"all"`` the genes of the best answer lead and the others
@@ -484,19 +519,11 @@ A batch (:py:meth:`idtrack.API.convert_many`) is a :py:class:`idtrack.results.Co
 results with the provenance of the call (the version of IDTrack, the graph's content digest, the options), whose
 ``summary()`` counts the results by status, route, change and note:
 
-.. code-block:: python
+.. literalinclude:: examples/concepts/06_summary.py
+    :language: python
 
-    from idtrack import API
-
-    api = API.load("idtrack_cache/graph_homo_sapiens_assembly38_min48_max115.npz")
-    table = api.convert_many(["TP53", "ENSG00000141510", "NOT_A_GENE"], to_database="HGNC Symbol")
-    print(table.summary()["status"])
-    print(table.provenance.graph_digest, table.provenance.options)
-
-.. code-block:: text
-
-    {'converted': 2, 'tie': 0, 'no_target': 0, 'unresolved': 0, 'not_found': 1, 'unknown_version': 0, 'error': 0}
-    f922779314f8a27dd1d1a7a4f24e7b6a316fa7fb8f7b071f3d66857095682cfb {'from_release': None, 'to_release': 115, 'to_database': 'HGNC Symbol', 'from_database': None, 'inference': True}
+.. literalinclude:: examples/concepts/06_summary.out
+    :language: text
 
 The same outcome is counted by the harmonizer with these words:
 
@@ -546,26 +573,11 @@ Ensembl's score; the splits and merges of a history event; where the later gene 
 indices of its steps (``path`` to the gene, ``final_path`` from the gene to the target). ``result.path.shared_identifiers``
 lists every bridge considered, and ``result.path.refused`` the history steps refused.
 
-.. code-block:: python
+.. literalinclude:: examples/concepts/07_explained.py
+    :language: python
 
-    from idtrack import API
-
-    api = API.load(API.graph_path("homo_sapiens", 115, "./idtrack_cache"))
-    result = api.convert("ENSG00000198477", from_release=48, to_release=76, explain=True)
-    print(result.status, result.targets())
-    best = result.view("best")[0]
-    for index in best.path + best.final_path:
-        step = result.path.steps[index]
-        at = step.release if step.release is not None else f"{step.old_release} to {step.new_release}"
-        print(step.kind, step.source, "->", step.target, "| release", at, "|", step.reason)
-
-.. code-block:: text
-
-    converted ('ENSG00000275004.1',)
-    entry ENSG00000198477 -> ENSG00000198477.2 | release 48 | entry
-    history ENSG00000198477.2 -> ENSG00000198477.3 | release 49 to 50 | new_version
-    shared_identifier ENSG00000198477.3 -> ZNF280B | release 75 | shared_identifier_out
-    shared_identifier ZNF280B -> ENSG00000275004.1 | release 76 | shared_identifier_in
+.. literalinclude:: examples/concepts/07_explained.out
+    :language: text
 
 Every result is a frozen dataclass with ``to_dict()``, strict JSON (``json.dumps(result.to_dict(),
 allow_nan=False)`` works), and ``ConversionResult.from_dict`` reads it back.

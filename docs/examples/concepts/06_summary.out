@@ -1,0 +1,2 @@
+{'converted': 2, 'tie': 0, 'no_target': 0, 'unresolved': 0, 'not_found': 1, 'unknown_version': 0, 'error': 0}
+{'from_release': None, 'to_release': 115, 'to_database': 'HGNC Symbol', 'from_database': None, 'inference': True}

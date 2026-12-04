@@ -9,26 +9,11 @@ IDTrack uses one word for one thing, in every output: the results of :py:meth:`i
 The words that a row of an output carries (its status, route, change, notes and the classes of a report) are tables
 of :py:mod:`idtrack.results`, each word with its meaning, so that a program reads the same words a person does:
 
-.. code-block:: python
+.. literalinclude:: examples/glossary/01_tables.py
+    :language: python
 
-    from idtrack.results import CHANGES, NOTE_CODES, ROUTES, STATUSES
-
-    for status, meaning in STATUSES.items():
-        print(f"{status:<16} {meaning}")
-    print(list(ROUTES), list(CHANGES))
-    print(NOTE_CODES["read_at_another_release"].tone)
-
-.. code-block:: text
-
-    converted        One gene at the target release, and its id in the database asked.
-    tie              Several genes (or several ids of one gene) that the evidence cannot rank, returned together, never chosen among.
-    no_target        A gene was reached, but it has no id in the database asked at the target release; the candidates hold the genes.
-    unresolved       The identifier is in the graph, but neither a recorded nor an inferred link leads from it to a gene at the target release.
-    not_found        The string is no identifier of the graph at any release.
-    unknown_version  An Ensembl id or a sequence accession with a version the graph does not hold.
-    error            In a batch, the conversion of this item raised an error (a missing value, an exceeded budget).
-    ['same_id', 'gene_record', 'transcript_record', 'inferred'] ['unchanged', 'renamed', 'reassigned', 'replaced', 'split', 'merged', 'retired']
-    warning
+.. literalinclude:: examples/glossary/01_tables.out
+    :language: text
 
 
 The things
@@ -69,9 +54,52 @@ The things
         One organism's identifiers of every database and their links over all its releases, as one file
         (:doc:`concepts`).
 
+    repository
+        The folder of graph files a graph is named in (``idtrack_cache``, or ``-r``, or ``IDTRACK_REPOSITORY``):
+        :doc:`graphs`. A build also keeps Ensembl's downloaded tables there.
+
     provenance
         What an output was made with: the version of IDTrack, the graph's content digest, the options that change an
         answer and the time (:py:class:`idtrack.results.Provenance`). A batch carries it (``table.provenance``).
+
+
+How a string is read
+--------------------
+
+.. glossary::
+
+    meaning
+        What a string stood for over the releases: one record of the database that issued it (a symbol of a naming
+        committee, an accession, an Ensembl id), with the releases at which the graph holds it
+        (:py:meth:`idtrack.TheGraph.meanings`). An identifier has one meaning; a name reused for another gene has
+        several.
+
+    two questions
+        A call without a release asks *what does this label denote?*: the string is read by its meanings where the
+        graph holds it, and its other meanings are listed beside the answer. A call with a release, a range or
+        ``"infer"`` asks *what became of what that release called so?*: the identifier is read as that release
+        wrote it (:ref:`reading-two-questions`).
+
+    other reading
+        Another way the same string can be read, reported beside the answer and never taken for it
+        (:py:class:`idtrack.results.OtherReading`, ``result.other_readings``, with its reason of
+        :py:data:`idtrack.results.READING_REASONS`): its meanings at other releases, a name that is also another
+        gene's synonym, the symbols a spreadsheet turned into a date, a Greek letter written as its Latin initial.
+        Only the readings of the same step of matching (``same_step``) join the answer.
+
+    match
+        How the string matched the identifier it was read as (``result.match``): a step of
+        :py:data:`idtrack.results.MATCH_STEPS` after the prefixes of :py:data:`idtrack.results.MATCH_PREFIXES` that
+        apply, ``"punctuation:synonym:exact"`` (:ref:`reading-match`).
+
+    read at
+        The release, or the range of releases, a string was read at (``result.read_at``); ``read_at_given`` is what
+        the call gave.
+
+    final database
+        The database of an answer's targets: the one a call names with ``to_database`` (``ensembl_gene`` without
+        it). A result holds it as ``final_database``; :py:meth:`idtrack.API.final_databases` lists those of a
+        release.
 
 
 What came back: the status
@@ -111,11 +139,14 @@ What the answer rests on: the route
         A step from one gene id to its successor that Ensembl's history states, with Ensembl's mapping score.
 
     inferred link
-        A link IDTrack makes where Ensembl records no successor: to the gene at the identical place, to the gene that
-        holds the records of other databases that were the gene's own, or, last, to a gene at the same place that
-        carried the same identifier (a link through a **shared identifier**, the kind ``shared_identifier``, which
-        :ref:`concept-bridges` describes under the name of a bridge); ``inference=False`` follows Ensembl's record
-        alone.
+        A link IDTrack makes where Ensembl records no successor: to the gene at the identical place (the evidence kind
+        ``same_coordinates``, the place class ``identical``), or, last, to a gene whose place overlaps or cannot be
+        compared and that carried the same identifier (a link through a **shared identifier**, the kind
+        ``shared_identifier``); ``inference=False`` follows Ensembl's record alone.
+
+    bridge
+        A link through a shared identifier (above). The word stays in the names of a setting and a table:
+        :py:attr:`idtrack.settings.SearchSettings.bridge_limit`, :py:data:`idtrack.settings.NON_BRIDGING_DATABASES`.
 
     path
         The links from the identifier as written to the answer, as IDTrack returns it with ``explain=True``
@@ -134,13 +165,24 @@ What decided the answer: statements, origins, evidence
         One kind of evidence about which gene of the target release a gene is, one word of
         :py:data:`idtrack.results.STATEMENTS`, read in this order: the ``record`` (Ensembl's gene id history, and the
         id itself where it is still listed), the ``content`` (the genes that hold the gene's transcripts), the
-        ``place`` (the gene at the identical place), the ``keys`` (the genes that hold, as their own, the records of
-        other databases that were the gene's own) and, last, a ``shared_identifier``.
+        ``place`` (the gene at the identical place), the ``keys`` (the records of other databases the gene held, rows
+        that name no gene and decide nothing) and, last, a ``shared_identifier``. The first that names a gene gives
+        the answer; where it names several, the answer is a tie of them.
 
     decided by
         The kind of statement that produced an answer (``decided_by``, one word of
         :py:data:`idtrack.results.DECIDED_BY`): a statement, ``same_release`` for an identifier asked for the release it
         was read at, or ``tie``. Empty where a conversion does not state it.
+
+    record
+        Ensembl's gene record: the events of its gene id history, and a gene id listed at a release. The kind of
+        statement ``record``, the route ``gene_record`` and ``record_answer`` are of it; the record of another
+        database is a key.
+
+    key
+        A record of another database that a gene holds (a naming committee's record, an NCBI gene, a protein or
+        transcript entry), apart from Ensembl's gene record. The keys a gene read held travel with an answer as rows of
+        the kind ``record_key`` and decide nothing.
 
     record answer
         What Ensembl's gene record alone gives (``record_answer``), stated beside every answer so that an answer that

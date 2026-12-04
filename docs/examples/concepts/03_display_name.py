@@ -1,0 +1,5 @@
+rhesus = API.open("rhesus")
+at_69 = rhesus.convert("ATP6V0C", from_release=69, to_release=69)
+print([(c.gene, c.display_rank) for c in at_69.view("all")])
+at_115 = rhesus.convert("ATP6V0C", from_release=69)
+print(at_115.genes_read, at_115.genes, rhesus.convert("ENSMMUG00000019094", from_release=69).status)

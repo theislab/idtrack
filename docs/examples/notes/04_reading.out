@@ -1,0 +1,64 @@
+.. list-table::
+    :header-rows: 1
+    :widths: 22 8 25 45
+
+    * - Code
+      - Tone
+      - Example
+      - Its sentence
+    * - ``match_synonym``
+      - warning
+      - ``convert("GNB2L1")``
+      - GNB2L1 was read as a synonym that HGNC Symbol records, not as a name or id of the gene itself.
+    * - ``match_copy``
+      - warning
+      - ``convert_many(["SRF", "SRF.1"])``
+      - SRF.1 was read as the copy of SRF, another item of the batch, with a suffix that single-cell tools append to make names unique.
+    * - ``match_case``
+      - warning
+      - ``convert("tp53")``
+      - tp53 matched TP53 only when letter case is ignored.
+    * - ``match_separator``
+      - warning
+      - ``convert("HLA_A")``
+      - HLA_A matched HLA-A only when '-', '_' and '.' are taken as one character.
+    * - ``match_version_newer_than_graph``
+      - warning
+      - ``convert("ENSG00000141510.99")``
+      - The version of ENSG00000141510.99 is newer than any the graph holds: it was read as ENSG00000141510.20, the latest version held.
+    * - ``match_unicode``
+      - fact
+      - ``convert("ＴＰ５３")``
+      - 'ＴＰ５３' was read as TP53 after a Unicode normalisation.
+    * - ``match_punctuation``
+      - fact
+      - ``convert("TP53,")``
+      - 'TP53,' was read as TP53, with its stray punctuation removed.
+    * - ``match_par_y``
+      - fact
+      - ``convert("ENSG00000182378.14_PAR_Y")``
+      - ENSG00000182378.14_PAR_Y, GENCODE's form of a gene's copy on the Y chromosome's pseudoautosomal region, was read as its gene.
+    * - ``match_lrg``
+      - fact
+      - ``convert("LRG_321")``
+      - LRG_321, an id of an LRG record, was read as the gene the record describes.
+    * - ``match_isoform``
+      - fact
+      - ``convert("P04637-2")``
+      - P04637-2 is an isoform accession that Ensembl attaches to translations at the release read; it was read as the genes that hold it there.
+    * - ``match_isoform_entry``
+      - warning
+      - ``convert("P04637-99")``
+      - P04637-99 is an isoform accession that no translation holds at the release read; it was read as its entry P04637.
+    * - ``match_embedded``
+      - fact
+      - ``convert("LOC7157")``
+      - LOC7157 holds 7157, which it was read as.
+    * - ``bare_number``
+      - warning
+      - ``convert("1898")``
+      - 1898 is a bare number, read in every database whose ids are numbers; the graph holds it last at release 52, as an id of Havana transcript, and read it there (no database holds it at 115), which may not be the database meant.
+    * - ``number_read``
+      - fact
+      - ``convert("7157")``
+      - 7157 is a bare number, read as an id of EntrezGene at release 115; a number is read in every database whose ids are numbers.

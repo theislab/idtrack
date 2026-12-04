@@ -1,0 +1,36 @@
+.. list-table::
+    :header-rows: 1
+    :widths: 22 8 25 45
+
+    * - Code
+      - Tone
+      - Example
+      - Its sentence
+    * - ``other_release``
+      - warning
+      - ``convert("MLL2")``
+      - At releases 48–78 (2007 to 2014), MLL2 is read as MLL2 (exact) and answers ENSG00000167548.18 (KMT2D), only part of the best answer; read without a release, it is read as it is at 115.
+    * - ``other_release_same_gene``
+      - fact
+      - ``convert("RACK1", from_release=75)``
+      - At releases 85–115 (2016 to 2025), RACK1 is read as RACK1 (exact) and answers the same gene; it was read at 75, as given, and a list made then means the same.
+    * - ``other_reading``
+      - warning
+      - ``convert("MCM2")``
+      - MCM2 is also a synonym that HGNC Symbol records at 115 for ENSG00000166508.20 (MCM7), another gene than the name's; read as that synonym, it answers ENSG00000166508.20 (MCM7) (the name is the answer).
+    * - ``also_read_same_step``
+      - fact
+      - a string that one step reads as several identifiers at one release (:ref:`reading-rules`)
+      - <string> is also read as <identifier> (<match>) at the same step and release; its answer, <genes>, is ranked with the reading shown.
+    * - ``spreadsheet_date``
+      - warning
+      - ``convert("1-Mar")``
+      - 1-Mar is the form a spreadsheet gives MARCH1 when it reads it as a date; read as MARCH1, it answers ENSG00000145416.14 (MARCHF1) (reported beside the answer, never as it).
+    * - ``greek_letter``
+      - warning
+      - ``convert("IL-1β")``
+      - IL-1β holds a Greek letter; written with its Latin initial, as IL-1B, it answers ENSG00000125538.12 (IL1B) (reported beside the answer, never as it).
+    * - ``answers_differ_in_range``
+      - warning
+      - a reading at a range of releases whose releases answer differently (:py:func:`idtrack.notes.range_note`)
+      - <identifier> answers differently inside the range read (at <releases> <genes>; ...): the answer is the tie of those genes.

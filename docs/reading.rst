@@ -13,32 +13,10 @@ on :doc:`concepts`.
 
 .. _reading-an-identifier:
 .. _reading-starting-release:
-
-The starting release
---------------------
-
-With ``from_release``, the identifier is read at that release. Without it, it is read at the target release if it exists
-there, and otherwise at the latest release at which it exists; the result says which release was used (``read_at``, a
-:py:class:`idtrack.releases.ReleaseRange` of one release) and what you gave (``read_at_given``, ``None`` without
-``from_release``). The rule is the same for Ensembl ids, symbols and the ids
-of other databases. A symbol given without ``from_release`` is therefore read as what it names at the target release (or
-at its latest release), not as what it named years ago.
-
-One release decides both what a string means and where it is read: ``RNR1`` with ``to_release=90`` is read at 90, where
-it is NCBI's symbol of MT-RNR1 (and a synonym of NR4A2), exactly as with ``from_release=90``. What a string meant at
-other releases only is not its answer, but the result reports it: ``result.other_readings`` lists such a reading with
-``reason="other_release"``, the gene it led to and the releases at which the string had that meaning (``RNR1`` without a
-release is NR4A2's synonym, and MT-RNR1's symbol of releases 86 to 93 and 95 is reported); give ``from_release`` to read
-it there.
-
-If the graph does not hold the identifier at a given ``from_release`` (a wrong release, an id of a database the graph
-does not include at that release, a name of an early release whose source the graph lacks),
-:py:meth:`idtrack.API.convert` reads it by the rule without ``from_release`` and says so: ``read_at_fallback`` is
-true, ``read_at_given`` is the release you gave, and the result has the note ``read_at_another_release``, a warning (the
-first note of a result with targets, whose status stays ``"converted"`` or ``"tie"``; after the note of its status in a
-result without targets).
-
 .. _reading-two-questions:
+
+Two questions, and the starting release
+---------------------------------------
 
 **Two questions, two ways of calling.** *What does this string denote?* is the default (no ``from_release``): the
 string is read where it holds at the target release, else at the latest release at which it does, against every
@@ -61,6 +39,27 @@ matrix made with one annotation): its ids then name those models, also where Ens
 to another gene. This is the question the tools that take a dataset's features ask by default (the harmonizer, the
 join's lists and the vocabulary map: :doc:`harmonization`, :doc:`joining`, :doc:`vocabularies`), because a matrix's
 features are a release's models. It is never chosen for you by the default call.
+
+Where it is read: with ``from_release``, the identifier is read at that release. Without it, it is read at the target
+release if it exists there, and otherwise at the latest release at which it exists; the result says which release was
+used (``read_at``, a :py:class:`idtrack.releases.ReleaseRange` of one release) and what you gave (``read_at_given``,
+``None`` without ``from_release``). The rule is the same for Ensembl ids, symbols and the ids of other databases. A
+symbol given without ``from_release`` is therefore read as what it names at the target release (or at its latest
+release), not as what it named years ago.
+
+One release decides both what a string means and where it is read: ``RNR1`` with ``to_release=90`` is read at 90, where
+it is NCBI's symbol of MT-RNR1 (and a synonym of NR4A2), exactly as with ``from_release=90``. What a string meant at
+other releases only is not its answer, but the result reports it: ``result.other_readings`` lists such a reading with
+``reason="other_release"``, the gene it led to and the releases at which the string had that meaning (``RNR1`` without a
+release is NR4A2's synonym, and MT-RNR1's symbol of releases 86 to 93 and 95 is reported); give ``from_release`` to read
+it there.
+
+If the graph does not hold the identifier at a given ``from_release`` (a wrong release, an id of a database the graph
+does not include at that release, a name of an early release whose source the graph lacks),
+:py:meth:`idtrack.API.convert` reads it by the rule without ``from_release`` and says so: ``read_at_fallback`` is
+true, ``read_at_given`` is the release you gave, and the result has the note ``read_at_another_release``, a warning (the
+first note of a result with targets, whose status stays ``"converted"`` or ``"tie"``; after the note of its status in a
+result without targets).
 
 ``read_at`` is the release the string was read at, also in a result without targets. Such an answer is what the
 identifier meant where it was read, which can be another gene than the one it meant at the release you gave: the note
@@ -210,9 +209,9 @@ would answer):
   ``MIR138-2``).
 * **A separator reading of several names that exist at one release is one answer.** Where ``-``, ``_`` and ``.``
   read as one reach several names of the release read, their answers join, the second reading reported
-  (``reason="same_step"``), and are ranked as the genes of one conversion: the readings whose best answers are equal
-  in the evidence of their lineage (final confidence, bridges, their gap, support) tie, and a reading whose answer
-  needs a bridge does not tie with one that needs none. Readings that never exist at one release are not joined:
+  (``reason="same_step"``), and the best answer of every reading whose answer rests on the strongest kind of statement among them
+  belongs to the answer (a reading answered by Ensembl's record before one answered only by a shared identifier); a
+  tie where that holds more than one gene. Readings that never exist at one release are not joined:
   mouse ``AY172335-1`` is a name at releases 54 to 56 and ``AY172335.1`` at 57 to 60, so ``AY172335_1`` without a
   release is read at 60, as ``AY172335.1``, alone.
 * **Two ids that share a number.** A string of digits is read in every database whose ids are numbers (NCBI gene,
@@ -253,11 +252,11 @@ string as read above.
   and symbols do not (:py:func:`idtrack.reading.latin_forms`: ``IL-1β`` is read as ``IL-1B`` and as ``IL1B``, ``TNFα``
   as ``TNFA``); each form the graph holds is a reading (``reason="greek_letter"``, note ``greek_letter``).
 
-.. code-block:: python
+.. literalinclude:: examples/reading/01_spreadsheet.py
+    :language: python
 
-    >>> r = api.convert("1-Mar")
-    >>> r.status, [(o.graph_id, o.reason, o.genes) for o in r.other_readings][:1]
-    ('not_found', [('MARCH1', 'spreadsheet_date', ('ENSG00000145416.14',))])
+.. literalinclude:: examples/reading/01_spreadsheet.out
+    :language: text
 
 
 .. _reading-match:
@@ -297,20 +296,11 @@ record listed apart in ``alternative_locus_genes``; so do its transcripts and tr
 (``LRG_7_g1``) also answers the gene the record describes, but its result lists that answer itself in
 ``alternative_locus_genes``, not the record (:ref:`limitation-lrg-gene-ids`):
 
-.. code-block:: python
+.. literalinclude:: examples/reading/02_lrg.py
+    :language: python
 
-    from idtrack import API
-
-    api = API.load(API.graph_path("homo_sapiens", 115, "./idtrack_cache"))
-    for query in ["LRG_7", "LRG_7t1", "LRG_7_g1"]:
-        result = api.convert(query)
-        print(query, result.targets(), result.match, result.alternative_locus_genes)
-
-.. code-block:: text
-
-    LRG_7 ('ENSG00000141837.24',) lrg:exact ('LRG_7.1',)
-    LRG_7t1 ('ENSG00000141837.24',) lrg:exact ('LRG_7.1',)
-    LRG_7_g1 ('ENSG00000141837.24',) lrg:exact ('ENSG00000141837.24',)
+.. literalinclude:: examples/reading/02_lrg.out
+    :language: text
 
 
 .. _reading-forms:
@@ -344,21 +334,11 @@ string answers alike alone and in any batch:
 The batch's rule for the names a single-cell tool made unique (``SRF-1`` beside ``SRF``, :ref:`reading-rules`) never
 reads a string of such a form as a copy: ``P04637-2`` beside ``P04637`` is an isoform.
 
-.. code-block:: python
+.. literalinclude:: examples/reading/03_forms.py
+    :language: python
 
-    from idtrack import API
-
-    api = API.load(API.graph_path("homo_sapiens", 115, "./idtrack_cache"))
-    for query in ["P04637-2", "P04637-99", "LOC7157", "sp|P04637|P53_HUMAN"]:
-        result = api.convert(query)
-        print(query, result.targets(), result.match, result.graph_id)
-
-.. code-block:: text
-
-    P04637-2 ('ENSG00000141510.20',) isoform:exact P04637-2
-    P04637-99 ('ENSG00000141510.20',) isoform_entry:exact P04637
-    LOC7157 ('ENSG00000141510.20',) embedded:exact 7157
-    sp|P04637|P53_HUMAN ('ENSG00000141510.20',) embedded:exact P04637
+.. literalinclude:: examples/reading/03_forms.out
+    :language: text
 
 
 .. _reading-versions:
@@ -401,61 +381,14 @@ the pairs of consecutive releases at which one link (an accession, one version o
 share in which the version differs; above one half (:py:data:`idtrack.settings.VERSION_EDIT_COUNTER_SHARE`) the
 database's number counts the record's edits. For such a database a typed version is not judged: the accession is read
 without it, and the result says so (``match="version_not_judged"``, the note ``version_not_judged`` among ``result.notes``),
-never ``unknown_version``. The shares on the graphs of Ensembl 115 (per cent of the pairs; ``-``: the database has no
-versioned link in that graph):
+never ``unknown_version``. The shares on the graphs of Ensembl 115 (per cent of the pairs; a database without a
+versioned link in a graph is not listed):
 
-.. list-table::
-    :header-rows: 1
-    :widths: 30 14 14 14 14 14
+.. literalinclude:: examples/reading/04_version_shares.py
+    :language: python
 
-    * - Database
-      - Pig
-      - Rhesus
-      - Cynomolgus
-      - Mouse
-      - Human
-    * - Uniprot/SPTREMBL
-      - 68.4
-      - 63.3
-      - 58.5
-      - 91.1
-      - 95.3
-    * - Uniprot/SWISSPROT
-      - 69.2
-      - 67.2
-      - 62.4
-      - 91.6
-      - 99.7
-    * - RefSeq_mRNA, _ncRNA, _peptide
-      - 0 to 0.1
-      - 0 to 0.1
-      - 0.0
-      - 0.2 to 0.8
-      - 0.2 to 1.8
-    * - RefSeq predicted (mRNA, ncRNA, peptide)
-      - 0 to 0.8
-      - 0 to 0.2
-      - 0.7 to 1.8
-      - 0.1 to 3.0
-      - 0.1 to 3.8
-    * - CCDS
-      - -
-      - -
-      - -
-      - 0
-      - 0
-    * - Havana gene, transcript, translation
-      - 0
-      - -
-      - -
-      - 0 to 1.9
-      - 1.1 to 14.6
-    * - Vega gene
-      - -
-      - -
-      - -
-      - 0.6
-      - 1.9
+.. literalinclude:: examples/reading/04_version_shares.out
+    :language: text
 
 
 .. _reading-arguments:

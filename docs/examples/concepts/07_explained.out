@@ -1,0 +1,5 @@
+converted ('ENSG00000275004.1',) shared_identifier
+entry ENSG00000198477 -> ENSG00000198477.2 | release 48 | entry
+history ENSG00000198477.2 -> ENSG00000198477.3 | release 49 to 50 | new_version
+shared_identifier ENSG00000198477.3 -> ZNF280B | release 75 | shared_identifier_out
+shared_identifier ZNF280B -> ENSG00000275004.1 | release 76 | shared_identifier_in

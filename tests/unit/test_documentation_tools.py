@@ -136,16 +136,22 @@ def test_make_doc_examples_checks_and_links_the_inputs_a_page_names(tmp_path) ->
 def test_the_pages_include_every_example_and_its_output_and_nothing_else() -> None:
     """Each example of ``docs/examples`` is shown on a page (or in ``README.rst``) with its output; each one shown exists.
 
+    An example whose output is markup (a table it prints) is shown by its output alone, included as reStructuredText.
+
     Fails if an example is run but shown nowhere, if a page includes an example or output that does not exist, or if an
     example has no output written beside it.
     """
     tool = load_tool("make_doc_examples")
     pages = [DOCS.parent / "README.rst", *DOCS.rglob("*.rst")]
-    included = set()
+    included, as_markup = set(), set()
     for path in pages:
-        for name in re.findall(r"literalinclude:: (?:\.\./)*(?:docs/)?(examples/\S+)", path.read_text(encoding="utf-8")):
+        text = path.read_text(encoding="utf-8")
+        for name in re.findall(r"literalinclude:: (?:\.\./)*(?:docs/)?(examples/\S+)", text):
             assert (DOCS / name).is_file(), f"{path.name} includes {name}, which does not exist"
             included.add(name)
+        for name in re.findall(r"^\.\. include:: (examples/\S+\.out)$", text, re.M):  # an output that is markup
+            assert (DOCS / name).is_file(), f"{path.name} includes {name}, which does not exist"
+            as_markup.add(name)
     for line in (DOCS.parent / "README.rst").read_text(encoding="utf-8").splitlines():
         marker = tool.README_MARKER.match(line)
         if marker:
@@ -157,8 +163,8 @@ def test_the_pages_include_every_example_and_its_output_and_nothing_else() -> No
             name = example.relative_to(DOCS).as_posix()
             output = example.with_suffix(".out").relative_to(DOCS).as_posix()
             assert (DOCS / output).is_file(), f"{name} has no output; run tools/make_doc_examples.py"
-            assert output in included, f"{output} is shown on no page"
-            if example.suffix == ".py":
+            assert output in included | as_markup, f"{output} is shown on no page"
+            if example.suffix == ".py" and output not in as_markup:
                 assert name in included, f"{name} is shown on no page"
 
 

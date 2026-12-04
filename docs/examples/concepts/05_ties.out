@@ -1,0 +1,7 @@
+Trp53  converted ('ENSMUSG00000059552.14',)
+Trp53 {'to_database': 'RefSeq_mRNA'} tie ('NM_001127233', 'NM_011640')
+ENSMUSG00000001417  tie ('ENSMUSG00000103766.6', 'ENSMUSG00000104445.2')
+    ENSMUSG00000103766.6 holds (2, 3) of the transcripts; place ['half']
+    ENSMUSG00000104445.2 holds (1, 3) of the transcripts; place ['overlap']
+ENSMUSG00000021874  converted ('ENSMUSG00000090104.3',)
+ENSMUSG00000090104  converted ('ENSMUSG00000090104.3',)

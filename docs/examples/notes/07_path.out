@@ -1,0 +1,32 @@
+.. list-table::
+    :header-rows: 1
+    :widths: 22 8 25 45
+
+    * - Code
+      - Tone
+      - Example
+      - Its sentence
+    * - ``lowest_score``
+      - fact
+      - ``convert("GNB2L1", from_release=75)``
+      - The lowest of Ensembl's mapping scores on the best answer's path is 0.98979, at 97→98.
+    * - ``places_apart``
+      - warning
+      - ``convert("ENSG00000115934", from_release=61)``
+      - At 61→62 Ensembl's history moves ENSG00000115934 to another place; the path follows Ensembl's record.
+    * - ``history_places_unknown``
+      - fact
+      - ``convert("ENSG00000161570", from_release=75)``
+      - Ensembl's step at 75→76 joins genes that never lie on one assembly at one time, and nothing tells them apart (a sequence of one name, or a scaffold); Ensembl's mapping of GRCh37 onto GRCh38 carries none of the earlier gene's bases; the path follows Ensembl's record.
+    * - ``shared_identifier``
+      - warning
+      - ``convert("ENSG00000002079", from_release=113)``
+      - The best answer is reached through the shared identifier MYH16: where Ensembl's record gives the gene no successor and no other kind of statement speaks, the path passes to another gene that carried the same identifier, where their places overlap or cannot be compared; that is IDTrack's inference, …
+    * - ``shared_identifier_beside``
+      - warning
+      - ``convert("ENSG00000099389", from_release=61)``
+      - ENSG00000099389.3 (releases 50–61) and ENSG00000240108.1 (releases 56–107) both exist at 56–61: the link through a shared identifier joins two genes that lived side by side, so the gene it enters is a plausible successor at that place, not one Ensembl's record proves.
+    * - ``places_unknown``
+      - warning
+      - ``convert("ENSG00000196622", from_release=72)``
+      - 1 link through a shared identifier on the best answer's path joins genes that never lie on one assembly at one time, and nothing tells them apart (a sequence of one name, or a scaffold): taken without comparing places; Ensembl's mapping of GRCh37 onto GRCh38 carries none of the earlier gene's bases.

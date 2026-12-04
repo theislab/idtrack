@@ -1,0 +1,28 @@
+.. list-table::
+    :header-rows: 1
+    :widths: 22 8 25 45
+
+    * - Code
+      - Tone
+      - Example
+      - Its sentence
+    * - ``final_other_release``
+      - warning
+      - a target attached, at the target release, to a transcript or translation the gene had at another release
+      - <ids> is attached at <r> to a transcript or translation that <gene> had at another release, not to the gene itself.
+    * - ``one_gene``
+      - fact
+      - ``convert("ENSG00000141510", to_database="RefSeq_mRNA")``
+      - The 25 targets are every id ENSG00000141510.20 carries in RefSeq_mRNA at 115: IDTrack converts the gene, not the counterpart of ENSG00000141510 alone.
+    * - ``projected_symbols``
+      - fact
+      - ``pig convert("TP53", to_database="HGNC Symbol")``
+      - HGNC Symbol is not the organism's name authority at 115 (VGNC Symbol): it holds another authority's symbols as Ensembl projects them onto this organism's genes.
+    * - ``cross_reference``
+      - fact
+      - ``convert("NM_000546.5")``
+      - NM_000546.5 was read as an id of RefSeq_mRNA: RefSeq_mRNA reaches the graph as Ensembl's cross-references, so the answer is the gene Ensembl attaches, which the database's own file can give otherwise.
+    * - ``target_at_other_releases``
+      - fact
+      - ``convert("ENSG00000228463", to_database="HGNC Symbol")``
+      - No gene of the answer has an id in HGNC Symbol at 115; HGNC Symbol gives ENSG00000228463.11 an id at release 55.

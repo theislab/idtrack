@@ -1,0 +1,58 @@
+pig
+    Havana gene                        0.0 % of    38,817 pairs  judged
+    Havana transcript                  0.0 % of    82,840 pairs  judged
+    RefSeq_mRNA                        0.1 % of   164,537 pairs  judged
+    RefSeq_mRNA_predicted              0.8 % of 1,590,248 pairs  judged
+    RefSeq_ncRNA                       0.0 % of    12,074 pairs  judged
+    RefSeq_ncRNA_predicted             0.0 % of    62,182 pairs  judged
+    RefSeq_peptide                     0.1 % of   183,614 pairs  judged
+    RefSeq_peptide_predicted           0.3 % of 1,811,758 pairs  judged
+    Uniprot/SPTREMBL                  68.4 % of   778,268 pairs  not judged
+    Uniprot/SWISSPROT                 69.2 % of     6,321 pairs  not judged
+rhesus
+    RefSeq_mRNA                        0.0 % of   189,777 pairs  judged
+    RefSeq_mRNA_predicted              0.7 % of 1,914,117 pairs  judged
+    RefSeq_ncRNA                       0.0 % of    23,892 pairs  judged
+    RefSeq_ncRNA_predicted             0.6 % of   131,281 pairs  judged
+    RefSeq_peptide                     0.1 % of   197,539 pairs  judged
+    RefSeq_peptide_predicted           0.2 % of 2,035,981 pairs  judged
+    Uniprot/SPTREMBL                  63.3 % of   682,219 pairs  not judged
+    Uniprot/SWISSPROT                 67.2 % of     2,301 pairs  not judged
+cynomolgus
+    RefSeq_mRNA                        0.0 % of    19,942 pairs  judged
+    RefSeq_mRNA_predicted              1.5 % of   683,212 pairs  judged
+    RefSeq_ncRNA_predicted             1.8 % of    44,642 pairs  judged
+    RefSeq_peptide                     0.0 % of    21,617 pairs  judged
+    RefSeq_peptide_predicted           0.7 % of   752,834 pairs  judged
+    Uniprot/SPTREMBL                  58.5 % of   590,281 pairs  not judged
+    Uniprot/SWISSPROT                 62.4 % of     4,190 pairs  not judged
+mouse
+    CCDS                               0.0 % of 1,615,854 pairs  judged
+    Havana gene                        1.1 % of   844,403 pairs  judged
+    Havana transcript                  1.1 % of 1,241,856 pairs  judged
+    Havana translation                 0.0 % of    22,347 pairs  judged
+    RefSeq_mRNA                        0.9 % of 1,814,593 pairs  judged
+    RefSeq_mRNA_predicted              2.9 % of 1,455,678 pairs  judged
+    RefSeq_ncRNA                       0.2 % of   238,474 pairs  judged
+    RefSeq_ncRNA_predicted             1.1 % of   277,543 pairs  judged
+    RefSeq_peptide                     0.2 % of 2,091,362 pairs  judged
+    RefSeq_peptide_predicted           0.1 % of 1,680,916 pairs  judged
+    Uniprot/SPTREMBL                  91.1 % of   551,333 pairs  not judged
+    Uniprot/SWISSPROT                 91.6 % of   297,162 pairs  not judged
+    Vega gene                          3.0 % of     1,014 pairs  judged
+    Vega_gene                          0.6 % of   457,088 pairs  judged
+human
+    CCDS                               0.0 % of 2,265,330 pairs  judged
+    Havana gene                        1.9 % of 1,390,662 pairs  judged
+    Havana transcript                  1.1 % of 2,588,936 pairs  judged
+    Havana translation                14.6 % of    36,567 pairs  judged
+    RefSeq_mRNA                        1.9 % of 2,595,167 pairs  judged
+    RefSeq_mRNA_predicted              3.8 % of 1,754,308 pairs  judged
+    RefSeq_ncRNA                       0.8 % of   582,297 pairs  judged
+    RefSeq_ncRNA_predicted             2.5 % of   323,347 pairs  judged
+    RefSeq_peptide                     0.2 % of 3,249,879 pairs  judged
+    RefSeq_peptide_predicted           0.1 % of 2,092,160 pairs  judged
+    Uniprot/SPTREMBL                  95.3 % of   981,489 pairs  not judged
+    Uniprot/SWISSPROT                 99.7 % of   632,110 pairs  not judged
+    Vega gene                         45.5 % of        11 pairs  judged
+    Vega_gene                          1.9 % of   591,779 pairs  judged

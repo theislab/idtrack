@@ -1,0 +1,5 @@
+reassigned LSM8
+warning name_now_another_gene
+NAA38 was read at 75 and followed with its gene to 115; at 115, HGNC Symbol gives NAA38 to ENSG00000183011.15 (not a candidate, holding it since 76) instead (ENSG00000128534.9 carries LSM8).
+fact lowest_score
+The lowest of Ensembl's mapping scores on the best answer's path is 0.766114, at 95→96.
