@@ -353,6 +353,7 @@ def test_every_match_kind_is_documented():
         "par_y",
         "lrg",
         "secondary",
+        "record",
         "isoform",
         "embedded",
         "synonym",

@@ -322,7 +322,8 @@ string answers alike alone and in any batch:
 
 * **An isoform accession** is read as written where Ensembl attaches the isoform at the release read (the genes that
   hold it there; without a release, at the target where it is attached there, else the latest release at which it
-  is), else as its entry, with the match prefix ``isoform``.
+  is), with the match prefix ``record`` and the note ``match_record``, else as its entry, with the match prefix
+  ``isoform`` and the note ``match_isoform``.
 * **A label that embeds an identifier** and is no label of the graph itself (``LOC7157``) is read as the identifier
   it embeds, with the match prefix ``embedded``; a string the graph holds as a label is that label (``LOC`` labels
   that NCBI gives genes are read as written).
@@ -349,7 +350,7 @@ reads a string of such a form as a copy: ``P04637-2`` beside ``P04637`` is an is
 
 .. code-block:: text
 
-    P04637-2 ('ENSG00000141510.20',) exact P04637-2
+    P04637-2 ('ENSG00000141510.20',) record:exact P04637-2
     P04637-99 ('ENSG00000141510.20',) isoform:exact P04637
     LOC7157 ('ENSG00000141510.20',) embedded:exact 7157
     sp|P04637|P53_HUMAN ('ENSG00000141510.20',) embedded:exact P04637

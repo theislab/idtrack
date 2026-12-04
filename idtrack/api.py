@@ -1125,6 +1125,7 @@ class API:
                     joined = _tie_of_readings(read) if len(read) > 1 else read[0]
                     conversion = dataclasses.replace(joined, graph_id=query, from_release=form.release)
                     graph_id, match = query, "exact"
+                    reading = Reading(reading.text, (*reading.kinds, "record"))  # read as a record, and said so
         if graph_id is not None and conversion is None:
             # The engine is given the string (its arguments checked by the engine's checks) and reads it by the same
             # rule at the release decided above.

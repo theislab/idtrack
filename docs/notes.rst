@@ -210,6 +210,11 @@ How the string was read
       - fact
       - ``convert("LRG_321")``
       - LRG_321, an id of an LRG record, was read as the gene the record describes.
+    * - ``match_record``
+      - fact
+      - ``convert("P04637-2")``
+      - P04637-2 is an isoform accession that Ensembl attaches to translations at the release read; it was read as the
+        genes that hold it there.
     * - ``match_isoform``
       - warning
       - ``convert("P04637-99")``

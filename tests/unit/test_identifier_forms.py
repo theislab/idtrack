@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import os
 import random
+import types
 
 import pytest
 
 from idtrack import API
 from idtrack.build.builder import GraphMaker
+from idtrack.graph.names import Readings
 from tests.unit.test_graph_truth import World, lifetimes
 
 RELEASES = range(110, 116)
@@ -132,6 +134,33 @@ def test_an_isoform_is_read_as_written_where_ensembl_attaches_it(api):
     # at a release given where it is attached, as written too
     assert best(api.convert("P1-2", from_release=114)) == ["ENSSSCG1.1"]
     assert api.convert("P1-2", from_release=114).match == "exact"
+
+
+def test_an_isoform_held_as_a_record_is_read_as_written_and_says_so(api, monkeypatch):
+    """Where the graph holds isoform accessions as records (no node of its own is read), ``P3-2`` reads as G4.
+
+    A real build selects UniProt's isoforms as records: the string is no identifier the graph reads, and the rule of
+    isoforms reads the genes that hold the record at the release read. Fails if that answer says ``exact`` with no
+    note (a user would not see that a rule of form gave it): the match is ``record:exact`` and the note
+    ``match_record`` says why.
+    """
+    graph = api.graph
+    real = api._read_where
+
+    def read_where(text, *args):
+        return (Readings(()), False) if text == "P3-2" else real(text, *args)
+
+    holder = types.SimpleNamespace(gene="ENSSSCG4.1")
+    monkeypatch.setattr(api, "_read_where", read_where)
+    monkeypatch.setattr(graph, "key_releases", lambda key: set(RELEASES) if key.accession == "P3-2" else set())
+    monkeypatch.setattr(graph, "holders_of_key", lambda key, release, own=False: (holder,))
+    result = api.convert("P3-2")
+    assert (best(result), result.match, result.graph_id) == (["ENSSSCG4.1"], "record:exact", "P3-2")
+    (record,) = (n for n in result.notes if n.code == "match_record")
+    assert record.tone == "fact" and record.text == (
+        "P3-2 is an isoform accession that Ensembl attaches to translations at the release read; it was read as the "
+        "genes that hold it there."
+    )
 
 
 def test_an_isoform_not_attached_at_the_release_read_is_read_as_its_entry(api):

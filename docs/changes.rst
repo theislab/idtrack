@@ -104,7 +104,7 @@ place joins) that does not hold there and leads to other genes is listed in ``ot
 per set of genes, and its note gives the years they span. A release, a range or ``"infer"`` is the other question, read as before.
 
 **Identifiers inside other forms are read** (:ref:`reading-forms`): an isoform accession (``P04637-2``) as written
-where Ensembl attaches the isoform at the release read, else as its entry (match prefix ``isoform``); a label that
+where Ensembl attaches the isoform at the release read (match prefix ``record``), else as its entry (match prefix ``isoform``); a label that
 embeds another database's identifier (``LOC7157``) as the identifier inside it, and a header
 (``sp|P04637|P53_HUMAN``) as the accessions inside it, never a name or a number (match prefix ``embedded``); in 0.1.3
 they were not found alone, and an isoform beside its entry in a batch was read as the entry's copy. Brackets that
