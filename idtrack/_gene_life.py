@@ -12,6 +12,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from idtrack import _arguments, ids, reading
+from idtrack.engine.explain import history_counts
 from idtrack.errors import IntegrityError, InvalidArgumentError, UnknownIdentifierError, UnknownVersionError
 from idtrack.graph import genes
 from idtrack.graph.types import ReleaseSet
@@ -83,25 +84,14 @@ def _version(graph: TheGraph, name: str) -> GeneVersion:
 def _step(graph: TheGraph, event: Event, facts: dict[str, genes.GeneFacts]) -> PathStep:
     """Return a stored event of Ensembl's gene history as a step from its earlier version to its later one.
 
-    Its splits and merges are what its fork and merge groups say: the other stable ids its earlier id passed to at the
-    release step, and the other stable ids that passed to its later id there. A scored re-mapping of a version to
-    itself is a ``self_loop``, which is neither.
+    Its splits, merges and reason are those of every history step IDTrack shows, read from the event's stored fork
+    and merge groups (:py:func:`idtrack.engine.explain.history_counts`); a scored re-mapping of a version to itself is
+    a ``self_loop``.
     """
     loop = event.old == event.new
-    splits = 0 if loop else event.fork_size - 1
-    merges = 0 if loop else event.merge_size - 1
-    if loop:
-        reason = "self_loop"
-    elif splits and merges:
-        reason = "split_and_merge"
-    elif splits:
-        reason = "split"
-    elif merges:
-        reason = "merge"
-    elif ids.split(event.old)[0] == ids.split(event.new)[0]:
-        reason = "new_version"
-    else:
-        reason = "replaced"
+    splits, merges, reason = history_counts(
+        graph, "self_loop" if loop else "history", event.old, event.new, event.old_release, event.new_release
+    )
     key = next(
         (
             edge.key

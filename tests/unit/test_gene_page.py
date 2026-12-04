@@ -505,14 +505,14 @@ def test_the_pages_example_prints_what_the_page_shows(real_world):
 
 
 def test_a_conversion_that_walks_an_event_holds_the_pages_step(real_world):
-    """The page's claim: the explained path of the example's conversion from 75 holds the two links of 75 to 76.
+    """The page's claim: every history step of the example's conversion from 75 is the page's step of that event.
 
     Fails if the page's links are written otherwise than a conversion's history steps (another direction, another
-    count of splits or merges, another key or score).
+    count of splits or merges, another reason, key or score).
     """
     api = real_world("homo_sapiens").api
     life = api.gene_page("ENSG00000255800")
-    walked = api.convert("ENSG00000255800", from_release=75, explain=True).path
-    assert [s for s in life.after if s.old_release == 75] and all(
-        s in walked.steps for s in life.after if s.old_release == 75
-    )
+    walked = [
+        s for s in api.convert("ENSG00000255800", from_release=75, explain=True).path.steps if s.kind == "history"
+    ]
+    assert sorted(walked, key=repr) == sorted((s for s in life.after if s.old_release == 75), key=repr)

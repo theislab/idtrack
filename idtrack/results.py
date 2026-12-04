@@ -1307,10 +1307,14 @@ class PathStep(_Result):
         new_release (int | None): For a history step: the new side of the event, the first release of the event's
             later id (:py:attr:`target` walking forward, :py:attr:`source` walking backward).
         weight (float | None): For a history step: Ensembl's mapping score (``None``: none given).
-        splits (int): For a history step: the other ids that the event's earlier id passed to at
-            :py:attr:`old_release` (a split), whatever the direction of the walk.
-        merges (int): For a history step: the other ids that passed to the event's later id at
-            :py:attr:`new_release` (a merge), whatever the direction of the walk.
+        splits (int): For a history step: the other stable ids of the event's stored fork group, those the event's
+            earlier id passed to at :py:attr:`old_release` besides the later one (a split), the earlier id itself among
+            them where Ensembl maps it to itself at that step; whatever the direction of the walk
+            (:py:func:`idtrack.engine.explain.history_counts`). 0 for a ``self_loop``.
+        merges (int): For a history step: the other stable ids of the event's stored merge group, those that passed to
+            the event's later id at :py:attr:`new_release` besides the earlier one (a merge), the later id itself among
+            them where Ensembl maps it to itself at that step; whatever the direction of the walk. 0 for a
+            ``self_loop``.
         databases (tuple[str, ...]): For a cross-reference step: the databases that link the two nodes at the release
             on the assembly that serves it (for a synonym: the databases that record it).
         assembly (int | None): The assembly that serves :py:attr:`release` (or, for a history step,

@@ -75,12 +75,10 @@ Every link of ``within``, ``before`` and ``after`` is a :py:class:`idtrack.resul
 ``self_loop``, written from the event's earlier version (``source``) to its later one (``target``), with the fields an
 explained path gives its history steps (:ref:`concept-explained-path`): the two releases of the event and the
 assemblies that serve them, Ensembl's score (``weight``; ``None`` where Ensembl measured none), ``splits`` and
-``merges`` (the other ids of the event's fork and merge groups), ``reason`` and ``places``. A conversion with
-``explain=True`` that walks an event holds the same step: the explained path of ``api.convert("ENSG00000255800",
-from_release=75, explain=True)`` holds the two links of 75 to 76 above. One count differs: where Ensembl re-mapped a
-side of the event to itself at the same release step (another id passed into a gene that went on under its own id),
-the page counts that id in the event's group, a merge, and the explained path counts only other ids, a replacement
-(14 of the 15,217 links between two ids of the human graph of 115, none of the other organisms).
+``merges`` (the other stable ids of the event's fork and merge groups, an id that Ensembl maps to itself at the
+same step among them), ``reason`` and ``places``. A conversion with ``explain=True`` that walks an event holds the
+same step: the explained path of ``api.convert("ENSG00000255800", from_release=75, explain=True)`` holds the two
+links of 75 to 76 above.
 
 The page is Ensembl's gene record of one id, every event shown; a conversion reads more and decides. It walks these
 links from the release read to the target release and, where they reach several genes or none, reads the transcripts

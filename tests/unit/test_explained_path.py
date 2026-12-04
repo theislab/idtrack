@@ -18,6 +18,7 @@ import math
 import pytest
 
 from idtrack import API, ids
+from idtrack.engine.explain import history_counts
 from idtrack.graph import TheGraph
 from idtrack.results import (
     PLACE_RELATIONS,
@@ -409,6 +410,73 @@ def test_without_explain_there_is_no_path(api):
     result = api.convert("A.1")
     assert result.path is None
     assert all(c.path == () and c.final_path == () for c in result.candidates)
+
+
+def _remapped() -> API:
+    """A graph in which Ensembl maps an id to itself at the step of another event (releases 1 to 9).
+
+    - ``Y.1`` lives throughout; at 4 to 5 Ensembl re-maps it to itself (score 0.6) and passes it to ``Z.1`` (0.4): a
+      split whose other id is ``Y`` itself.
+    - ``B.1`` lives throughout; at 4 to 5 Ensembl re-maps it to itself (0.7) and ``A.1`` passes into it (1.0): a merge
+      into an id that goes on under its own version.
+    """
+    w = _Writer()
+    w.gene("Y", [(1, 1, 9)]).gene("Z", [(1, 5, 9)]).event("Y.1", "Y.1", 4, 0.6).event("Y.1", "Z.1", 4, 0.4)
+    w.gene("A", [(1, 1, 4)]).gene("B", [(1, 1, 9)]).event("B.1", "B.1", 4, 0.7).event("A.1", "B.1", 4, 1.0)
+    return API(w.graph)
+
+
+def test_a_split_whose_other_id_is_the_id_itself_walked_back():
+    """``Z.1`` read at 5 and walked back to 4 crosses Ensembl's event ``Y.1 -> Z.1``, whose fork group also names ``Y``.
+
+    The step's splits are the other stable ids of its fork group, whichever way the walk passes it, and the gene page
+    of either id shows the same counts. Fails if the splits are counted among the other versions' edges with the id's
+    own scored re-mapping left out (0 splits, ``replaced``).
+    """
+    api = _remapped()
+    steps = [s for s in explained(api, "Z.1", from_release=5, to_release=4).path.steps if s.kind == "history"]
+    assert steps == [dataclasses.replace(history("Y.1", "Z.1", 4, 5, 0.4, 1, 0, "split"), source="Z.1", target="Y.1")]
+    (page,) = api.gene_page("Z").before
+    assert (page.splits, page.merges, page.reason) == (steps[0].splits, steps[0].merges, steps[0].reason)
+
+
+def test_a_merge_into_an_id_that_goes_on_under_its_own_version():
+    """``A.1`` read at 4 and carried to 9 passes into ``B.1``, which Ensembl re-maps to itself at the same step.
+
+    Two stable ids enter ``B`` there: the step is a merge, and it is the step the gene page of ``A`` shows. Fails if
+    the merges are counted among the other versions' edges with the later id's own re-mapping left out (0 merges,
+    ``replaced``).
+    """
+    api = _remapped()
+    result = explained(api, "A.1", from_release=4, to_release=9)
+    steps = [s for s in result.path.steps if s.kind == "history"]
+    assert steps == [history("A.1", "B.1", 4, 5, 1.0, 0, 1, "merge")]
+    assert api.gene_page("A").after == tuple(steps)
+
+
+def test_a_step_at_a_mark_of_retirement_or_return_counts_the_groups_beside_it():
+    """A walk may pass an id's retirement and its return; such a step is no event and in no stored group.
+
+    ``X.1`` passes to ``R.1`` at 4 to 5 and its id is listed no longer; ``X`` comes back as ``X.2`` at 7, the release
+    ``Q.1`` passes into it. The step into the mark of retirement counts the fork group that leaves ``X.1`` there (one
+    id, ``R``), the step out of it the merge group that enters ``X.2`` (one id, ``Q``); a mark is in no group. Fails if
+    a step at a mark raises for want of a stored event, or counts the mark or nothing (the edges' count of the other
+    versions there gave these values too).
+    """
+    w = _Writer()
+    w.gene("X", [(1, 1, 4)]).gene("R", [(1, 5, 9)]).gene("Q", [(1, 1, 6)]).event("X.1", "R.1", 4, 0.9)
+    graph = w.graph
+    graph.add_node("X.2", node_type="ensembl_gene", ID="X", Version="2", is_latest=False)
+    w._xref("X", "X.2", "base_ensembl_gene", range(7, 10))
+    graph.add_edge("X.Retired", "X.2", weight=NAN, old_release=6, new_release=7)
+    graph.add_edge("X.2", "X.2", weight=1.0, old_release=7, new_release=INF)
+    graph.add_edge("Q.1", "X.2", weight=0.8, old_release=6, new_release=7)
+    API(graph)  # freezes the graph
+    assert history_counts(graph, "history", "X.1", "X.Retired", 4, 5) == (1, 0, "split")
+    assert history_counts(graph, "history", "X.Retired", "X.2", 6, 7) == (0, 1, "merge")
+    assert history_counts(graph, "history", "X.1", "R.1", 4, 5) == (0, 0, "replaced")
+    assert history_counts(graph, "history", "Q.1", "X.2", 6, 7) == (0, 0, "replaced")
+    assert history_counts(graph, "self_loop", "X.2", "X.2", 7, 8) == (0, 0, "self_loop")
 
 
 # ------------------------------------------------------------------------------------- the graphs of the cut real tables

@@ -28,6 +28,60 @@ def _finite(value: float) -> int | None:
     return None if value is None or (isinstance(value, float) and not math.isfinite(value)) else int(value)
 
 
+def history_counts(
+    graph: TheGraph, kind: str, earlier: str, later: str, old_release: int, new_release: int
+) -> tuple[int, int, str]:
+    """Return the splits, the merges and the reason of a step of Ensembl's gene history, as its stored groups state them.
+
+    The one rule of every history step IDTrack shows (an explained path's and :py:meth:`idtrack.API.gene_page`'s),
+    whichever way a walk passes it. For an event between two versions, the splits are the other stable ids of its fork
+    group (the events that leave the earlier version's stable id at the release step) and the merges the other stable
+    ids of its merge group (the events that enter the later version's stable id there); nothing is counted again from
+    the edges, so an id that Ensembl maps to itself at the same step, by a new version or a scored re-mapping, is one of
+    the group's ids (an id that also passed to another id split; an id that another id passed into had a merge). An
+    event's score, given or not, does not change its groups.
+
+    A birth (``<id>.Void``), a retirement (``<id>.Retired``) and a return after a retirement are no events and in no
+    group: a step with such an end (a walk passes a retirement and the return of the id) counts the stable ids of the
+    fork group that leaves its earlier version at the release step, and of the merge group that enters its later
+    version there, where the graph stores one, else none. A scored re-mapping of a version to itself (``self_loop``) is
+    no split and no merge.
+
+    Args:
+        graph: The graph.
+        kind: ``"history"`` or ``"self_loop"``.
+        earlier: The step's earlier version (the event's old side, whichever way the walk goes).
+        later: Its later version.
+        old_release: The last release of the earlier side.
+        new_release: The first release of the later side.
+
+    Returns:
+        tuple[int, int, str]: The splits, the merges and the reason (a key of
+        :py:data:`idtrack.results.STEP_REASONS`).
+    """
+    if kind == "self_loop":
+        return 0, 0, "self_loop"
+    leaving = [e for e in graph.gene_events(earlier) if e.old_release == old_release and e.old != e.new]
+    event = next((e for e in leaving if e.new == later), None)
+    if event is not None:
+        splits, merges = event.fork_size - 1, event.merge_size - 1
+    else:  # a step with a mark of birth or retirement at one end: the groups beside it
+        entering = [e for e in graph.gene_events(later, reverse=True) if e.new_release == new_release]
+        splits = leaving[0].fork_size if leaving else 0
+        merges = entering[0].merge_size if entering else 0
+    if splits and merges:
+        reason = "split_and_merge"
+    elif splits:
+        reason = "split"
+    elif merges:
+        reason = "merge"
+    elif ids.split(earlier)[0] == ids.split(later)[0]:
+        reason = "new_version"
+    else:
+        reason = "replaced"
+    return splits, merges, reason
+
+
 class PathBuilder:
     """Collect the steps and nodes of every candidate of one conversion.
 
@@ -127,32 +181,9 @@ class PathBuilder:
         if edge is None:  # pragma: no cover - the search only takes edges of the graph
             raise IntegrityError(f"No history edge {tail} -> {head} (key {key}) in the graph.")
         _, old, new, weight, _ = edge
-        splits = merges = 0
-        if kind == "history":
-            splits = sum(
-                1
-                for e in graph.history_edges(tail)
-                if e[1] == old and e[0] != head and e[0] != tail and math.isfinite(e[2]) and self._is_real(e[0])
-            )
-            merges = sum(
-                1
-                for e in graph.history_edges(head, reverse=True)
-                if e[2] == new and e[0] != head and e[0] != tail and self._is_real(e[0])
-            )
+        splits, merges, reason = history_counts(graph, kind, tail, head, old, new)
         weight_value = None if weight != weight else float(weight)
         new_release = _finite(new)
-        if kind == "self_loop":
-            reason = "self_loop"
-        elif splits and merges:
-            reason = "split_and_merge"
-        elif splits:
-            reason = "split"
-        elif merges:
-            reason = "merge"
-        elif ids.split(tail)[0] == ids.split(head)[0]:
-            reason = "new_version"
-        else:
-            reason = "replaced"
         old_release = _finite(old)
         relation = None
         if kind == "history" and self._is_real(tail) and self._is_real(head):
