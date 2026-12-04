@@ -614,6 +614,8 @@ def _reached_through(row: _Row, links: set[str], entry: str | None) -> str:
         return f"the gene that holds at {row.to} the transcripts {entry} had at {row.read_words}"
     if "same_coordinates" in links:
         return f"the gene at the identical place of {entry}"
+    if "shared_identifier" in links:
+        return f"reached from {entry} through an identifier the two genes carried (IDTrack's inference)"
     return f"the gene that holds as its own the records of other databases that were {entry}'s own"
 
 
@@ -829,7 +831,7 @@ def _tie(row: _Row) -> list[Note]:
                 f"it holds {first.content[0]} of the {first.content[1]} transcripts of release {row.read_words}"
             )
         weighed = (
-            f"{'; '.join(shown_evidence)}, which decides nothing (Ensembl's record names every gene of the tie)"
+            f"{'; '.join(shown_evidence)}, which decides nothing ({_tie_made_by(row)})"
             if shown_evidence
             else "no evidence ranks it below the others"
         )
@@ -842,6 +844,29 @@ def _tie(row: _Row) -> list[Note]:
             )
         )
     return notes
+
+
+def _tie_made_by(row: _Row) -> str:
+    """What made a tie, from the result's own fields: several genes read, or the kinds of statement that name its genes.
+
+    Several genes read are several readings of the string, each with its own answer. Else each gene of the tie is named
+    by the strongest kind of its links (:py:attr:`idtrack.results.Candidate.links`), or, for a gene without a candidate,
+    of its rows of evidence that vote.
+    """
+    r = row.result
+    if len({_stable(gene) for gene in r.genes_read}) > 1:
+        return "the string reads as several genes, each with its own answer"
+    order = list(STATEMENTS)
+    statements: set[str] = {_statement_of(c.links[0]) for c in row.bests if c.links}
+    for gene in row.genes:
+        if gene not in {c.gene for c in row.bests}:
+            kinds = [e.kind for e in r.evidence_of(gene) if e.votes]
+            if kinds:
+                statements.add(min((_statement_of(k) for k in kinds), key=order.index))
+    named = sorted(statements or {"record"}, key=order.index)
+    if len(named) == 1:
+        return f"{_names(named[0])} every gene of the tie"
+    return f"{' and '.join(_STATEMENT_WORDS.get(s, s) for s in named)} name its genes between them"
 
 
 def _tie_by_rows(row: _Row, gene: str, among: int) -> Note:
@@ -870,7 +895,7 @@ def _tie_by_rows(row: _Row, gene: str, among: int) -> Note:
     if held:
         shown_evidence.append(f"it holds {len(held)} of the transcripts {entry} had at {row.read_words}")
     weighed = (
-        f"{'; '.join(shown_evidence)}, which decides nothing (Ensembl's record names every gene of the tie)"
+        f"{'; '.join(shown_evidence)}, which decides nothing ({_tie_made_by(row)})"
         if shown_evidence
         else "no evidence ranks it below the others"
     )
