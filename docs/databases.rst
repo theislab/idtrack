@@ -31,21 +31,22 @@ organism, with the species' own symbol databases:
     * - gene
       - the species' symbol databases (``HGNC Symbol``, ``MGI Symbol``, ``RGD Symbol``, ``ZFIN``, ``VGNC Symbol``),
         NCBI's gene ids and symbols (``EntrezGene``, ``NCBI gene (formerly Entrezgene)``), ``UniProtKB Gene Name``,
-        ``RFAM`` and ``miRBase`` with their labels, Havana, Vega and clone-based names, and the synonyms the symbol
-        databases record
+        ``RFAM`` and ``miRBase`` with their labels, Havana, Vega and clone-based names, and the synonyms that the
+        symbol databases, NCBI and ``UniProtKB Gene Name`` record
     * - transcript
       - ``CCDS`` with its labels, Havana transcripts, RefSeq mRNA and ncRNA, curated and predicted
-        (``RefSeq_mRNA``, ``RefSeq_ncRNA``, ``RefSeq_mRNA_predicted``, ``RefSeq_ncRNA_predicted``)
+        (``RefSeq_mRNA``, ``RefSeq_ncRNA``, ``RefSeq_mRNA_predicted``, ``RefSeq_ncRNA_predicted``), NCBI's gene ids
+        and symbols with the synonyms NCBI records
     * - translation
       - Havana translations, RefSeq peptides (``RefSeq_peptide``, ``RefSeq_peptide_predicted``), UniProt
-        (``Uniprot/SWISSPROT``, ``Uniprot/SPTREMBL``)
+        (``Uniprot/SWISSPROT``, ``Uniprot/SPTREMBL``), NCBI's gene ids and symbols with the synonyms NCBI records
 
 **Records.** An entry of the configuration may carry ``Class: records`` (:py:data:`idtrack.build.externals.CLASSES`;
 an entry without a class is of the class ``identifier``). The accessions of a database selected as records are
 nodes of the graph and rows of its key tables (who holds the record at each release, whether it is the gene's own:
 :py:meth:`idtrack.TheGraph.holders_of_key`, :py:meth:`idtrack.TheGraph.keys_of`), and never links: no conversion reads
-or follows them, so a string that only such a database writes is not found, as before (:ref:`reading`), but for an
-isoform accession, which is read by the rules of its form (:ref:`reading-forms`). The shipped
+or follows them, so a string that only such a database writes is not found (:ref:`reading`), but for an isoform
+accession, which is read by the rules of its form (:ref:`reading-forms`). The shipped
 configurations select as records the symbol committees' own record ids, the accessions of the rows whose labels are
 the species' symbols (``HGNC``, ``MGI``, ``VGNC``, ``RGD``, ``ZFIN_ID``: ``HGNC:11998``, ``MGI:98834``,
 ``ZDB-GENE-...``), and UniProt's isoform accessions (``Uniprot_isoform``: ``P04637-2``), each where the organism's
@@ -78,36 +79,35 @@ graph reads each selected database, at every release, as every database of Ensem
 
 * RefSeq's mRNA and ncRNA accessions were ``RefSeq_dna`` up to release 63 (``RefSeq_mRNA`` and ``RefSeq_ncRNA`` from
   64), the predicted ones ``RefSeq_dna_predicted``; each accession goes by its form (``NM_`` to ``RefSeq_mRNA``,
-  ``NR_`` to ``RefSeq_ncRNA``). In human, Ensembl's tables still hold a few links under ``RefSeq_dna`` after 63 (13
-  to 20 on transcripts at GRCh37's releases 65, 67, 68 and 70) and 15,962 on genes at release 76, the first of GRCh38:
-  the record below lists those releases, and their accessions are read by the same rule;
-* NCBI's gene ids lay on translations up to release 62, Rfam's and miRBase's accessions on transcripts up to 62;
+  ``NR_`` to ``RefSeq_ncRNA``). In human, Ensembl's tables still hold links under ``RefSeq_dna`` at GRCh37's releases
+  65, 67, 68 and 70 and at 76, the first of GRCh38; their accessions are read by the same rule;
+* Rfam's and miRBase's accessions and labels lay on transcripts up to release 62; in human, CCDS's ids lay on
+  translations up to 53 and UniProt's gene names on translations at 62;
 * the HGNC symbols projected onto the genes of pig, the macaques, marmoset, chimpanzee, gorilla, rabbit and mouse lemur
-  were ``HGNC_curated_gene`` and ``HGNC_automatic_gene`` up to release 60.
+  were ``HGNC_curated_gene`` and ``HGNC_automatic_gene`` up to release 60 (a graph names them by their labels,
+  ``HGNC (curated)`` and ``HGNC (automatic)``).
 
 An Ensembl database continues a selected one where, between two adjacent releases, at least half of the links (an
 identifier and its gene) of the database that leaves move to the other
 (:py:data:`idtrack.build.continuity.CONTINUITY_SHARE`, 0.5), and, where the selected database is the one that leaves,
-they are also at least half of the other's links (:py:mod:`idtrack.build.continuity` states the rule in full). In the
-builds of the graphs of Ensembl 115 of pig and rhesus, every database read as a selected one moved 82 to 100 % of its
-links (rhesus ``RefSeq_dna`` into ``RefSeq_mRNA`` at release 63 to 64 the lowest: 2,079 of 2,543); the one database
-refused, rhesus ``WikiGene`` at 54, took over 215 of the 219 NCBI symbols on genes, which are 1 % of its own links: it
-mirrors NCBI's symbols rather than continuing them. Cynomolgus has no such refiling. What each selected database
-holds is in the graph's record:
+they are also at least half of the other's links (:py:mod:`idtrack.build.continuity` states the rule in full): rhesus
+``WikiGene``, which at release 54 takes over nearly all of NCBI's symbols on genes, is refused, since they are a small
+share of its own links: it mirrors NCBI's symbols rather than continuing them. What each selected database holds is in
+the graph's record; the databases that Ensembl filed under other names or forms at some releases, in human:
 
-.. code-block:: python
+.. literalinclude:: examples/databases/01_filing.py
+    :language: python
 
-    from idtrack import API
+.. literalinclude:: examples/databases/01_filing.out
+    :language: text
 
-    api = API.load(API.graph_path("homo_sapiens", 115, "./idtrack_cache"))
-    for name, held in api.graph.record.database_names.items():
-        if name.startswith("RefSeq_mRNA"):
-            print(name, held)
+and in pig and the macaques (cynomolgus has no such refiling):
 
-.. code-block:: text
+.. literalinclude:: examples/databases/02_other_organisms.py
+    :language: python
 
-    RefSeq_mRNA {'RefSeq_dna': ((48, 63), (65, 65), (67, 68), (70, 70), (76, 76)), 'RefSeq_mRNA': ((64, 115),)}
-    RefSeq_mRNA_predicted {'RefSeq_dna_predicted': ((48, 63), (76, 76)), 'RefSeq_mRNA_predicted': ((64, 115),)}
+.. literalinclude:: examples/databases/02_other_organisms.out
+    :language: text
 
 
 .. _database-names:
@@ -141,15 +141,11 @@ version, and ``base_ensembl_gene``, without): the values ``to_database`` accepts
 :py:meth:`idtrack.API.databases_by_assembly` and :py:meth:`idtrack.API.database_forms` say on which assembly and form
 each lies. For human at 115:
 
-.. code-block:: python
+.. literalinclude:: examples/databases/03_names.py
+    :language: python
 
-    print(len(api.external_databases()), "external databases;", len(api.final_databases(115)), "final databases at 115")
-    print(sorted(set(api.external_databases()) - set(api.final_databases(115))))
-
-.. code-block:: text
-
-    35 external databases; 27 final databases at 115
-    ['HGNC (automatic)', 'HGNC (curated)', 'IMGT/GENE-DB', 'RFAM gene name', 'RefSeq DNA', 'RefSeq peptide', 'UniProtKB/SpliceVariant', 'UniProtKB/Swiss-Prot', 'UniProtKB/TrEMBL', 'miRBase gene name']
+.. literalinclude:: examples/databases/03_names.out
+    :language: text
 
 Which name to pass:
 
@@ -162,12 +158,14 @@ Which name to pass:
     * - The Ensembl gene id with version (default) / without
       - ``ensembl_gene`` / ``base_ensembl_gene``
     * - The symbol of the organism's name authority
-      - ``HGNC Symbol`` (human, and the HGNC symbols of pig and the macaques), ``MGI Symbol`` (mouse), ``VGNC Symbol``
-        (pig, macaques): :py:data:`idtrack.organisms.SYMBOL_DATABASES`
+      - The organism's symbol databases (:ref:`organisms`, :py:data:`idtrack.organisms.SYMBOL_DATABASES`):
+        ``HGNC Symbol`` (human, gorilla, rabbit), ``MGI Symbol`` (mouse), ``RGD Symbol`` (rat), ``ZFIN`` (zebrafish),
+        ``VGNC Symbol`` and ``HGNC Symbol`` (pig, the macaques, marmoset, chimpanzee, mouse lemur)
     * - NCBI's gene id / NCBI's symbol
       - ``EntrezGene`` / ``NCBI gene (formerly Entrezgene)``
     * - RefSeq accessions
-      - ``RefSeq_mRNA``, ``RefSeq_ncRNA``, ``RefSeq_peptide``, and their ``_predicted`` forms (``XM_``, ``XR_``, ``XP_``)
+      - ``RefSeq_mRNA``, ``RefSeq_ncRNA``, ``RefSeq_peptide``, and their ``_predicted`` forms (``XM_``, ``XR_``,
+        ``XP_``)
     * - UniProt accessions
       - ``Uniprot/SWISSPROT`` (reviewed), ``Uniprot/SPTREMBL`` (unreviewed)
     * - UniProt's gene names
@@ -185,9 +183,9 @@ A file ``<organism>_externals_modified.yml`` in the local repository replaces th
 built in that repository; a graph built so records it and is refused under another. A selection is changed by
 setting ``Include`` (and ``Class``) of entries of the template, by hand or with
 :py:func:`idtrack.build.default_externals.apply_allowlist`, and written with
-:py:func:`idtrack.build.externals.write_externals_yaml`. :doc:`_notebooks/06_prepare_new_external_yaml` walks through
-it for each organism; :doc:`_notebooks/07_advanced_topics` keeps several selections (profiles) in their own local
-repositories. Selecting more databases makes the graph larger and its build longer; selecting fewer leaves out
+:py:func:`idtrack.build.externals.write_externals_yaml`. The tutorial on the externals configuration,
+:doc:`_notebooks/07_externals_configuration`, walks through it, and keeps several selections (profiles) in their own
+local repositories. Selecting more databases makes the graph larger and its build longer; selecting fewer leaves out
 identifiers that would otherwise be found, and with them evidence that ranks candidates (support).
 
 A release after the last one a configuration lists takes that last release's settings, and the graph's record says

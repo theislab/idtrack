@@ -1,0 +1,6 @@
+pig HGNC Symbol {'HGNC (automatic)': ((56, 60),), 'HGNC (curated)': ((56, 60),), 'HGNC Symbol': ((61, 115),)}
+  refiled: ['HGNC Symbol', 'RFAM', 'RFAM label', 'RefSeq_mRNA', 'RefSeq_mRNA_predicted', 'RefSeq_ncRNA', 'miRBase', 'miRBase label']
+rhesus HGNC Symbol {'HGNC (automatic)': ((50, 60),), 'HGNC (curated)': ((50, 60),), 'HGNC Symbol': ((61, 115),)}
+  refiled: ['HGNC Symbol', 'RFAM', 'RFAM label', 'RefSeq_mRNA', 'RefSeq_mRNA_predicted', 'RefSeq_ncRNA', 'RefSeq_ncRNA_predicted', 'miRBase', 'miRBase label']
+cynomolgus HGNC Symbol {'HGNC Symbol': ((91, 115),)}
+  refiled: []
