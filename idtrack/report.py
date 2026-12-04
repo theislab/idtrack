@@ -13,7 +13,8 @@ The tables are written with the provenance of every output of IDTrack (:py:func:
 ``pyarrow`` is installed), a join also as one self-contained page (:py:func:`join_html`: no script, no network) with
 the sentence a Methods section can print (:py:func:`methods_sentence`).
 
-A side, a vocabulary and a dataset are read by the package's default reading of a list (:py:func:`read_list`).
+The two lists of a join and the tokens and features of a vocabulary map are read by the package's default reading of a
+list (:py:func:`read_list`).
 """
 
 from __future__ import annotations
@@ -99,6 +100,9 @@ def read_list(
 
     Returns:
         ConversionTable: One result per identifier, in order, with its provenance.
+
+    Raises:
+        idtrack.errors.InputError: For a release, a range or a database :py:meth:`idtrack.API.convert_many` refuses.
     """
     return api.convert_many(list(identifiers), from_release, to_release, to_database)
 
@@ -114,7 +118,7 @@ def answered(result: ConversionResult) -> bool:
         result: The result.
 
     Returns:
-        bool: The result's status is ``converted``, ``tie`` or ``no_target``.
+        bool: The result's status is ``converted``, ``tie`` or ``no_target`` and it names one or more genes.
     """
     return result.status in ("converted", "tie", "no_target") and bool(result.genes)
 
@@ -193,11 +197,12 @@ def first_statement(result: ConversionResult) -> tuple[str | None, tuple[str, ..
 def crosswalk_class(result: ConversionResult, old_id: str, active_at_old: Mapping[str, bool]) -> str:
     """Return the class of a gene id of one release at another (a key of ``REPORT_CLASSES["crosswalk"]``).
 
-    A function of the result's fields: no gene (``unresolved``), ``retired``; a tie where Ensembl's record spoke first
-    and names several genes, ``split``; any other tie, ``tie``; an answer the content decided (the gene that holds the
-    transcripts), ``restored_by_transcript``; one the identical place or a shared identifier decided, ``inferred``; an
-    answer of the record: the id itself, ``same``; a gene already active at the earlier release,
-    ``merged_into_present``; else ``replaced``.
+    A function of the result's fields, in this order: no gene at the later release (the status ``unresolved``, or
+    ``not_found`` or ``unknown_version``), ``retired``; a conversion that raised, ``error``; a tie where Ensembl's
+    record spoke first and names several genes, ``split``; any other tie, ``tie``; one gene the content decided (the
+    gene that holds the transcripts), ``restored_by_transcript``; one the identical place or a shared identifier
+    decided, ``inferred``; else, of the record's one gene: the id itself, ``same``; a gene whose id was already active
+    at the earlier release, ``merged_into_present``; any other, ``replaced``.
 
     Args:
         result: The conversion of the gene id from the earlier release to the later.
@@ -206,7 +211,7 @@ def crosswalk_class(result: ConversionResult, old_id: str, active_at_old: Mappin
             release.
 
     Returns:
-        str: The class (``error`` for a conversion that raised).
+        str: The class.
     """
     if result.status in ("not_found", "unknown_version", "unresolved"):
         return "retired"
@@ -255,6 +260,10 @@ def vocabulary_class(tokens: Sequence[int], exact: Sequence[int], exact_elsewher
 
 def check_classes(report: str, classes: Iterable[str]) -> None:
     """Check that every class is one of the report's vocabulary (``REPORT_CLASSES[report]``).
+
+    Args:
+        report: The report: ``join``, ``crosswalk`` or ``vocab``.
+        classes: The classes of its rows.
 
     Raises:
         idtrack.errors.IntegrityError: For a class outside it (a fault of the package, never of the caller).
@@ -384,7 +393,10 @@ def read_table(source: str) -> tuple[pd.DataFrame, Provenance | None]:
         source: A TSV or a Parquet file.
 
     Returns:
-        tuple[pandas.DataFrame, Provenance | None]: The rows and the provenance.
+        tuple[pandas.DataFrame, Provenance | None]: The rows and the provenance (``None`` where the file holds none).
+
+    Raises:
+        ImportError: For Parquet without ``pyarrow``.
     """
     import pandas as pd
 
@@ -526,7 +538,14 @@ def _cell(value: Any, number: bool = False) -> str:
 
 
 def number_text(value: float) -> str:
-    """Return a count as a report prints it: a whole number with thousands separators, else one decimal."""
+    """Return a count as a report prints it: a whole number with thousands separators, else one decimal.
+
+    Args:
+        value: The count.
+
+    Returns:
+        str: ``6,280,125`` for a whole number, ``12.5`` otherwise.
+    """
     return f"{int(value):,}" if float(value).is_integer() else f"{value:,.1f}"
 
 
@@ -703,7 +722,14 @@ def symbols_of(api: API, genes: Iterable[str], release: int) -> dict[str, str]:
 
 
 def joined(values: Iterable[str]) -> str:
-    """Join values of one cell with the separator of every table (``;``)."""
+    """Join values of one cell with the separator of every table (``;``).
+
+    Args:
+        values: The values, in order.
+
+    Returns:
+        str: The cell.
+    """
     return SEPARATOR.join(values)
 
 
