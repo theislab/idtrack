@@ -16,6 +16,7 @@ class                       the conversion
 ``inferred``                one gene, decided by the identical place or by a shared identifier (``inferred_by``)
 ``retired``                 no gene at the later release
 ``tie``                     any other tie (the first exception; the content or the place naming several genes)
+``error``                   the conversion raised (an exceeded budget; the row's ``notes`` say so)
 =========================== =============================================================================================
 
 The table carries the conversion's own words beside the class (``status``, ``route``, ``decided_by``,
@@ -121,8 +122,20 @@ def _links(result: ConversionResult) -> str:
 def crosswalk(api: API, from_release: int, to_release: int, *, all_ids: bool = False) -> Crosswalk:
     """Convert every gene id of one release to another, each with its class. See :py:meth:`idtrack.API.crosswalk`.
 
+    The ids are read at *from_release* as given (:py:meth:`idtrack.API.convert_many`), in ascending order of id; a
+    *from_release* later than *to_release* walks the history backwards.
+
+    Args:
+        api: The API with the graph.
+        from_release: The release of the old ids: a release of the graph (:py:meth:`idtrack.API.crosswalk` checks it).
+        to_release: The release they are carried to, likewise.
+        all_ids: Every gene id active at *from_release*; ``False`` (default): only those not active at *to_release*.
+
     Returns:
-        Crosswalk: The table (:py:data:`CROSSWALK_COLUMNS`) and its provenance.
+        Crosswalk: The table (:py:data:`CROSSWALK_COLUMNS`, one row per gene id) and its provenance.
+
+    Raises:
+        idtrack.errors.IntegrityError: For a class outside ``REPORT_CLASSES["crosswalk"]`` (a fault of the package).
     """
     import pandas as pd
 
