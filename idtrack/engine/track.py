@@ -1639,7 +1639,7 @@ class Track(SharedIdentifierSearch):
                 silent = tuple(
                     sorted(
                         dict.fromkeys(row for gene in sorted(stated) for row in stated[gene].rows),
-                        key=lambda r: (r.gene, r.entry_gene or "", kind_order.index(r.kind), not r.votes),
+                        key=lambda r: (r.gene, r.entry_gene, kind_order.index(r.kind), not r.votes),
                     )
                 )
                 return self._nothing(
@@ -2191,7 +2191,7 @@ def _ordered_rows(rows: list[EvidenceRow], genes: list[str]) -> list[EvidenceRow
     unique = list(dict.fromkeys(rows))
     return sorted(
         unique,
-        key=lambda r: (position.get(r.gene, len(position)), r.entry_gene or "", kinds.index(r.kind), not r.votes),
+        key=lambda r: (position.get(r.gene, len(position)), r.entry_gene, kinds.index(r.kind), not r.votes),
     )
 
 

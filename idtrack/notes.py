@@ -12,11 +12,9 @@ general rule stated by what the fields mean, never a list of identifiers.
   (:py:data:`idtrack.results.STATUS_NOTE_CODES`, in that order), then the warnings, then the facts, each tone in the
   order of :py:data:`RULES`. Every code of :py:data:`idtrack.results.NOTE_CODES` has its sentence here: a rule reads
   the result's fields (its candidates and their paths, the rows of evidence, ``decided_by``, ``record_answer``,
-  ``agreement``, the two readings); the codes whose facts no field of a result holds, and another part of a
-  conversion establishes, have a function that makes their note from those facts (:py:func:`range_note`,
-  :py:func:`meanings_note`, :py:func:`alias_only_note`, :py:func:`content_elsewhere_note`,
-  :py:func:`authority_undated_note`, :py:func:`replaced_by_database_note`, :py:func:`withdrawn_by_database_note`,
-  :py:func:`last_attached_note`).
+  ``agreement``); the codes whose facts no field of a result holds, and another part of a conversion establishes,
+  have a function that makes their note from those facts (:py:func:`range_note`, :py:func:`meanings_note`,
+  :py:func:`alias_only_note`).
 
 The rules read the best answer: the candidates marked best and the steps of their paths. A conversion builds the path of
 every candidate for its notes and leaves it out of the result where ``explain`` was not asked
@@ -1953,57 +1951,6 @@ def _old_place(row: _Row) -> list[Note]:
     ]
 
 
-def _writers(row: _Row) -> list[Note]:
-    """The two legs of a name or of another database's identifier: agreeing, or not (the writer decided)."""
-    r = row.result
-    if r.reading_agreement is None:
-        return []
-    if r.reading_agreement == "corroborated":
-        sources = list(dict.fromkeys(src for c in row.bests for src in c.sources if not src.startswith("Ensembl")))
-        return [
-            _note(
-                "authority_agrees",
-                f"The record of {row.name}'s own database"
-                + (f" ({_list(sources)})" if sources else "")
-                + f" gives the same gene as Ensembl's reading: {row.labels(row.genes)}",
-                genes=row.genes,
-            )
-        ]
-    if r.reading_agreement != "contested":
-        return []
-    other = [o for o in r.other_readings if o.reason == "other_writer"]
-    other_genes = [g for o in other for g in o.genes]
-    writer = {"annotation": "Ensembl's annotation", "authority": "its own database's record"}.get(
-        str(r.written_by), "no writer"
-    )
-    return [
-        _note(
-            "writers_disagree",
-            f"{row.name} read as Ensembl's annotation wrote it and read by its own database's record lead to different "
-            f"genes; the answer follows {writer} ({row.labels(row.genes)}), and the other reading gives "
-            f"{row.labels(other_genes) or 'no gene'}",
-            genes=[*row.genes, *other_genes],
-        )
-    ]
-
-
-def _authority_only(row: _Row) -> list[Note]:
-    """The identifier's own database pairs it with the gene; Ensembl attaches it to no gene at the release read."""
-    if not row.bests or any(src.startswith("Ensembl") for c in row.bests for src in c.sources):
-        return []
-    sources = list(dict.fromkeys(src for c in row.bests for src in c.sources))
-    if not sources or row.result.route != "authority_record":
-        return []
-    return [
-        _note(
-            "authority_only",
-            f"{_list(sources)} pairs {row.name} with {row.labels(row.genes)}; Ensembl attaches {row.name} to no gene at "
-            f"release {row.read_words}",
-            genes=row.genes,
-        )
-    ]
-
-
 #: Every rule, in the order a reader meets its notes: what the answer is made of and what became of the identifier
 #: first, then the links of the path, the reading of the string, and the ids in the database asked.
 RULES: tuple[Callable[[_Row], list[Note]], ...] = (
@@ -2011,8 +1958,6 @@ RULES: tuple[Callable[[_Row], list[Note]], ...] = (
     _across_genomes,
     _record_stands,
     _contested,
-    _writers,
-    _authority_only,
     _name_now_another_gene,
     _split,
     _merged,
@@ -2177,108 +2122,6 @@ def alias_only_note(name: str, databases: Sequence[str], genes: Sequence[str]) -
     )
 
 
-def content_elsewhere_note(identifier: str, gene: str, holder: str, release: int) -> Note:
-    """Return the note ``content_elsewhere``: the gene the identifier's own database gives has lost its content.
-
-    Args:
-        identifier: The identifier as read.
-        gene: The gene its own database's record gives.
-        holder: The gene that holds the transcripts and the other databases' records ``gene`` had.
-        release: The target release.
-
-    Returns:
-        Note: The note.
-    """
-    return _note(
-        "content_elsewhere",
-        f"The record of {identifier}'s own database gives {gene}, which holds at {release} neither the transcripts nor "
-        f"the records of other databases it had: {holder} holds them",
-        genes=[gene, holder],
-        releases=[release],
-    )
-
-
-def authority_undated_note(identifier: str, records: Sequence[tuple[str, Sequence[str]]]) -> Note:
-    """Return the note ``authority_undated``: several records of one database claim the string, none dated.
-
-    Args:
-        identifier: The string.
-        records: Per record, its key (``<database>:<accession>``) and the genes it gives.
-
-    Returns:
-        Note: The note.
-    """
-    parts = [f"{key} gives {_list(list(genes)) or 'no gene'}" for key, genes in records]
-    return _note(
-        "authority_undated",
-        f"{len(records)} records of its own database claim {identifier} and nothing dates them ({'; '.join(parts)}): "
-        "the reading is a tie of the records",
-        genes=[g for _, genes in records for g in genes],
-    )
-
-
-def replaced_by_database_note(identifier: str, database: str, successor: str, when: str | None = None) -> Note:
-    """Return the note ``replaced_by_database``: the identifier's own database replaced it by another.
-
-    Args:
-        identifier: The identifier as read.
-        database: Its database.
-        successor: The identifier that replaced it, which was followed.
-        when: The date of the replacement, as the database states it.
-
-    Returns:
-        Note: The note.
-    """
-    return _note(
-        "replaced_by_database",
-        f"{database} replaced {identifier} by {successor}" + (f" ({when})" if when else "") + ", which was followed",
-    )
-
-
-def withdrawn_by_database_note(identifier: str, database: str, how: str, genes: Sequence[str]) -> Note:
-    """Return the note ``withdrawn_by_database``: the identifier's own database withdrew it and names no successor.
-
-    Args:
-        identifier: The identifier as read.
-        database: Its database.
-        how: The database's word (``withdrawn``, ``discontinued``, ``deleted``).
-        genes: The genes Ensembl once attached it to (an other reading).
-
-    Returns:
-        Note: The note.
-    """
-    return _note(
-        "withdrawn_by_database",
-        f"{database} {how} {identifier} and names no successor; "
-        + (
-            f"{_list(list(genes))}, which Ensembl once attached it to, is another reading, not the answer"
-            if genes
-            else "no gene is given"
-        ),
-        genes=genes,
-    )
-
-
-def last_attached_note(identifier: str, release: int, date: str | None = None) -> Note:
-    """Return the note ``last_attached``: the answer rests on an identifier the target release no longer attaches.
-
-    Args:
-        identifier: The identifier the answer rests on.
-        release: The last release that attached it to a gene.
-        date: That release's date.
-
-    Returns:
-        Note: The note.
-    """
-    return _note(
-        "last_attached",
-        f"The answer rests on {identifier}, which the target release no longer attaches to a gene; release {release}"
-        + (f" ({date})" if date else "")
-        + " was the last that did",
-        releases=[release],
-    )
-
-
 __all__ = [
     "CHANGE_ORDER",
     "RULES",
@@ -2286,12 +2129,7 @@ __all__ = [
     "change_of",
     "notes_of",
     "alias_only_note",
-    "authority_undated_note",
-    "content_elsewhere_note",
-    "last_attached_note",
     "meanings_note",
-    "replaced_by_database_note",
-    "withdrawn_by_database_note",
     "range_note",
     "ranges",
     "worded",

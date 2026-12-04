@@ -1,7 +1,7 @@
 """The tables of the graph's evidence and their look-ups, the facts of the genes and the census.
 
 The look-ups: events with their forks, parts and their holders, records of other databases with the own bit, meanings,
-places, the authorities' statements. Two kinds of graph: one written by hand (releases 1 to 9; assembly 37 serves 1 to
+places. Two kinds of graph: one written by hand (releases 1 to 9; assembly 37 serves 1 to
 4, 38 serves 5 to 9), in which each case of the look-ups stands at a known place, and the graphs of pig and human built
 from the cut real tables of ``tests/data/real``, whose tables are compared with what Ensembl's own tables say and with
 a second reading of the graph. Each test names the plausible wrong version it fails under.
@@ -17,11 +17,10 @@ import pytest
 
 from idtrack import ids
 from idtrack.errors import GraphFileError, IntegrityError, InvalidArgumentError, UnknownIdentifierError
-from idtrack.graph import AuthorityLink, Event, Holder, Meaning, RecordKey, ReleaseSet, TheGraph, census, derive
+from idtrack.graph import Event, Holder, Meaning, RecordKey, ReleaseSet, TheGraph, census, derive
 from idtrack.graph import genes as genes_rule
 from idtrack.graph.graph import _EVIDENCE_MEMBERS, _assembly_relations
 from idtrack.graph.store import (
-    _AuthorityLinks,
     _EventGroups,
     _GeneFacts,
     _KeyHolders,
@@ -31,7 +30,6 @@ from idtrack.graph.store import (
     _PartHolders,
     _Places,
 )
-from idtrack.results import AUTHORITY_RELATIONS
 from tests.unit.test_explained_path import _Writer
 
 EARLY, LATE = range(1, 5), range(5, 10)
@@ -115,16 +113,6 @@ def graph() -> TheGraph:
             (n["BAR"], "Clone_based_ensembl_gene", -1, None, n["C"], mask(LATE)),
         ],
         databases,
-    )
-    relation = list(AUTHORITY_RELATIONS).index
-    store.authority = _AuthorityLinks.of(
-        [
-            (n["FOO"], n["HGNC:1"], "HGNC", relation("approved_symbol"), 20260101),
-            (n["HGNC:1"], -1, "HGNC", relation("withdrawn"), 20260201),
-            (n["HGNC:2"], n["B"], "HGNC", relation("pairs_with_ensembl"), 20260101),
-        ],
-        ["HGNC"],
-        len(AUTHORITY_RELATIONS),
     )
     store.places = _Places.of(
         {
@@ -284,21 +272,6 @@ def test_a_label_with_two_meanings(graph):
     )
     assert graph.meanings("BAR") == (Meaning(0, "Clone_based_ensembl_gene", None, "C", ReleaseSet.of(LATE)),)
     assert graph.meanings("FOO", "MGI Symbol") == () and graph.meanings("NOSUCH") == ()
-
-
-def test_the_authorities_statements_both_ways(graph):
-    """A statement is read from the node it is about, or (``reverse``) from the node it names."""
-    assert graph.authority_links("FOO") == (AuthorityLink("HGNC", "approved_symbol", "HGNC:1", 20260101),)
-    assert graph.authority_links("HGNC:1") == (AuthorityLink("HGNC", "withdrawn", None, 20260201),)
-    assert graph.authority_links("B", reverse=True) == (
-        AuthorityLink("HGNC", "pairs_with_ensembl", "HGNC:2", 20260101),
-    )
-    assert graph.authority_links("FOO", relation="alias") == ()
-    with pytest.raises(InvalidArgumentError):
-        graph.authority_links("FOO", relation="no_such_relation")
-
-
-# ----------------------------------------------------------------------------- places
 
 
 def test_identical_and_carried_places(graph):
@@ -471,9 +444,6 @@ def test_a_node_that_carries_no_link_is_no_identifier():
             *(np.array([1, 1]),) * 2, np.array([4, 4]), np.array([5, 5]), np.zeros(2, np.int8), np.zeros(2),
             *(np.array([0, 0]), np.array([1])) * 2,
         ),  # fmt: skip
-        lambda: _AuthorityLinks(
-            np.array([2, 1]), np.array([-1, -1]), np.array([0, 0]), np.array([0, 0]), np.array([1, 1]), ["HGNC"], 3
-        ),
         lambda: _GeneFacts(
             np.array([5, 3]), *(np.zeros((2, 1), np.uint64),) * 2, np.zeros(2), *(np.zeros(0),) * 7,
             np.zeros((0, 1), np.uint64), *(np.zeros(0),) * 5, [],
@@ -490,7 +460,6 @@ def test_a_node_that_carries_no_link_is_no_identifier():
         "groups with a gap",
         "an event in a fork and in no merge",
         "the same part event twice",
-        "statements out of order",
         "facts out of order",
     ],
 )
@@ -719,9 +688,6 @@ def test_a_file_saved_and_loaded_holds_every_table_as_it_was(world, tmp_path):
         ],
         databases,
     )
-    store.authority = _AuthorityLinks.of(
-        [(externals[0], bases[0], "HGNC", 8, 20261119)], ["HGNC"], len(AUTHORITY_RELATIONS)
-    )
     path = str(tmp_path / os.path.basename(file_of(world)))
     graph.save(path)
     loaded = TheGraph.load(path)
@@ -732,7 +698,6 @@ def test_a_file_saved_and_loaded_holds_every_table_as_it_was(world, tmp_path):
         "key_labels",
         "key_holders",
         "meanings",
-        "authority",
         "gene_facts",
     ):
         assert getattr(loaded._store, table).digest_bytes() == getattr(store, table).digest_bytes(), table

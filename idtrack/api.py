@@ -435,7 +435,6 @@ class API:
             first_release=int(min(graph.releases)),
             snapshot_release=int(graph.snapshot_release),
             graph_format=None if record is None else GRAPH_FORMAT_VERSION,
-            sources=self._sources_text(),
             options=dict(options or {}),
             command=None,
             written=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -538,24 +537,15 @@ class API:
         rebuild: bool = False,
         search: SearchSettings | None = None,
         graph_settings: GraphSettings | None = None,
-        authority_source: str | None = None,
-        current_authorities: bool = False,
     ) -> API:
         """Build the graph of an organism and snapshot release from Ensembl's tables, and load it.
 
         The graph holds every release from *first_release* to *snapshot_release*, on the organism's assemblies in
         their order of the organism table; its primary assembly is the preferred one that has *snapshot_release*.
         Tables already in *local_repository* are not downloaded again. If the repository holds the file of this graph
-        (:py:meth:`graph_path`), and it is the graph asked for (the same selection of external databases, organism
-        table and files of the authorities' records), it is loaded instead of built, unless *rebuild*; a file of
-        another graph under the same name is an error (:py:class:`idtrack.errors.GraphMismatchError`), never silently
-        replaced.
-
-        Beside Ensembl's tables, a graph holds the records of the databases whose identifiers it reads (the naming
-        committees, NCBI Gene, UniProtKB: :py:mod:`idtrack.build.authority`): the files this version pins, cut to
-        the organism, read from the repository's folder ``authority_sources`` or fetched into it (from
-        *authority_source*, else from the addresses the package's manifest lists) and used only when each file's
-        sha256 is the manifest's.
+        (:py:meth:`graph_path`), and it is the graph asked for (the same selection of external databases and organism
+        table), it is loaded instead of built, unless *rebuild*; a file of another graph under the same name is an
+        error (:py:class:`idtrack.errors.GraphMismatchError`), never silently replaced.
 
         Args:
             organism: The organism.
@@ -565,11 +555,6 @@ class API:
             rebuild: Build even if the file exists, and replace it.
             search: The default search settings of the API.
             graph_settings: The caches and hyper-connectivity threshold of the graph.
-            authority_source: A mirror of the cut files of the authorities' records: a folder, a ``file://`` address
-                or an ``https://`` address of a folder.
-            current_authorities: Build from the authorities' files as their sources serve them today (fetched into
-                ``authority_sources/current/<date>`` of the repository, about 1.5 GB, and cut in the build) instead of
-                the pinned ones: always a build, of another graph, whose record names those files.
 
         Returns:
             API: An API over the graph.
@@ -577,19 +562,14 @@ class API:
         Raises:
             idtrack.errors.InputError: For an unknown organism, release or assembly, or a folder that does not exist.
             idtrack.errors.GraphMismatchError: If the file holds another graph than the one asked for.
-            idtrack.errors.BuildError: If Ensembl cannot be reached or its tables cannot be built into a graph, or a
-                file of the authorities' records cannot be had with the manifest's sha256.
+            idtrack.errors.BuildError: If Ensembl cannot be reached or its tables cannot be built into a graph.
         """
         import os
 
-        from idtrack.build import authority
         from idtrack.build.builder import GraphMaker
 
         organism = organisms.check_organism(organism)
         rebuild = _arguments.boolean(rebuild, "rebuild")
-        current_authorities = _arguments.boolean(current_authorities, "current_authorities")
-        if authority_source is not None:
-            authority_source = _arguments.string(authority_source, "authority_source")
         check_search(search)
         check_graph_settings(graph_settings)
         local_repository = _arguments.path(local_repository, "local_repository")
@@ -600,7 +580,7 @@ class API:
                 value=local_repository,
             )
         path = cls.graph_path(organism, snapshot_release, local_repository, first_release=first_release)
-        if os.path.isfile(path) and not rebuild and not current_authorities:
+        if os.path.isfile(path) and not rebuild:
             # The file of this graph: loaded and checked against what is asked for, with no manager and no network.
             graph = GraphMaker.load_graph(
                 local_repository,
@@ -616,8 +596,7 @@ class API:
                 local_repository,
                 first_release=first_release,
             )
-            files = authority.resolve(organism, local_repository, source=authority_source, current=current_authorities)
-            maker = GraphMaker(manager, authorities=files)
+            maker = GraphMaker(manager)
             graph = maker.get_graph(create_even_if_exist=True)
             if graph_settings is not None:
                 graph = TheGraph.load(maker.create_file_name(), graph_settings=graph_settings)
@@ -795,18 +774,8 @@ class API:
             package_commit=None if record is None else record.package_commit,
             content_digest=None if record is None else record.content_digest,
             build_date=None if record is None else record.build_date,
-            sources=self._sources_text(),
-            source_files=() if record is None else tuple(dict(entry) for entry in record.sources),
             counts=counts,
         )
-
-    def _sources_text(self) -> str:
-        """Return the records the graph holds with their dates (:py:meth:`idtrack.graph.GraphRecord.sources_text`)."""
-        graph = self.graph
-        record = graph.record
-        if record is None:
-            return f"Ensembl {int(min(graph.releases))}-{int(graph.snapshot_release)}"
-        return record.sources_text()
 
     # ------------------------------------------------------------------------------------------------------------
     # Names
@@ -1228,7 +1197,6 @@ class API:
             agreement=hit.agreement if hit is not None else None,
             origins_for=hit.origins_for if hit is not None else (),
             origins_against=hit.origins_against if hit is not None else (),
-            reading_agreement=None,
             assembly_relation=hit.assembly_relation if hit is not None else None,
             fork=hit.fork if hit is not None else None,
             alternative_locus_genes=hit.alternative_locus_genes if hit is not None else (),
@@ -1891,7 +1859,6 @@ class API:
             agreement=None,
             origins_for=(),
             origins_against=(),
-            reading_agreement=None,
             assembly_relation=None,
             fork=None,
             alternative_locus_genes=(),

@@ -99,12 +99,11 @@ def test_tsv_starts_with_the_provenance_and_reads_back(pig, table, tmp_path) -> 
         f"# graph sus_scrofa {record.first_release}-{record.snapshot_release} format "
         f"{idtrack.graph.GRAPH_FORMAT_VERSION} digest {record.content_digest}"
     )
-    assert lines[2] == f"# sources {record.sources_text()}"
     assert (
-        lines[3].startswith("# options {") and json.loads(lines[3][len("# options ") :])["to_database"] == "VGNC Symbol"
+        lines[2].startswith("# options {") and json.loads(lines[2][len("# options ") :])["to_database"] == "VGNC Symbol"
     )
-    assert lines[4].startswith("# written ") and lines[4].endswith("Z")
-    assert lines[5] == "\t".join(STANDARD_COLUMNS)
+    assert lines[3].startswith("# written ") and lines[3].endswith("Z")
+    assert lines[4] == "\t".join(STANDARD_COLUMNS)
     frame, provenance = output.read_tsv(str(path))
     assert provenance == table.provenance
     assert frame.equals(table.to_frame(symbols))
@@ -167,20 +166,10 @@ def test_a_text_cell_keeps_what_xml_cannot_hold_as_an_escape() -> None:
 def test_a_provenance_of_a_graph_in_memory_reads_back() -> None:
     """A graph without a record has no digest and no format: written ``none``, read back as ``None``."""
     provenance = Provenance(
-        "0.2.0",
-        None,
-        "sus_scrofa",
-        56,
-        115,
-        None,
-        "Ensembl 56-115",
-        {"from_release": "74-75"},
-        None,
-        "2026-12-01T00:00:00Z",
+        "0.2.0", None, "sus_scrofa", 56, 115, None, {"from_release": "74-75"}, None, "2026-12-01T00:00:00Z"
     )
     lines = output.header_lines(provenance)
     assert lines[1] == "# graph sus_scrofa 56-115 format none digest none"
-    assert lines[2] == "# sources Ensembl 56-115"
     assert output.read_header(lines) == provenance
     assert output.header_lines(None) == [] and output.read_header([]) is None
     with pytest.raises(IntegrityError, match="not the provenance"):

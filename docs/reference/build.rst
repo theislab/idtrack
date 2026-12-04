@@ -52,9 +52,6 @@ placed by the same rule, each form from its own id tables (:py:func:`idtrack.bui
 .. automodule:: idtrack.build.stored
     :members:
 
-.. automodule:: idtrack.build.authority
-    :members:
-
 .. automodule:: idtrack.build.assembly_chain
     :members:
 

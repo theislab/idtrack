@@ -182,21 +182,6 @@ def _build_parser() -> argparse.ArgumentParser:
     _repository_option(build)
     build.add_argument("--first-release", type=int, help="The first release of the graph (default: the organism's).")
     build.add_argument("--rebuild", action="store_true", help="Build even if the graph file exists, and replace it.")
-    build.add_argument(
-        "--authority-source",
-        help=(
-            "A mirror of the cut files of the authorities' records (a folder or the address of one); by default the "
-            "addresses of the package's manifest. Files already in the repository's folder authority_sources are used."
-        ),
-    )
-    build.add_argument(
-        "--current-authorities",
-        action="store_true",
-        help=(
-            "Build from the authorities' files as their sources serve them today (about 1.5 GB fetched into the "
-            "repository) instead of the files this version pins: another graph, whose record says so."
-        ),
-    )
     build.add_argument("-q", "--quiet", action="store_true", help="Log warnings and errors only.")
 
     verify = commands.add_parser(
@@ -528,15 +513,7 @@ def _build(args: argparse.Namespace) -> int:
     repository = catalogue.repository(args.repository)
     os.makedirs(repository, exist_ok=True)
     started = time.monotonic()
-    api = API.build(
-        organism,
-        args.snapshot_release,
-        repository,
-        first_release=args.first_release,
-        rebuild=args.rebuild,
-        authority_source=args.authority_source,
-        current_authorities=args.current_authorities,
-    )
+    api = API.build(organism, args.snapshot_release, repository, first_release=args.first_release, rebuild=args.rebuild)
     path = API.graph_path(organism, args.snapshot_release, repository, first_release=args.first_release)
     described = api.describe()
     print(
@@ -555,7 +532,7 @@ def _verify(args: argparse.Namespace) -> int:
     api = API.load(catalogue.resolve(args.graph, args.repository))
     record = api.graph.record
     print(f"format and record: ok ({record.organism}, releases {record.first_release} to {record.snapshot_release})")
-    computed = _content_digest(api.graph._store, record.identifier_schemes, record.sources)
+    computed = _content_digest(api.graph._store, record.identifier_schemes)
     holds = computed == record.content_digest
     if holds:
         print(f"content digest: ok ({computed})")
@@ -643,9 +620,6 @@ def _info(args: argparse.Namespace) -> int:
     print(f"final databases: {', '.join(described.final_databases)}")
     print(f"built by: IDTrack {described.package_version} (commit {described.package_commit}), {described.build_date}")
     print(f"content digest: {described.content_digest}")
-    print(f"sources: {described.sources}")
-    for entry in described.source_files:
-        print(f"source file: {entry['name']} {entry['date']} {entry['address']} (sha256 {entry['sha256']})")
     return 0
 
 

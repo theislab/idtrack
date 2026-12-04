@@ -11,8 +11,7 @@ here, with its meaning, as a table a program can read:
 
 - :py:data:`STATUSES`: what came back (``converted``, ``tie``, ``no_target``, ``unresolved``, ``not_found``,
   ``unknown_version``, ``error``);
-- :py:data:`ROUTES`: what the answer rests on (``same_id``, ``gene_record``, ``transcript_record``,
-  ``authority_record``, ``inferred``);
+- :py:data:`ROUTES`: what the answer rests on (``same_id``, ``gene_record``, ``transcript_record``, ``inferred``);
 - :py:data:`CHANGES`: what became of the identifier between the release it was read at and the target;
 - :py:data:`NOTE_CODES` with :py:data:`NOTE_TONES`: what a reader should weigh, as :py:class:`Note` objects;
 - :py:data:`REPORT_CLASSES`: the classes of the reports of joins, crosswalks and vocabularies;
@@ -96,11 +95,6 @@ ROUTES: dict[str, str] = {
         "The answer is Ensembl's own statement at another level: the gene that holds, at the target release, the "
         "transcripts of the gene read, each carried by its own stable id or by its own recorded events (a translation "
         "where its transcript cannot be carried)."
-    ),
-    "authority_record": (
-        "The identifier was carried by the record of its own database (a naming committee's record of a symbol, "
-        "NCBI's of a gene id, UniProt's of an accession) and crossed to an Ensembl gene at the target release; it is "
-        "neither Ensembl's history nor an inference."
     ),
     "inferred": (
         "The answer is IDTrack's inference where Ensembl's record ends: the gene at the identical place, the gene that "
@@ -246,37 +240,6 @@ NOTE_CODES: dict[str, NoteCode] = {
         "No database ever issued the string as an identifier of its own: it is recorded only as an alias, and the "
         "genes it leads to are candidates, never a silent answer.",
     ),
-    "writers_disagree": NoteCode(
-        "warning",
-        "The identifier read as Ensembl's annotation wrote it and read by its own database's record lead to different "
-        "genes; the answer follows the writer of the list, and the other reading is shown.",
-    ),
-    "authority_agrees": NoteCode(
-        "fact", "The record of the identifier's own database gives the same gene as Ensembl's reading."
-    ),
-    "authority_only": NoteCode(
-        "fact",
-        "The identifier's own database pairs it with the gene; Ensembl attaches the identifier to no gene at the "
-        "release read.",
-    ),
-    "authority_undated": NoteCode(
-        "warning",
-        "Several records of the identifier's own database claim the string and nothing dates them: the reading is a "
-        "tie of the records.",
-    ),
-    "replaced_by_database": NoteCode(
-        "fact", "The identifier's own database replaced it by another identifier, which was followed."
-    ),
-    "withdrawn_by_database": NoteCode(
-        "warning",
-        "The identifier's own database withdrew, discontinued or deleted it and names no successor; a gene Ensembl "
-        "once attached it to is another reading, not the answer.",
-    ),
-    "last_attached": NoteCode(
-        "warning",
-        "The answer rests on an identifier that the target release no longer attaches to a gene; the note gives the "
-        "last release that did, and its date.",
-    ),
     "also_read_same_step": NoteCode("fact", "The same string is also read as another identifier at the same step."),
     "spreadsheet_date": NoteCode(
         "warning",
@@ -384,11 +347,6 @@ NOTE_CODES: dict[str, NoteCode] = {
         "warning",
         "A link through a shared identifier on the best answer's path joins genes whose places cannot be compared, so "
         "it was taken without a check of places.",
-    ),
-    "content_elsewhere": NoteCode(
-        "warning",
-        "The gene that the identifier's own database gives holds, at the target release, neither the transcripts nor "
-        "the other databases' records it had: another gene holds them, and the note names it.",
     ),
     "outside_reference": NoteCode(
         "warning",
@@ -693,13 +651,6 @@ EVIDENCE_KINDS: dict[str, EvidenceKind] = {
         "Records of other databases that the gene read held at the release read are the gene's at the release held; "
         "the row names no gene and decides nothing.",
     ),
-    "authority_pair": EvidenceKind(
-        "keys",
-        "attachment",
-        "authority_record",
-        "authority_pair",
-        "The record's own database pairs it with the gene's stable id.",
-    ),
     "shared_identifier": EvidenceKind(
         "shared_identifier",
         "attachment",
@@ -729,8 +680,7 @@ DECIDED_BY: dict[str, str] = {
     ),
 }
 
-#: How many independent origins agree on an answer (:py:attr:`ConversionResult.agreement`, and, for the two readings of
-#: a name, :py:attr:`ConversionResult.reading_agreement`): word to meaning.
+#: How many independent origins agree on an answer (:py:attr:`ConversionResult.agreement`): word to meaning.
 AGREEMENTS: dict[str, str] = {
     "corroborated": "Two or three independent origins name the answer, and none that speaks names only other genes.",
     "single": "One origin names the answer, and none that speaks names only other genes.",
@@ -765,39 +715,6 @@ ASSEMBLY_RELATIONS: dict[str, str] = {
     "none": "Two assemblies that no published mapping joins.",
 }
 
-#: Who wrote an identifier, as a caller says it (``written_by``): value to meaning. ``None`` says that the writer is
-#: unknown: both readings stand, and where they differ the answer is a tie.
-WRITERS: dict[str, str] = {
-    "annotation": (
-        "An annotation wrote it (the features of a count table, a GTF's gene names): read as Ensembl's annotation "
-        "wrote it at the release read."
-    ),
-    "authority": (
-        "It is written in the terms of its own database (a gene list of a paper, a typed name): read by that "
-        "database's record."
-    ),
-    "infer": (
-        "Decided from the form of the list: the features of a count table are the annotation's, anything else its "
-        "own database's."
-    ),
-}
-
-#: What a record of an identifier's own database states (the relations of the graph's authority records): relation to
-#: meaning, in the order of their codes in a graph file.
-AUTHORITY_RELATIONS: dict[str, str] = {
-    "approved_symbol": "The symbol is the approved symbol of the record.",
-    "previous_symbol": "The symbol is a previous symbol of the record.",
-    "alias": "The string is an alias of the record.",
-    "withdrawn": "The record is withdrawn, with no successor.",
-    "merged_into": "The record was merged into another record.",
-    "split_into": "The record was split into other records.",
-    "replaced_by": "The identifier was replaced by another identifier of its database.",
-    "discontinued": "The identifier was discontinued, with no successor.",
-    "pairs_with_ensembl": "The database's own pair of the record with an Ensembl gene id.",
-    "secondary_of": "The accession is a secondary accession of another.",
-    "deleted": "The accession was deleted.",
-}
-
 #: The kinds of the steps of an explained path (:py:attr:`PathStep.kind`): kind to meaning. The path is the walk of
 #: Ensembl's gene record; a step of another kind joins the gene read and the gene named, and its facts are the rows of
 #: evidence of the candidate (:py:attr:`ConversionResult.evidence`).
@@ -815,12 +732,6 @@ STEP_KINDS: dict[str, str] = {
         "One side of a link through a shared identifier (IDTrack's inference of the last kind): the path leaves a gene "
         "through an identifier it carries, or enters another gene that carries the same identifier."
     ),
-    "authority_symbol": "From a symbol to the record of its own database whose approved symbol it is.",
-    "authority_previous": "From a symbol to the record of its own database whose previous symbol it is.",
-    "authority_alias": "From a string to the record of a database that lists it as an alias.",
-    "authority_pair": "From a record of a database to the Ensembl gene the database pairs it with.",
-    "authority_history": "From an identifier or a record to its successor in its own database's history.",
-    "authority_secondary": "From a secondary accession to its primary accession.",
     "final": "From the gene to its id in the database asked.",
     "final_other_release": (
         "From the gene to its id in the database asked, attached at the target release to a transcript or translation "
@@ -829,7 +740,7 @@ STEP_KINDS: dict[str, str] = {
 }
 
 
-def route_of(links: Iterable[str], issuer: bool = False) -> str | None:
+def route_of(links: Iterable[str]) -> str | None:
     """Return the route of an answer from the kinds of evidence that name its gene: the strongest kind decides.
 
     The kinds are those of :py:data:`EVIDENCE_KINDS`, whose order is from the strongest to the weakest; the route is
@@ -838,8 +749,6 @@ def route_of(links: Iterable[str], issuer: bool = False) -> str | None:
 
     Args:
         links: Keys of :py:data:`EVIDENCE_KINDS`, in any order.
-        issuer: The identifier was carried by the record of its own database (the route is then
-            ``authority_record``, whatever crossed it to the gene).
 
     Returns:
         str | None: A key of :py:data:`ROUTES`; ``None`` without a link.
@@ -856,7 +765,7 @@ def route_of(links: Iterable[str], issuer: bool = False) -> str | None:
         strongest = position if strongest is None else min(strongest, position)
     if strongest is None:
         return None
-    return "authority_record" if issuer else EVIDENCE_KINDS[order[strongest]].route
+    return EVIDENCE_KINDS[order[strongest]].route
 
 
 def class_of(
@@ -932,7 +841,6 @@ MATCH_PREFIXES: dict[str, str] = {
         "reported apart."
     ),
     "lrg": "An LRG record's id, answered with the gene the record describes.",
-    "secondary": "A secondary accession, read as the primary accession its database gives it.",
     "record": (
         "A record of a database that the graph holds without links (an isoform accession), read as written: the genes "
         "that hold it at the release read."
@@ -983,10 +891,6 @@ READING_REASONS: dict[str, str] = {
     "greek_letter": (
         "The string holds a Greek letter; this is the reading with the letter written as its Latin initial (the first "
         "letter of its name in Unicode)."
-    ),
-    "other_writer": (
-        "The reading of the other writer: Ensembl's annotation where the answer follows the identifier's own "
-        "database, that database's record where the answer follows the annotation."
     ),
 }
 
@@ -1286,8 +1190,6 @@ class Candidate(_Result):
         place_at_start (GenePlace | None): Where :py:attr:`entry_gene` lies at the release read; ``None`` where the
             graph holds no place or it was not asked.
         place_at_target (GenePlace | None): Where :py:attr:`gene` lies at the target release; ``None`` likewise.
-        sources (tuple[str, ...]): Every source that supports the candidate, each with its release or date
-            (``"Ensembl 49"``, ``"HGNC 2026-11-19"``); empty where the engine did not state them.
         content (tuple[int, int] | None): How many of the transcripts that the gene read had at the release read this
             gene holds at the target release, and how many the gene read had (``(7, 8)``: 7 of 8); ``None`` where the
             engine did not state it.
@@ -1308,7 +1210,6 @@ class Candidate(_Result):
     links: tuple[str, ...] = ()
     place_at_start: GenePlace | None = None
     place_at_target: GenePlace | None = None
-    sources: tuple[str, ...] = ()
     content: tuple[int, int] | None = None
 
 
@@ -1563,8 +1464,7 @@ class EvidenceRow(_Result):
 
     Attributes:
         kind (str): A key of :py:data:`EVIDENCE_KINDS`.
-        entry_gene (str | None): The gene read (``<id>.<version>``); ``None`` where the identifier was carried by the
-            record of its own database, which is then the object.
+        entry_gene (str): The gene read (``<id>.<version>``).
         gene (str): The gene of the target release that the row names (``<id>.<version>``).
         objects (tuple[str, ...]): What says so, ascending: the stable ids of the transcripts or translations (as the
             gene read holds them), the records of other databases as ``<database>:<accession>``, or the identifiers;
@@ -1590,7 +1490,7 @@ class EvidenceRow(_Result):
     """
 
     kind: str
-    entry_gene: str | None
+    entry_gene: str
     gene: str
     objects: tuple[str, ...]
     events: tuple[tuple[str, str, int, int, float | None, int | None], ...]
@@ -1667,10 +1567,6 @@ class ConversionResult(_Result):
             gene of the best answer.
         origins_against (tuple[str, ...]): The origins of which a statement speaks and names only other genes (an
             origin can be in both: the record for, the content against).
-        reading_agreement (str | None): For a name or an identifier of another database, read both as Ensembl's
-            annotation wrote it and by its own database's record: whether the two readings agree
-            (:py:data:`AGREEMENTS`: ``corroborated`` the same genes, ``single`` one reading reaches a gene,
-            ``contested`` they differ); ``None`` for an Ensembl id, or where the conversion did not state it.
         assembly_relation (str | None): How the assembly of the release read relates to that of the target release, a
             key of :py:data:`ASSEMBLY_RELATIONS`; ``None`` where nothing was read or the conversion did not state it.
         fork (bool | None): An event among the evidence of the best answer belongs to a group that names more than one
@@ -1696,9 +1592,6 @@ class ConversionResult(_Result):
             of its gene among the candidates, then the gene read, then the kind (:py:data:`EVIDENCE_KINDS`), the rows
             that count first. Without an answer, the rows that name a gene and count for nothing (a gene the record
             reaches only across the mitochondrial genome and a nuclear sequence), ordered by gene. Empty where the
-            conversion did not state it.
-        written_by (str | None): The writer whose reading the answer follows, ``annotation`` or ``authority``
-            (:py:data:`WRITERS`); ``None`` where both readings stand (a tie where they differ), or where the
             conversion did not state it.
         error (ErrorInfo | None): In a batch, the error that stopped this identifier's conversion.
         path (ExplainedPath | None): With ``explain``: the paths of the candidates (no step when there is no
@@ -1726,7 +1619,6 @@ class ConversionResult(_Result):
     agreement: str | None
     origins_for: tuple[str, ...]
     origins_against: tuple[str, ...]
-    reading_agreement: str | None
     assembly_relation: str | None
     fork: bool | None
     alternative_locus_genes: tuple[str, ...]
@@ -1736,7 +1628,6 @@ class ConversionResult(_Result):
     answer_genes: tuple[str, ...] = ()
     answer_read: tuple[str, ...] = ()
     evidence: tuple[EvidenceRow, ...] = ()
-    written_by: str | None = None
     error: ErrorInfo | None = None
     path: ExplainedPath | None = None
 
@@ -1745,7 +1636,6 @@ class ConversionResult(_Result):
         for name, table in (
             ("decided_by", DECIDED_BY),
             ("agreement", AGREEMENTS),
-            ("reading_agreement", AGREEMENTS),
             ("assembly_relation", ASSEMBLY_RELATIONS),
         ):
             word = getattr(self, name)
@@ -1755,8 +1645,6 @@ class ConversionResult(_Result):
             unknown = [origin for origin in getattr(self, name) if origin not in ORIGINS]
             if unknown:
                 raise IntegrityError(f"A result's `{name}` holds what is no origin: {unknown}; known: {list(ORIGINS)}.")
-        if self.written_by is not None and self.written_by not in ("annotation", "authority"):
-            raise IntegrityError(f"A result's `written_by` is neither annotation nor authority: {self.written_by!r}.")
 
     def view(self, strategy: str = "best") -> tuple[Candidate, ...]:
         """Return the candidates of a strategy: ``best`` (the best answer) or ``all`` (every candidate, ranked).
@@ -1979,9 +1867,6 @@ class Provenance(_Result):
         first_release (int): The graph's first release.
         snapshot_release (int): The graph's last release.
         graph_format (int | None): The graph file's format version; ``None`` for a graph made in memory.
-        sources (str): The records the graph holds, each with its date: Ensembl's releases, then each database whose
-            own records the graph holds with the date of its latest file (``Ensembl 48-115; HGNC 2026-11-19; NCBI Gene
-            2026-12-01; UniProtKB 2026-11-04``; :py:meth:`idtrack.graph.GraphRecord.sources_text`).
         options (dict[str, Any]): The options of the call that change an answer (``from_release``, ``to_release``,
             ``to_database``, ``from_database``, ``inference``, ...), as JSON data (a range of releases written as
             ``"74-75"``).
@@ -1995,7 +1880,6 @@ class Provenance(_Result):
     first_release: int
     snapshot_release: int
     graph_format: int | None
-    sources: str
     options: dict[str, Any]
     command: str | None
     written: str
@@ -2090,9 +1974,6 @@ class GraphDescription(_Result):
         package_commit (str | None): The git commit of IDTrack that built the graph, where it was known.
         content_digest (str | None): The digest of the graph's content.
         build_date (str | None): When the graph was built.
-        sources (str): The records the graph holds, each with its date (as :py:attr:`Provenance.sources`).
-        source_files (tuple[dict[str, Any], ...]): The files of the records of the databases whose identifiers the
-            graph reads (:py:attr:`idtrack.graph.GraphRecord.sources`); empty where it holds none.
         counts (dict[str, int]): Counts of the build (nodes, edges, ...), as the graph file records them.
     """
 
@@ -2111,8 +1992,6 @@ class GraphDescription(_Result):
     package_commit: str | None
     content_digest: str | None
     build_date: str | None
-    sources: str
-    source_files: tuple[dict[str, Any], ...]
     counts: dict[str, int] = field(default_factory=dict)
 
 
@@ -2449,7 +2328,6 @@ class VocabularyCard:
 __all__ = [
     "AGREEMENTS",
     "ASSEMBLY_RELATIONS",
-    "AUTHORITY_RELATIONS",
     "CHANGES",
     "DECIDED_BY",
     "EVIDENCE_KINDS",
@@ -2475,7 +2353,6 @@ __all__ = [
     "STEP_REASONS",
     "STRATEGIES",
     "TIE_POLICIES",
-    "WRITERS",
     "AssemblyDescription",
     "Candidate",
     "ConversionResult",

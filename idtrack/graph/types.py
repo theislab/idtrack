@@ -5,7 +5,7 @@ nodes on which assemblies at which releases), :py:class:`HistoryEdge` (one event
 the one rule for where a cross-reference counts (:py:func:`served_mask`), and the values of the graph's look-ups:
 :py:class:`Event` (a stored event of a gene or of a part, with its fork), :py:class:`Holder` (who holds an object at a
 release), :py:class:`RecordKey` (a record of another database), :py:class:`Meaning` (what a label denotes over which
-releases) and :py:class:`AuthorityLink` (a statement of an authority's own records).
+releases).
 """
 
 from __future__ import annotations
@@ -360,21 +360,6 @@ class Meaning(NamedTuple):
     key: RecordKey | None
     gene: str | None
     releases: ReleaseSet
-
-
-class AuthorityLink(NamedTuple):
-    """One statement of a naming authority's own records about a node of the graph.
-
-    The fields: ``source``, the authority (``HGNC``, ``NCBI Gene`` ...); ``relation``, a key of
-    :py:data:`idtrack.results.AUTHORITY_RELATIONS`; ``node``, the node at the other end of the statement (``None`` for a
-    statement without one: ``withdrawn``, ``discontinued``, ``deleted``); ``date``, the record's date as ``yyyymmdd``
-    (the date the record states, else the date of the authority's file).
-    """
-
-    source: str
-    relation: str
-    node: str | None
-    date: int
 
 
 def _stable_hash(text: str) -> int:

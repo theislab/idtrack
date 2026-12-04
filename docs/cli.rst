@@ -26,7 +26,6 @@ The last command prints the provenance of the table, then one row per identifier
 
     # IDTrack 0.2.0
     # graph macaca_fascicularis 91-115 format 6 digest 881d8af7db843120b8bdbb8c9c503089a449f5694dd321baf06c1233ebf9cccc
-    # sources Ensembl 91-115; NCBI Gene 2026-12-01; UniProtKB 2026-11-04; VGNC 2026-11-29
     # command idtrack convert cynomolgus TP53 BRCA1 MT-CO1 NOT_A_GENE
     # options {"from_database": null, "from_release": null, "inference": true, "to_database": "ensembl_gene", "to_release": 115}
     # written 2026-11-30T20:03:29Z
@@ -77,13 +76,11 @@ network. ``--json`` prints the list with full digests and paths.
 
 .. code-block:: text
 
-    idtrack build [-r REPOSITORY] [--first-release FIRST_RELEASE] [--rebuild] [--authority-source AUTHORITY_SOURCE]
-                  [--current-authorities] [-q] organism snapshot_release
+    idtrack build [-r REPOSITORY] [--first-release FIRST_RELEASE] [--rebuild] [-q] organism snapshot_release
 
-Builds the graph of an organism and a snapshot release from Ensembl's tables (:py:meth:`idtrack.API.build`) and the
-files of the databases' own records this version pins (:ref:`graphs-sources`), writes its file into the repository,
-and prints the file's path and a line of what it holds. Tables already in the repository are not downloaded again;
-if the repository holds the file of this graph, it is loaded and checked instead.
+Builds the graph of an organism and a snapshot release from Ensembl's tables (:py:meth:`idtrack.API.build`), writes its
+file into the repository, and prints the file's path and a line of what it holds. Tables already in the repository
+are not downloaded again; if the repository holds the file of this graph, it is loaded and checked instead.
 
 .. list-table::
     :widths: 32 68
@@ -101,13 +98,6 @@ if the repository holds the file of this graph, it is loaded and checked instead
       - The first release of the graph (default: the organism's first release in IDTrack).
     * - ``--rebuild``
       - Build even if the graph file exists, and replace it.
-    * - ``--authority-source``
-      - A mirror of the cut files of the databases' own records (a folder, a ``file://`` address or the address of a
-        folder); by default the addresses of the package's manifest. A file the repository's folder
-        ``authority_sources`` holds is not fetched again; every file must have the manifest's sha256.
-    * - ``--current-authorities``
-      - Build from the databases' files as their sources serve them today (about 1.5 GB fetched into the repository)
-        instead of the files this version pins: always a build, and of another graph, whose record names those files.
     * - ``-q``, ``--quiet``
       - Log warnings and errors only (progress is logged to standard error).
 
@@ -153,10 +143,8 @@ and 1 otherwise.
     idtrack info [--json] [-r REPOSITORY] graph
 
 Shows what a graph holds (:py:meth:`idtrack.API.describe`): organism, releases, primary assembly, the assemblies
-with the releases they serve, the external and final databases, the IDTrack version and commit that built it, its
-content digest, the records it holds with their dates (``sources:``, as the provenance's line ``# sources``) and one
-line per file of the databases' own records (``source file:``, with its source, date, address and sha256;
-:ref:`graphs-sources`). ``--json`` prints the description as JSON. The line of releases names the month Ensembl published the
+with the releases they serve, the external and final databases, the IDTrack version and commit that built it, and its
+content digest. ``--json`` prints the description as JSON. The line of releases names the month Ensembl published the
 first and the last (:doc:`releases`):
 
 .. code-block:: text
@@ -277,9 +265,8 @@ Outputs
 ^^^^^^^
 
 Every table starts with comment lines of its **provenance** (:py:class:`idtrack.results.Provenance`): ``# IDTrack``
-and the version, ``# graph`` with the organism, the releases, the graph format and the content digest, ``# sources``
-with the records the graph holds and their dates (Ensembl's releases, then each database whose own records it holds
-with the date of its latest file: :ref:`graphs-sources`), ``# command`` with the command line, ``# options`` with the options that change an answer (JSON), and ``# written`` with the time
+and the version, ``# graph`` with the organism, the releases, the graph format and the content digest, ``# command``
+with the command line, ``# options`` with the options that change an answer (JSON), and ``# written`` with the time
 (UTC). Then a header line and one tab-separated row per identifier, with the standard columns
 (:py:data:`idtrack.results.STANDARD_COLUMNS`):
 
@@ -374,7 +361,6 @@ at any release. The 2016 10x feature file (``filtered_gene_bc_matrices/hg19/gene
 
     # IDTrack 0.2.0
     # graph homo_sapiens 48-115 format 6 digest f922779314f8a27dd1d1a7a4f24e7b6a316fa7fb8f7b071f3d66857095682cfb
-    # sources Ensembl 48-115; HGNC 2026-11-19; NCBI Gene 2026-12-01; UniProtKB 2026-11-04
     # command idtrack date human genes.tsv
     # options {"dating": "written at Ensembl 75 (February 2014), GRCh37; by its gene ids and symbols, 65378 of 65381 identifiers found"}
     # written 2026-11-30T23:42:06Z

@@ -273,28 +273,6 @@ def real_world(tmp_path_factory):
     return get
 
 
-@pytest.fixture(scope="session")
-def _empty_authority_manifest(tmp_path_factory) -> str:
-    """A manifest of the authorities' files that lists none."""
-    from idtrack.build import authority
-
-    path = str(tmp_path_factory.mktemp("authority") / "authority_sources.json")
-    authority.write_manifest(path, [], [])
-    return path
-
-
-@pytest.fixture(autouse=True)
-def _no_authority_files(monkeypatch, _empty_authority_manifest):
-    """Build every graph of a test without the authorities' records, unless the test names a manifest of its own.
-
-    The manifest the package ships pins files that a build fetches; the graphs of the tests are built from their own
-    tables alone, and the tests of the authorities' records build with the cut files of ``tests/data/real/authority``.
-    """
-    from idtrack.build import authority
-
-    monkeypatch.setattr(authority, "MANIFEST_FILE", _empty_authority_manifest)
-
-
 @pytest.fixture(autouse=True)
 def _fresh_species_cache(monkeypatch):
     """Give every test its own (empty) per-process cache of the Ensembl species list, and no retry waits."""

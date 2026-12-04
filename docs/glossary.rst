@@ -70,10 +70,8 @@ The things
         (:doc:`concepts`).
 
     provenance
-        What an output was made with: the version of IDTrack, the graph's content digest, the records the graph holds
-        with their dates (Ensembl's releases and the files of the databases' own records: :ref:`graphs-sources`), the
-        options that change an answer and the time (:py:class:`idtrack.results.Provenance`). A batch carries it
-        (``table.provenance``).
+        What an output was made with: the version of IDTrack, the graph's content digest, the options that change an
+        answer and the time (:py:class:`idtrack.results.Provenance`). A batch carries it (``table.provenance``).
 
 
 What came back: the status
@@ -106,8 +104,7 @@ What the answer rests on: the route
         What an answer rests on, one word of :py:data:`idtrack.results.ROUTES`, from the strongest to the weakest: the
         identifier is the answer's own gene id or a name of it (``same_id``); Ensembl's gene id history leads to the
         answer (``gene_record``); the answer holds the transcripts of the gene read, by Ensembl's record of them
-        (``transcript_record``); the identifier was carried by the record of its own database
-        (``authority_record``); the answer is IDTrack's inference (``inferred``). The strongest kind of evidence that
+        (``transcript_record``); the answer is IDTrack's inference (``inferred``). The strongest kind of evidence that
         names the gene decides (:py:func:`idtrack.results.route_of`).
 
     recorded link
@@ -173,10 +170,6 @@ What decided the answer: statements, origins, evidence
         A label of four parts (:py:func:`idtrack.results.class_of`): what decided the answer, the agreement, how the
         assemblies of the two releases relate (:py:data:`idtrack.results.ASSEMBLY_RELATIONS`) and whether a fork lies
         on the way, as in ``content/contested/same/no_fork``. It is a label, never a number.
-
-    writer
-        Who wrote an identifier (:py:data:`idtrack.results.WRITERS`): an ``annotation`` (the features of a count
-        table), or the identifier's own database (``authority``: a symbol as its naming committee records it).
 
 
 What became of the identifier: the change

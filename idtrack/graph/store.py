@@ -37,7 +37,6 @@ from idtrack.graph.types import (
     _is_release,
     _stable_hash,
 )
-from idtrack.results import AUTHORITY_RELATIONS
 
 _NAME_SEPARATOR = "\x00"
 _ID_DELIMITER = ids.ID_VERSION_DELIMITER
@@ -145,7 +144,6 @@ class _Store:
         self.key_labels: _KeyLabels = _KeyLabels.empty()
         self.key_holders: _KeyHolders = _KeyHolders.empty()
         self.meanings: _Meanings = _Meanings.empty()
-        self.authority: _AuthorityLinks = _AuthorityLinks.empty(len(AUTHORITY_RELATIONS))
         # The index of the places, made from `places` and `carried` (:py:meth:`place_index`).
         self._place_index: _PlaceIndex | None = None
 
@@ -229,8 +227,6 @@ class _Store:
         of_type(meanings.label, [external], "The label of a meaning")
         of_type(meanings.key, [external], "The record of a meaning", none=True)
         of_type(meanings.gene, [base], "The gene of a meaning", none=True)
-        of_type(self.authority.src, [external, base], "An authority's statement")
-        of_type(self.authority.dst, [external, base], "An authority's statement", none=True)
         if self.gene_facts is not None:
             of_type(self.gene_facts.gene, [base], "The facts of a gene")
         _ = self.key_databases
@@ -881,10 +877,10 @@ class _LinkMarks:
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The tables of the graph's evidence: the groups of the events, the events of transcripts and translations, the holders
-# of a part, the records of other databases and their holders, the meanings of a label, the authorities' statements,
-# the facts of every gene, and the index of places. Every table is a set of numpy columns whose dtypes, shapes and row
-# order are those of the graph file; its constructor checks them, so that a file whose table is out of order or of
-# another type is refused when it is loaded.
+# of a part, the records of other databases and their holders, the meanings of a label, the facts of every gene, and
+# the index of places. Every table is a set of numpy columns whose dtypes, shapes and row order are those of the graph
+# file; its constructor checks them, so that a file whose table is out of order or of another type is refused when it
+# is loaded.
 
 
 def _column(values: Any, dtype: Any, what: str) -> np.ndarray:
@@ -1539,79 +1535,6 @@ class _Meanings:
     def digest_bytes(self) -> bytes:
         """Return the content of the table as bytes, for a graph's content digest."""
         parts = (self.label, self.db, self.key, self.key_db, self.gene, self.masks)
-        return b"".join(np.ascontiguousarray(a).tobytes() for a in parts)
-
-
-class _AuthorityLinks:
-    """The statements of the naming authorities' own records about nodes of the graph (``au_*``).
-
-    A row is ``(src, dst, source, relation, date)``: the node the statement is about, the node it names (``-1`` for a
-    statement without one), the code of the authority (in the graph's list of authority sources), the position of the
-    relation in :py:data:`idtrack.results.AUTHORITY_RELATIONS`, and the record's date as ``yyyymmdd``. Rows are ordered
-    by ``(src, source, relation, dst)``, each once; the order by ``dst`` is derived here (statements read backwards).
-    """
-
-    def __init__(
-        self,
-        src: np.ndarray,
-        dst: np.ndarray,
-        source: np.ndarray,
-        relation: np.ndarray,
-        date: np.ndarray,
-        sources: list[str],
-        relations: int,
-    ):
-        self.src = _column(src, np.int32, "The node of an authority's statement")
-        self.dst = _column(dst, np.int32, "The node an authority's statement names")
-        self.source = _column(source, np.int16, "The authority of a statement")
-        self.relation = _column(relation, np.int8, "The relation of an authority's statement")
-        self.date = _column(date, np.int32, "The date of an authority's statement")
-        self.sources = sources
-        rows = len(self.src)
-        if not len(self.dst) == len(self.source) == len(self.relation) == len(self.date) == rows:
-            raise IntegrityError("The columns of the authorities' statements must have one row per statement.")
-        if not _ascending([self.src, self.source, self.relation, self.dst], strict=True):
-            raise IntegrityError(
-                "The authorities' statements must be ordered by node, authority, relation and node named."
-            )
-        if rows and (int(self.src.min()) < 0 or int(self.dst.min()) < -1):
-            raise IntegrityError("An authority's statement is about a node of the graph.")
-        _check_codes(self.source, sources, "An authority's statement")
-        if rows and (int(self.relation.min()) < 0 or int(self.relation.max()) >= relations):
-            raise IntegrityError("An authority's statement has a relation IDTrack does not know.")
-        self.by_dst = np.lexsort((self.relation, self.source, self.src, self.dst)).astype(np.int32)
-        self.dst_sorted = self.dst[self.by_dst]
-
-    @classmethod
-    def empty(cls, relations: int) -> _AuthorityLinks:
-        """Return the table of a graph that holds no authority's statement."""
-        nothing = np.zeros(0, dtype=np.int32)
-        return cls(nothing, nothing, nothing, nothing, nothing, [], relations)
-
-    @classmethod
-    def of(cls, rows: Iterable[tuple[int, int, str, int, int]], sources: list[str], relations: int) -> _AuthorityLinks:
-        """Make the table from ``(src, dst, source, relation position, date)`` rows (``dst`` ``-1`` for none)."""
-        code = {name: i for i, name in enumerate(sources)}
-        keyed = sorted((s, code[source], r, d, date) for s, d, source, r, date in rows)
-        if not keyed:
-            nothing = np.zeros(0, dtype=np.int32)
-            return cls(nothing, nothing, nothing, nothing, nothing, sources, relations)
-        src, source, relation, dst, date = (np.asarray(c, dtype=np.int64) for c in zip(*keyed))
-        return cls(src, dst, source, relation, date, sources, relations)
-
-    def __len__(self) -> int:
-        return len(self.src)
-
-    def rows_of(self, node: int, reverse: bool) -> list[int]:
-        """Return the rows of the statements about a node (``reverse``: that name it)."""
-        if not reverse:
-            return list(range(*_range(self.src, node)))
-        a, b = _range(self.dst_sorted, node)
-        return self.by_dst[a:b].tolist()
-
-    def digest_bytes(self) -> bytes:
-        """Return the content of the table as bytes, for a graph's content digest."""
-        parts = (self.src, self.dst, self.source, self.relation, self.date)
         return b"".join(np.ascontiguousarray(a).tobytes() for a in parts)
 
 

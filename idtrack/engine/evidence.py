@@ -120,8 +120,6 @@ def _apart(graph: TheGraph, entry: str, read: int, gene: str, held: int) -> bool
 def _check_row(graph: TheGraph, row: EvidenceRow) -> str | None:
     """Find one row of evidence again in the graph's stored tables; ``None`` where it is found, else what is not."""
     read, held, entry = row.read_release, row.held_release, row.entry_gene
-    if entry is None:
-        return None  # a row of an identifier's own database: checked by that database's records
     if not graph.is_active(entry, read):
         return "the gene read is not listed at the release read"
     reverse = read > held

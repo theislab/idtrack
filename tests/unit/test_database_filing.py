@@ -429,10 +429,8 @@ import json, sys
 import pytest
 sys.path.insert(0, sys.argv[3])
 import idtrack
-from idtrack.build import authority
 from idtrack.build.database_manager import DatabaseManager
 from tests._real_tables import RealTables
-authority.MANIFEST_FILE = sys.argv[4]
 tables = RealTables.load(sys.argv[1])
 with pytest.MonkeyPatch.context() as monkeypatch:
     monkeypatch.setattr(DatabaseManager, "_core_db_index_cache", {})
@@ -453,7 +451,6 @@ def test_two_builds_record_the_same_source_tables(tmp_path):
     import sys
     from pathlib import Path
 
-    from idtrack.build import authority
     from tests._real_tables import tables_path
 
     if not tables_path("sus_scrofa").is_file():
@@ -468,7 +465,7 @@ def test_two_builds_record_the_same_source_tables(tmp_path):
         repository = tmp_path / f"build_{seed}"
         repository.mkdir()
         completed = subprocess.run(  # noqa: S603
-            [sys.executable, str(script), "sus_scrofa", str(repository), root, authority.MANIFEST_FILE],
+            [sys.executable, str(script), "sus_scrofa", str(repository), root],
             capture_output=True, text=True, env=environment, check=False,
         )  # fmt: skip
         assert completed.returncode == 0, completed.stderr[-2000:]

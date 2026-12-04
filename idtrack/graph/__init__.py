@@ -8,7 +8,6 @@ snapshot no longer lists, which kinds of statement can speak.
 from idtrack.graph.graph import TheGraph
 from idtrack.graph.record import GRAPH_FORMAT_VERSION, GraphRecord
 from idtrack.graph.types import (
-    AuthorityLink,
     Connection,
     Event,
     HistoryEdge,
@@ -23,7 +22,6 @@ from idtrack.graph.types import (
 
 __all__ = [
     "GRAPH_FORMAT_VERSION",
-    "AuthorityLink",
     "Connection",
     "Event",
     "GraphRecord",

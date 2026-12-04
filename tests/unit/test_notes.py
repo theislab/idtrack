@@ -25,7 +25,6 @@ from idtrack.results import (
     ConversionResult,
     EvidenceRow,
     Note,
-    OtherReading,
 )
 from tests.unit.test_explained_path import _Writer
 
@@ -294,23 +293,9 @@ def test_the_notes_of_other_parts_name_their_values():
     made = [
         notes.meanings_note("SEPT2", [(48, 95, ["G.1"]), (96, 115, ["H.1"])]),
         notes.alias_only_note("XYZ1", ["HGNC Symbol"], ["G.1"]),
-        notes.content_elsewhere_note("HGNC:1", "G.1", "H.1", 115),
-        notes.authority_undated_note("CAST", [("HGNC:1515", ["G.1"]), ("HGNC:9", ["H.1"])]),
-        notes.replaced_by_database_note("7157", "NCBI gene", "7158", "2020-01-01"),
-        notes.withdrawn_by_database_note("P99999", "UniProt", "deleted", ["G.1"]),
-        notes.last_attached_note("NM_1", 98, "2019-09"),
     ]
-    assert [n.code for n in made] == [
-        "several_meanings",
-        "alias_only",
-        "content_elsewhere",
-        "authority_undated",
-        "replaced_by_database",
-        "withdrawn_by_database",
-        "last_attached",
-    ]
-    assert "96–115: H.1" in made[0].text and "H.1" in made[2].text and "HGNC:9" in made[3].text
-    assert "7158" in made[4].text and "G.1" in made[5].text and "98" in made[6].text
+    assert [n.code for n in made] == ["several_meanings", "alias_only"]
+    assert "96–115: H.1" in made[0].text and "XYZ1" in made[1].text and "G.1" in made[1].text
     assert all(n.text.endswith(".") and n.text != NOTE_CODES[n.code].meaning for n in made)
 
 
@@ -397,36 +382,6 @@ def test_the_kinds_of_statement_say_how_the_answer_was_decided(api):
         )
     )
     assert "C.1" in old["gene_at_old_place"].text
-
-
-def test_the_two_readings_of_a_name_are_said(api):
-    """The two legs: agreeing (a fact), differing (a warning that names the other reading), the authority alone."""
-    facts = api._facts
-    base = api.convert("USYM", explain=True)
-
-    def made(result):
-        return {n.code: n for n in notes.notes_of(result, facts)}
-
-    agree = dataclasses.replace(
-        base,
-        reading_agreement="corroborated",
-        candidates=tuple(dataclasses.replace(c, sources=("Ensembl 115", "HGNC 2026-11-19")) for c in base.candidates),
-    )
-    assert "HGNC 2026-11-19" in made(agree)["authority_agrees"].text
-    differ = dataclasses.replace(
-        base,
-        reading_agreement="contested",
-        written_by="annotation",
-        other_readings=(OtherReading("USYM", "exact", "other_writer", ("M.1",)),),
-    )
-    note = made(differ)["writers_disagree"]
-    assert "M.1" in note.text and "Ensembl's annotation" in note.text
-    only = dataclasses.replace(
-        base,
-        route="authority_record",
-        candidates=tuple(dataclasses.replace(c, sources=("HGNC 2026-11-19",)) for c in base.candidates),
-    )
-    assert "HGNC 2026-11-19" in made(only)["authority_only"].text
 
 
 def test_a_copy_of_a_batch_says_it_is_one(api):

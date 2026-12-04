@@ -796,7 +796,6 @@ def _tie_in_range(
         agreement=None,
         origins_for=(),
         origins_against=(),
-        reading_agreement=None,
         assembly_relation=None,
         fork=True if any(result.fork for result in results) else None,
         evidence=tuple(evidence),

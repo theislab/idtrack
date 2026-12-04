@@ -33,7 +33,6 @@ from idtrack.graph.names import NameResolution
 from idtrack.graph.record import GRAPH_FORMAT_VERSION, GraphRecord
 from idtrack.graph.store import (
     _NAME_SEPARATOR,
-    _AuthorityLinks,
     _connection_or_none,
     _EventGroups,
     _FactsOfIds,
@@ -59,7 +58,6 @@ from idtrack.graph.types import (
     _KIND_XREF,
     _NO_RELEASES,
     AssemblyException,
-    AuthorityLink,
     Connection,
     Event,
     HistoryEdge,
@@ -73,7 +71,7 @@ from idtrack.graph.types import (
     served_mask,
     serving_line,
 )
-from idtrack.results import AUTHORITY_RELATIONS, PLACE_CLASSES
+from idtrack.results import PLACE_CLASSES
 from idtrack.settings import GraphSettings, check_graph_settings
 
 #: The steps of name resolution that are tried on names and then on synonyms, in this order.
@@ -221,7 +219,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
     stale. Beside the edges it holds the tables of its evidence, each a set of sorted arrays read by binary search:
     the fork and merge groups of the gene events, the events of transcripts and translations, who holds each part at
     each release, the records of other databases with their holders and the labels on their rows, the meanings of a
-    label, the naming authorities' statements, the facts of every gene, and the index of places
+    label, the facts of every gene, and the index of places
     (:py:meth:`gene_events`, :py:meth:`holders_of_part`, :py:meth:`keys_of`, :py:meth:`record_of_label`,
     :py:meth:`meanings`, :py:meth:`genes_at_place` ...). No question builds a table over all nodes.
 
@@ -2330,47 +2328,6 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
             found = self.__dict__["_c_assembly_relations"] = _assembly_relations(serving, mappings)
         return found.get((earlier, later), "none")
 
-    def authority_links(
-        self, node: str, relation: str | None = None, reverse: bool = False
-    ) -> tuple[AuthorityLink, ...]:
-        """Return what the naming authorities' own records state about a node (``reverse``: the statements that name it).
-
-        Args:
-            node: A node of the graph.
-            relation: Only statements of this relation (a key of :py:data:`idtrack.results.AUTHORITY_RELATIONS`).
-            reverse: Read the statements from the node they name.
-
-        Returns:
-            tuple[AuthorityLink, ...]: In stored order; :py:attr:`AuthorityLink.node` is the other end.
-
-        Raises:
-            UnknownIdentifierError: If the node is not in the graph.
-            InvalidArgumentError: If *relation* is not a relation of the authorities' records.
-        """
-        relations = list(AUTHORITY_RELATIONS)
-        if relation is not None and relation not in AUTHORITY_RELATIONS:
-            raise InvalidArgumentError(
-                f"`relation` must be one of {relations}, got {relation!r}.",
-                argument="relation",
-                value=relation,
-                allowed=relations,
-            )
-        store = self._frozen()
-        table = store.authority
-        names = store.names
-        found = []
-        for j in table.rows_of(self._number(node), reverse):
-            name = relations[int(table.relation[j])]
-            if relation is not None and name != relation:
-                continue
-            other = int(table.src[j]) if reverse else int(table.dst[j])
-            found.append(
-                AuthorityLink(
-                    table.sources[int(table.source[j])], name, names[other] if other >= 0 else None, int(table.date[j])
-                )
-            )
-        return tuple(found)
-
     @property
     def identifier_schemes(self) -> dict[str, dict]:
         """The forms of each database's identifiers and the forms that embed another database's identifier.
@@ -2432,7 +2389,7 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
         the genes per release with the database each is filed under (:py:meth:`accession_versions`,
         :py:meth:`display_releases`), the tables of the graph's evidence (the members of ``_EVIDENCE_MEMBERS``: the
         groups of the gene events, the events of the parts, the holders of the parts, the labels with their records,
-        the holders of the records, the meanings, the authorities' statements and the facts of every gene), and one
+        the holders of the records, the meanings and the facts of every gene), and one
         JSON document with the graph's :py:attr:`record` and the tables computed from the content when it was built
         (the external ids that several genes share, the label families). It is written to a temporary file in the
         same folder and renamed, so an interrupted run leaves either the previous file or none, never a part of one.
@@ -2522,7 +2479,6 @@ class TheGraph(NameResolution, nx.MultiDiGraph):
                 "version_databases": store.versions.databases,
                 "display_databases": store.displays.databases,
                 "key_databases": store.key_databases,
-                "authority_sources": store.authority.sources,
                 "facts_regions": store.gene_facts.regions if store.gene_facts is not None else [],
                 "assembly_exceptions": [
                     [
@@ -2796,11 +2752,6 @@ _EVIDENCE_MEMBERS: dict[str, tuple[Any, int]] = {
     "hk_own": (np.uint64, 2),
     **{name: (np.int32, 1) for name in ("mn_label", "mn_db", "mn_key", "mn_key_db", "mn_gene")},
     "mn_mask": (np.uint64, 2),
-    "au_src": (np.int32, 1),
-    "au_dst": (np.int32, 1),
-    "au_source": (np.int16, 1),
-    "au_relation": (np.int8, 1),
-    "au_date": (np.int32, 1),
     "facts_gene": (np.int32, 1),
     "facts_alive": (np.uint64, 2),
     "facts_outside": (np.uint64, 2),
@@ -2827,9 +2778,7 @@ def _evidence_arrays(store: _Store, words: int) -> dict[str, np.ndarray]:
     Every release mask is written in the graph's one width (:py:func:`_mask_words`), a table without rows too.
     """
     groups, events, holders = store.gene_groups, store.part_events, store.part_holders
-    labels, keys, meanings, authority, facts = (
-        store.key_labels, store.key_holders, store.meanings, store.authority, store.gene_facts,
-    )  # fmt: skip
+    labels, keys, meanings, facts = store.key_labels, store.key_holders, store.meanings, store.gene_facts
     if groups is None or holders is None or facts is None:
         raise IntegrityError("A graph is saved with every table of its evidence.")
     arrays = {
@@ -2845,8 +2794,6 @@ def _evidence_arrays(store: _Store, words: int) -> dict[str, np.ndarray]:
         "hk_own": keys.own,
         "mn_label": meanings.label, "mn_db": meanings.db, "mn_key": meanings.key, "mn_key_db": meanings.key_db,
         "mn_gene": meanings.gene, "mn_mask": meanings.masks,
-        "au_src": authority.src, "au_dst": authority.dst, "au_source": authority.source,
-        "au_relation": authority.relation, "au_date": authority.date,
         "facts_gene": facts.gene, "facts_alive": facts.alive, "facts_outside": facts.outside,
         "facts_flags": facts.flags, "facts_seg_gene": facts.seg_gene, "facts_seg_kind": facts.seg_kind,
         "facts_seg_assembly": facts.seg_assembly, "facts_seg_region": facts.seg_region,
@@ -2908,10 +2855,6 @@ def _read_evidence(store: _Store, arrays: Mapping[str, np.ndarray], tables: Mapp
     store.meanings = _Meanings(
         a["mn_label"], a["mn_db"], a["mn_key"], a["mn_key_db"], a["mn_gene"], a["mn_mask"], databases
     )
-    store.authority = _AuthorityLinks(
-        a["au_src"], a["au_dst"], a["au_source"], a["au_relation"], a["au_date"],
-        [str(name) for name in tables["authority_sources"]], len(AUTHORITY_RELATIONS),
-    )  # fmt: skip
     store.gene_facts = _GeneFacts(
         a["facts_gene"], a["facts_alive"], a["facts_outside"], a["facts_flags"], a["facts_seg_gene"],
         a["facts_seg_kind"], a["facts_seg_assembly"], a["facts_seg_region"], a["facts_seg_start"], a["facts_seg_end"],

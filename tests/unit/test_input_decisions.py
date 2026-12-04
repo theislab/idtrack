@@ -352,7 +352,6 @@ def test_every_match_kind_is_documented():
         "punctuation",
         "par_y",
         "lrg",
-        "secondary",
         "record",
         "isoform",
         "embedded",
@@ -367,5 +366,4 @@ def test_every_match_kind_is_documented():
         "synonym_of_another_gene",
         "spreadsheet_date",
         "greek_letter",
-        "other_writer",
     } == set(READING_REASONS)

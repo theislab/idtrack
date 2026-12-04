@@ -16,7 +16,6 @@ from idtrack.releases import ReleaseRange
 from idtrack.results import (
     AGREEMENTS,
     ASSEMBLY_RELATIONS,
-    AUTHORITY_RELATIONS,
     CHANGES,
     DECIDED_BY,
     EVIDENCE_KINDS,
@@ -35,7 +34,6 @@ from idtrack.results import (
     STEP_KINDS,
     STEP_REASONS,
     TIE_POLICIES,
-    WRITERS,
     Candidate,
     ConversionResult,
     ConversionTable,
@@ -97,7 +95,6 @@ def result(candidates: tuple[Candidate, ...] = (), status: str = "converted", **
         agreement=None,
         origins_for=(),
         origins_against=(),
-        reading_agreement=None,
         assembly_relation=None,
         fork=None,
         alternative_locus_genes=(),
@@ -122,7 +119,6 @@ def provenance(written: str = "2026-12-01T00:00:00Z") -> Provenance:
         first_release=48,
         snapshot_release=115,
         graph_format=7,
-        sources="Ensembl 48-115; HGNC 2026-11-19",
         options={"to_release": 115, "read_at": "74-75"},
         command=None,
         written=written,
@@ -149,7 +145,7 @@ class TestVocabulary:
         """Every word of every table has a sentence of its own."""
         tables = [
             STATUSES, ROUTES, CHANGES, NOTE_TONES, STEP_KINDS, STEP_REASONS, TIE_POLICIES, STATEMENTS, ORIGINS,
-            DECIDED_BY, AGREEMENTS, PLACE_CLASSES, ASSEMBLY_RELATIONS, WRITERS, AUTHORITY_RELATIONS,
+            DECIDED_BY, AGREEMENTS, PLACE_CLASSES, ASSEMBLY_RELATIONS,
             SHARED_IDENTIFIER_RULES, STANDARD_COLUMNS, *REPORT_CLASSES.values(),
         ]  # fmt: skip
         for table in tables:
@@ -160,7 +156,7 @@ class TestVocabulary:
 
     def test_routes_are_ordered_and_the_strongest_kind_of_evidence_names_them(self):
         """Every kind of evidence gives a route; the strongest kind that names a gene decides, never the weakest."""
-        assert list(ROUTES) == ["same_id", "gene_record", "transcript_record", "authority_record", "inferred"]
+        assert list(ROUTES) == ["same_id", "gene_record", "transcript_record", "inferred"]
         assert {kind.route for kind in EVIDENCE_KINDS.values()} == set(ROUTES)
         assert route_of([]) is None
         assert route_of(["same_id"]) == "same_id"
@@ -171,8 +167,6 @@ class TestVocabulary:
         assert (
             route_of(["shared_identifier"]) == route_of(["record_key"]) == route_of(["same_coordinates"]) == "inferred"
         )
-        assert route_of(["authority_pair"]) == "authority_record"
-        assert route_of(["record_key"], issuer=True) == "authority_record"
         with pytest.raises(errors.IntegrityError, match="unknown kind"):
             route_of(["gene_record", "teleport"])
 
@@ -191,7 +185,6 @@ class TestVocabulary:
             "nearest_place",
             "part",
             "record_key",
-            "authority_pair",
             "shared_identifier",
         ]
         order = list(STATEMENTS)
@@ -226,7 +219,6 @@ class TestVocabulary:
         assert list(AGREEMENTS) == ["corroborated", "single", "contested"]
         assert list(PLACE_CLASSES) == ["identical", "half", "overlap", "apart"]
         assert list(ASSEMBLY_RELATIONS) == ["same", "chain", "none"]
-        assert list(WRITERS) == ["annotation", "authority", "infer"]
 
     def test_the_class_of_an_answer_is_a_label_of_its_four_parts(self):
         """The class joins what decided, the agreement, the assemblies and the fork; nothing where a part is missing."""
@@ -250,7 +242,7 @@ class TestVocabulary:
         assert {"shared_identifier_out", "shared_identifier_in"} <= set(STEP_REASONS)
         assert {"shared_identifier", "shared_identifier_beside", "places_unknown"} <= set(NOTE_CODES)
         fields = {field.name for field in dataclasses.fields(Candidate)}
-        assert not {"bridges", "bridge_gap"} & fields and {"links", "route", "sources", "content"} <= fields
+        assert not {"bridges", "bridge_gap"} & fields and {"links", "route", "content"} <= fields
         assert {field.name for field in dataclasses.fields(ExplainedPath)} == {
             "nodes",
             "steps",
@@ -261,8 +253,8 @@ class TestVocabulary:
         assert not hasattr(results, "CRITERIA") and not hasattr(results, "LINK_KINDS")
         assert not hasattr(results, "BridgeCheck") and not hasattr(results, "BRIDGE_RULES")
 
-    def test_the_notes_of_the_rules_and_of_the_two_writers(self):
-        """The notes of a dissent, of the stated exceptions and of the two readings of a name are codes with a tone."""
+    def test_the_notes_of_the_rules_are_codes_with_a_tone(self):
+        """The notes of a dissent, of the stated exceptions and of a name's meanings are codes with a tone."""
         warnings = {
             "contested",
             "id_kept_content_moved",
@@ -270,17 +262,8 @@ class TestVocabulary:
             "gene_at_old_place",
             "several_meanings",
             "alias_only",
-            "content_elsewhere",
-            "writers_disagree",
-            "authority_undated",
-            "withdrawn_by_database",
-            "last_attached",
         }
-        facts = {"authority_agrees", "authority_only", "replaced_by_database"}
-        assert {code: NOTE_CODES[code].tone for code in warnings | facts} == {
-            **dict.fromkeys(warnings, "warning"),
-            **dict.fromkeys(facts, "fact"),
-        }
+        assert {code: NOTE_CODES[code].tone for code in warnings} == dict.fromkeys(warnings, "warning")
         assert list(STANDARD_COLUMNS)[8:12] == ["route", "change", "class", "record_answer"]
 
     def test_the_join_classes(self):
@@ -555,7 +538,6 @@ class TestEvidence:
             assembly_relation="same",
             fork=False,
             evidence=self.rows(),
-            written_by="annotation",
         )
         assert answered.answer_class == "content/contested/same/no_fork"
         assert [row.kind for row in answered.evidence_of("B.1")] == [
@@ -573,8 +555,8 @@ class TestEvidence:
     def test_a_result_of_an_engine_that_states_nothing_has_no_class(self):
         """Where the conversion states neither decision nor evidence, the fields are ``None`` or empty."""
         plain = result()
-        assert (plain.decided_by, plain.record_answer, plain.agreement, plain.reading_agreement) == (None,) * 4
-        assert (plain.origins_for, plain.origins_against, plain.evidence, plain.written_by) == ((), (), (), None)
+        assert (plain.decided_by, plain.record_answer, plain.agreement) == (None,) * 3
+        assert (plain.origins_for, plain.origins_against, plain.evidence) == ((), (), ())
         assert (plain.assembly_relation, plain.fork, plain.answer_class) == (None, None, None)
         assert round_trip(plain) == plain
 
@@ -584,11 +566,9 @@ class TestEvidence:
             {"decided_by": "bridge_gap"},
             {"decided_by": "display_name"},
             {"agreement": "confirmed"},
-            {"reading_agreement": "2:1"},
             {"assembly_relation": "lifted"},
             {"origins_for": ("record",)},
             {"origins_against": ("sequence",)},
-            {"written_by": "infer"},
         ],
     )
     def test_a_result_refuses_a_word_outside_the_vocabulary(self, more):
@@ -596,13 +576,12 @@ class TestEvidence:
         with pytest.raises(errors.IntegrityError):
             result(**more)
 
-    def test_a_candidate_states_its_links_sources_and_content(self):
-        """A candidate's links are kinds of evidence; its sources and its share of the content read back."""
+    def test_a_candidate_states_its_links_and_content(self):
+        """A candidate's links are kinds of evidence; its share of the content reads back."""
         made = dataclasses.replace(
             candidate("B.1", "B.1"),
             links=("kept_transcript", "same_coordinates"),
             route=route_of(["kept_transcript", "same_coordinates"]),
-            sources=("Ensembl 115", "HGNC 2026-11-19"),
             content=(7, 8),
         )
         assert made.route == "transcript_record"

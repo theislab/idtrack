@@ -458,14 +458,12 @@ with its values in angle brackets.
       - Ensembl's gene record names <gene>, which is the answer, while <gene> lies at the identical place of <gene>
         (; <gene> also holds the records of other databases that were its own): it is listed as another candidate.
 
-The records of the identifier's own database
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+A name's meanings
+~~~~~~~~~~~~~~~~~
 
-These notes read the two readings of a name or of another database's identifier (``result.reading_agreement``,
-``result.written_by``, an other reading of reason ``other_writer``, ``Candidate.sources``) or are made by the reading of
-an identifier by its own database's records (:py:mod:`idtrack.notes`: :py:func:`~idtrack.notes.meanings_note`,
-:py:func:`~idtrack.notes.alias_only_note` and the others). This version reads no such record, so no conversion gives
-them.
+These notes are made by functions of :py:mod:`idtrack.notes` (:py:func:`~idtrack.notes.meanings_note`,
+:py:func:`~idtrack.notes.alias_only_note`) from facts that no field of a result holds; no conversion of this version
+calls them.
 
 .. list-table::
     :header-rows: 1
@@ -475,38 +473,6 @@ them.
       - Tone
       - When
       - Its sentence
-    * - ``writers_disagree``
-      - warning
-      - the two readings lead to different genes
-      - <id> read as Ensembl's annotation wrote it and read by its own database's record lead to different genes; the
-        answer follows <writer> (<genes>), and the other reading gives <genes>.
-    * - ``authority_agrees``
-      - fact
-      - the two readings give the same gene
-      - The record of <id>'s own database (<source>) gives the same gene as Ensembl's reading: <gene>.
-    * - ``authority_only``
-      - fact
-      - the identifier's own database pairs it with the gene; Ensembl attaches it to no gene at the release read
-      - <source> pairs <id> with <gene>; Ensembl attaches <id> to no gene at release <r>.
-    * - ``authority_undated``
-      - warning
-      - several undated records of one database claim the string
-      - <n> records of its own database claim <id> and nothing dates them (<key> gives <genes>; ...): the reading is a
-        tie of the records.
-    * - ``replaced_by_database``
-      - fact
-      - the identifier's own database replaced it
-      - <database> replaced <id> by <id> (<date>), which was followed.
-    * - ``withdrawn_by_database``
-      - warning
-      - the identifier's own database withdrew it and names no successor
-      - <database> <withdrew> <id> and names no successor; <genes>, which Ensembl once attached it to, is another
-        reading, not the answer.
-    * - ``last_attached``
-      - warning
-      - the answer rests on an identifier the target release no longer attaches
-      - The answer rests on <id>, which the target release no longer attaches to a gene; release <r> (<date>) was the
-        last that did.
     * - ``several_meanings``
       - warning
       - the name denotes several entities over the releases it was read at
@@ -517,11 +483,6 @@ them.
       - no database ever issued the string as an identifier of its own
       - No database ever issued <string> as an identifier of its own; <database> records it only as an alias, so
         <genes> are candidates, never a silent answer.
-    * - ``content_elsewhere``
-      - warning
-      - the gene the identifier's own database gives has lost its transcripts and records to another gene
-      - The record of <id>'s own database gives <gene>, which holds at <r> neither the transcripts nor the records of
-        other databases it had: <gene> holds them.
 
 The ids in the database asked
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -64,7 +64,6 @@ ROUTE_WORDS: dict[str, str] = {
     "same_id": "the identifier itself",
     "gene_record": "Ensembl's gene id history",
     "transcript_record": "Ensembl's record of the gene's transcripts",
-    "authority_record": "the record of the identifier's own database",
     "inferred": "IDTrack's inference (the identical place, or an identifier two genes carried)",
 }
 
@@ -490,8 +489,6 @@ def methods_sentence(report: JoinReport) -> str:
     parts = [f"{recorded} on the identifier itself or Ensembl's gene id history"]
     if routes["transcript_record"]:
         parts.append(f"{routes['transcript_record']} on {ROUTE_WORDS['transcript_record']}")
-    if routes["authority_record"]:
-        parts.append(f"{routes['authority_record']} on {ROUTE_WORDS['authority_record']}")
     parts.append(f"{routes['inferred']} on {ROUTE_WORDS['inferred']}")
     classes = {key: 0 for key in summary["classes"]["a"]}
     for side in ("a", "b"):

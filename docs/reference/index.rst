@@ -67,8 +67,7 @@ with its meaning, gathered in the :doc:`../glossary`): :py:data:`~idtrack.result
 :py:data:`~idtrack.results.STEP_KINDS`, :py:data:`~idtrack.results.STATEMENTS`, :py:data:`~idtrack.results.ORIGINS`,
 :py:data:`~idtrack.results.EVIDENCE_KINDS`, :py:data:`~idtrack.results.DECIDED_BY`,
 :py:data:`~idtrack.results.AGREEMENTS`, :py:data:`~idtrack.results.PLACE_CLASSES`,
-:py:data:`~idtrack.results.ASSEMBLY_RELATIONS`, :py:data:`~idtrack.results.WRITERS`,
-:py:data:`~idtrack.results.AUTHORITY_RELATIONS`,
+:py:data:`~idtrack.results.ASSEMBLY_RELATIONS`,
 :py:data:`~idtrack.results.MATCH_STEPS`, :py:data:`~idtrack.results.MATCH_PREFIXES`,
 :py:data:`~idtrack.results.READING_REASONS`, :py:data:`~idtrack.results.STEP_REASONS`,
 :py:data:`~idtrack.results.SHARED_IDENTIFIER_RULES` (explained in :doc:`../concepts`).
