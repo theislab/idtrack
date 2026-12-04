@@ -73,10 +73,10 @@ class TestRelationThroughTheMapping:
         assert relation(new, old) == "places_apart"
 
     def test_a_bridge_the_mapping_puts_on_the_gene_is_one_place(self):
-        """The carried place overlaps the later gene on one strand: ``same_place``. Fails if carried places are unread."""
+        """The carried place overlaps the later gene on one strand: ``places_overlap``. Fails if carried places are unread."""
         old = at(1, "1", 100, 200, carried=[(2, "1", 5100, 5200, 1)])
         new = at(2, "1", 5150, 5400, releases=(20,))
-        assert relation(old, new) == "same_place"
+        assert relation(old, new) == "places_overlap"
 
     def test_a_place_the_mapping_does_not_carry_keeps_the_names_rule(self):
         """Where Ensembl publishes no mapping (or the place is not aligned), the names rule stays.
@@ -286,7 +286,7 @@ def test_a_built_graph_keeps_carried_places_exceptions_and_display_databases(mon
         "GRCh37_to_GRCh38.chain.gz": {k: info[k] for k in ("from", "to", "release", "sha256")}
     }
     facts = genes.facts_of_nodes(graph, ["ENSG1.1"]), genes.facts_of_nodes(graph, ["ENSG2.1"])
-    assert relation(*facts) == "same_place"
+    assert relation(*facts) == "places_overlap"
     copy = genes.facts_of_nodes(graph, ["ENSG5.1"])
     assert copy.regions == {38: (("1", 5_000, 6_000),)}
     assert relation(copy, genes.facts_of_nodes(graph, ["ENSG9.1"])) == "places_apart"

@@ -158,7 +158,7 @@ class SharedIdentifierSearch:
            refused); the places of such an id are compared per side (:py:meth:`_Search.sides`).
         2. Where the two genes lie on the reference sequence of one assembly, or Ensembl's mapping of their two
            assemblies carries the earlier place onto the later one, the bridge is taken when the places overlap
-           (``same_place``) and refused when they do not (``places_apart``), whatever else the id names; so is a
+           (``places_overlap``) and refused when they do not (``places_apart``), whatever else the id names; so is a
            copy whose assembly exception's reference region shares no base with the other gene.
         3. Where a gene lies outside the reference sequence (a patch, a haplotype, an alternative locus, an LRG
            record) and the reference region its assembly exception replaces holds the other gene (or it has none: an
@@ -198,7 +198,7 @@ class SharedIdentifierSearch:
             # two genes, joined by no id, as the step between them joins nothing
             return "mitochondrial_genome"
         relation = search.relation(gene, other)
-        if relation in ("same_place", "places_apart"):
+        if relation in ("places_overlap", "places_apart"):
             return relation
         mine, theirs = reader.base_id(gene), reader.base_id(other)
         holders = self._holders(search, middle) if mine != theirs else {}

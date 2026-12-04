@@ -526,9 +526,9 @@ def _carry(world, earlier: int, later: int, segment: tuple[str, int, int, int]) 
 def _relation(world, one: tuple[GenePlace, ...], other: tuple[GenePlace, ...]) -> str:
     """Where two genes lie relative to each other, from their places (the rule of decisions 72, 89 and 103, written here).
 
-    On an assembly where both lie on the reference sequence: ``same_place`` when two places share a base on one region
+    On an assembly where both lie on the reference sequence: ``places_overlap`` when two places share a base on one region
     and strand, else ``places_apart``; else, where Ensembl's mapping carries a place of one onto an assembly on whose
-    reference sequence the other lies, ``same_place`` when a carried place overlaps a place of the other there and
+    reference sequence the other lies, ``places_overlap`` when a carried place overlaps a place of the other there and
     ``places_apart`` when none does; elsewhere ``outside_reference`` when one lies outside the reference sequence,
     ``no_place`` when one has no place, else ``other_assemblies``.
     """
@@ -543,7 +543,7 @@ def _relation(world, one: tuple[GenePlace, ...], other: tuple[GenePlace, ...]) -
             for p in one
             for q in other
         )
-        return "same_place" if found else "places_apart"
+        return "places_overlap" if found else "places_apart"
     order = _assembly_order(world)
     carried = []
     for first, second in ((one, other), (other, one)):
@@ -555,7 +555,7 @@ def _relation(world, one: tuple[GenePlace, ...], other: tuple[GenePlace, ...]) -
                     ):
                         carried.append(overlap(GenePlace(q.assembly, region, start, end, strand, (), True), q))
     if carried:
-        return "same_place" if any(carried) else "places_apart"
+        return "places_overlap" if any(carried) else "places_apart"
     if not all(p.reference for p in one + other):
         return "outside_reference"
     return "no_place" if not one or not other else "other_assemblies"
@@ -626,7 +626,7 @@ def human(real_world):
 def test_pig_gene_through_two_assembly_hand_offs(pig):
     """``ENSSSCG00000000058`` goes from Sscrofa9 (key 9) to 10.2 (102) at 66/67 and to 11.1 (111) at 89/90.
 
-    Ensembl's mapping of Sscrofa9 onto 10.2 puts version 1 where version 2 lies (``same_place``); no mapping of 10.2
+    Ensembl's mapping of Sscrofa9 onto 10.2 puts version 1 where version 2 lies (``places_overlap``); no mapping of 10.2
     onto 11.1 is published (``other_assemblies``).
     """
     result = explained(pig.api, "ENSSSCG00000000058.1")
@@ -647,7 +647,7 @@ def test_pig_gene_through_two_assembly_hand_offs(pig):
             reason="new_version",
             # Ensembl maps Sscrofa9 onto 10.2 (its chain file), and no assembly onto 11.1: the place of version 1,
             # carried onto 10.2, overlaps version 2; versions 2 and 3 are not compared
-            places="other_assemblies" if (old_assembly, assembly) == (102, 111) else "same_place",
+            places="other_assemblies" if (old_assembly, assembly) == (102, 111) else "places_overlap",
         )
         for a, b, old, new, weight, old_assembly, assembly in expected
     )
@@ -696,7 +696,7 @@ def test_human_split_onto_alternative_loci(human):
             assembly=37,
             old_assembly=37,
             reason="new_version",
-            places="same_place",
+            places="places_overlap",
         ),
     )
     assert tuple(dataclasses.replace(node, places=()) for node in result.path.nodes) == (

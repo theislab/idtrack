@@ -681,7 +681,7 @@ class TestBridgeRules:
         result = builder.track().convert("A.1", to_release=9, explain=True)
         assert genes(result) == ["B.1"]
         assert checks(result) == {
-            ("A.1", "B.1"): ("same_place", True, (("X", "same_place"),)),
+            ("A.1", "B.1"): ("places_overlap", True, (("X", "places_overlap"),)),
             ("A.1", "C.1"): ("places_apart", False, (("Y", "places_apart"),)),
             ("A.1", "D.1"): ("places_apart", False, (("Z", "places_apart"),)),
         }
@@ -754,7 +754,7 @@ class TestBridgeRules:
             builder.transcript("AT.1", "A.1", range(1, 5)).transcript("AT.1", "B.1", range(5, 7))
             result = builder.track().convert("A.1", to_release=9, explain=True)
             assert genes(result) == expected, b_region
-            rule = "same_place" if expected else "places_apart"
+            rule = "places_overlap" if expected else "places_apart"
             assert checks(result) == {("A.1", "B.1"): (rule, bool(expected), (("AT.1", rule),))}
 
     def test_a_transcript_listed_at_the_target_answers_by_content_unless_its_holder_lies_apart(self):
@@ -780,7 +780,7 @@ class TestBridgeRules:
     def test_the_rules_and_relations_have_texts(self):
         """Every rule and every relation of places has a text for the explained path (the web app's path view)."""
         assert set(SHARED_IDENTIFIER_RULES) == {
-            "same_place",
+            "places_overlap",
             "never_shared",
             "outside_reference",
             "synonym",
@@ -791,7 +791,7 @@ class TestBridgeRules:
             "mitochondrial_genome",
         }
         assert set(PLACE_RELATIONS) == {
-            "same_place",
+            "places_overlap",
             "places_apart",
             "other_assemblies",
             "outside_reference",
@@ -817,7 +817,7 @@ class TestBridgeRules:
         steps = [s for s in result.path.steps if s.kind == "history"]
         assert [(s.source, s.target, s.places) for s in steps] == [
             ("A.1", "A.2", "places_apart"),
-            ("A.2", "A.3", "same_place"),
+            ("A.2", "A.3", "places_overlap"),
             ("A.3", "A.4", "places_apart"),
             ("A.4", "A.5", "other_assemblies"),
         ]

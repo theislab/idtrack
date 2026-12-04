@@ -440,7 +440,7 @@ STEP_REASONS: dict[str, str] = {
 #: assemblies otherwise, two genes that lie on chromosomes or the mitochondrial genome only, on sequences of different
 #: names, lie apart (:py:func:`idtrack.graph.genes.relation`).
 PLACE_RELATIONS: dict[str, str] = {
-    "same_place": (
+    "places_overlap": (
         "On one assembly the two genes overlap (one sequence region, one strand), or a place carried onto the other's "
         "assembly by Ensembl's mapping of the two assemblies overlaps it."
     ),
@@ -467,7 +467,7 @@ PLACE_RELATIONS: dict[str, str] = {
 #: (:py:attr:`SharedIdentifierCheck.through`). A shared identifier is evidence that one gene became the other only when
 #: the id leaves one gene for the other at the same place.
 SHARED_IDENTIFIER_RULES: dict[str, str] = {
-    "same_place": (
+    "places_overlap": (
         "Taken: the two genes overlap on one assembly, or Ensembl's mapping of their two assemblies carries one onto "
         "the other."
     ),
@@ -507,7 +507,7 @@ SHARED_IDENTIFIER_RULES: dict[str, str] = {
 }
 
 #: The rules of :py:data:`SHARED_IDENTIFIER_RULES` under which the link is taken.
-SHARED_IDENTIFIER_RULES_TAKEN: frozenset[str] = frozenset({"same_place", "never_shared", "outside_reference"})
+SHARED_IDENTIFIER_RULES_TAKEN: frozenset[str] = frozenset({"places_overlap", "never_shared", "outside_reference"})
 
 #: The kinds of statement an answer is decided by, in the order in which they are read: statement to meaning. For a
 #: gene read at one release and a target release, each names the genes of the target release it supports; the first

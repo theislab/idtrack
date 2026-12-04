@@ -70,12 +70,12 @@ class TestRelation:
         ``places_apart``), if a gene without places is taken as a copy, or if two assemblies are compared.
         """
         a = at((38, "1", 100, 200, 1))
-        assert relation(a, at((38, "1", 150, 300, 1))) == "same_place"
+        assert relation(a, at((38, "1", 150, 300, 1))) == "places_overlap"
         assert relation(a, at((38, "1", 900, 950, 1))) == "places_apart"
         assert relation(a, COPY) == "outside_reference"
         assert relation(a, genes.NO_FACTS) == "no_place"
         assert relation(a, at((37, "1", 100, 200, 1))) == "other_assemblies"
-        assert relation(GeneFacts({38: (("1", 100, 200, 1),)}, True, True), a) == "same_place"
+        assert relation(GeneFacts({38: (("1", 100, 200, 1),)}, True, True), a) == "places_overlap"
 
 
 class TestCountGenes:
@@ -201,7 +201,7 @@ class TestRepeatedRegions:
         elsewhere = facts_of([(38, "Y", 2_000_000, 2_100_000, 1, ALL)], 0, self.REPEATS)
         outside_par = facts_of([(38, "Y", 20_000_000, 20_100_000, 1, ALL)], 0, self.REPEATS)
         assert y_copy.reference == {38: (("X", 155_800_000, 155_810_000, 1),)}
-        assert relation(x_gene, y_copy) == "same_place"
+        assert relation(x_gene, y_copy) == "places_overlap"
         facts = {"X1": x_gene, "Y1": y_copy, "Y2": elsewhere}
         assert count_genes(["X1", "Y1"], facts, {}) == 1 and count_genes(["X1", "Y2"], facts, {}) == 2
         assert outside_par.reference == {38: (("Y", 20_000_000, 20_100_000, 1),)}

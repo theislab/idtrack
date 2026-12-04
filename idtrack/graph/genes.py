@@ -496,7 +496,7 @@ def _carried_relation(one: GeneFacts, other: GeneFacts) -> str | None:
     """Compare a gene's places carried onto another assembly with the other gene's places there.
 
     Returns:
-        str | None: ``same_place`` when a carried place of one overlaps a place of the other on its assembly,
+        str | None: ``places_overlap`` when a carried place of one overlaps a place of the other on its assembly,
         ``places_apart`` when places were carried onto an assembly of the other and none overlaps, ``None`` when no
         place of either was carried onto an assembly on whose reference sequence the other lies.
     """
@@ -505,7 +505,7 @@ def _carried_relation(one: GeneFacts, other: GeneFacts) -> str | None:
         for assembly in mine.carried.keys() & theirs.reference.keys():
             compared = True
             if any(overlap(a, b) for a in mine.carried[assembly] for b in theirs.reference[assembly]):
-                return "same_place"
+                return "places_overlap"
     return "places_apart" if compared else None
 
 
@@ -552,10 +552,10 @@ def relation(one: GeneFacts, other: GeneFacts) -> str:
         other: The facts of the other.
 
     Returns:
-        str: In this order: ``same_place`` when, on an assembly on whose reference sequence both lie, a place of one
+        str: In this order: ``places_overlap`` when, on an assembly on whose reference sequence both lie, a place of one
         overlaps a place of the other (:py:func:`same_place`); ``places_apart`` when they lie on the reference sequence
         of a common assembly and no places overlap there; else, where a place of one was carried onto an assembly on
-        whose reference sequence the other lies (Ensembl's mapping of the assemblies), ``same_place``
+        whose reference sequence the other lies (Ensembl's mapping of the assemblies), ``places_overlap``
         when a carried place overlaps a place of the other there and ``places_apart`` when none does; else, where
         either lies outside the reference sequence, ``places_apart`` when the reference region a copy stands for
         (Ensembl's assembly exception) shares no base with what the other stands for, or lies on whole sequences of
@@ -565,7 +565,7 @@ def relation(one: GeneFacts, other: GeneFacts) -> str:
         else ``other_assemblies``.
     """
     if one.reference.keys() & other.reference.keys():
-        return "same_place" if same_place(one, other) else "places_apart"
+        return "places_overlap" if same_place(one, other) else "places_apart"
     carried = _carried_relation(one, other)
     if carried is not None:
         return carried

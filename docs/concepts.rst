@@ -170,7 +170,7 @@ one gene became the other, so it is taken only where the identifier is evidence 
 
     * - Check (the rule in ``SharedIdentifierCheck.through``)
       - A bridge is taken or refused because
-    * - ``same_place`` (taken)
+    * - ``places_overlap`` (taken)
       - The two genes overlap on one assembly (same sequence region and strand), or, across an assembly change for
         which Ensembl publishes a mapping of the two assemblies (human, mouse, pig Sscrofa9 to Sscrofa10.2), the
         earlier place carried onto the later assembly overlaps the later gene.

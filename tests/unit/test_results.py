@@ -588,6 +588,6 @@ class TestEvidence:
 
     def test_the_check_of_a_shared_identifier_reads_back(self):
         """The explained path lists the links through a shared identifier that the search considered."""
-        check = SharedIdentifierCheck("A.1", "B.1", "same_place", True, (("123", "same_place"),))
+        check = SharedIdentifierCheck("A.1", "B.1", "places_overlap", True, (("123", "places_overlap"),))
         path = ExplainedPath(nodes=(), steps=(), shared_identifiers=(check,))
         assert ExplainedPath.from_dict(json.loads(json.dumps(path.to_dict()))) == path
