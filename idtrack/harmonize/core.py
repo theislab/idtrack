@@ -257,6 +257,12 @@ def convert_features(
         tuple: The conversions (:py:class:`idtrack.results.ConversionTable`, one result per feature, in order; its
         provenance names the releases read and the dating) and ``{gene: final-database names}`` (sorted; empty for a
         gene without an id in the final database).
+
+    Raises:
+        idtrack.errors.InvalidArgumentError: For a *from_release* that is no release, range, ``"infer"`` or time of
+            writing (:py:func:`reading_of`).
+        idtrack.errors.InputError: For a release, a range or a database :py:meth:`idtrack.API.convert_many` or
+            :py:meth:`idtrack.API.gene_to_database` refuses.
     """
     reading = reading_of(from_release, "from_release")
     results = _read_dataset(api, feature_names, reading, to_release, from_database, progress)
@@ -283,7 +289,8 @@ def tie_rule(result: ConversionResult) -> str | None:
     ``range``; one of several genes read, ``readings``; for one gene read, the first exception where the record names
     one gene and the tie is the id's and the holder's (:py:func:`idtrack.engine.decide.first_exception`), else the
     first kind of statement in rule A's order (record, content, place, then a shared identifier) that names several
-    genes (:py:func:`idtrack.engine.decide.named`).
+    genes (:py:func:`idtrack.engine.decide.named`); ``unstated`` where the result names no gene read, or where no kind
+    of statement names several genes.
 
     Args:
         result: A conversion.
@@ -376,11 +383,12 @@ def taken_gene(
 
     A function of the result's notes and rows of evidence (the rows of content and of place that such an answer
     carries), never a second search: ``take_transcript_holder`` takes the gene that holds more of the transcripts the
-    id read had at the release read, of the first exception's tie and, within one assembly
-    (:py:data:`idtrack.engine.defaults.FIRST_EXCEPTION_RELATIONS`), of an id that answers itself with the note
-    ``id_kept_content_moved``; ``take_nearest_successor`` takes, of a tie of recorded successors, the one gene that lies
-    nearest the old gene's place (identical before half before overlap), and nothing where two lie equally near or
-    none has a place compared. No option applies to any other answer.
+    id read had at the release read, of the first exception's tie (:py:func:`tie_rule` gives ``first_exception``) and,
+    within one assembly (:py:data:`idtrack.engine.defaults.FIRST_EXCEPTION_RELATIONS`), of an id that answers itself
+    alone with the note ``id_kept_content_moved``; ``take_nearest_successor`` takes, of a tie of recorded successors
+    (:py:func:`tie_rule` gives ``record``), the one gene whose rows of place lie nearest the old gene's place, in the
+    order of :py:data:`idtrack.results.PLACE_CLASSES` (identical, half, overlap, apart), and nothing where two lie
+    equally near or none has a row of place. No option applies to any other answer.
 
     Args:
         result: A conversion.
@@ -461,16 +469,16 @@ def feature_table(
     A feature's gene is the gene of its conversion's answer (:py:attr:`idtrack.results.ConversionResult.genes`, the
     decision as Ensembl genes). An answer of several genes is a tie, kept unconverted, unless an option takes one of
     its genes by its written rule (:py:func:`taken_gene`, :py:data:`TIE_OPTIONS`; both off by default);
-    ``take_transcript_holder`` also takes, for an id that answers itself with the note ``id_kept_content_moved``, the
-    gene that holds its transcripts.
+    ``take_transcript_holder`` also takes, within one assembly, for an id that answers itself with the note
+    ``id_kept_content_moved``, the gene that holds its transcripts.
 
     Args:
         feature_names: The dataset's feature names, in file order.
         matchings: :py:meth:`idtrack.API.convert` results, one per feature, in the same order: a list of them, or the
             table :py:meth:`idtrack.API.convert_many` returns.
         gene_names: ``{ensembl_gene: names}``: the final-database names of every gene of every answer (empty: none).
-        take_transcript_holder: For the first exception's tie, take the gene that holds the transcripts.
-        take_nearest_successor: For a tie of recorded successors, take the one at the old gene's nearest place.
+        take_transcript_holder: Apply the option ``take_transcript_holder`` (:py:func:`taken_gene`).
+        take_nearest_successor: Apply the option ``take_nearest_successor`` (:py:func:`taken_gene`).
 
     Returns:
         pandas.DataFrame: Indexed by the input names, in file order, with the columns ``status`` (one of
@@ -485,7 +493,12 @@ def feature_table(
         its stable id, or one of its final-database names, compared without case), ``tie`` (the rule that made a tie,
         :py:data:`TIE_RULES`; missing for an answer of one gene), ``taken_by`` (the option that took a gene of the
         tie, :py:data:`TIE_OPTIONS`; else missing), and the columns of :py:data:`CONVERSION_COLUMNS` (as a conversion
-        table writes them, :py:data:`idtrack.results.STANDARD_COLUMNS`; missing where empty).
+        table writes them, :py:data:`idtrack.results.STANDARD_COLUMNS`, and the result's ``decided_by`` and
+        ``agreement``; missing where empty).
+
+    Raises:
+        idtrack.errors.IntegrityError: For a result whose query is not the feature at its position.
+        ValueError: For a number of results that differs from the number of features.
     """
     rows = []
     for name, m in zip(feature_names, matchings, strict=True):
@@ -578,6 +591,9 @@ def output_plan(table: pd.DataFrame, merge: str, keep_unconverted: bool) -> pd.D
         (``tie``, ``taken_by`` and the columns of :py:data:`CONVERSION_COLUMNS`) as text: the input feature's value,
         or for a feature of several inputs each input's value in the order of ``query_ids``, ``";"``-joined (an empty
         place where an input has none); missing where no input has one.
+
+    Raises:
+        idtrack.errors.IntegrityError: For two output features of one name (a fault of the package).
     """
     converted = table["status"].isin(["converted", "converted_no_final_id"])
     groups: dict[str, list[int]] = {}
