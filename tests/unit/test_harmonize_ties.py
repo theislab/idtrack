@@ -350,14 +350,15 @@ def test_a_cache_of_another_format_is_refused(tmp_path):
 
 
 # ---------------------------------------------------------------------------------------------------------------------
-# An id that answers itself while its transcripts moved (a dataset dated from its own features)
+# An id that answers itself while its transcripts moved
 
 
 def _kept_id_result():
-    """The made-up result of the default reading of a dated list: A answers itself, with the note and B's rows.
+    """A result made by hand: A answers itself alone, with the note ``id_kept_content_moved`` and B's rows.
 
-    Built from the first exception's tie of a release given, with B a candidate that is not best: what the default
-    call gives where a list dates itself and no release is given.
+    Built from the first exception's tie of a release given, with B a candidate that is not best. Within one assembly
+    the decision never gives it (where the note holds there, the answer is the tie of A and B); the feature table and
+    the report read such a result as it stands.
     """
     import dataclasses
 
@@ -372,24 +373,23 @@ def _kept_id_result():
     return kept
 
 
-def test_an_id_kept_whose_transcripts_moved_stays_its_own_feature_by_default():
-    """Not a tie and nothing dropped: the id is its feature, and the option takes the gene that holds the transcripts.
+def test_an_id_kept_whose_transcripts_moved_stays_its_own_feature():
+    """Not a tie and nothing dropped: the id is its feature, with or without an option, in every relation.
 
-    Fails where the default moves the feature, or where the option does not read the note and the rows of content.
+    An option takes a gene of a tie only; an id that answers itself alone is no tie. Fails where a feature whose answer
+    is one gene is moved to another gene by an option.
     """
-    kept = _kept_id_result()
-    names = {"A.1": ["A"], "B.1": ["B"]}
-    row = feature_table(["A.1"], [kept], names).loc["A.1"]
-    assert (row["status"], row["ensembl_gene"], row["tie"], row["taken_by"]) == ("converted", "A.1", None, None)
-    assert "id_kept_content_moved" in row["notes"]
-    row = feature_table(["A.1"], [kept], names, take_transcript_holder=True).loc["A.1"]
-    assert (row["status"], row["ensembl_gene"], row["taken_by"]) == ("converted", "B.1", "take_transcript_holder")
-    assert row["reason"].startswith("the id A.1 is still listed and B.1 holds more of its transcripts")
-    assert feature_table(["A.1"], [kept], names, take_nearest_successor=True).loc["A.1", "ensembl_gene"] == "A.1"
     import dataclasses
 
-    across = dataclasses.replace(kept, assembly_relation="chain")  # the measurement is within one assembly
-    assert taken_gene(across, take_transcript_holder=True) is None
+    kept = _kept_id_result()
+    names = {"A.1": ["A"], "B.1": ["B"]}
+    for relation in ("same", "chain"):
+        result = dataclasses.replace(kept, assembly_relation=relation)
+        for options in ({}, {"take_transcript_holder": True}, {"take_nearest_successor": True}):
+            row = feature_table(["A.1"], [result], names, **options).loc["A.1"]
+            assert (row["status"], row["ensembl_gene"], row["tie"], row["taken_by"]) == ("converted", "A.1", None, None)
+            assert "id_kept_content_moved" in row["notes"]
+        assert taken_gene(result, take_transcript_holder=True) is None
 
 
 def test_the_report_counts_ids_kept_whose_transcripts_moved(tmp_path, monkeypatch):

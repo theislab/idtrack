@@ -19,7 +19,6 @@ import numpy as np
 import pandas as pd
 
 from idtrack import ids, output
-from idtrack.engine import defaults
 from idtrack.engine.decide import first_exception, named
 from idtrack.errors import IntegrityError, InvalidArgumentError
 from idtrack.releases import ReleaseRange
@@ -331,22 +330,6 @@ def _first_exception_pair(result: ConversionResult) -> tuple[str, str] | None:
     return found[1], found[2]
 
 
-def _kept_moved(result: ConversionResult) -> tuple[str, str] | None:
-    """Return ``(the id read, the gene that holds its transcripts)`` where an id answers itself and its content moved.
-
-    The answer is the id read alone and the result carries the note ``id_kept_content_moved``; the rows of content
-    name the gene that holds strictly more of the id's transcripts (:py:func:`idtrack.engine.decide.first_exception`).
-    """
-    read = _genes_read(result)
-    if len(read) != 1 or len(result.genes) != 1 or "id_kept_content_moved" not in result.note_codes():
-        return None
-    (gene_read,) = read
-    found = first_exception(_rows_of(result, gene_read), gene_read, True, result.assembly_relation)
-    if found is None or found[0] != "id_kept_content_moved" or found[1] != result.genes[0]:
-        return None
-    return found[1], found[2]
-
-
 def _nearest(result: ConversionResult) -> tuple[str, str] | None:
     """Return ``(gene, place class)`` of the one gene of a result's answer nearest the place of the gene read.
 
@@ -383,9 +366,9 @@ def taken_gene(
 
     A function of the result's notes and rows of evidence (the rows of content and of place that such an answer
     carries), never a second search: ``take_transcript_holder`` takes the gene that holds more of the transcripts the
-    id read had at the release read, of the first exception's tie (:py:func:`tie_rule` gives ``first_exception``) and,
-    within one assembly (:py:data:`idtrack.engine.defaults.FIRST_EXCEPTION_RELATIONS`), of an id that answers itself
-    alone with the note ``id_kept_content_moved``; ``take_nearest_successor`` takes, of a tie of recorded successors
+    id read had at the release read, of the first exception's tie (:py:func:`tie_rule` gives ``first_exception``: where
+    the note ``id_kept_content_moved`` holds within one assembly, the decision makes that tie, and an id that answers
+    itself alone is no tie); ``take_nearest_successor`` takes, of a tie of recorded successors
     (:py:func:`tie_rule` gives ``record``), the one gene whose rows of place lie nearest the old gene's place, in the
     order of :py:data:`idtrack.results.PLACE_CLASSES` (identical, half, overlap, apart), and nothing where two lie
     equally near or none has a row of place. No option applies to any other answer.
@@ -407,16 +390,6 @@ def taken_gene(
                 moved,
                 "take_transcript_holder",
                 f"the tie of the id {kept} and {moved}, which holds more of its transcripts; take_transcript_holder "
-                f"took {moved}",
-            )
-    if rule is None and take_transcript_holder and result.assembly_relation in defaults.FIRST_EXCEPTION_RELATIONS:
-        pair = _kept_moved(result)
-        if pair is not None:
-            kept, moved = pair
-            return (
-                moved,
-                "take_transcript_holder",
-                f"the id {kept} is still listed and {moved} holds more of its transcripts; take_transcript_holder "
                 f"took {moved}",
             )
     if rule == "record" and take_nearest_successor:
