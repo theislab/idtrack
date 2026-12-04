@@ -1,0 +1,12 @@
+$ idtrack harmonize human study_a.h5ad study_b.h5ad --out merged.h5ad --from-release study_a=93 --take-transcript-holder --report report.tsv --counts X --cache harmonization
+merged.h5ad	20 cells	5 features	2 datasets
+$ grep -v "^#" report.tsv
+dataset	section	value	features	counts
+study_a	status	converted	3	435.0
+study_a	route	same_id	3	435.0
+study_b	status	converted	2	280.0
+study_b	status	not_in_graph	1	155.0
+study_b	route	same_id	2	280.0
+	status	converted	5	715.0
+	status	not_in_graph	1	155.0
+	route	same_id	5	715.0

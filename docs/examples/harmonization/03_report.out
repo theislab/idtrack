@@ -1,0 +1,9 @@
+   dataset section         value  features  counts
+0  study_a  status     converted         3   435.0
+1  study_a   route       same_id         3   435.0
+2  study_b  status     converted         2   280.0
+3  study_b  status  not_in_graph         1   155.0
+4  study_b   route       same_id         2   280.0
+5      NaN  status     converted         5   715.0
+6      NaN  status  not_in_graph         1   155.0
+7      NaN   route       same_id         5   715.0

@@ -1,0 +1,4 @@
+ids default {'pbmc3k': '74-75', 'pbmc_1k_v3': '92-93', '500_PBMC_3p_LT': '98'}
+ids given {'pbmc3k': '75', 'pbmc_1k_v3': '93', '500_PBMC_3p_LT': '98'}
+symbols default {'pbmc3k': '75', 'pbmc_1k_v3': '93', '500_PBMC_3p_LT': '98'}
+symbols given {'pbmc3k': '75', 'pbmc_1k_v3': '93', '500_PBMC_3p_LT': '98'}

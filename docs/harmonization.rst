@@ -25,60 +25,11 @@ A small example
 Two toy datasets, one with symbols and an Ensembl id, one with a name that is no gene, on the human graph of 115
 (:doc:`installation`):
 
-.. code-block:: python
+.. literalinclude:: examples/harmonization/01_toy.py
+    :language: python
 
-    import anndata as ad
-    import numpy as np
-    import pandas as pd
-
-    from idtrack.harmonize import HarmonizeFeatures
-
-    for name, genes in {"study_a": ["TP53", "BRCA1", "ENSG00000146648"], "study_b": ["TP53", "KRAS", "NOT_A_GENE"]}.items():
-        X = np.arange(10 * len(genes), dtype=np.float32).reshape(10, len(genes))
-        cells = pd.DataFrame(index=[f"cell_{i}" for i in range(10)])
-        ad.AnnData(X=X, obs=cells, var=pd.DataFrame(index=genes)).write_h5ad(f"{name}.h5ad")
-
-    harmonizer = HarmonizeFeatures(
-        project_name="my_project",
-        data_h5ad_dict={"study_a": "study_a.h5ad", "study_b": "study_b.h5ad"},
-        project_local_repository="./harmonization",   # the result cache, one JSON file per dataset
-        idtrack_local_repository="./idtrack_cache",   # the local repository that holds the graph
-        to_release=115,
-        organism="homo_sapiens",
-        snapshot_release=115,
-        to_database="HGNC Symbol",
-        verbosity=0,
-    )
-    report = harmonizer.conversion_report()        # one row per input feature
-    print(report[["dataset", "query_id", "status", "ensembl_gene", "final_id", "read_at"]].to_string())
-
-    adata = harmonizer.unify_multiple_anndatas(features="union")   # or features="intersect"
-    print(adata.var[["converted_id", "idtrack_status_study_a", "idtrack_status_study_b"]].to_string())
-    print(adata.varm["idtrack_measured"].to_string())
-    print(adata.uns["idtrack"]["datasets"]["study_a"]["dating"])
-
-.. code-block:: text
-
-       dataset         query_id        status        ensembl_gene final_id read_at
-    0  study_a             TP53     converted  ENSG00000141510.20     TP53     115
-    1  study_a            BRCA1     converted  ENSG00000012048.27    BRCA1     115
-    2  study_a  ENSG00000146648     converted  ENSG00000146648.22     EGFR     115
-    3  study_b             TP53     converted  ENSG00000141510.20     TP53     115
-    4  study_b             KRAS     converted  ENSG00000133703.15     KRAS     115
-    5  study_b       NOT_A_GENE  not_in_graph                 NaN      NaN     NaN
-                       converted_id idtrack_status_study_a    idtrack_status_study_b
-    ENSG00000012048.27        BRCA1              converted                       NaN
-    ENSG00000133703.15         KRAS                    NaN                 converted
-    ENSG00000141510.20         TP53              converted                 converted
-    ENSG00000146648.22         EGFR              converted                       NaN
-    NOT_A_GENE                  NaN                    NaN  unconverted_not_in_graph
-                        study_a  study_b
-    ENSG00000012048.27     True    False
-    ENSG00000133703.15    False     True
-    ENSG00000141510.20     True     True
-    ENSG00000146648.22     True    False
-    NOT_A_GENE            False     True
-    cannot tell when it was written: its gene ids and symbols fit every release from 48 (December 2007) to 115 (September 2025) alike (two assemblies); 3 of 3 identifiers found
+.. literalinclude:: examples/harmonization/01_toy.out
+    :language: text
 
 The constructor converts every feature of every dataset (the long part: :doc:`performance`) and caches the results;
 the methods after it read them. The two toy datasets are too short to tell their release (their features fit every
@@ -113,11 +64,11 @@ default, ``"infer"``. It takes one reading for every dataset (``from_release_by_
       - at the range the dataset's features date it to within the releases in use then
         (:py:func:`idtrack.releases.in_use`), or, where it fits none of them, at those releases.
 
-**When to give a release.** Give a release (or a range) when the features are one release's gene models, the features
-of a count matrix made with that release's annotation: they are then read as that release wrote them and followed as
-its models to the target, and an id still listed whose transcripts of that release are now mostly another gene's is
-the first exception's tie (:ref:`harmonization-ties`). A release is never chosen for you: without one, the dataset is
-read by the default.
+**When to give a release.** Give a release (or a range) when the features are one release's gene models, the features of
+a count matrix made with that release's annotation: they are then read as that release wrote them and followed as its
+models to the target, and an id still listed whose transcripts of that release are now mostly another gene's is, within
+one assembly, the first exception's tie (:ref:`harmonization-ties`). A release is never chosen for you: without one, the
+dataset is read by the default.
 
 At a range, each feature is read at every release of the range at which the graph holds it; where the releases give
 the same answer that is the answer, and where they differ the answer is their tie (the note ``answers_differ_in_range``
@@ -154,9 +105,10 @@ The rules of the output
 * **Several input features of one dataset on one gene** (an Ensembl merge, or two aliases; ``merge=`` of the same two
   methods): ``merge="sum"`` adds them up (right for counts; status ``merged``); ``merge="flag"`` (default, for
   normalised data, where a sum has no meaning) keeps the feature that names the gene itself as the gene's feature
-  and flags the others (``unconverted_merge_partner``).
+  and flags the others (``unconverted_merge_partner``); where none of them, or several, name the gene, all are
+  flagged and the gene has no feature.
 * **Names made unique by single-cell tools** (``SRF.1`` beside ``SRF`` in one dataset) are copies of the name they
-  repeat (:ref:`reading-rules`); ``idtrack_reason`` names the feature copied.
+  repeat (:ref:`reading-copies`); ``idtrack_reason`` names the feature copied.
 * ``api=`` passes an :py:class:`idtrack.API` whose graph is already loaded; without it, the graph is loaded only
   when some dataset is not in the result cache.
 
@@ -215,7 +167,7 @@ Ties, by a written rule
 A feature whose answer is a tie of several genes is kept unconverted (``unconverted_tie``): IDTrack never chooses
 silently. ``idtrack_tie`` names the rule that made the tie (:py:data:`idtrack.harmonize.TIE_RULES`), read from the
 conversion's rows of evidence by :py:func:`idtrack.harmonize.tie_rule` with the engine's own reading of the rows
-(:ref:`concept-ranking`):
+(the rules named by their letters are those of :ref:`concept-ranking`):
 
 .. list-table::
     :header-rows: 1
@@ -247,48 +199,35 @@ is recorded in ``uns["idtrack"]["options"]``, and ``idtrack_taken_by`` and the r
 name the features it moved. No option acts on any other tie.
 
 ``take_transcript_holder=True``
-    For an id still listed whose transcripts of the release read are now mostly another gene's, take the gene that
-    holds the transcripts, within one assembly: of the first exception's tie, where the dataset's release was given,
-    and of an id that answers itself with the note ``id_kept_content_moved``, where the dataset is read without a
-    release given; the holder is read from the note and the conversion's rows of content. Without the option such an
-    id is converted to itself, and the report counts it (section ``first_exception``, ``id_kept_content_moved``).
-    **What is measured** (the benchmark
-    repository's experiment ``contests``, ``first_exception``, and its table ``first_exception_detector.tsv``): within
-    one assembly the gene that holds the transcripts receives the molecules when the reads are counted again against
-    the target release's annotation: for 63 of 66 human genes judged by molecules (Wilson 95 % interval 87.5 to
-    98.4 %), and 19 of 19 on genes no earlier library judged; of 77 expressed human genes the rule flags, the molecules
-    of 74 moved, each to the gene that holds the transcripts. The answer stays a tie because the fresh genes are fewer
-    than the 30 judged units the package's bar asks before a rule decides, and because the id is what Ensembl's record
-    names; for a count matrix whose reads would be counted again, the holder is where the molecules go.
+    For an id still listed whose transcripts of the release read are now mostly another gene's, take the gene that holds
+    the transcripts: of the first exception's tie, which arises within one assembly where the dataset's release is given
+    or found by its dating. Across a change of assembly the engine does not make that tie: the id is its own answer with
+    the note ``id_kept_content_moved`` and no option acts on it. Without the option the tie stays ``unconverted_tie``;
+    the report counts both (section ``first_exception``: ``tie`` and ``id_kept_content_moved``). **What is measured**
+    (the benchmark repository's experiment ``contests``, ``first_exception``, and its table
+    ``first_exception_detector.tsv``): within one assembly the gene that holds the transcripts receives the molecules
+    when the reads are counted again against the target release's annotation: for 63 of 66 human genes judged by
+    molecules (Wilson 95 % interval 87.5 to 98.4 %), and 19 of 19 on genes no earlier library judged; of 77 expressed
+    human genes the rule flags, the molecules of 74 moved, each to the gene that holds the transcripts. The answer stays
+    a tie because the fresh genes are fewer than the 30 judged units the package's bar asks before a rule decides, and
+    because the id is what Ensembl's record names; for a count matrix whose reads would be counted again, the holder is
+    where the molecules go.
 
 ``take_nearest_successor=True``
     For a tie of recorded successors, take the successor at the old gene's nearest place (identical before each covering
-    half of the other before any overlap), where exactly one lies nearest; with two equally near, or no place compared,
-    the tie stays. **What is measured** (the experiment ``contests``, ``nearest_place_as_separator``): on the organisms
-    the rules were developed on, the nearest place is the naming committee's gene for 84 of 93 human and 958 of 968
-    mouse ids through a change of assembly; on the organism held out, zebrafish, it is right for 294 of 403 (73.0 %,
-    68.4 to 77.1), against a line written before any of its ids was judged: **the rule did not hold on the organism
-    held out**, most of its misses in families of tandem copies, and it is offered as a choice, not as the package's
-    answer.
+    half of the other before any overlap before apart, :py:data:`idtrack.results.PLACE_CLASSES`), where exactly one lies
+    nearest; with two equally near, or no place compared, the tie stays. **What is measured** (the experiment
+    ``contests``, ``nearest_place_as_separator``): on the organisms the rules were developed on, the nearest place is
+    the naming committee's gene for 84 of 93 human and 958 of 968 mouse ids through a change of assembly; on the
+    organism held out, zebrafish, it is right for 294 of 403 (73.0 %, 68.4 to 77.1), against a line written before any
+    of its ids was judged: **the rule did not hold on the organism held out**, most of its misses in families of tandem
+    copies, and it is offered as a choice, not as the package's answer.
 
-.. code-block:: python
+.. literalinclude:: examples/harmonization/02_holder.py
+    :language: python
 
-    holder = HarmonizeFeatures(
-        project_name="my_project",
-        data_h5ad_dict={"study_a": "study_a.h5ad", "study_b": "study_b.h5ad"},
-        project_local_repository="./harmonization",
-        idtrack_local_repository="./idtrack_cache",
-        to_release=115,
-        organism="homo_sapiens",
-        snapshot_release=115,
-        take_transcript_holder=True,
-        verbosity=0,
-    )
-    print(holder.provenance()["options"])
-
-.. code-block:: text
-
-    {'merge': 'flag', 'keep_unconverted': True, 'take_transcript_holder': True, 'take_nearest_successor': False}
+.. literalinclude:: examples/harmonization/02_holder.out
+    :language: text
 
 
 .. _harmonization-columns:
@@ -298,9 +237,9 @@ What the output records
 
 ``var`` of a harmonised dataset holds, beside ``idtrack_status`` and ``idtrack_reason``, the columns of the feature's
 conversion, each a function of the conversion's fields, as a conversion table writes them
-(:py:data:`idtrack.results.STANDARD_COLUMNS`); in the merged object each is kept per dataset (``<column>_<dataset>``),
-missing where the dataset lacks the feature. For a feature summed from several inputs, each column holds each input's
-value in the order of ``Query ID``, ``;``-joined.
+(:py:data:`idtrack.results.STANDARD_COLUMNS`, with the result's ``decided_by`` and ``agreement``); in the merged object
+each is kept per dataset (``<column>_<dataset>``), missing where the dataset lacks the feature. For a feature summed
+from several inputs, each column holds each input's value in the order of ``Query ID``, ``;``-joined.
 
 .. list-table::
     :header-rows: 1
@@ -363,99 +302,79 @@ a gene of; and the features with a gene by route. With ``counts="X"`` or the nam
 also sums each row's values over the cells (each dataset's file is then read whole), so that a reader sees how many
 molecules each class holds, not only how many features.
 
-.. code-block:: python
+.. literalinclude:: examples/harmonization/03_report.py
+    :language: python
 
-    print(harmonizer.report(counts="X").to_string())
-
-.. code-block:: text
-
-       dataset section         value  features  counts
-    0  study_a  status     converted         3   435.0
-    1  study_a   route       same_id         3   435.0
-    2  study_b  status     converted         2   280.0
-    3  study_b  status  not_in_graph         1   155.0
-    4  study_b   route       same_id         2   280.0
-    5      NaN  status     converted         5   715.0
-    6      NaN  status  not_in_graph         1   155.0
-    7      NaN   route       same_id         5   715.0
+.. literalinclude:: examples/harmonization/03_report.out
+    :language: text
 
 
 Three public datasets
 ---------------------
 
-Three public 10x Genomics PBMC datasets made with three references (:doc:`dating` gives the first two's addresses):
-``pbmc3k`` (2016, GRCh37), ``pbmc_1k_v3`` (2018) and ``500_PBMC_3p_LT_Chromium_X``
-(``https://cf.10xgenomics.com/samples/cell-exp/6.1.0/500_PBMC_3p_LT_Chromium_X/500_PBMC_3p_LT_Chromium_X_filtered_feature_bc_matrix.tar.gz``),
-each read as an AnnData by its gene ids and, apart, by its symbols (repeated symbols made unique as scanpy does),
-harmonised to 115 on the human graph, once with the releases of their references given (75, 93 and 98) and once read
-by the default:
+Three public 10x Genomics PBMC datasets made with three references: ``pbmc3k`` (2016, GRCh37,
+``https://cf.10xgenomics.com/samples/cell-exp/1.1.0/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz``),
+``pbmc_1k_v3`` (2018,
+``https://cf.10xgenomics.com/samples/cell-exp/3.0.0/pbmc_1k_v3/pbmc_1k_v3_filtered_feature_bc_matrix.tar.gz``) and
+``500_PBMC_3p_LT_Chromium_X`` (2021,
+``https://cf.10xgenomics.com/samples/cell-exp/6.1.0/500_PBMC_3p_LT_Chromium_X/500_PBMC_3p_LT_Chromium_X_filtered_feature_bc_matrix.tar.gz``),
+each unpacked into a folder of its own:
 
-.. list-table::
-    :header-rows: 1
-    :widths: 16 10 16 14 26 10 8
+.. literalinclude:: examples/harmonization/04_unpack.out
+    :language: console
 
-    * - Dataset, by
-      - Features
-      - Read at (the default)
-      - With a gene (no symbol)
-      - Ties, by rule
-      - Unresolved
-      - Molecules kept
-    * - ``pbmc3k``, ids
-      - 32,738
-      - 74-75
-      - 31,767 (6,716)
-      - 102: record 50, shared identifier 50, content 2
-      - 869
-      - 99.67 %
-    * - ``pbmc_1k_v3``, ids
-      - 33,538
-      - 92-93
-      - 33,283 (7,509)
-      - 107: first exception 88, record 14, shared identifier 5
-      - 148
-      - 98.44 %
-    * - ``500_PBMC_3p_LT``, ids
-      - 36,601
-      - 98
-      - 36,397 (10,239)
-      - 67: first exception 54, record 12, shared identifier 1
-      - 137
-      - 98.79 %
-    * - ``pbmc3k``, symbols
-      - 32,738
-      - 75
-      - 31,780 (6,656)
-      - 132: record 51, readings 45, shared identifier 33, content 3
-      - 826
-      - 99.66 %
-    * - ``pbmc_1k_v3``, symbols
-      - 33,538
-      - 93
-      - 33,268 (7,499)
-      - 122: first exception 88, readings 16, record 14, shared identifier 4
-      - 148
-      - 98.43 %
-    * - ``500_PBMC_3p_LT``, symbols
-      - 36,601
-      - 98
-      - 36,386 (10,232)
-      - 78: first exception 56, record 12, readings 10
-      - 137
-      - 98.78 %
+Each is written as an ``.h5ad`` file by its gene ids and, apart, by its symbols (repeated symbols made unique as scanpy
+does):
 
-The answers are the same with the releases given and by the default: each dataset dates itself to its reference's
-release (by its ids, ``pbmc3k`` fits 74 and 75 alike and ``pbmc_1k_v3`` 92 and 93, which answer alike). "Molecules
-kept" is the share of each dataset's molecules in the merged object of ``features="intersect"``, ``merge="sum"`` and
-``keep_unconverted=False`` (29,741 genes by ids, 29,695 by symbols). The first exception's ties (88 and 54 ids by ids,
-8,190 molecules) arise in the two GRCh38 datasets only: ``pbmc3k`` is read on GRCh37, across a change of assembly,
-where the id stands and the note ``id_kept_content_moved`` marks it (217 ids by ids, 3,961 molecules; the report's
-section ``first_exception``). ``take_transcript_holder=True`` takes the gene that holds the transcripts for exactly
-those ties (88 and 54); ``take_nearest_successor=True`` takes a successor for 46, 12 and 10 ties of the record. The
-union holds 37,550 features by ids, 29,836 of them measured in all three datasets (``varm["idtrack_measured"]``).
-Each harmonizer was constructed in 328 s (releases given) and 485 s (the default, which dates each dataset and reads
-the two-release ranges at both releases) by ids, 414 s and 472 s by symbols, with the graph loaded once
-(``api=``); the process's peak was 6.5 GB, the graph's share of it 3.8 GB.
+.. literalinclude:: examples/harmonization/05_datasets.py
+    :language: python
+
+.. literalinclude:: examples/harmonization/05_datasets.out
+    :language: text
+
+and harmonised to 115 on the human graph, once read by the default and once with the releases of their references
+given (75, 93 and 98), with the graph loaded once (``api=``):
+
+.. literalinclude:: examples/harmonization/06_harmonize.py
+    :language: python
+
+.. literalinclude:: examples/harmonization/06_harmonize.out
+    :language: text
+
+Read by the default, per dataset: its features, the releases it is read at, the features with a gene (and of those,
+the features whose gene has no HGNC symbol), the ties by the rule that made them, the unresolved features, and the
+share of the dataset's molecules that the merged object of ``features="intersect"``, ``merge="sum"`` and
+``keep_unconverted=False`` keeps:
+
+.. literalinclude:: examples/harmonization/07_table.py
+    :language: python
+
+.. literalinclude:: examples/harmonization/07_table.out
+    :language: text
+
+Each dataset dates itself to its reference's release; where its ids fit two releases alike, it is read at both. The
+answers are those of the releases given:
+
+.. literalinclude:: examples/harmonization/08_given.py
+    :language: python
+
+.. literalinclude:: examples/harmonization/08_given.out
+    :language: text
+
+The first exception's ties arise in the two GRCh38 datasets only: ``pbmc3k`` is read on GRCh37, across a change of
+assembly, where the id stands and the note ``id_kept_content_moved`` marks it (the report's section
+``first_exception``). ``take_transcript_holder=True`` takes the gene that holds the transcripts for exactly those ties,
+and ``take_nearest_successor=True`` a successor for some ties of the record; ``varm["idtrack_measured"]`` says which
+features of the union every dataset measured:
+
+.. literalinclude:: examples/harmonization/09_first_exception.py
+    :language: python
+
+.. literalinclude:: examples/harmonization/09_first_exception.out
+    :language: text
+
+The time and memory of the harmonizer on these datasets, read at their references' releases, are on
+:ref:`the page of time and memory <time-and-memory>`.
 
 
 .. _harmonization-command-line:
@@ -463,16 +382,15 @@ the two-release ranges at both releases) by ids, 414 s and 472 s by symbols, wit
 On the command line
 -------------------
 
-``idtrack harmonize`` (:doc:`cli`) harmonises ``.h5ad`` files into one, each dataset named by its file's name:
+``idtrack harmonize`` (:doc:`cli`) harmonises ``.h5ad`` files into one, each dataset named by its file's name; here the
+two toy datasets, with the report and its counts:
 
-.. code-block:: text
-
-    idtrack harmonize human study_a.h5ad study_b.h5ad --out merged.h5ad --from-release study_a=93 \
-        --take-transcript-holder --report report.tsv --counts X
+.. literalinclude:: examples/harmonization/10_command_line.out
+    :language: console
 
 ``--from-release NAME=RELEASE`` takes a release, a range (``74-75``) or ``infer`` (the default), ``--from-year
 NAME=YEAR`` a year or a month of writing; ``--report`` writes the report as a table after the provenance's comment
-lines.
+lines; ``--cache`` names the folder of the result cache (default: ``harmonize`` in the repository of the graphs).
 
 
 Merging the datasets
@@ -482,11 +400,11 @@ Merging the datasets
 rewriting anything by default: ``features="union"`` keeps every feature of any dataset (zeros in ``X`` and in every
 layer where a dataset lacks it, and ``False`` in ``varm["idtrack_measured"]``; ``"intersect"`` keeps the features of
 every dataset); ``obs`` keeps every column of any dataset (``obs_join="outer"``; a dataset without a column has missing
-values there; ``obs_join="inner"`` keeps only the common columns, and ``obs_columns_to_keep`` selects among them);
-every ``var`` column is kept (one column where the datasets agree on each feature, else one per dataset,
-``<column>_<dataset>``); layers, ``obsm``, ``obsp`` and ``uns`` entries that every dataset has are carried over, and
-``X`` keeps its dtype. ``raw`` is dropped, because its features are not harmonised: keep raw counts in a layer. The
-column ``handle_anndata`` of ``obs`` names each cell's dataset.
+values there; ``obs_join="inner"`` keeps only the common columns, and ``obs_columns_to_keep`` selects among them); every
+``var`` column is kept (one column where the datasets agree on each feature, else one per dataset,
+``<column>_<dataset>``); layers, ``obsm`` and ``obsp`` entries that every dataset has, and ``uns`` entries equal in
+every dataset, are carried over, and ``X`` keeps its dtype. ``raw`` is dropped, because its features are not harmonised:
+keep raw counts in a layer. The column ``handle_anndata`` of ``obs`` names each cell's dataset.
 
 
 The result cache
@@ -495,8 +413,8 @@ The result cache
 The conversions of each dataset are stored in ``project_local_repository`` as one JSON file per dataset. A stored file
 is used only if it was written in the same format of the cache, under the same rules of conversion
 (:py:data:`idtrack.settings.RULES_VERSION`, raised with every change of an answer), for the same graph (its content
-digest) and the same feature names, organism, final database, target release and reading of the dataset (as given:
-``"infer"``, a release, a range or a time of writing); anything else is converted again and the file replaced. The
-options of ties are applied to the stored conversions and need no conversion again. Reading the cache back takes about
-as long as converting again (:ref:`known-costs`). For a complete workflow on real datasets, see
-:doc:`_notebooks/04_tutorial_harmonization`.
+digest and snapshot release) and the same feature names, organism, final database, target release, reading of the
+dataset (as given: ``"infer"``, a release, a range or a time of writing) and source database
+(``from_database_by_dataset``); anything else is converted again and the file replaced. The options of ties are applied
+to the stored conversions and need no conversion again. Reading the cache back takes about as long as converting again
+(:ref:`known-costs`). For a complete workflow on real datasets, see :doc:`_notebooks/05_harmonization`.
