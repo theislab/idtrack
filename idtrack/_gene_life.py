@@ -23,8 +23,11 @@ if TYPE_CHECKING:
     from idtrack.graph.types import Event
 
 
-def _versions(graph: TheGraph, gene: str) -> tuple[str, tuple[str, ...]]:
-    """Return the stable id a gene id names and every version of it the graph holds, or refuse the string.
+def read_gene_id(graph: TheGraph, gene: str) -> tuple[str, tuple[str, ...], str | None]:
+    """Return the stable id a gene id names, every version of it the graph holds, and the version given, or refuse it.
+
+    The version given is the node of the version written after the id (``None`` for an id without version); an id is
+    read with or without it as :py:meth:`idtrack.API.gene_page` and :py:meth:`idtrack.API.names_of` read it.
 
     Raises:
         ArgumentTypeError: If *gene* is not a string.
@@ -51,9 +54,10 @@ def _versions(graph: TheGraph, gene: str) -> tuple[str, tuple[str, ...]]:
             argument="gene",
             value=text,
         )
-    if version is not None and version not in {ids.split(name)[1] for name in versions}:
+    given = next((name for name in versions if ids.split(name)[1] == version), None)
+    if version is not None and given is None:
         raise UnknownVersionError(text, versions)
-    return ids.split(versions[0])[0], versions
+    return ids.split(versions[0])[0], versions, given
 
 
 def _version(graph: TheGraph, name: str) -> GeneVersion:
@@ -157,7 +161,7 @@ def gene_life(graph: TheGraph, gene: str) -> GeneLife:
         UnknownIdentifierError: If *gene* is no gene id of the graph.
         UnknownVersionError: If *gene* has a version the graph does not hold.
     """
-    stable_id, names = _versions(graph, gene)
+    stable_id, names, _ = read_gene_id(graph, gene)
     versions = tuple(_version(graph, name) for name in names)
     found_names: list[NameMatch] = []
     within: list[PathStep] = []

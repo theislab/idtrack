@@ -796,19 +796,37 @@ class API:
         return self.graph.genes_named(name, fold_case=_arguments.boolean(fold_case, "fold_case"))
 
     def names_of(self, gene: str, release: int | None = None) -> list[NameMatch]:
-        """Return the names external databases attach to a gene, per database and release.
+        """Return the names external databases attach to a gene, per version, database and release.
 
-        See :py:meth:`idtrack.graph.TheGraph.names_of`.
+        A gene id with its version names that version; an id without version names every version of it the graph
+        holds: without a release, the names of all its versions, and at a release, those of the version listed there
+        (none where no version is). Each :py:class:`idtrack.results.NameMatch` names its version. A name counts at a
+        release only on the assembly that serves it and while the version lies on the reference sequence there; names
+        attached to the gene's transcripts or translations are not included (:py:meth:`idtrack.graph.TheGraph.names_of`,
+        the look-up of one version).
 
         Args:
-            gene: An Ensembl gene id with version.
+            gene: An Ensembl gene id, with or without its version (``ENSG00000141510`` or ``ENSG00000141510.18``).
             release: Only names that hold at this release; ``None`` for all.
 
         Returns:
-            list[NameMatch]: The names.
+            list[NameMatch]: The names, sorted by database, names before synonyms, name and first release.
+
+        Raises:
+            ArgumentTypeError: If *gene* is not a string.
+            InvalidArgumentError: If *gene* is one of the graph's internal names (``<id>.Void``, ``<id>.Retired``).
+            UnknownIdentifierError: If *gene* is no gene id of the graph.
+            UnknownVersionError: If *gene* has a version the graph does not hold.
+            UnknownReleaseError: If *release* is not a release of the graph.
         """
-        gene = _arguments.string(gene, "gene")
-        return self.graph.names_of(gene, None if release is None else self.engine._check_release(release, "release"))
+        _, versions, given = _gene_life.read_gene_id(self.graph, gene)
+        wanted = None if release is None else self.engine._check_release(release, "release")
+        if given is not None:
+            versions = (given,)
+        elif wanted is not None:
+            versions = tuple(version for version in versions if self.graph.is_active(version, wanted))
+        found = [match for version in versions for match in self.graph.names_of(version, wanted)]
+        return sorted(found, key=lambda m: (m.database, m.synonym, m.name, m.releases[0], m.gene))
 
     def gene_page(self, gene: str) -> GeneLife:
         """Return a gene id's whole life over the releases of the graph: its versions, places, names and links.

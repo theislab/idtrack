@@ -21,7 +21,13 @@ from pathlib import Path
 import pytest
 
 from idtrack import API, ids
-from idtrack.errors import ArgumentTypeError, InvalidArgumentError, UnknownIdentifierError, UnknownVersionError
+from idtrack.errors import (
+    ArgumentTypeError,
+    InvalidArgumentError,
+    UnknownIdentifierError,
+    UnknownReleaseError,
+    UnknownVersionError,
+)
 from idtrack.graph.store import _Places
 from idtrack.graph.types import ReleaseSet
 from idtrack.results import GeneLife, GenePlace, GeneVersion, NameMatch, PathStep
@@ -260,6 +266,27 @@ def test_a_life_is_strict_json_and_reads_back_equal(api):
         assert GeneLife.from_dict(json.loads(json.dumps(life.to_dict(), allow_nan=False))) == life
 
 
+def test_names_of_an_id_without_version_names_every_version_and_at_a_release_the_one_listed(api):
+    """``names_of("V")``: the names of every version; at a release, those of the version listed there, or none.
+
+    Fails if an id without version is refused (it names its versions), if a release narrows the answer to another
+    version than the one listed there, if a release that lists no version answers with a neighbour's names, or if an
+    id with a version answers otherwise than its version's look-up.
+    """
+    every = api.names_of("V")
+    assert every == sorted(api.names_of("V.1") + api.names_of("V.3"), key=lambda m: (m.database, m.synonym, m.name))
+    assert {m.gene for m in every} == {"V.1", "V.3"}  # V.2 lies on a patch: no name counts there
+    assert api.names_of("V", 6) == api.names_of("V.3", 6) == api.graph.names_of("V.3", 6) != []
+    assert api.names_of("V", 1) == api.names_of("V.1", 1) != [] and api.names_of("V", 5) == []
+    assert api.names_of("V.1") == api.graph.names_of("V.1")
+    with pytest.raises(UnknownVersionError):
+        api.names_of("V.7")
+    with pytest.raises(UnknownIdentifierError):
+        api.names_of("SYML")
+    with pytest.raises(UnknownReleaseError):
+        api.names_of("V", 99)
+
+
 # ------------------------------------------------------------------------------- the graphs of the cut real tables
 
 
@@ -474,6 +501,22 @@ def test_a_life_is_what_the_graphs_other_look_ups_say(world):
         for version in life.versions:
             assert version.non_reference == graph.non_reference_releases(version.gene).ranges()
             assert GeneLife.from_dict(json.loads(json.dumps(life.to_dict(), allow_nan=False))) == life
+
+
+def test_names_of_an_id_without_version_on_the_cut_tables(world):
+    """Every gene id of the cut: without a release, its versions' names; at each release, the listed version's.
+
+    The version listed at a release is read from Ensembl's gene rows. Fails if an id without version answers other
+    names than its versions' look-ups, or, at a release, another version's.
+    """
+    api, graph = world.api, world.api.graph
+    for gene, listed in _listed(world).items():
+        versions = [v.gene for v in api.gene_page(gene).versions]
+        assert sorted(api.names_of(gene), key=repr) == sorted(
+            (m for v in versions for m in graph.names_of(v)), key=repr
+        )
+        for release in (min(listed), max(listed)):
+            assert api.names_of(gene, release) == api.names_of(f"{gene}.{listed[release]}", release), (gene, release)
 
 
 # ------------------------------------------------------------------------------------------ the documentation's page
