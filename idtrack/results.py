@@ -1774,6 +1774,39 @@ class ConversionResult(_Result):
         return tuple(note.code for note in self.notes)
 
 
+class SymbolSource:
+    """What gives a table's standard column ``symbol`` (:py:attr:`ConversionTable.symbols_from`): a function of the table.
+
+    It is shared by copies, never copied (it holds the API that made the table and its graph), and left out of pickles
+    as it is left out of JSON: a pickled source reads back as ``None``.
+
+    Args:
+        function: ``function(table, strategy)`` returns ``{gene: symbol}``.
+    """
+
+    __slots__ = ("function",)
+
+    def __init__(self, function: Callable[[ConversionTable, str], dict[str, str]]) -> None:
+        """Hold the function."""
+        self.function = function
+
+    def __call__(self, table: ConversionTable, strategy: str) -> dict[str, str]:
+        """Return the symbols of a table's genes for a strategy."""
+        return self.function(table, strategy)
+
+    def __copy__(self) -> SymbolSource:
+        """Return the source itself: a copy of a table shares it."""
+        return self
+
+    def __deepcopy__(self, copied: dict) -> SymbolSource:
+        """Return the source itself: a deep copy of a table shares it, and the graph is not copied."""
+        return self
+
+    def __reduce__(self) -> tuple:
+        """Pickle the source as nothing: a pickled table reads back without one."""
+        return (type(None), ())
+
+
 @dataclass(frozen=True)
 class ConversionTable(_Result, Sequence):
     """The results of a batch (:py:meth:`idtrack.API.convert_many`): a sequence of :py:class:`ConversionResult`.
@@ -1786,18 +1819,17 @@ class ConversionTable(_Result, Sequence):
         results (tuple[ConversionResult, ...]): One result per item of the batch, in its order.
         provenance (Provenance | None): The call: the package's version, the graph and the options; ``None`` for a
             table made of results alone.
-        symbols_from (Callable[[ConversionTable, str], dict[str, str]] | None): What gives the standard column
-            ``symbol`` of the table's frame and files when no ``symbols`` are passed: set by the API that made the
-            table (:py:func:`idtrack.output.authority_symbols` on its graph, which the table then holds), called only
-            when a frame or a file is asked, not compared and not written by ``to_dict`` or ``to_json``. A table read
-            back from JSON, or made of results alone, has none and leaves the column empty unless ``symbols`` are given.
+        symbols_from (SymbolSource | None): What gives the standard column ``symbol`` of the table's frame and files
+            when no ``symbols`` are passed: set by the API that made the table (:py:func:`idtrack.output.authority_symbols`
+            on its graph, which the table then holds), called only when a frame or a file is asked, not compared and not
+            written by ``to_dict`` or ``to_json``. A table read back from JSON, or made of results alone, has none and
+            leaves the column empty unless ``symbols`` are given. A copy or a deep copy of a table shares its source
+            (the graph is not copied), and a pickled table reads back without one, its results equal.
     """
 
     results: tuple[ConversionResult, ...]
     provenance: Provenance | None = field(default=None, compare=False)
-    symbols_from: Callable[[ConversionTable, str], dict[str, str]] | None = field(
-        default=None, compare=False, repr=False, metadata={"written": False}
-    )
+    symbols_from: SymbolSource | None = field(default=None, compare=False, repr=False, metadata={"written": False})
 
     def __len__(self) -> int:
         """Return the number of results."""
@@ -2443,6 +2475,7 @@ __all__ = [
     "ReleaseDate",
     "SharedIdentifierCheck",
     "SourceInference",
+    "SymbolSource",
     "VocabularyCard",
     "VocabularyMap",
     "check_strategy",

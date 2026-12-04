@@ -6,8 +6,10 @@ standing in, and every file carries the provenance of the call.
 
 from __future__ import annotations
 
+import copy
 import io
 import json
+import pickle  # noqa: S403 - the test pickles its own table
 import xml.etree.ElementTree as ElementTree  # noqa: S405 - it reads the workbook this test wrote
 import zipfile
 
@@ -226,3 +228,20 @@ def test_a_slice_keeps_its_symbols_a_table_read_back_has_none_and_given_symbols_
     gene = next(values["gene"] for values in output.rows(table) if values["gene"] and ";" not in values["gene"])
     assert set(table.to_frame({gene: "GIVEN"})["symbol"]) == {"", "GIVEN"}
     assert back.to_frame(output.authority_symbols(pig, back)).equals(full)
+
+
+@needs_pig_tables
+def test_a_copy_shares_the_source_of_symbols_and_a_pickle_leaves_it_out(pig, table) -> None:
+    """A deep copy of an API's table fills ``symbol`` through the same source, the graph not copied; a pickle has none.
+
+    Fails if a deep copy copies the graph the source holds (or loses the source), or if pickling a table pickles the
+    graph: the pickle of the table is then far larger than that of its results.
+    """
+    copied = copy.deepcopy(table)
+    assert copied == table and copied.symbols_from is table.symbols_from
+    assert copied.symbols_from.function.args[0].graph is pig.graph
+    assert copied.to_frame().equals(table.to_frame()) and any(copied.to_frame()["symbol"])
+    shipped = pickle.dumps(table)
+    assert len(shipped) < len(pickle.dumps(table.results)) + 2_000
+    back = pickle.loads(shipped)  # noqa: S301 - the test's own pickle
+    assert back == table and back.symbols_from is None and set(back.to_frame()["symbol"]) == {""}

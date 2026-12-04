@@ -64,6 +64,7 @@ from idtrack.results import (
     Provenance,
     ReleaseDate,
     SharedIdentifierCheck,
+    SymbolSource,
     VocabularyCard,
     VocabularyMap,
 )
@@ -1644,7 +1645,7 @@ class API:
         return ConversionTable(
             tuple(by_identifier[identifier] for identifier in items),
             self.provenance(options),
-            functools.partial(output.authority_symbols, self),
+            SymbolSource(functools.partial(output.authority_symbols, self)),
         )
 
     def _by_default(
