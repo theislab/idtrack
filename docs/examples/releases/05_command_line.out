@@ -1,0 +1,29 @@
+$ idtrack releases cynomolgus
+release	published	assembly
+91	December 2017	5
+92	April 2018	5
+93	July 2018	5
+94	October 2018	5
+95	January 2019	5
+96	April 2019	5
+97	July 2019	5
+98	September 2019	5
+99	January 2020	5
+100	April 2020	5
+101	August 2020	5
+102	November 2020	5
+103	February 2021	6
+104	May 2021	6
+105	December 2021	6
+106	April 2022	6
+107	July 2022	6
+108	October 2022	6
+109	February 2023	6
+110	July 2023	6
+111	January 2024	6
+112	May 2024	6
+113	October 2024	6
+114	May 2025	6
+115	September 2025	6
+$ idtrack info cynomolgus | grep '^releases'
+releases: 91 (December 2017) to 115 (September 2025), snapshot 115

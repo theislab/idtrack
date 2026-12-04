@@ -25,20 +25,11 @@ From Python
 
 :py:func:`idtrack.releases.release_date` gives the date of one release as a :py:class:`idtrack.ReleaseDate`:
 
-.. code-block:: python
+.. literalinclude:: examples/releases/01_release_date.py
+    :language: python
 
-    from idtrack import releases
-
-    date = releases.release_date(67)
-    print(date.text, date.iso, date.sources)
-    print([d.release for d in releases.releases_in(2012)])
-    print(releases.release_date(2))
-
-.. code-block:: text
-
-    May 2012 2012-05 ('ens_release', 'archive_list')
-    [66, 67, 68, 69]
-    None
+.. literalinclude:: examples/releases/01_release_date.out
+    :language: text
 
 ``text`` is the month and the year in words, ``iso`` the month as ISO 8601 writes it; ``sources`` names the
 statements of Ensembl that give this month (:py:data:`idtrack.releases.RELEASE_DATE_SOURCES`, below).
@@ -49,18 +40,11 @@ integer (``True``, ``67.0``, ``"67"``) raises :py:class:`idtrack.errors.Argument
 With a graph, :py:meth:`idtrack.API.release_dates` dates the releases the graph covers, in the order of
 :py:meth:`idtrack.API.releases`:
 
-.. code-block:: python
+.. literalinclude:: examples/releases/02_graph.py
+    :language: python
 
-    from idtrack import API
-
-    api = API.load(API.graph_path("homo_sapiens", 115, "./idtrack_cache"))
-    dates = api.release_dates()
-    first, last = api.releases()[0], api.releases()[-1]
-    print(first, dates[first].text, "to", last, dates[last].text)
-
-.. code-block:: text
-
-    48 December 2007 to 115 September 2025
+.. literalinclude:: examples/releases/02_graph.out
+    :language: text
 
 Which release a list of 2012 was made with is not Ensembl's statement, and IDTrack does not guess it from a date:
 ``releases_in(2012)`` gives the four releases published that year, :py:func:`~idtrack.releases.in_use` the releases a
@@ -78,16 +62,13 @@ written in a year or a month can be at: those Ensembl published on or before the
 :py:data:`idtrack.releases.RELEASE_LAG_YEARS` (4) years before its start, as a :py:class:`idtrack.releases.ReleaseRange`
 that ``from_release`` and :py:meth:`idtrack.API.date_list` (``written=``) take:
 
-.. code-block:: python
+.. literalinclude:: examples/releases/03_in_use.py
+    :language: python
 
-    print(releases.in_use(2014), releases.in_use("2014-06"), releases.RELEASE_LAG_YEARS)
+.. literalinclude:: examples/releases/03_in_use.out
+    :language: text
 
-.. code-block:: text
-
-    57-78 59-75 4
-
-The lag of four years is the package's stated default, to be replaced by the releases in use per year that the survey
-of public deposits measures (:ref:`dating-constants`).
+The lag of four years is a stated default of the package, with its reason (:ref:`dating-constants`).
 
 
 .. _releases-archive-sites:
@@ -98,41 +79,25 @@ Archive sites
 :py:func:`idtrack.releases.archive_site` gives the address of the archive site Ensembl keeps for a release, and
 ``None`` for a release whose site is retired:
 
-.. code-block:: python
+.. literalinclude:: examples/releases/04_archive_site.py
+    :language: python
 
-    print(releases.archive_site(80), releases.archive_site(67), releases.archive_site(115))
+.. literalinclude:: examples/releases/04_archive_site.out
+    :language: text
 
-.. code-block:: text
-
-    https://may2015.archive.ensembl.org None https://sep2025.archive.ensembl.org
-
-A release has a site where the table of Ensembl's archive pages links one (16 releases: 54, 75, 77, 80 and 105 to
-116); the address is written in lower case with ``https``.
+A release has a site where the table of Ensembl's archive pages links one (the second line above); the address is
+written in lower case with ``https``.
 
 
 From the command line
 ---------------------
 
-``idtrack releases`` prints the table; with a graph file, the graph's releases and the assembly that serves each
-(:doc:`cli`):
+``idtrack releases`` prints the table; with a graph, the graph's releases and the assembly that serves each, and with
+``--year`` the releases in use in a year (:doc:`cli`). ``idtrack info`` names the dates of the graph's first and last
+release:
 
-.. code-block:: console
-
-    $ idtrack releases idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz
-
-.. code-block:: text
-
-    release	published	assembly
-    91	December 2017	5
-    92	April 2018	5
-    ...
-    102	November 2020	5
-    103	February 2021	6
-    ...
-    115	September 2025	6
-
-``idtrack info`` names the dates of the graph's first and last release:
-``releases: 91 (December 2017) to 115 (September 2025), snapshot 115``.
+.. literalinclude:: examples/releases/05_command_line.out
+    :language: console
 
 
 What a date is
@@ -145,9 +110,8 @@ What a date is
 :py:class:`datetime.date`, and no day is made up.
 
 **Not the date a dataset was made, nor when Ensembl froze its data.** A table made with release 67 may have been made
-years later. Ensembl's metadata database dates each release's hand-over of data, weeks before it is published (release
-115: 12 August 2025 there, September 2025 on Ensembl's site); the files of Ensembl's FTP site carry the dates they
-were copied. Neither is a release's date, and IDTrack reads neither.
+years later. Ensembl's metadata database dates each release's hand-over of data, weeks before it is published; the
+files of Ensembl's FTP site carry the dates they were copied. Neither is a release's date, and IDTrack reads neither.
 
 **None where Ensembl states none.** A release the table does not hold gives ``None``, never an estimate: Ensembl's
 first two releases, 1.1 and 1.2, have no integer number, and no number above the table's last release has a date.
@@ -173,35 +137,30 @@ Two statements of Ensembl, each read for its months:
         online.
       - Releases 3 to 116.
     * - ``archive_list``
-      - The table of assemblies of Ensembl's archive pages (``https://www.ensembl.org/info/website/archives/assembly.html``,
-        which answers from the archive of release 116): each release over its month, linked to its archive site
-        where the site exists.
+      - The table of assemblies of Ensembl's archive pages, read from the archive site of release 116
+        (``https://jun2026.archive.ensembl.org/info/website/archives/assembly.html``): each release over its month,
+        linked to its archive site where the site exists.
       - Releases 54 to 116.
 
 **The rule:** a release one source states is taken from it; where both state a release and differ, the archive
 list is taken, and the difference is recorded. The same holds for a release's archive site: the archive list links
 the sites that exist, and where the dump's flag of a site online says otherwise, the archive list is taken and the
-difference recorded. A dump's newest rows are written before the release is published and
-can state the month that was planned: the dump of release 105 states October 2021 for 105, that of 112 November 2023
-for 111, that of 113 September 2024 for 113, while Ensembl published them in December 2021, January 2024 and October
-2024 (the archive list, the later dumps and the archive sites say so). The table is made from the newest dump, of
-116, and it agrees with the archive list on the months of all 63 releases both state; on the sites they differ at 103
-and 104, which the dump marks online and the archive list does not link.
+difference recorded. A dump's newest rows are written before the release is published and can state the month that
+was planned, which the archive list, the later dumps and the archive sites correct. The table is made from the newest
+dump, and it agrees with the archive list on the month of every release both state; on the sites they differ where
+the dump marks a site online that the archive list does not link.
 
 :py:func:`idtrack.releases.provenance` says where the shipped table comes from:
 
-.. code-block:: python
+.. literalinclude:: examples/releases/06_provenance.py
+    :language: python
 
-    origin = releases.provenance()
-    print(origin["retrieved"], origin["sources"]["ens_release"]["release"], [d["release"] for d in origin["disagreements"]])
-    print(origin["disagreements"][0])
+.. literalinclude:: examples/releases/06_provenance.out
+    :language: text
 
-.. code-block:: text
-
-    2026-11-28 116 [103, 104]
-    {'release': 103, 'about': 'archive', 'ens_release': 'https://feb2021.archive.ensembl.org', 'archive_list': None, 'taken': 'archive_list'}
-
-Each disagreement says what it is ``about`` (``month`` or ``archive``), what each source states, and the source taken.
+The first line names the day the sources were read, the release of the dump and the releases at which the sources
+disagree; the last, how many releases both sources state. Each disagreement says what it is ``about`` (``month`` or
+``archive``), what each source states, and the source taken.
 
 ``sources`` also holds each source's address and the sha256 of the file as Ensembl served it; the two files are kept
 with the package's tests, so the table can be made again without the network (``tools/make_release_dates.py``,
@@ -213,12 +172,10 @@ Which releases
 
 The releases of Ensembl (``ensembl.org``), whose numbers every graph of IDTrack uses. Human's GRCh37 databases after
 release 75 carry the number of the release they were published with (``homo_sapiens_core_87_37``), and are dated by
-it. Ensembl Genomes (plants, fungi,
-protists, metazoa, bacteria) numbers its releases apart (its release 63 came with Ensembl's 116); IDTrack reads none
-of it, and these dates are not its.
+it. Ensembl Genomes (plants, fungi, protists, metazoa, bacteria) numbers its releases apart; IDTrack reads none of it,
+and these dates are not its.
 
-The numbered series ends at 116. Ensembl's new site says that the versions released before July 2026 were numbered and
-calls 116, of June 2026, the latest legacy Ensembl version.
+The numbered series ends at 116, of June 2026, which Ensembl's new site calls the latest legacy Ensembl version.
 
 
 Every release and its date
