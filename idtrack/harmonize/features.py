@@ -162,7 +162,7 @@ class HarmonizeFeatures:
     **Output features.** Each converted gene is one feature, named by the gene id at the target release (with
     version); its final-database name (default: the organism's symbol database) is in the column named after the
     final database. That name is a property of the gene, not of the query: the gene's ids in the final database at
-    the target release (:py:meth:`idtrack.engine.Track.gene_to_database`: read from the gene, no search), the first in
+    the target release (:py:meth:`idtrack.API.gene_to_database`: read from the gene, no search), the first in
     sorted order when there are several (the others in ``"<final database>_alternatives"``). A gene without an id in
     the final database keeps the gene id as its feature name and a missing final-database name (status
     ``"converted_no_final_id"``): the final-database column never holds an Ensembl id. Which gene a feature is, is
@@ -218,9 +218,9 @@ class HarmonizeFeatures:
     format under the same rules of conversion (:py:data:`idtrack.settings.RULES_VERSION`, raised with every change of
     an answer) for the same graph (its content digest, read from the graph file's record or from the loaded graph) and
     the same feature names, organism, final database, target release, reading of the dataset (as given: a release, a
-    range, ``"infer"`` or a time of writing) and graph snapshot; an unreadable or mismatching file is recomputed and
-    replaced. Conversions with a graph that records no digest (made in memory) are not cached. The options of ties
-    are applied to the conversions and need none again.
+    range, ``"infer"`` or a time of writing), source database and graph snapshot; an unreadable or mismatching file is
+    recomputed and replaced. Conversions with a graph that records no digest (made in memory) are not cached. The
+    options of ties are applied to the conversions and need none again.
 
     Args:
         project_name (str): Label used in log messages and cache file names.
@@ -229,8 +229,8 @@ class HarmonizeFeatures:
         idtrack_local_repository (str): IDTrack's local repository holding the graph.
         to_release (int): Ensembl release all features are converted to; a release of the graph.
         to_database (Optional[str]): Database of the feature names in the output (e.g. ``"HGNC Symbol"``).
-            Defaults to the organism's first symbol database (:py:attr:`idtrack.organisms.SYMBOL_DATABASES`: HGNC Symbol for
-            human, MGI Symbol for mouse, VGNC Symbol for pig and the macaques).
+            Defaults to the organism's first symbol database (:py:data:`idtrack.organisms.SYMBOL_DATABASES`: e.g. HGNC
+            Symbol for human, MGI Symbol for mouse, VGNC Symbol for pig and the macaques).
         organism (Optional[str]): Organism, as an Ensembl species name (e.g. ``"homo_sapiens"``) or any query
             :py:meth:`idtrack.API.ensembl_organism` accepts. If ``None``, it is read from the graph files in
             *idtrack_local_repository*, which must then hold graphs of exactly one organism.
@@ -259,12 +259,13 @@ class HarmonizeFeatures:
         api (Optional[idtrack.API]): An :py:class:`idtrack.API` with the graph already loaded, to use instead of
             loading the graph again. Without it, the harmonizer loads the graph only if some dataset is not in the
             result cache, and releases it when the conversions are done.
-        verbosity (Literal[0, 1, 2, 3]): 0 shows nothing, 1 progress bars, 2 also a summary of each dataset's
+        verbosity (Literal[0, 1, 2, 3]): 0 shows nothing, 1 progress bars, 2 (default) also a summary of each dataset's
             conversions (logged at INFO by the ``"idtrack"`` loggers; see :py:meth:`idtrack.API.configure_logger`),
             3 also debug messages. The harmonizer never configures logging itself.
         converted_id_column (str): Name of the merged final-database column of :py:meth:`unify_multiple_anndatas`.
-        take_transcript_holder (bool): For the tie of the first exception, take the gene that holds the transcripts
-            (default ``False``: the tie is kept unconverted).
+        take_transcript_holder (bool): For the tie of the first exception, take the gene that holds the transcripts,
+            and, within one assembly, the same for an id that answers itself with the note ``id_kept_content_moved``
+            (:py:func:`idtrack.harmonize.taken_gene`; default ``False``: the tie is kept unconverted).
         take_nearest_successor (bool): For a tie of recorded successors, take the successor at the old gene's
             nearest place where exactly one lies nearest (default ``False``: the tie is kept unconverted).
 
@@ -332,10 +333,11 @@ class HarmonizeFeatures:
                 missing file or a dataset whose feature names are empty, not strings or repeated; if
                 *from_release_by_dataset* or *from_database_by_dataset* names an unknown dataset; if a reading of
                 *from_release_by_dataset* is no release, range, ``"infer"`` or time of writing; if a source database
-                is not a string, or *to_release* is after the graph snapshot; if *organism* is ``None`` and the graphs
-                in *idtrack_local_repository* do not name exactly one organism; if *to_database* is ``None`` and the
-                organism declares no symbol database. Also the errors of :py:meth:`idtrack.API.convert_many` (e.g. a
-                release or database not of the graph).
+                is not a string, or *to_release* is after the graph snapshot; if *organism* or *snapshot_release*
+                differs from the graph of *api*; if *organism* is ``None`` and the graphs in
+                *idtrack_local_repository* do not name exactly one organism; if *to_database* is ``None`` and the
+                organism declares no symbol database; if *project_local_repository* is not writable. Also the errors
+                of :py:meth:`idtrack.API.convert_many` (e.g. a release or database not of the graph).
         """
         if verbosity not in (0, 1, 2, 3):
             raise InvalidArgumentError(
@@ -470,7 +472,7 @@ class HarmonizeFeatures:
             str: E.g. ``"HGNC Symbol"`` for human, ``"VGNC Symbol"`` for rhesus macaque.
 
         Raises:
-            ValueError: If the organism is not registered or declares no symbol database.
+            idtrack.errors.InvalidArgumentError: If the organism is not registered or declares no symbol database.
         """
         databases = organisms.SYMBOL_DATABASES.get(organism)
         if not databases:
@@ -704,6 +706,9 @@ class HarmonizeFeatures:
 
         Returns:
             pandas.DataFrame: A new frame, one row per output feature.
+
+        Raises:
+            idtrack.errors.InvalidArgumentError: If *merge* is neither ``"flag"`` nor ``"sum"``.
         """
         return self._plan(dataset_name, merge, keep_unconverted).copy()
 
@@ -741,8 +746,11 @@ class HarmonizeFeatures:
             status of :py:func:`idtrack.harmonize.feature_table`), ``output_by_status`` (the output features by
             ``var["idtrack_status"]``), ``ties_by_rule`` and ``taken_by`` (the features of a tie by its rule, and those
             an option took a gene of) and ``ids_kept_content_moved`` (the ids that answer themselves with the note
-            ``id_kept_content_moved``, not in a tie). A key without a value is left out (an ``.h5ad`` file holds no
-            ``None``).
+            ``id_kept_content_moved``, not in a tie), and ``written`` (the time, UTC). A key without a value is left
+            out (an ``.h5ad`` file holds no ``None``), such as ``read_at`` of a dataset read as without a release.
+
+        Raises:
+            idtrack.errors.InvalidArgumentError: If *merge* is neither ``"flag"`` nor ``"sum"``.
         """
         from idtrack import __version__
 
@@ -889,6 +897,10 @@ class HarmonizeFeatures:
         Returns:
             tuple: The harmonised :py:class:`anndata.AnnData`, the number of input features and the number of output
             features.
+
+        Raises:
+            idtrack.errors.InvalidArgumentError: If *merge* is neither ``"flag"`` nor ``"sum"``, or the file's feature
+                names changed since the harmonizer read them.
         """
         plan = self._plan(dataset_name, merge, keep_unconverted)
         adata = ad.read_h5ad(self.data_h5ad_dict[dataset_name])
@@ -985,7 +997,7 @@ class HarmonizeFeatures:
           without the column it is missing (see above; an integer or boolean column becomes the nullable ``Int``/
           ``boolean`` dtype so that it can hold the missing values). ``obs_join="inner"`` keeps only the columns every
           dataset has. *obs_columns_to_keep*, if given, selects among the joined columns (in its order); a name that
-          no dataset has, or (with ``"inner"``) that not every dataset has, raises ``ValueError`` naming it. Columns in
+          no dataset has, or (with ``"inner"``) that not every dataset has, raises an error naming it. Columns in
           *numeric_obs_columns* are converted to ``float`` (missing values allowed); other text columns become
           categorical (values unchanged). The column *handle_anndata_key* records the dataset of each cell
           (categorical, in the order of :py:attr:`data_h5ad_dict`), and cells are named ``f"{handle}_{cell}"``.
@@ -1030,10 +1042,10 @@ class HarmonizeFeatures:
             anndata.AnnData: The merged object; cells in the order of :py:attr:`data_h5ad_dict`, then of each file.
 
         Raises:
-            InvalidArgumentError: If *features*, *obs_join* or *merge* is not one of its values; if a name of *obs_columns_to_keep*
-                is not among the joined columns, *handle_anndata_key* is already an ``obs`` column, or a numeric column
-                is absent or holds a value that is not a number; if two cells get the same name; if a generated
-                ``var`` column name clashes with an input column.
+            idtrack.errors.InvalidArgumentError: If *features*, *obs_join* or *merge* is not one of its values; if a
+                name of *obs_columns_to_keep* is not among the joined columns, *handle_anndata_key* is already an
+                ``obs`` column, or a numeric column is absent or holds a value that is not a number; if two cells get
+                the same name; if a generated ``var`` column name clashes with an input column.
         """
         if features not in ("union", "intersect"):
             raise InvalidArgumentError(f"`features` must be 'union' or 'intersect', got {features!r}.")
