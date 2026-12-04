@@ -2,10 +2,14 @@
 
 A graph of one organism (:py:class:`idtrack.TheGraph`) holds Ensembl's gene, transcript and translation ids of the
 releases it covers, Ensembl's history between the gene ids and the identifiers of external databases that Ensembl
-attaches to them. :py:class:`idtrack.API` opens a graph file (:py:meth:`idtrack.API.load`) or builds one from
-Ensembl (:py:meth:`idtrack.API.build`) and answers on it: :py:meth:`idtrack.API.convert` and
-:py:meth:`idtrack.API.convert_many` convert identifiers from one release and database to another and return the
-typed results of :py:mod:`idtrack.results`.
+attaches to them. :py:class:`idtrack.API` opens a graph by its name (:py:meth:`idtrack.API.open`: an organism,
+``<organism>@<release>``, a content digest or a file), fetches a released graph (:py:meth:`idtrack.API.fetch`), loads
+a graph file (:py:meth:`idtrack.API.load`) or builds one from Ensembl (:py:meth:`idtrack.API.build`), and answers on
+it. :py:meth:`idtrack.API.convert` and :py:meth:`idtrack.API.convert_many` answer two questions: without a release,
+what an identifier denotes (read where the graph holds it, its other meanings over the releases listed); with a
+release, a range of releases or ``"infer"``, what became of what that release called so. Both return the typed results
+of :py:mod:`idtrack.results`, each with what it rests on: its route, its change, notes, rows of evidence and, asked
+for, its path.
 
 The names of the package, each ``idtrack.<name>``:
 
@@ -41,11 +45,16 @@ that every install has; ``HarmonizeFeatures`` is imported by its name only.
 
 Modules: :py:mod:`idtrack.api` (the API), :py:mod:`idtrack.results` (typed results), :py:mod:`idtrack.errors`
 (the error hierarchy), :py:mod:`idtrack.settings`, :py:mod:`idtrack.organisms` (the organism table),
-:py:mod:`idtrack.releases` (the months Ensembl published its releases), :py:mod:`idtrack.lists` (reading gene
-lists), :py:mod:`idtrack.dating` (dating a list, reading at a range of releases), :py:mod:`idtrack.ids` (the graph's
-vocabulary), :py:mod:`idtrack.graph` (the graph and its file),
-:py:mod:`idtrack.engine` (the search and its ranking), :py:mod:`idtrack.checks` (the self-tests of a graph),
-:py:mod:`idtrack.build` (Ensembl access, tables and the graph builder) and :py:mod:`idtrack.harmonize`.
+:py:mod:`idtrack.catalogue` (graphs by name, the catalogue of released graphs, fetching),
+:py:mod:`idtrack.releases` (the months Ensembl published its releases), :py:mod:`idtrack.reading` (how a string is
+read before it is looked up), :py:mod:`idtrack.lists` (reading gene lists), :py:mod:`idtrack.dating` (dating a list,
+reading by meanings and at a range of releases), :py:mod:`idtrack.notes` (the change and the notes of an answer),
+:py:mod:`idtrack.output` (the files a conversion table is written to), :py:mod:`idtrack.join`,
+:py:mod:`idtrack.crosswalk` and :py:mod:`idtrack.vocabulary` (the join of two lists, whole-release tables, the map
+onto a model's vocabulary), :py:mod:`idtrack.ids` (the graph's vocabulary), :py:mod:`idtrack.graph` (the graph and
+its file), :py:mod:`idtrack.engine` (the search and the rules that decide an answer), :py:mod:`idtrack.checks` (the
+self-tests of a graph), :py:mod:`idtrack.build` (Ensembl access, tables and the graph builder) and
+:py:mod:`idtrack.harmonize`.
 """
 
 import importlib

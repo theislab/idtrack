@@ -1,4 +1,4 @@
-"""The public API of IDTrack: load (or build) a graph, convert identifiers, describe the graph, look up names.
+"""The public API of IDTrack: open a graph, convert identifiers, date and join lists, describe the graph, look up names.
 
 An :py:class:`API` holds one loaded graph (one organism, one snapshot release) and nothing else that changes between
 calls: every conversion is a function of its arguments and the graph, every result is a frozen dataclass of
@@ -303,14 +303,17 @@ class API:
 
         Args:
             path: The graph file (``graph_<organism>_assembly<key>_min<first>_max<last>.npz``).
-            search: The default search settings of the API.
-            graph_settings: The caches and hyper-connectivity threshold of the graph.
+            search: The default search settings of the API; ``None``: the defaults of
+                :py:class:`idtrack.settings.SearchSettings`.
+            graph_settings: The caches and hyper-connectivity threshold of the graph; ``None``: the defaults of
+                :py:class:`idtrack.settings.GraphSettings`.
 
         Returns:
             API: An API over the graph.
 
         Raises:
-            ArgumentTypeError: If *path* is not a string or path-like.
+            ArgumentTypeError: If *path* is not a string or path-like, or *search* or *graph_settings* is not of its
+                class.
             idtrack.errors.GraphFileError: If there is no such file or it cannot be read as a graph file.
             idtrack.errors.GraphMismatchError: If the file is of another format, or its organism is not registered as
                 it was when the graph was built.
@@ -343,15 +346,19 @@ class API:
         """Load a graph by its name: a file path, an organism, ``<organism>@<release>`` or a content digest.
 
         The name is resolved in the repository without the network (:py:func:`idtrack.catalogue.resolve`): an
-        organism names the released graph of this version's catalogue (the newest snapshot), which the repository must
-        hold; ``idtrack fetch`` (:py:meth:`fetch`) puts it there.
+        organism (at a release) names the released graph of this version's catalogue (for an organism alone, the newest
+        snapshot it lists), which the repository must hold with the catalogue's content digest; ``idtrack fetch``
+        (:py:meth:`fetch`) puts it there. Where the catalogue lists no graph of the organism (at that release), the
+        name means the graph :py:meth:`build` writes for the organism's whole window (for an organism alone, the
+        newest snapshot the repository holds). A content digest names the one graph of the catalogue or of the
+        repository whose digest starts with it. The graph is then loaded as :py:meth:`load` loads it.
 
         Args:
             graph: The name of the graph (``"human"``, ``"human@115"``, ``"f922779314f8"``, or a file).
             repository: The folder of graph files; ``None``: the environment variable ``IDTRACK_REPOSITORY``, else
                 ``idtrack_cache``.
-            search: The default search settings of the API.
-            graph_settings: The caches and hyper-connectivity threshold of the graph.
+            search: The default search settings of the API (as in :py:meth:`load`).
+            graph_settings: The caches and hyper-connectivity threshold of the graph (as in :py:meth:`load`).
 
         Returns:
             API: An API over the graph.
@@ -359,8 +366,12 @@ class API:
         Raises:
             idtrack.errors.GraphFileError: If the repository does not hold the graph (the message names the command that
                 fetches or builds it), or the file cannot be read as a graph file.
-            idtrack.errors.GraphMismatchError: If the repository holds another graph under the released graph's name.
-            idtrack.errors.InputError: If the name is none of the forms of a graph's name.
+            idtrack.errors.GraphMismatchError: If the repository holds another graph under the released graph's name,
+                or the file is of another format or organism table (:py:meth:`load`).
+            idtrack.errors.ArgumentTypeError: If *graph* is not a string, or another argument is not of its type.
+            idtrack.errors.InvalidArgumentError: If the name is none of the forms of a graph's name, or a digest's start
+                fits several graphs.
+            idtrack.errors.UnknownOrganismError: If the name names no organism of the organism table.
         """
         from idtrack import catalogue
 
@@ -383,9 +394,9 @@ class API:
         The graph is one of this version's catalogue (:py:func:`idtrack.catalogue.catalogue`), named by its organism
         (and snapshot release; ``None``: the newest listed) or by its content digest. The file is downloaded from the
         catalogue's addresses (the assets of the GitHub release that published it), or copied from *source* (a
-        mirror), and is
-        accepted only when the content digest computed from its content is the catalogue's
-        (:py:func:`idtrack.catalogue.fetch`). This is the only call of the API that uses the network for graphs.
+        mirror), and is accepted only when the content digest computed from its content is the catalogue's
+        (:py:func:`idtrack.catalogue.fetch`). A repository that holds the graph already is not fetched from again.
+        Among the calls that make an API, only this one and :py:meth:`build` use the network.
 
         Args:
             organism: The organism (``"human"``, ``"homo_sapiens"``, ...), or ``None`` with *digest*.
@@ -393,16 +404,19 @@ class API:
             digest: The content digest (its first 12 characters or more), instead of *organism*.
             repository: The folder of graph files, made if missing; ``None``: the environment variable
                 ``IDTRACK_REPOSITORY``, else ``idtrack_cache``.
-            source: A mirror to fetch from instead of the catalogue's addresses: a folder, a ``file://`` address or an
-                ``https://`` address of the folder of the graph files.
-            search: The default search settings of the API.
-            graph_settings: The caches and hyper-connectivity threshold of the graph.
+            source: A mirror to fetch from instead of the catalogue's addresses: a folder, a ``file://`` address, an
+                ``https://`` address of the folder of the graph files, or the address of the file itself.
+            search: The default search settings of the API (as in :py:meth:`load`).
+            graph_settings: The caches and hyper-connectivity threshold of the graph (as in :py:meth:`load`).
 
         Returns:
             API: An API over the graph.
 
         Raises:
-            idtrack.errors.InputError: If the catalogue lists no such graph.
+            idtrack.errors.InputError: If the catalogue lists no such graph (an
+                :py:class:`~idtrack.errors.UnknownReleaseError` for an organism, or at a release, it does not list; an
+                :py:class:`~idtrack.errors.InvalidArgumentError` for no name, both names, or a digest that fits no
+                entry or several), the organism is unknown, or an argument is not of its type.
             idtrack.errors.GraphMismatchError: If every address served a file of another content digest, or the
                 repository holds another graph under the released graph's name (it is never replaced).
             idtrack.errors.GraphFileError: If no address served the file.
@@ -512,6 +526,10 @@ class API:
 
         Returns:
             idtrack.build.DatabaseManager: The manager.
+
+        Raises:
+            idtrack.errors.InputError: For an unknown organism, a release that is not an integer, a window that ends
+                before it begins, or what the manager refuses (:py:class:`idtrack.build.DatabaseManager`).
         """
         from idtrack.build.database_manager import DatabaseManager
 
@@ -555,14 +573,15 @@ class API:
             local_repository: An existing folder for the tables and the graph file.
             first_release: The first release of the window; ``None``: the organism's first release.
             rebuild: Build even if the file exists, and replace it.
-            search: The default search settings of the API.
-            graph_settings: The caches and hyper-connectivity threshold of the graph.
+            search: The default search settings of the API (as in :py:meth:`load`).
+            graph_settings: The caches and hyper-connectivity threshold of the graph (as in :py:meth:`load`).
 
         Returns:
             API: An API over the graph.
 
         Raises:
-            idtrack.errors.InputError: For an unknown organism, release or assembly, or a folder that does not exist.
+            idtrack.errors.InputError: For an unknown organism, release or assembly, a folder that does not exist, or an
+                argument that is not of its type.
             idtrack.errors.GraphMismatchError: If the file holds another graph than the one asked for.
             idtrack.errors.BuildError: If Ensembl cannot be reached or its tables cannot be built into a graph.
         """
@@ -700,6 +719,10 @@ class API:
 
         Returns:
             list[str]: The databases.
+
+        Raises:
+            idtrack.errors.ArgumentTypeError: If *to_release* is not an integer.
+            idtrack.errors.UnknownReleaseError: If it is not a release of the graph.
         """
         return self.engine.final_databases(to_release)
 
@@ -789,10 +812,14 @@ class API:
 
         Args:
             name: The name as written.
-            fold_case: Match without letter case.
+            fold_case: Match without letter case; ``False``: as the database wrote the name at the release.
 
         Returns:
-            list[NameMatch]: The genes, databases and releases.
+            list[NameMatch]: The genes, databases and releases; empty when the name names no gene.
+
+        Raises:
+            idtrack.errors.ArgumentTypeError: If *name* is not a string or *fold_case* not a boolean.
+            idtrack.errors.InvalidArgumentError: If *name* begins with the graph's internal prefix of synonyms.
         """
         return self.graph.genes_named(name, fold_case=_arguments.boolean(fold_case, "fold_case"))
 
@@ -814,11 +841,11 @@ class API:
             list[NameMatch]: The names, sorted by database, names before synonyms, name and first release.
 
         Raises:
-            ArgumentTypeError: If *gene* is not a string.
-            InvalidArgumentError: If *gene* is one of the graph's internal names (``<id>.Void``, ``<id>.Retired``).
-            UnknownIdentifierError: If *gene* is no gene id of the graph.
-            UnknownVersionError: If *gene* has a version the graph does not hold.
-            UnknownReleaseError: If *release* is not a release of the graph.
+            idtrack.errors.ArgumentTypeError: If *gene* is not a string or *release* not an integer.
+            idtrack.errors.InvalidArgumentError: If *gene* is one of the graph's internal names (``<id>.Void``, ``<id>.Retired``).
+            idtrack.errors.UnknownIdentifierError: If *gene* is no gene id of the graph.
+            idtrack.errors.UnknownVersionError: If *gene* has a version the graph does not hold.
+            idtrack.errors.UnknownReleaseError: If *release* is not a release of the graph.
         """
         _, versions, given = _gene_life.read_gene_id(self.graph, gene)
         wanted = None if release is None else self.engine._check_release(release, "release")
@@ -877,14 +904,26 @@ class API:
     def gene_to_database(self, gene: str, to_database: str, release: int | None = None) -> tuple[list[str], int]:
         """Return the ids of a database that a gene carries at a release (the final hop of a conversion alone).
 
+        The answer depends on the gene, the database and the release only
+        (:py:meth:`idtrack.engine.Track.gene_to_database`).
+
         Args:
             gene: An Ensembl gene id with version that exists at the release.
-            to_database: A database of :py:meth:`final_databases` of the release.
+            to_database: A database of :py:meth:`final_databases` of the release (``ensembl_gene``: the gene itself),
+                matched without letter case.
             release: The release; ``None``: the graph's snapshot release.
 
         Returns:
-            tuple[list[str], int]: The ids, sorted, and the confidence (0: attached at the release; 1: attached to a
-            transcript or translation the gene had at another release).
+            tuple[list[str], int]: The ids as the database wrote them at the release, sorted (empty when the gene has
+            none), and the confidence (0: attached at the release; 1: attached to a transcript or translation the gene
+            had at another release).
+
+        Raises:
+            idtrack.errors.ArgumentTypeError: If *gene* or *to_database* is not a string, or *release* not an integer.
+            idtrack.errors.UnknownReleaseError: If *release* is not a release of the graph.
+            idtrack.errors.UnknownDatabaseError: If *to_database* is not one of :py:meth:`final_databases` of the
+                release.
+            idtrack.errors.UnknownIdentifierError: If *gene* is not a gene id with version active at the release.
         """
         return self.engine.gene_to_database(gene, to_database, release)
 
@@ -988,14 +1027,19 @@ class API:
         matched is reported (:py:attr:`idtrack.results.ConversionResult.match`). The engine
         (:py:meth:`idtrack.engine.Track.convert`) then finds its Ensembl gene(s) at *to_release* and their ids in
         *to_database* by the kinds of statement read at the target release, and marks the best answer
-        (:py:mod:`idtrack.engine.decide`; ``result.decided_by``, ``result.record_answer``, ``result.agreement`` and the rows
-        of ``result.evidence`` say what it rests on): ``result.view("best")`` and ``result.view("all")`` are the two
+        (:py:mod:`idtrack.engine.decide`): the first kind of statement that names a gene (Ensembl's gene record, then
+        the transcripts, then the identical place) gives the answer, and where it names several genes the answer is a
+        tie of them; the records of other databases and the nearest place are rows of evidence beside the genes named
+        and decide nothing. ``result.decided_by``, ``result.record_answer``, ``result.agreement`` and the rows of
+        ``result.evidence`` say what the answer rests on; ``result.view("best")`` and ``result.view("all")`` are the two
         views of the one conversion. What came back is the result's ``status``; what became of the identifier is
         its ``change``, and what a reader should weigh is in its ``notes`` (:py:class:`idtrack.results.Note`), sentences
         made from the result and its path (:py:mod:`idtrack.notes`): the path of every candidate is built for them
-        whether or not *explain* is asked. Readings of the string beside the one taken are its ``other_readings``,
-        among them a name that is also another gene's synonym, the symbols a spreadsheet turned into the date a string
-        writes, and a string with its Greek letters as their Latin initials; none of them changes the answer.
+        whether or not *explain* is asked. Readings of the string beside the one taken are its ``other_readings``
+        (:py:data:`idtrack.results.READING_REASONS`), among them its meanings at other releases, a name that is also
+        another gene's synonym, the symbols a spreadsheet turned into the date a string writes, and a string with its
+        Greek letters as their Latin initials; none of them changes the answer, but the readings the same step of name
+        resolution reached (``same_step``), whose genes join the answer.
 
         Args:
             identifier: Ensembl id (with or without version), symbol or other external id. Surrounding white space is
@@ -1005,7 +1049,8 @@ class API:
                 release at which it does, every other meaning of it listed in ``other_readings`` with its releases. A
                 release, a range of releases (:py:class:`idtrack.releases.ReleaseRange`) or ``"infer"`` asks the other
                 question, what became of what that release called so: the identifier is read as that release wrote it
-                (``"infer"``: at the range its own dating gives, :py:meth:`date_list`; for a batch, the batch's). If a
+                (``"infer"``: at the range its own dating gives, :py:meth:`date_list`; for a batch, the batch's; where
+                the dating finds no range, by the rule without a release, its other meanings not listed). If a
                 release is given at which the graph does not hold the identifier, it is read by the rule without a
                 release, and the result says so (``read_at_fallback``, and the note ``read_at_another_release``: an
                 answer to what the identifier meant where it was read). A range reads the identifier at each release of
@@ -1019,18 +1064,28 @@ class API:
             explain: Add :py:attr:`idtrack.results.ConversionResult.path`, the paths of the candidates as data (no
                 step when there is no candidate), with every bridge the search considered and the rule that took or
                 refused it (the paths are built either way; without *explain* they are left out of the result).
-            inference: Read IDTrack's inferences beside Ensembl's record: the identical place, the records of other
-                databases, and, where every kind is silent, a link through an identifier two genes carried
+            inference: Read IDTrack's inferences beside Ensembl's record: the identical place (which can decide), the
+                records of other databases, the nearest place and the genes that only overlap (rows that decide
+                nothing), and, where every kind is silent, a link through an identifier two genes carried
                 (:py:meth:`idtrack.engine.track.Track.convert`). ``False`` reads Ensembl's record of the genes and of
                 their transcripts alone.
             budget_states: The search budget of this call in states (default: :py:attr:`search`).
             budget_seconds: The search budget of this call in seconds (default: :py:attr:`search`).
 
         Returns:
-            ConversionResult: The result.
+            ConversionResult: The result. A string the graph does not hold is a result too (status ``not_found``, or
+            ``unknown_version`` for a version the graph does not hold), not an error.
 
         Raises:
-            idtrack.errors.InputError: For an argument that is not valid (the subclass names which).
+            idtrack.errors.InputError: For an argument that is not valid (the subclass names which): an
+                :py:class:`~idtrack.errors.ArgumentTypeError` for an identifier that is not a string, a release that is
+                not an integer (or a string other than ``"infer"``) or a flag that is not a boolean; a
+                :py:class:`~idtrack.errors.MissingValueError` for an empty identifier or a spelling of a missing value
+                (``NA``) without *from_database*; an :py:class:`~idtrack.errors.InvalidArgumentError` for an identifier
+                longer than any identifier or one of the graph's internal names, or a budget that is not positive; an
+                :py:class:`~idtrack.errors.UnknownReleaseError` for a release (or a range) the graph does not cover;
+                an :py:class:`~idtrack.errors.UnknownDatabaseError` for a database the graph does not have (at
+                *to_release*).
             idtrack.errors.SearchBudgetExceededError: If the search needs more than its budget.
         """
         given, to_rel, database, source = self._conversion_arguments(
@@ -1489,7 +1544,8 @@ class API:
             identifiers: The identifiers (a list, tuple, NumPy array, pandas Index or Series of strings, which may hold
                 missing values; not a str).
             from_release: See :py:meth:`convert`; ``"infer"`` dates the batch (:py:meth:`date_list`) and reads every
-                item at its range, and the provenance names the range and the dating.
+                item at its range (where the dating finds no range, every item by the rule without a release, its
+                other meanings not listed), and the provenance names the range and the dating.
             to_release: See :py:meth:`convert`.
             to_database: See :py:meth:`convert`.
             from_database: See :py:meth:`convert`.
@@ -1504,7 +1560,10 @@ class API:
             package's version, the graph and its digest, the options).
 
         Raises:
-            idtrack.errors.InputError: For a batch or an argument that is not valid.
+            idtrack.errors.InputError: For a batch or an argument that is not valid: an
+                :py:class:`~idtrack.errors.ArgumentTypeError` for a single string, a value that is not iterable, or
+                items that are neither strings nor missing values (their positions named); the errors of
+                :py:meth:`convert` for the other arguments.
         """
         items = _arguments.strings(identifiers, "identifiers", missing=True)
         given, to_rel, database, source = self._conversion_arguments(
@@ -2086,7 +2145,8 @@ class API:
             vocabulary: The vocabulary's tokens (gene ids or symbols), in order: a sequence, a file or a gene list.
             from_release: Where the features are read: ``"infer"`` (dated from them), a release, a range or ``None``.
             vocabulary_release: Where the tokens are read, likewise; a release or a range also names the vocabulary's
-                release (a range: its last release); ``None`` reads the tokens at the graph's snapshot release.
+                release (a range: its last release); ``None`` reads the tokens as without a release, and the
+                vocabulary's release is the graph's snapshot release (so is it where ``"infer"`` finds no range).
             ties: ``"none"`` (default), ``"split"`` or ``"each"``.
 
         Returns:
@@ -2112,8 +2172,9 @@ class API:
 
         Returns:
             VocabularyCard: The card: the sha256 of the tokens (one per line, UTF-8), their number, their dating, the
-            tokens per change at the graph's snapshot release (read at their range), and the genes that two or more
-            tokens reach with the cause (:py:data:`idtrack.vocabulary.TWO_TOKEN_CAUSES`). As JSON data:
+            tokens per change at the graph's snapshot release (read at their dated range; ``none`` for a token without
+            a change), and the genes that two or more tokens reach (of status ``converted`` or ``no_target``), with the
+            cause (:py:data:`idtrack.vocabulary.TWO_TOKEN_CAUSES`). As JSON data:
             :py:func:`idtrack.vocabulary.card_data`.
 
         Raises:
