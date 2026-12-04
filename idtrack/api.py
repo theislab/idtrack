@@ -24,7 +24,7 @@ import time
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
-from idtrack import _arguments, ids, notes, organisms, reading
+from idtrack import _arguments, _gene_life, ids, notes, organisms, reading
 from idtrack.engine import decide as engine_decide
 from idtrack.engine import evidence as engine_evidence
 from idtrack.engine.track import _KIND_RANK, Conversion, Track
@@ -52,6 +52,7 @@ from idtrack.results import (
     Crosswalk,
     ErrorInfo,
     ExplainedPath,
+    GeneLife,
     GeneList,
     GraphDescription,
     JoinReport,
@@ -808,6 +809,36 @@ class API:
         """
         gene = _arguments.string(gene, "gene")
         return self.graph.names_of(gene, None if release is None else self.engine._check_release(release, "release"))
+
+    def gene_page(self, gene: str) -> GeneLife:
+        """Return a gene id's whole life over the releases of the graph: its versions, places, names and links.
+
+        The answer is for the gene id as a whole, given with or without its version: every version the graph holds,
+        with the releases at which it is listed, those at which it lies outside the reference sequence and its places
+        on the assembly that serves each release; the releases at which the id is listed and the release that no longer
+        lists it; every name external databases attach to any of its versions, per database and releases; and every
+        event of Ensembl's gene id history the graph stores between its own versions, from another gene id into one of
+        its versions and from one of its versions to another gene id, in the order of releases. It is what Ensembl's
+        records say of this id, read from the graph's stored look-ups: a conversion reads more (the transcripts a gene
+        holds, places, the records of other databases) and chooses among genes, which this call does not.
+
+        A name is not a gene id: turn it into its genes first, by :py:meth:`genes_named` (every gene it names, per
+        database and release) or by a conversion (:py:meth:`convert`).
+
+        Args:
+            gene: An Ensembl gene id, with or without its version (``ENSG00000141510`` or ``ENSG00000141510.18``).
+
+        Returns:
+            GeneLife: The gene id's life.
+
+        Raises:
+            ArgumentTypeError: If *gene* is not a string.
+            InvalidArgumentError: If *gene* is one of the graph's internal names (``<id>.Void``, ``<id>.Retired``).
+            UnknownIdentifierError: If *gene* is no gene id of the graph (a name, a transcript id, a string the graph
+                does not hold).
+            UnknownVersionError: If *gene* has a version the graph does not hold.
+        """
+        return _gene_life.gene_life(self.graph, gene)
 
     def verify_evidence(self, result: ConversionResult) -> tuple[str, ...]:
         """Find every row of evidence of a result again in this graph's stored tables, and the answer again from the rows.

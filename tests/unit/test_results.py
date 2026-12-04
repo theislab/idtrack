@@ -474,17 +474,26 @@ class TestTheOtherResults:
         assert round_trip(dated) == dated
 
     def test_gene_life(self):
-        """A gene's life reads back equal."""
+        """A gene's life reads back equal: its ranges, the release that drops it, every kind of link, a missing score."""
         place = GenePlace(assembly=38, region="1", start=10, end=20, strand=1, releases=((100, 101),), reference=True)
         life = GeneLife(
             gene="G",
             organism="homo_sapiens",
-            versions=(GeneVersion("G.1", ((100, 101),), (), (place,)),),
+            active=((99, 101), (104, 104)),
+            retired=105,
+            versions=(
+                GeneVersion("G.1", ((99, 101),), (), (place,)),
+                GeneVersion("G.2", ((104, 104),), ((104, 104),), ()),
+            ),
             names=(NameMatch("S", "G.1", "HGNC Symbol", False, (100, 101)),),
-            before=(),
-            after=(PathStep(kind="history", source="G.1", target="H.1", old_release=101, new_release=102),),
+            within=(PathStep(kind="self_loop", source="G.1", target="G.1", key=1, old_release=99, new_release=100),),
+            before=(PathStep(kind="history", source="F.1", target="G.1", old_release=98, new_release=99, merges=1),),
+            after=(
+                PathStep(kind="history", source="G.1", target="H.1", old_release=101, new_release=102, weight=None),
+            ),
         )
         assert round_trip(life) == life
+        assert round_trip(dataclasses.replace(life, retired=None)).retired is None
 
     def test_vocabulary_map_checks_its_tie_policy(self):
         """A vocabulary map has one of the tie policies."""

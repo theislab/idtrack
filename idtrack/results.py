@@ -41,7 +41,7 @@ here, with its meaning, as a table a program can read:
 - :py:class:`GeneList`, :py:class:`ListDate`: a gene list as read from a file, and the dating of a list.
 - :py:class:`JoinReport`, :py:class:`Crosswalk`, :py:class:`VocabularyMap`, :py:class:`VocabularyCard`,
   :py:class:`GeneLife`: the results of joining two lists, of a whole-release table, of mapping onto a model's
-  vocabulary, of describing a vocabulary and of one gene's life over the releases.
+  vocabulary, of describing a vocabulary and of one gene's life over the releases (:py:meth:`idtrack.API.gene_page`).
 
 This module imports only :py:mod:`idtrack.errors` (and, to read a result back, :py:mod:`idtrack.releases` for
 :py:class:`idtrack.releases.ReleaseRange`).
@@ -2143,7 +2143,8 @@ class GeneVersion(_Result):
 
     Attributes:
         gene (str): The gene id with version.
-        active (tuple[tuple[int, int], ...]): The inclusive release ranges in which the version exists.
+        active (tuple[tuple[int, int], ...]): The inclusive release ranges in which the version exists, on the assembly
+            that serves each release; a range of a version still listed at the graph's last release ends there.
         non_reference (tuple[tuple[int, int], ...]): The release ranges in which it lies outside the reference
             sequence (an alternative locus, a patch, an LRG record).
         places (tuple[GenePlace, ...]): Where it lies at its releases (on the assembly that serves each).
@@ -2159,12 +2160,26 @@ class GeneVersion(_Result):
 class GeneLife(_Result):
     """One gene id's life over the releases of a graph: every version, place, name and link, both ways.
 
+    The links are the events of Ensembl's gene id history as the graph stores them, each a :py:class:`PathStep` from
+    the event's earlier version (:py:attr:`PathStep.source`) to its later one (:py:attr:`PathStep.target`), with
+    Ensembl's score, the other ids of its fork and merge groups counted (:py:attr:`PathStep.splits`,
+    :py:attr:`PathStep.merges`), its reason and where the later gene lies relative to the earlier one.
+
     Attributes:
         gene (str): The gene id without version.
         organism (str): The graph's organism.
+        active (tuple[tuple[int, int], ...]): The inclusive release ranges in which some version of the id is listed;
+            a gap between two ranges is a release step at which Ensembl listed the id no longer and later again.
+        retired (int | None): The first release of the graph that no longer lists the id, after its last range;
+            ``None`` while the graph's last release lists it. The id's links of :py:attr:`after` at that release step,
+            if any, name the ids it passed to.
         versions (tuple[GeneVersion, ...]): Every version the graph holds, ascending.
-        names (tuple[NameMatch, ...]): Every name external databases attach to any of its versions, per database and
-            releases.
+        names (tuple[NameMatch, ...]): Every name external databases attach to any of its versions (to the gene
+            itself, not to its transcripts or translations), per database and releases, at the releases at which the
+            version lies on the reference sequence (as :py:meth:`idtrack.API.names_of`); sorted by database, names
+            before synonyms, then by first release.
+        within (tuple[PathStep, ...]): Every event between two versions of the id itself, in the order of releases: a
+            new version (``history``), or a scored re-mapping of a version to itself (``self_loop``).
         before (tuple[PathStep, ...]): Every link that enters one of its versions from another gene id (its
             predecessors), in the order of releases.
         after (tuple[PathStep, ...]): Every link that leaves one of its versions to another gene id (its successors),
@@ -2173,8 +2188,11 @@ class GeneLife(_Result):
 
     gene: str
     organism: str
+    active: tuple[tuple[int, int], ...]
+    retired: int | None
     versions: tuple[GeneVersion, ...]
     names: tuple[NameMatch, ...]
+    within: tuple[PathStep, ...]
     before: tuple[PathStep, ...]
     after: tuple[PathStep, ...]
 
