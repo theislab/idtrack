@@ -32,7 +32,7 @@ _fallback_announced: set[tuple[str, str]] = set()
 
 # Where the documented recipe for making an externals YAML lives (shown in error messages).
 _EXTERNALS_RECIPE = (
-    "the tutorial 'External database configuration' (docs/_notebooks/06_prepare_new_external_yaml.ipynb) and "
+    "the tutorial 'The externals configuration' (docs/_notebooks/07_externals_configuration.ipynb) and "
     "'Adding an organism' on the documentation's page Organisms"
 )
 

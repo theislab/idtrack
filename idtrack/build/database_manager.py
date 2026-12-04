@@ -1086,7 +1086,7 @@ class DatabaseManager:
                 f"Organism {organism!r} is not configured. Supported organisms: {organisms.supported_organisms()}. "
                 "To add an organism, register it with `idtrack.organisms.register_organism` (or add it to "
                 "`organisms.ORGANISM_TABLE` in idtrack/organisms.py) and provide its externals YAML file "
-                f"`{organism}_externals_modified.yml`; see 'Adding organism support' in the contributing guide."
+                f"`{organism}_externals_modified.yml`; see 'Adding an organism' on the documentation's page Organisms."
             )
 
         # Validate the Ensembl access mode first, so that an invalid `IDTRACK_ENSEMBL_ACCESS` / `settings.ENSEMBL.access`

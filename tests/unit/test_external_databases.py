@@ -587,7 +587,7 @@ class TestMissingYaml:
             edb.load_modified_yaml()
         message = str(info.value)
         assert os.path.join(temp_dir, "takifugu_rubripes_externals_modified.yml") in message
-        assert "create_template_yaml" in message and "06_prepare_new_external_yaml" in message
+        assert "create_template_yaml" in message and "07_externals_configuration" in message
 
     def test_file_without_the_organism_means_no_externals(self, temp_dir):
         """File without the organism means no externals."""

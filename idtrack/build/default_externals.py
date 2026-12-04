@@ -38,8 +38,8 @@ what Ensembl names the genes by today. The names Ensembl gave the genes at a rel
 filed them (UniProt's entry names, clone-based names), are in the graph whatever this list says: a gene's display
 name at a release is a name of the gene at that release (:py:meth:`idtrack.DatabaseManager.create_external_db`).
 
-Names that an organism's template does not contain are skipped. The tutorial External database configuration
-(``docs/_notebooks/06_prepare_new_external_yaml.ipynb``) shows the same lists as editable dictionaries.
+Names that an organism's template does not contain are skipped. The tutorial on the externals configuration
+(``docs/_notebooks/07_externals_configuration.ipynb``) shows the same lists as editable dictionaries.
 """
 
 import copy
