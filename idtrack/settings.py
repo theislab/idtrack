@@ -89,6 +89,11 @@ class SearchSettings:
         bridge_limit (int): Most bridges through external ids (or shared transcripts) one path may take.
         non_bridging_databases (frozenset[str]): External databases whose ids are names of a clone or region, or of a
             family of genes, rather than of a gene; they are never used as a bridge between two genes.
+
+    Raises:
+        idtrack.errors.ArgumentTypeError: For a budget or a bridge limit that is not a number of its kind (an integer
+            for ``budget_states`` and ``bridge_limit``), or databases that are not a set of names.
+        idtrack.errors.InvalidArgumentError: For a budget that is not positive and finite, or a negative bridge limit.
     """
 
     budget_states: int = 200_000
@@ -124,7 +129,8 @@ class SearchSettings:
             SearchSettings: The new settings.
 
         Raises:
-            InvalidArgumentError: For a name that is not a field of the settings.
+            InvalidArgumentError: For a name that is not a field of the settings, or a value the settings refuse.
+            ArgumentTypeError: For a value of the wrong type.
         """
         names = [f.name for f in dataclasses.fields(self)]
         unknown = sorted(set(changes) - set(names))
@@ -152,6 +158,11 @@ class GraphSettings:
             :py:meth:`idtrack.graph.TheGraph.count_genes` counts them).
         cache_sizes (Mapping[str, int]): Upper bounds of the per-node caches (entries), per kind: ``adjacency``,
             ``node``, ``edges``, ``summary``, ``trios``, ``names``.
+
+    Raises:
+        idtrack.errors.ArgumentTypeError: For a threshold or a cache size that is not an integer.
+        idtrack.errors.InvalidArgumentError: For a threshold or a cache size that is not positive, or cache sizes that
+            do not give exactly the six kinds.
     """
 
     hyperconnective_threshold: int = 5
@@ -188,6 +199,12 @@ class GraphSettings:
 def check_search(value: Any) -> SearchSettings | None:
     """Return a ``search`` argument: a :py:class:`SearchSettings` or ``None``.
 
+    Args:
+        value: The argument.
+
+    Returns:
+        SearchSettings | None: The argument, as it is.
+
     Raises:
         ArgumentTypeError: For anything else.
     """
@@ -200,6 +217,12 @@ def check_search(value: Any) -> SearchSettings | None:
 
 def check_graph_settings(value: Any) -> GraphSettings | None:
     """Return a ``graph_settings`` argument: a :py:class:`GraphSettings` or ``None``.
+
+    Args:
+        value: The argument.
+
+    Returns:
+        GraphSettings | None: The argument, as it is.
 
     Raises:
         ArgumentTypeError: For anything else.

@@ -58,7 +58,7 @@ RELEASE_DATE_SOURCES: dict[str, str] = {
 
 #: How many years before a period of writing a list can be at a release (:py:func:`in_use`): a list is written with a
 #: reference some years old (the vendors' packaged references lag the current release). A stated default of the
-#: package, to be replaced by the releases in use per year that the survey of public deposits measures.
+#: package, not a measured lag.
 RELEASE_LAG_YEARS = 4
 
 _FILE = ("default_config", "ensembl_release_dates.json")
@@ -323,7 +323,7 @@ class ReleaseRange(_Result):
         return self.last - self.first + 1
 
     def __contains__(self, release: object) -> bool:
-        """Tell whether a release is in the range."""
+        """Tell whether a release, a Python ``int``, is in the range (any other value, a NumPy integer too, is not)."""
         return isinstance(release, int) and not isinstance(release, bool) and self.first <= release <= self.last
 
     def __str__(self) -> str:

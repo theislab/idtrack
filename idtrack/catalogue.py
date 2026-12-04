@@ -283,6 +283,9 @@ def write_catalogue(path: str, entries: Iterable[ReleasedGraph]) -> None:
     Args:
         path: The file.
         entries: The entries.
+
+    Raises:
+        idtrack.errors.IntegrityError: If two entries name one file or one digest (nothing is written).
     """
     listed = sorted(entries, key=lambda e: (e.organism, e.snapshot_release, e.first_release))
     document = {
@@ -310,6 +313,9 @@ def repository(path: str | None = None) -> str:
 
     Returns:
         str: The folder (it need not exist).
+
+    Raises:
+        idtrack.errors.ArgumentTypeError: If *path* is neither ``None``, a string nor a path-like object.
     """
     if path is not None:
         return _arguments.path(path, "repository")
@@ -365,6 +371,7 @@ def parse_name(name: str) -> tuple[str, Any]:
         tuple[str, Any]: The form and its value (for an organism, the organism and the release or ``None``).
 
     Raises:
+        idtrack.errors.ArgumentTypeError: If *name* is not a string.
         idtrack.errors.InvalidArgumentError: If the string is none of these forms.
         idtrack.errors.UnknownOrganismError: If it names no organism of the table.
     """
@@ -433,6 +440,7 @@ def resolve(name: str, repository_path: str | None = None, *, listed: Catalogue 
         idtrack.errors.GraphFileError: If the repository does not hold the graph (the message names the command that
             fetches or builds it).
         idtrack.errors.GraphMismatchError: If the repository holds another graph under the released graph's name.
+        idtrack.errors.ArgumentTypeError: If *name* is not a string, or *repository_path* not a path.
         idtrack.errors.InvalidArgumentError: If the name is none of the forms, or a digest's start fits several graphs.
         idtrack.errors.UnknownOrganismError: If it names no organism of the table.
     """
@@ -532,8 +540,9 @@ def released_graph(
     Raises:
         idtrack.errors.InvalidArgumentError: Without an organism or a digest, with both, or for a digest that fits no
             entry or several.
+        idtrack.errors.ArgumentTypeError: If *organism* or *digest* is not a string, or *release* not an integer.
         idtrack.errors.UnknownOrganismError: If *organism* names no organism of the table.
-        idtrack.errors.UnknownReleaseError: If the catalogue lists no graph of the organism at the release.
+        idtrack.errors.UnknownReleaseError: If the catalogue lists no graph of the organism (at the release).
     """
     listed = catalogue() if listed is None else listed
     if (organism is None) == (digest is None):

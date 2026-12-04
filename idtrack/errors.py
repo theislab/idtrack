@@ -82,7 +82,11 @@ class InvalidArgumentError(InputError, ValueError):
 
 
 class MissingValueError(InputError, ValueError):
-    """A value that stands for nothing was given where an identifier is needed (an empty string)."""
+    """A value that stands for nothing was given where an identifier is needed.
+
+    An empty string, a spelling of a missing value (``NA``, ``#N/A``: :py:data:`idtrack.reading.MISSING_VALUES`) where
+    no source database is named, or, in a batch, a missing value as Python, NumPy or pandas hold one (``None``, NaN).
+    """
 
 
 class UnknownOrganismError(InputError, ValueError):

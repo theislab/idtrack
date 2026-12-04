@@ -85,13 +85,14 @@ _MATRIX_FILES = ("matrix.mtx.gz", "matrix.mtx")
 
 
 def is_ensembl_id(text: str) -> bool:
-    """Tell whether a string has the form of an Ensembl stable id (with or without a version).
+    """Tell whether a string has the form of an Ensembl stable id (with or without a version), in any letter case.
 
     Args:
-        text: The string, as written.
+        text: The string, as written (surrounding white space is ignored).
 
     Returns:
-        bool: Whether it is an Ensembl gene, transcript or translation id or an LRG record's id.
+        bool: Whether it is an Ensembl gene, transcript or translation id or an LRG record's id (GENCODE's suffix
+        ``_PAR_Y`` of a Y copy too), by its form alone.
     """
     return bool(_ENSEMBL.match(text.strip()))
 
@@ -117,8 +118,10 @@ def read_gene_list(
 
     Raises:
         idtrack.errors.ArgumentTypeError: For a source of another type, or a *column* or *header* of the wrong type.
-        idtrack.errors.InvalidArgumentError: For a path that does not exist, a file that holds no list (an empty
-            file, a compressed HDF5 file, a spreadsheet), or a *column* the list does not have.
+        idtrack.errors.InvalidArgumentError: For a path that does not exist, a file or folder that holds no list (an
+            empty file, a compressed HDF5 file, a spreadsheet, a GEO series matrix without rows, a matrix folder
+            without a feature file or a matrix, or whose matrix and feature file differ in length), a *column* the
+            list does not have, or a *column* for a GMT file.
     """
     if column is not None and (isinstance(column, bool) or not isinstance(column, (str, int))):
         raise ArgumentTypeError(

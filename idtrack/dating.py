@@ -62,8 +62,8 @@ if TYPE_CHECKING:
 
 #: The widest range, in years between Ensembl's publication of its first and its last release, at which a list is
 #: datable. A list whose identifiers cannot narrow its release below this span gives no reading at its date that a
-#: year of writing (:py:func:`idtrack.releases.in_use`) could not give as well. A stated default of the package, to be
-#: replaced by the width the survey of public deposits measures at the size of real feature files.
+#: year of writing (:py:func:`idtrack.releases.in_use`) could not give as well. A stated default of the package, not a
+#: measured width.
 DATABLE_YEARS = 3
 
 #: The level of the one-sided sign test that tells two releases of a list apart (rule 2 of the module).
@@ -252,8 +252,8 @@ def date_list(
         dating of each kind, and the sentence.
 
     Raises:
-        idtrack.errors.ArgumentTypeError: If *identifiers* is neither a gene list nor a sequence of strings, or
-            *changes* is not a boolean.
+        idtrack.errors.ArgumentTypeError: If *identifiers* is neither a gene list nor a sequence of strings (missing
+            values allowed), *written* is neither an integer nor a string, or *changes* is not a boolean.
         idtrack.errors.InvalidArgumentError: For a *written* that is no year or month, or one at which no release of
             Ensembl was in use.
     """
@@ -479,11 +479,9 @@ def date_rows(dated: ListDate) -> list[tuple[str, str]]:
 def _meanings(releases: Sequence[int]) -> list[tuple[int, ...]]:
     """Group the releases of a range at which one identifier has one meaning, each group read by one conversion.
 
-    Each release is read on its own: the graph states no meaning of a name over releases yet, and two releases at
-    which a string reaches the same node can still differ in what the search finds from them. This is the one place
-    where the meanings of a label (``TheGraph.meanings(label, database)`` of graph format 7: the releases over which a
-    name stays attached to one entity) will group the releases, so that a name with one meaning over a wide range
-    costs one conversion and the note gives each meaning its share of the range.
+    Each release is read on its own (every group holds one release): two releases at which a string reaches the same
+    node can still differ in what the search finds from them. This is the one place where releases of a range are
+    grouped for reading.
 
     Args:
         releases: The releases of the range the graph covers, ascending.
@@ -588,7 +586,8 @@ def read_by_meanings(
        and as a synonym and of the nodes it is read as.
     3. Every meaning that does not hold at the release read is listed in ``other_readings`` (reason
        ``other_release``, with its releases and the genes it leads to, read where it holds without the string's other
-       meanings; none where it leads to no gene), each set of genes and releases once.
+       meanings; no gene where it leads to none), but a meaning of the answer's own genes: each set of genes once,
+       over the releases of every meaning that leads to it. None of them changes the answer.
 
     Args:
         api: The API of the graph.
