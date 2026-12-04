@@ -268,11 +268,39 @@ def join(
 ) -> JoinReport:
     """Join two gene lists through identifier history and by every exact method, with the report of both.
 
-    See :py:meth:`idtrack.API.join`.
+    The function behind :py:meth:`idtrack.API.join`. Each list is read by :py:func:`idtrack.report.read_list` and
+    carried to the target release; the target is that of the first list's conversions (the graph's snapshot release
+    for an empty list).
+
+    Args:
+        api: The API with the graph.
+        a: The first list: a :py:class:`idtrack.results.GeneList` as it is, or anything
+            :py:func:`idtrack.lists.read_gene_list` reads (a file, a 10x matrix folder, a table or a sequence of
+            identifiers).
+        b: The second list, likewise.
+        to_release: The target release; ``None`` means the graph's snapshot release.
+        to_database: The database of the column ``target``; ``None`` means Ensembl gene ids. It never changes which
+            features are joined.
+        from_release_a: Where the first list is read: ``"infer"`` (dated from its own identifiers), a release, a range,
+            or ``None`` (each identifier where the graph holds it).
+        from_release_b: Where the second list is read, likewise.
+        counts_a: The first list's counts, one number per feature; ``None`` means those the list was read with (a 10x
+            matrix folder), if any.
+        counts_b: The second list's counts, likewise.
 
     Returns:
-        JoinReport: The table (one row per feature of either list), the summary, the most counted features of each
-        class, and the provenance.
+        JoinReport: The table (one row per feature of either list: ``side``, ``position``, ``written_symbol``, the
+        standard columns, then :py:data:`JOIN_COLUMNS`), the summary (JSON data: ``sides``, ``to_release``,
+        ``to_database``, ``with_counts``, ``classes``, ``routes``, ``restored``, ``methods`` and ``genes``), the
+        :py:data:`TOP` most counted features of each class (``top``), and the provenance.
+
+    Raises:
+        idtrack.errors.InvalidArgumentError: For a list given as an empty string, or counts whose number differs from
+            the list's features.
+        idtrack.errors.ArgumentTypeError: For counts that are not a sequence of numbers.
+        idtrack.errors.InputError: For a list :py:func:`idtrack.lists.read_gene_list` cannot read, or a release or
+            database :py:meth:`idtrack.API.convert_many` refuses.
+        idtrack.errors.IntegrityError: For a class outside ``REPORT_CLASSES["join"]`` (a fault of the package).
     """
     import pandas as pd
 
