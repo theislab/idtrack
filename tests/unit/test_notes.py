@@ -285,18 +285,11 @@ def test_every_code_has_its_sentence_in_the_module():
     assert missing == []
 
 
-def test_the_notes_of_other_parts_name_their_values():
-    """The notes whose facts no field of a result holds: each a function of those facts, naming their values."""
+def test_the_note_of_another_part_names_its_values():
+    """The note whose facts no field of a result holds is a function of those facts, naming their values."""
     note = notes.range_note("NAA38", {75: ["ENSG00000128534.9"], 76: ["ENSG00000183011.10"]})
     assert note.code == "answers_differ_in_range" and "at 75 ENSG00000128534.9" in note.text
     assert note.releases == (75, 76)
-    made = [
-        notes.meanings_note("SEPT2", [(48, 95, ["G.1"]), (96, 115, ["H.1"])]),
-        notes.alias_only_note("XYZ1", ["HGNC Symbol"], ["G.1"]),
-    ]
-    assert [n.code for n in made] == ["several_meanings", "alias_only"]
-    assert "96–115: H.1" in made[0].text and "XYZ1" in made[1].text and "G.1" in made[1].text
-    assert all(n.text.endswith(".") and n.text != NOTE_CODES[n.code].meaning for n in made)
 
 
 def _with_evidence(api, rows, **fields):

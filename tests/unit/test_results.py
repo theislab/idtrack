@@ -254,14 +254,12 @@ class TestVocabulary:
         assert not hasattr(results, "BridgeCheck") and not hasattr(results, "BRIDGE_RULES")
 
     def test_the_notes_of_the_rules_are_codes_with_a_tone(self):
-        """The notes of a dissent, of the stated exceptions and of a name's meanings are codes with a tone."""
+        """The notes of a dissent, and of the stated exceptions are codes with a tone."""
         warnings = {
             "contested",
             "id_kept_content_moved",
             "record_contradicted",
             "gene_at_old_place",
-            "several_meanings",
-            "alias_only",
         }
         assert {code: NOTE_CODES[code].tone for code in warnings} == dict.fromkeys(warnings, "warning")
         assert list(STANDARD_COLUMNS)[8:12] == ["route", "change", "class", "record_answer"]

@@ -458,32 +458,6 @@ with its values in angle brackets.
       - Ensembl's gene record names <gene>, which is the answer, while <gene> lies at the identical place of <gene>
         (; <gene> also holds the records of other databases that were its own): it is listed as another candidate.
 
-A name's meanings
-~~~~~~~~~~~~~~~~~
-
-These notes are made by functions of :py:mod:`idtrack.notes` (:py:func:`~idtrack.notes.meanings_note`,
-:py:func:`~idtrack.notes.alias_only_note`) from facts that no field of a result holds; no conversion of this version
-calls them.
-
-.. list-table::
-    :header-rows: 1
-    :widths: 22 8 25 45
-
-    * - Code
-      - Tone
-      - When
-      - Its sentence
-    * - ``several_meanings``
-      - warning
-      - the name denotes several entities over the releases it was read at
-      - <name> has <n> meanings over the releases it was read at (<r>–<r>: <genes>; ...): each is returned with its
-        releases, and none is chosen.
-    * - ``alias_only``
-      - warning
-      - no database ever issued the string as an identifier of its own
-      - No database ever issued <string> as an identifier of its own; <database> records it only as an alias, so
-        <genes> are candidates, never a silent answer.
-
 The ids in the database asked
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 .. list-table::

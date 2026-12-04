@@ -230,16 +230,6 @@ NOTE_CODES: dict[str, NoteCode] = {
         "The same string is also read as another identifier, with another answer (`other_readings` give each, with "
         "its reason: among them a name that is also a recorded synonym of another gene).",
     ),
-    "several_meanings": NoteCode(
-        "warning",
-        "Over the releases it was read at, the name denotes several entities of its database (it was reused); each "
-        "meaning is returned with its releases, and none is chosen.",
-    ),
-    "alias_only": NoteCode(
-        "warning",
-        "No database ever issued the string as an identifier of its own: it is recorded only as an alias, and the "
-        "genes it leads to are candidates, never a silent answer.",
-    ),
     "also_read_same_step": NoteCode("fact", "The same string is also read as another identifier at the same step."),
     "spreadsheet_date": NoteCode(
         "warning",

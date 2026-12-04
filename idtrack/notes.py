@@ -12,9 +12,8 @@ general rule stated by what the fields mean, never a list of identifiers.
   (:py:data:`idtrack.results.STATUS_NOTE_CODES`, in that order), then the warnings, then the facts, each tone in the
   order of :py:data:`RULES`. Every code of :py:data:`idtrack.results.NOTE_CODES` has its sentence here: a rule reads
   the result's fields (its candidates and their paths, the rows of evidence, ``decided_by``, ``record_answer``,
-  ``agreement``); the codes whose facts no field of a result holds, and another part of a conversion establishes,
-  have a function that makes their note from those facts (:py:func:`range_note`, :py:func:`meanings_note`,
-  :py:func:`alias_only_note`).
+  ``agreement``); the one code whose facts no field of a result holds, and another part of a conversion establishes,
+  has a function that makes its note from those facts (:py:func:`range_note`).
 
 The rules read the best answer: the candidates marked best and the steps of their paths. A conversion builds the path of
 every candidate for its notes and leaves it out of the result where ``explain`` was not asked
@@ -2082,54 +2081,12 @@ def range_note(query: str, answers: dict[int, Sequence[str]]) -> Note:
     )
 
 
-def meanings_note(name: str, meanings: Sequence[tuple[int, int, Sequence[str]]]) -> Note:
-    """Return the note ``several_meanings``: a name that denotes several entities over the releases it was read at.
-
-    Args:
-        name: The name.
-        meanings: Per meaning, its first and last release and the genes it gives at the target release.
-
-    Returns:
-        Note: The note.
-    """
-    parts = [f"{a}{RANGE_DASH}{b}: {_list(list(genes)) or 'no gene'}" for a, b, genes in meanings]
-    return _note(
-        "several_meanings",
-        f"{name} has {len(meanings)} meanings over the releases it was read at ({'; '.join(parts)}): each is returned "
-        "with its releases, and none is chosen",
-        genes=[g for _, _, genes in meanings for g in genes],
-        releases=[r for a, b, _ in meanings for r in (a, b)],
-    )
-
-
-def alias_only_note(name: str, databases: Sequence[str], genes: Sequence[str]) -> Note:
-    """Return the note ``alias_only``: no database ever issued the string as an identifier of its own.
-
-    Args:
-        name: The string.
-        databases: The databases that record it as an alias.
-        genes: The genes it leads to (candidates).
-
-    Returns:
-        Note: The note.
-    """
-    return _note(
-        "alias_only",
-        f"No database ever issued {name} as an identifier of its own; {_list(list(databases)) or 'a database'} "
-        f"record{'s' if len(databases) == 1 else ''} it only as an alias, so {_list(list(genes)) or 'no gene'} "
-        f"{'is a candidate' if len(genes) == 1 else 'are candidates'}, never a silent answer",
-        genes=genes,
-    )
-
-
 __all__ = [
     "CHANGE_ORDER",
     "RULES",
     "Facts",
     "change_of",
     "notes_of",
-    "alias_only_note",
-    "meanings_note",
     "range_note",
     "ranges",
     "worded",
