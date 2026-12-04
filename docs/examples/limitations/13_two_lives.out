@@ -1,0 +1,7 @@
+read at 107 to 108 | converted ('ENSG00000290840.1',)
+read at 110 to 108 | unresolved ()
+human 18 gene versions with two lives, e.g. ['ENSG00000225210.2', 'ENSG00000225210.3']
+mouse 4 gene versions with two lives, e.g. ['ENSMUSG00000064356.1', 'ENSMUSG00000065947.1']
+pig 0 gene versions with two lives, e.g. []
+rhesus 0 gene versions with two lives, e.g. []
+cynomolgus 0 gene versions with two lives, e.g. []

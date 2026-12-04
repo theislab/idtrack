@@ -1,0 +1,4 @@
+115 converted ('ENSG00000153234.17',) synonym:exact
+   beside it: other_release ('ENSG00000211459.2',) (86, 87, 88, 89, 90, 91, 92, 93, 95)
+90 converted ('ENSG00000211459.2',) exact
+   beside it: synonym_of_another_gene ('ENSG00000153234.17',) ()

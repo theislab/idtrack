@@ -1,0 +1,3 @@
+converted ('ENSMUSG00000000562.4',) all: ('ENSMUSG00000000562.4', 'ENSMUSG00000074344.2')
+   ENSMUSG00000000562.4 True ('MGI Symbol', 'NCBI gene (formerly Entrezgene)', 'UniProtKB Gene Name')
+   ENSMUSG00000074344.2 False ('MGI Symbol', 'NCBI gene (formerly Entrezgene)')

@@ -1,0 +1,8 @@
+tie ('ENSSSCG00000052017.1', 'ENSSSCG00000052117.1') ('ENSSSCG00000052017.1', 'ENSSSCG00000052117.1')
+   ENSSSCG00000052017.1 transcripts held: None
+   ENSSSCG00000052117.1 transcripts held: (3, 3)
+human 993 {'converted': 55, 'tie': 938}
+mouse 2922 {'tie': 2922}
+pig 3499 {'tie': 3420, 'converted': 79}
+rhesus 1722 {'tie': 1722}
+cynomolgus 873 {'tie': 873}

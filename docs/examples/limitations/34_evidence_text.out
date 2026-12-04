@@ -1,0 +1,6 @@
+[NameMatch(name='GNECO:0000312|HGNC:HGNC:11125}', gene='ENSG00000188612.10', database='UniProtKB Gene Name', synonym=True, releases=(79,))]
+human 42 ['GNECO:0000312|EMBL:ACJ13731.1}', 'GNECO:0000312|HGNC:HGNC:11125}']
+mouse 20 ['ECO:0000313|Ensembl:ENSMUSP00000089105,GN   ECO:0000313|MGI:MGI:107767}', 'ECO:0000313|MGI:MGI:107769}']
+pig 0 []
+rhesus 0 []
+cynomolgus 0 []

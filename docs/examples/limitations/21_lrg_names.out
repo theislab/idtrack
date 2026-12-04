@@ -1,0 +1,4 @@
+ORAI1 65 | converted ('LRG_93.1',) ['name_now_another_gene', 'outside_reference']
+ORAI1  | converted ('ENSG00000276045.5',) ['other_release']
+LRG_93  | converted ('ENSG00000276045.5',) ['match_lrg']
+1 of 26241 symbols: ['ORAI1']

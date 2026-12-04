@@ -1,0 +1,5 @@
+1898  | tie ('ENSG00000227804.7', 'ENSG00000230995.7', 'ENSG00000231737.7', 'ENSG00000235291.7', 'ENSG00000238104.7') read at 52 ('Havana transcript',)
+39152  | converted ('ENSG00000099991.19',) read at 51 ('Havana translation',)
+1898 NCBI gene (formerly Entrezgene) | unresolved () read at None ()
+2633.1  | converted ('ENSG00000116783.16',) read at 51 ('Havana translation',)
+   beside it: unversioned_database 2633 ('ENSG00000117228.12',)

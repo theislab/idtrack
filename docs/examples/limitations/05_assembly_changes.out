@@ -1,0 +1,18 @@
+human {'GRCh38': '411 of 5794', 'GRCh37': '1629 of 18632', 'NCBI36': '1160 of 10888'}
+    GRCh37 to GRCh38 65 of 689 pairs on chromosomes of one name lie apart
+    NCBI36 to GRCh37 22 of 506 pairs on chromosomes of one name lie apart
+    NCBI36 to GRCh38 45 of 191 pairs on chromosomes of one name lie apart
+mouse {'GRCm38': '1239 of 5390', 'NCBIM37': '1399 of 5617', 'GRCm39': '28 of 704'}
+    GRCm38 to GRCm39 1 of 74 pairs on chromosomes of one name lie apart
+    NCBIM37 to GRCm38 40 of 241 pairs on chromosomes of one name lie apart
+    NCBIM37 to GRCm39 13 of 125 pairs on chromosomes of one name lie apart
+pig {'Sscrofa10.2': '2353 of 8120', 'Sscrofa9': '1559 of 4155', 'Sscrofa11.1': '627 of 11151'}
+    Sscrofa10.2 to Sscrofa11.1 0 of 2178 pairs on chromosomes of one name lie apart
+    Sscrofa9 to Sscrofa10.2 243 of 860 pairs on chromosomes of one name lie apart
+    Sscrofa9 to Sscrofa11.1 0 of 2545 pairs on chromosomes of one name lie apart
+rhesus {'MMUL_1': '1903 of 10138', 'Mmul_8.0.1': '1053 of 12103'}
+    MMUL_1 to Mmul_10 0 of 1428 pairs on chromosomes of one name lie apart
+    MMUL_1 to Mmul_8.0.1 0 of 476 pairs on chromosomes of one name lie apart
+    Mmul_8.0.1 to Mmul_10 0 of 474 pairs on chromosomes of one name lie apart
+cynomolgus {'Macaca_fascicularis_5.0': '799 of 8483'}
+    Macaca_fascicularis_5.0 to Macaca_fascicularis_6.0 0 of 751 pairs on chromosomes of one name lie apart

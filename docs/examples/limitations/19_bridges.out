@@ -1,0 +1,9 @@
+converted ('ENSG00000275004.1',) shared_identifier
+   bridge ENSG00000198477.2 -> ENSG00000198477.3 ['140883', 'Q86YH2', "5'OY11.1", 'D87009.C22.3', 'ZNF279', 'ZNF632']
+   bridge ENSG00000198477.2 -> ENSG00000275004.1 ['140883', 'NM_080764', "5'OY11.1", 'D87009.C22.3', 'ZNF279', 'ZNF632']
+   bridge ENSG00000198477.3 -> ENSG00000275004.1 ['140883', 'NM_080764', 'OTTHUMG00000151066', 'ZNF280B', "5'OY11.1", 'D87009.C22.3', 'SUHW2', 'ZNF279', 'ZNF632']
+human 35314 [('None', 24898), ('content', 2573), ('place', 4389), ('shared_identifier', 3200), ('tie', 254)]
+mouse 11711 [('None', 5074), ('content', 964), ('place', 2838), ('shared_identifier', 2666), ('tie', 169)]
+pig 23426 [('None', 16761), ('content', 1588), ('place', 228), ('shared_identifier', 4539), ('tie', 310)]
+rhesus 22241 [('None', 17661), ('content', 1486), ('shared_identifier', 2956), ('tie', 138)]
+cynomolgus 8483 [('None', 6834), ('content', 825), ('shared_identifier', 799), ('tie', 25)]
