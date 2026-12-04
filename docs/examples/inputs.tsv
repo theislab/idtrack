@@ -1,3 +1,5 @@
 name	sha256	source
 pbmc3k_genes.tsv	8778dd78085086be6dcafa8334f95f7cf76b25526e8ef2b63186db5127a1492c	https://cf.10xgenomics.com/samples/cell-exp/1.1.0/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz (filtered_gene_bc_matrices/hg19/genes.tsv)
 pbmc_1k_v3_features.tsv.gz	17b6d8a40256da939179f0c0c8e560b2ca40ca4d32f75993666bc7eb95e20749	https://cf.10xgenomics.com/samples/cell-exp/3.0.0/pbmc_1k_v3/pbmc_1k_v3_filtered_feature_bc_matrix.tar.gz (filtered_feature_bc_matrix/features.tsv.gz)
+pbmc3k_filtered_gene_bc_matrices.tar.gz	847d6ebd9a1ec9a768f2be7e40ca42cbfe75ebeb6d76a4c24167041699dc28b5	https://cf.10xgenomics.com/samples/cell-exp/1.1.0/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz
+pbmc_1k_v3_filtered_feature_bc_matrix.tar.gz	9beae9e7852b2514b4449ecdc5d5a762445289dcfbe5ddb70a44866380b673ce	https://cf.10xgenomics.com/samples/cell-exp/3.0.0/pbmc_1k_v3/pbmc_1k_v3_filtered_feature_bc_matrix.tar.gz

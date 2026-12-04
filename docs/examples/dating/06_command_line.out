@@ -1,0 +1,22 @@
+$ idtrack date human pbmc3k/filtered_gene_bc_matrices/hg19/genes.tsv
+# IDTrack unknown
+# graph homo_sapiens 48-115 format 7 digest 46ce488403860835f2066ae4315dd957815f41e195203c337390e1a55d893d4b
+# command idtrack date human pbmc3k/filtered_gene_bc_matrices/hg19/genes.tsv
+# options {"dating": "written at Ensembl 75 (February 2014), GRCh37; by its gene ids and symbols, 65378 of 65381 identifiers found"}
+# written 2026-12-04T12:18:45Z
+# list genes.tsv; tab, 2 columns, no header; a 10x feature file; Ensembl ids in column '1' (32738 of 32738); names in column '2' (32643 distinct)
+field	value
+range	75
+assembly	GRCh37
+datable	yes
+years	2014-2014
+rests_on	gene ids and symbols
+found	65378
+distinct	65381
+margin	155
+next_best	74
+gene ids	74 and 75 (32738 found, 0 not found)
+symbols	75 (32643 found, 0 not found)
+changes_if_read_today	
+differ_within_range	
+sentence	written at Ensembl 75 (February 2014), GRCh37; by its gene ids and symbols, 65378 of 65381 identifiers found

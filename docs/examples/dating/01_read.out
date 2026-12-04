@@ -1,0 +1,3 @@
+10x_features 32738 ENSG00000243485 MIR1302-10
+genes.tsv; tab, 2 columns, no header; a 10x feature file; Ensembl ids in column '1' (32738 of 32738); names in column '2' (32643 distinct)
+matrix_folder 33538 9235144 ()

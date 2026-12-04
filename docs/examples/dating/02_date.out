@@ -1,0 +1,7 @@
+75 GRCh37 True (2014, 2014)
+written at Ensembl 75 (February 2014), GRCh37; by its gene ids and symbols, 65378 of 65381 identifiers found
+gene ids: band (74, 75), 32738 found, 0 not found
+symbols: band (75,), 32643 found, 0 not found
+155 74 65378 65381
+written at Ensembl 93 (July 2018), GRCh38; by its gene ids and symbols, 67052 of 67052 identifiers found
+{'gene ids': (92, 93), 'symbols': (93,)}
