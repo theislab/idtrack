@@ -76,6 +76,8 @@ another content digest than the 0.1.3 graph of the same organism and release.
       - ``API.date_list(ids)`` (:py:class:`idtrack.results.ListDate`; the band of each kind of identifier is in its
         ``by_kind``); ``idtrack.dating.SIGNIFICANCE``. The modes ``complete``, ``assembly`` and
         ``assembly_release`` of a list are gone: a list is dated by release, on the assembly that serves it.
+    * - ``idtrack.engine.Track.identify_source(ids, mode)``; ``idtrack.engine.SOURCE_MODES``
+      - removed: ``API.date_list(ids)`` dates a list (above); the counts of each release are in its ``by_kind``
     * - ``idtrack.releases.provenance()["disagreements"]``: ``{release, ens_release, archive_list, taken}``
       - ``{release, about, ens_release, archive_list, taken}``, ``about`` ``month`` or ``archive``
     * - ``Candidate.score``, ``unscored_steps``, ``annotation``, ``entry_support``, ``own_version``,

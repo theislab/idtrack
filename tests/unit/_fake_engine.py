@@ -175,7 +175,7 @@ class FakeTrack(Track):
 
     It is an :py:class:`idtrack.engine.Track` (so that it can stand where the API expects one) whose search is
     replaced: the engine's argument checks run as they are (on the fake graph), and the conversion of checked
-    arguments (``_convert``) and the counting of origins (``_identify_source``) answer from the table. The
+    arguments (``_convert``) answers from the table. The
     constructor of ``Track`` is not run.
 
     As the engine does: the genes are returned in the given order (the engine's ranking, best first); with a final
@@ -314,14 +314,6 @@ class FakeTrack(Track):
             reason=None,
             path=ExplainedPath(nodes=(), steps=tuple(steps)) if explain else None,
         )
-
-    def _identify_source(self, nodes: list[str], mode: str) -> list[tuple[Any, int]]:
-        """Count the origins of the nodes like :py:meth:`idtrack.engine.Track.identify_source`."""
-        counts: Counter = Counter()
-        for i in nodes:
-            for db, asm, rel in self.graph.trios(i):
-                counts[{"complete": (db, asm, rel), "release": rel, "assembly": asm}.get(mode, (asm, rel))] += 1
-        return list(counts.most_common())
 
 
 def fake_api(tmp_path, answers, **kwargs) -> API:

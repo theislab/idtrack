@@ -17,7 +17,6 @@ from __future__ import annotations
 import logging
 import math
 import time
-from collections import Counter
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, NamedTuple, SupportsIndex
 
@@ -27,7 +26,6 @@ from idtrack.engine.explain import PathBuilder
 from idtrack.engine.shared import SharedIdentifierSearch
 from idtrack.errors import (
     InactiveAtReleaseError,
-    InvalidArgumentError,
     SearchBudgetExceededError,
     UnknownDatabaseError,
     UnknownIdentifierError,
@@ -62,24 +60,12 @@ class Written(NamedTuple):
     version: int | None = None
 
 
-#: The modes of :py:meth:`Track.identify_source`: what an origin of an identifier is.
-SOURCE_MODES: tuple[str, ...] = ("complete", "release", "assembly", "assembly_release")
-
-# A ``(database, assembly, release)`` triple of a node as the origin of each mode.
-_ORIGIN_OF = {
-    "complete": lambda trio: trio,
-    "release": lambda trio: trio[2],
-    "assembly": lambda trio: trio[1],
-    "assembly_release": lambda trio: trio[1:],
-}
-
-
 class _GraphReader:
     """The engine's view of the graph: its accessors in the engine's order, and the primary line of releases.
 
     The engine never touches the attribute layout of nodes and edges. It reads the graph through the accessor
     methods of :py:class:`idtrack.TheGraph` (``node_type``, ``base_id``, ``version``, ``history_edges``,
-    ``xref_edges``, ``active_ranges``, ``trios``, ``resolve_name``, ``versions_of``, ``spelling``,
+    ``xref_edges``, ``active_ranges``, ``resolve_name``, ``versions_of``, ``spelling``,
     ``hyperconnective_nodes``, ``assembly_releases``, ``serving_assembly``); this class adds the order in which the
     search visits edges and the question whether an edge holds at a release on the primary line. Nothing is computed
     for the whole graph.
@@ -116,11 +102,9 @@ class _GraphReader:
                 argument="organism",
                 value=organism,
             )
-        self._organism_table = organisms.ORGANISM_TABLE[organism]
         self._assembly_releases: dict[int, frozenset] | None = None
         self._serving_line: dict[int, ReleaseSet] | None = None
         self._serving_assembly: dict[int, int] | None = None
-        self._priority: dict[int, int] | None = None
         self._final_databases: dict[int, tuple[str, ...]] = {}
         self._external_databases: tuple[str, ...] | None = None
 
@@ -280,43 +264,7 @@ class _GraphReader:
         """
         return self.graph.active_ranges(n)
 
-    def trios(self, n: str) -> frozenset:
-        """Return every ``(database, assembly, release)`` in which a node occurs.
-
-        Args:
-            n (str): Node name.
-
-        Returns:
-            frozenset: The triples of the node, computed by the graph from the node's own edges.
-        """
-        return self.graph.trios(n)
-
     # Assemblies and the primary line of releases
-
-    @property
-    def priority(self) -> dict[int, int]:
-        """Priority rank per assembly of the graph (1 is the primary assembly of the organism).
-
-        Returns:
-            dict[int, int]: Assembly key to rank; assemblies missing from the organism table rank last.
-        """
-        if self._priority is None:
-            assemblies = sorted(self.assembly_releases)
-            priority = {a: int(self._organism_table[a]["Priority"]) for a in assemblies if a in self._organism_table}
-            missing = [a for a in assemblies if a not in self._organism_table]
-            if missing:
-                self.log.warning(
-                    "Graph contains genome assemblies not configured for organism %r: %s. "
-                    "Treating them as lowest priority; add them with `idtrack.organisms.register_organism` to set an "
-                    "explicit order.",
-                    self.graph.organism,
-                    missing,
-                )
-                start_rank = (max(priority.values()) if priority else 0) + 1
-                for offset, assembly in enumerate(missing):
-                    priority[assembly] = start_rank + offset
-            self._priority = priority
-        return self._priority
 
     @property
     def assembly_releases(self) -> dict[int, frozenset]:
@@ -2030,79 +1978,6 @@ class Track(SharedIdentifierSearch):
             return {gene: ({gene: ()}, None) for gene in found}, gene_form, True, []
         return None
 
-    # Where a list of identifiers comes from
-
-    @staticmethod
-    def _check_mode(mode: Any) -> str:
-        """Return the mode of :py:meth:`identify_source`, checked.
-
-        Raises:
-            InvalidArgumentError: If it is not one of :py:data:`SOURCE_MODES`.
-        """
-        if mode not in SOURCE_MODES:
-            raise InvalidArgumentError(
-                f"`mode`={mode!r} is not a mode; valid: {list(SOURCE_MODES)}.",
-                argument="mode",
-                value=mode,
-                allowed=SOURCE_MODES,
-            )
-        return mode
-
-    def identify_source(self, identifiers: list[str], mode: str) -> list[tuple]:
-        """Count in which assemblies, databases and releases the identifiers of a data set occur.
-
-        Only the edges of the given identifiers are read; nothing is computed for the rest of the graph.
-
-        Args:
-            identifiers (list[str]): Nodes of the graph (:py:meth:`idtrack.graph.TheGraph.resolve_name` turns a
-                string into one).
-            mode (str): What to count (:py:data:`SOURCE_MODES`): ``complete`` for ``(database, assembly, release)``,
-                ``release``, ``assembly`` or ``assembly_release``.
-
-        Returns:
-            list[tuple]: ``(origin, count)`` pairs, the most frequent first. Origins with the same count are tied;
-            among them the later release, then the higher-priority assembly, then the database name comes first, so
-            the order does not depend on the input order or on the process.
-
-        Raises:
-            InvalidArgumentError: If ``mode`` is not one of the four values.
-            ArgumentTypeError: If ``identifiers`` is not a sequence of strings.
-            UnknownIdentifierError: If an identifier is not a node of the graph.
-        """
-        mode = self._check_mode(mode)
-        identifiers = _arguments.strings(identifiers, "identifiers")
-        reader = self._reader
-        unknown = [identifier for identifier in identifiers if not reader.has_node(identifier)]
-        if unknown:
-            raise UnknownIdentifierError(
-                f"{len(unknown)} identifiers are not nodes of the graph, e.g. {unknown[:5]}; resolve strings first "
-                "(`TheGraph.resolve_name`).",
-                argument="identifiers",
-                value=unknown[:20],
-            )
-        return self._identify_source(identifiers, mode)
-
-    def _identify_source(self, nodes: list[str], mode: str) -> list[tuple]:
-        """Count the origins of nodes of the graph (arguments checked as in :py:meth:`identify_source`)."""
-        reader = self._reader
-        counts: Counter = Counter()
-        for node in nodes:
-            counts.update({_ORIGIN_OF[mode](trio) for trio in reader.trios(node)})
-
-        priority = reader.priority
-        worst = max(priority.values(), default=0) + 1
-
-        def tie_order(origin: Any) -> tuple:
-            if mode == "complete":
-                return (-origin[2], priority.get(origin[1], worst), origin[1], origin[0])
-            if mode == "release":
-                return (-origin,)
-            if mode == "assembly":
-                return (priority.get(origin, worst), origin)
-            return (-origin[1], priority.get(origin[0], worst), origin[0])
-
-        return sorted(counts.items(), key=lambda item: (-item[1], tie_order(item[0])))
-
 
 def _to_ranges(releases: frozenset) -> list[list[int]]:
     """Write a set of releases as inclusive ranges.
@@ -2200,4 +2075,4 @@ def _linked_from(steps: tuple) -> str | None:
     return steps[-1][0] if steps else None
 
 
-__all__ = ["SOURCE_MODES", "Conversion", "Track"]
+__all__ = ["Conversion", "Track"]

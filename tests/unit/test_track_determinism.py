@@ -38,8 +38,6 @@ for query, arguments in (
     ("R.1", {"to_database": "EntrezGene"}),
 ):
     answers.append(dataclasses.asdict(track.convert(query, **arguments)))
-answers.append(track.identify_source([f"{name}.1" for name in names] + ["A.1"], "release"))
-answers.append(track.identify_source([f"sym_{name}_0" for name in names], "complete"))
 print(json.dumps(answers))
 """
 

@@ -1158,26 +1158,6 @@ class TestBudget:
         assert path(result, "B.1") == (("A.1", "X1", 0, 4), ("X1", "B.1", 0, 5))
 
 
-class TestIdentifySource:
-    """Where a list of ids comes from."""
-
-    def test_ties_are_ordered_latest_release_first_and_no_graph_wide_table_is_built(self):
-        """Ties are ordered latest release first and no graph wide table is built."""
-        builder = GraphBuilder(range(1, 10))
-        builder.gene("A", [(1, 1, 9)]).gene("B", [(1, 3, 7)])
-        builder.xref("S", "A.1", "HGNC Symbol", range(1, 10))
-        track = builder.track()
-        counted = track.identify_source(["A.1", "B.1"], mode="release")
-        assert counted[:5] == [(7, 2), (6, 2), (5, 2), (4, 2), (3, 2)]
-        assert counted[5:] == [(9, 1), (8, 1), (2, 1), (1, 1)]
-        assert track.identify_source(["A.1"], mode="assembly") == [(38, 1)]
-        assert track.identify_source(["S"], mode="complete")[0] == (("HGNC Symbol", 38, 9), 1)
-        assert track.identify_source(["A.1"], mode="assembly_release")[0] == ((38, 9), 1)
-        assert not [k for k, v in track.graph.__dict__.items() if isinstance(v, dict) and k != "graph" and len(v) >= 3]
-        with pytest.raises(InvalidArgumentError, match="is not a mode"):
-            track.identify_source(["A.1"], mode="bogus")
-
-
 class TestPlainResult:
     """Results are plain data."""
 

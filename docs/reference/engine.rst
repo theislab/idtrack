@@ -5,8 +5,6 @@ The conversion engine
     :members:
     :show-inheritance:
 
-.. autodata:: idtrack.engine.SOURCE_MODES
-
 .. autoclass:: idtrack.engine.track.Written
 
 The statements
