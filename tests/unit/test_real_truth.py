@@ -186,13 +186,13 @@ def test_external_id_is_matched_and_read_as_ensembls_tables_say(real_world, orga
     """How a name was matched, in which databases it was read, and the fall-back of the release, are reported.
 
     What the string means at the release asked about is worked out from Ensembl's tables: an identifier that
-    exists at the release (``from_release``, without one the last release) is taken before one that does not,
+    exists at the release (``from_release``, without one the target release) is taken before one that does not,
     exact before letter case before separators, names before synonyms. When no meaning of the string exists at
     a ``from_release`` that was given, the identifier is read where the graph holds it and the result says so.
     """
     world = real_world(organism)
     result = ask(world, query)
-    asked = SNAPSHOT if query["from_release"] is None else query["from_release"]
+    asked = query["to_release"] if query["from_release"] is None else query["from_release"]
     match, here, databases = world.ensembl.meaning(query["id"], asked)
 
     assert result.read_at_fallback is (query["from_release"] is not None and not here)
@@ -201,7 +201,7 @@ def test_external_id_is_matched_and_read_as_ensembls_tables_say(real_world, orga
         match, here, _ = world.ensembl.meaning(query["id"], SNAPSHOT)
         databases = world.ensembl.meaning(query["id"], release_read(result))[2]
     elif query["from_release"] is None and not here:
-        # not an identifier of the last release: read at the latest release that has it
+        # not an identifier of the target release: read at the latest release that has it
         databases = world.ensembl.meaning(query["id"], release_read(result))[2]
     if match is not None:
         assert result.match == match
@@ -243,7 +243,7 @@ def test_string_that_only_the_frozen_assembly_lists_as_a_name_is_read_on_the_ser
     for _organism, query in TRUTH:
         if _organism != organism or query["kind"] not in EXTERNAL_ID_KINDS:
             continue
-        asked = SNAPSHOT if query["from_release"] is None else query["from_release"]
+        asked = query["to_release"] if query["from_release"] is None else query["from_release"]
         if not world.ensembl.only_beside(query["id"], asked):
             continue
         match, here, _databases = world.ensembl.meaning(query["id"], asked)
@@ -262,7 +262,9 @@ def test_truth_holds_strings_that_only_the_frozen_assembly_lists_as_names(real_w
         for _organism, query in TRUTH
         if _organism == organism
         and query["kind"] in EXTERNAL_ID_KINDS
-        and world.ensembl.only_beside(query["id"], SNAPSHOT if query["from_release"] is None else query["from_release"])
+        and world.ensembl.only_beside(
+            query["id"], query["to_release"] if query["from_release"] is None else query["from_release"]
+        )
     ]
     assert len(cases) >= 2, cases
 
@@ -286,13 +288,13 @@ def test_version_newer_than_the_graph_is_flagged(real_world, organism, query):
     world = real_world(organism)
     result = ask(world, query)
     base = without_version(query["id"])
-    current = world.genes_at(SNAPSHOT)[base]
+    newest, at_target = world.genes_at(SNAPSHOT)[base], world.genes_at(query["to_release"])[base]
 
     assert int(query["id"].rpartition(".")[2]) > max(world.genes_at(r).get(base, 0) for r in world.backbone)
     assert (result.match, result.graph_id, list(result.targets(query["strategy"]))) == (
         "version_newer_than_graph",
-        f"{base}.{current}",
-        [f"{base}.{current}"],
+        f"{base}.{newest}",  # read as the newest version the graph holds
+        [f"{base}.{at_target}"],  # answered with the version of the target release
     )
     assert list(result.known_versions) == []
 

@@ -60,7 +60,7 @@ def record_walk(world, gene: str, release: int) -> set[str]:
     """The gene ids the gene-level events of Ensembl's tables reach at the snapshot from a gene read at a release."""
     from tests.unit.test_consumer_contract import record_reach
 
-    return record_reach(world, {gene}, release)
+    return record_reach(world, {gene}, release, SNAPSHOT)
 
 
 @pytest.mark.parametrize("organism", AVAILABLE)

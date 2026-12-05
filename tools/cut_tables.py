@@ -4,7 +4,7 @@
 Usage (from the root of the repository, with the package importable)::
 
     IDTRACK_ENSEMBL_ACCESS=https python tools/cut_tables.py \
-        --organism sus_scrofa --repository <local repository> [--snapshot 115] [--check-only]
+        --organism sus_scrofa --repository <local repository> [--snapshot 116] [--check-only]
 
 What it does:
 
@@ -48,15 +48,19 @@ external ids, database names, events and sessions are Ensembl's, untouched.
 
 When to run it: after a change of a gene list, of the externals selection of an organism (a database enabled for a
 release that the cut tables have no cross reference of stops the test build with the name of the database), of the
-organism table, or of the tables a graph build reads. The snapshot release is fixed (115) because the expected
-answers of ``<organism>.truth.jsonl`` are answers for that release; for a later snapshot the truth has to be
-derived again from Ensembl's files of that release.
+organism table, or of the tables a graph build reads, and for a new snapshot release (116, the graphs' release, by
+default). Each line of ``<organism>.truth.jsonl`` names the release it asks for (``to_release``) and was derived from
+Ensembl's files of that release, so it holds on the graph of a later snapshot as well; so do the answers of the
+consumer contract, asked at the release they were recorded at (``tests/data/real/consumer_contract.json``,
+``snapshot``).
 
-Size: a table file must stay under 600 kB, the limit of the repository's pre-commit hook for an added file
-(``check-added-large-files --maxkb=600``); the script fails above it, and so does a test. The limit bounds what a clone
+Size: a table file must stay under 700 kB, the limit of the repository's pre-commit hook for an added file
+(``check-added-large-files --maxkb=700``); the script fails above it, and so does a test. The limit bounds what a clone
 of the repository carries: the test tables are not part of the package's distributions (its source distribution and
 wheel hold ``idtrack/`` only). It was 500 kB until the tables held the versions of the accessions (``xref.version``),
-which cost 32 kB of the human file (530 kB; pig 249 kB): the limit was raised rather than the coverage lowered to fit a
+which cost 32 kB of the human file (530 kB; pig 249 kB), and 600 kB until the tables reached release 116, whose
+human tables (about 137,000 transcripts more than 115's, and other versions of about 16,400 genes) brought the human
+file from 592 to 616 kB (pig 252 to 257 kB): each time the limit was raised rather than the coverage lowered to fit a
 size. About 750 bytes per pig gene and release history, more for human: shorten the gene list only when the limit is
 reached by more genes (``--check-only`` verifies an existing file and prints its size).
 """
@@ -94,7 +98,7 @@ from idtrack.build.database_manager import (  # noqa: E402
 from idtrack.errors import EnsemblSchemaError, UnknownReleaseError  # noqa: E402
 from tests._real_tables import CHAIN_INFO_TABLE, CHAIN_TABLE, RealTables, read_genes, tables_path  # noqa: E402
 
-SIZE_LIMIT = 600 * 1024  # bytes per table file: the repository's size check for added files (why 600 kB: the docstring)
+SIZE_LIMIT = 700 * 1024  # bytes per table file: the repository's size check for added files (why 700 kB: the docstring)
 OBJECT_TABLES = {
     "gene": "gene",
     "gene_stable_id": "gene",
@@ -549,7 +553,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--organism", required=True)
     parser.add_argument("--repository", help="local repository with (or for) the complete tables")
-    parser.add_argument("--snapshot", type=int, default=115)
+    parser.add_argument("--snapshot", type=int, default=116)
     parser.add_argument("--out", help="write here instead of the repository's test data")
     parser.add_argument("--check-only", action="store_true", help="only build from the existing file and report")
     arguments = parser.parse_args(argv)

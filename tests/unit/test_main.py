@@ -532,7 +532,7 @@ def test_fetch_takes_one_graph_and_says_what_is_missing(released, capsys) -> Non
     assert idtrack_main.main(["fetch", "pig@114"]) == 1
     assert "lists no released graph of sus_scrofa at 114" in capsys.readouterr().err
     assert idtrack_main.main(["info", "pig"]) == 1
-    assert "fetch it with `idtrack fetch sus_scrofa@115`" in capsys.readouterr().err
+    assert f"fetch it with `idtrack fetch sus_scrofa@{SNAPSHOT}`" in capsys.readouterr().err
     assert idtrack_main.main(["fetch", "--all", "--from", str(released.mirror)]) == 0
     assert "content digest: ok" in capsys.readouterr().out
 

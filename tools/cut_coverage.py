@@ -4,7 +4,7 @@
 Usage (from the root of the repository, with the package importable)::
 
     IDTRACK_ENSEMBL_ACCESS=https python tools/cut_coverage.py --organism sus_scrofa \
-        --repository <local repository> [--snapshot 115]
+        --repository <local repository> [--snapshot 116]
 
 Three databases of the shipped selection (``idtrack/default_config/<organism>_externals_modified.yml``) are on a few
 genes only: ``RFAM label`` (the genes whose display name is an Rfam entry) and ``miRBase`` with ``miRBase label`` (the
@@ -136,7 +136,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--organism", required=True, help="Ensembl's species name, e.g. sus_scrofa")
     parser.add_argument("--repository", required=True, help="the local repository of the complete tables")
-    parser.add_argument("--snapshot", type=int, default=115, help="the snapshot release of the cut tables")
+    parser.add_argument("--snapshot", type=int, default=116, help="the snapshot release of the cut tables")
     arguments = parser.parse_args(argv)
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s:%(name)s: %(message)s")
     if not os.path.isdir(arguments.repository):

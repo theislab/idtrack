@@ -5,7 +5,8 @@ and a reader that converts gene ids) and its gene mapping (names per database an
 release, every path from genes of one release to another). This module makes each of those calls on the graphs
 built from the cut tables of ``tests/data/real`` and compares the answers with
 ``tests/data/real/consumer_contract.json``: the answers of the same calls made with the API they replace (the
-release before this layout), so that a change of what rosetta gets is a failing test. The functions below are
+release before this layout), asked at the release they were recorded at (the file's ``snapshot``), so that a change
+of what rosetta gets is a failing test. The functions below are
 written as rosetta writes them, against the public names; nothing here reads a private member.
 
 This is a **change detector, not a test of correctness**: its expected answers are an earlier run of idtrack itself,
@@ -41,6 +42,11 @@ from tests._results import release_inferred, release_read, shared_identifier_lin
 
 EXPECTED_PATH = Path(__file__).resolve().parents[1] / "data" / "real" / "consumer_contract.json"
 EXPECTED = json.loads(EXPECTED_PATH.read_text()) if EXPECTED_PATH.is_file() else {"organisms": {}}
+#: The release the answers were recorded at (the snapshot of the graphs they were made on): every call is asked at it
+#: again, on the cut graphs of :py:data:`tests._real_tables.SNAPSHOT`, which hold it.
+RECORDED = int(EXPECTED.get("snapshot", SNAPSHOT))
+#: The releases up to the recorded one, as a mask of releases: what a mask of the graph is compared on.
+RECORDED_WINDOW = (1 << (RECORDED + 1)) - 1
 ORGANISMS = [organism for organism in sorted(EXPECTED["organisms"]) if tables_path(organism).is_file()]
 pytestmark = pytest.mark.parametrize("organism", ORGANISMS)
 
@@ -291,8 +297,8 @@ def decided(world, rows: list[dict]) -> list[dict]:
     release 110 Ensembl gives the Y copies ids of their own); a Y copy is at the place of an X gene of the answer, read
     from the tables' places (:py:meth:`tests._real_tables.Ensembl.y_twins`).
     """
-    assembly = world.backbone[SNAPSHOT]
-    twins = world.ensembl.y_twins(assembly, SNAPSHOT)
+    assembly = world.backbone[RECORDED]
+    twins = world.ensembl.y_twins(assembly, RECORDED)
     out = []
     for row in rows:
         targets = row.get("targets", row.get("target_id"))
@@ -420,7 +426,7 @@ def release_of_no_answer_confirmed(world, got: dict, expected: dict, conversion:
     if given is not None and given in held:
         rule = given
     else:
-        rule = SNAPSHOT if SNAPSHOT in held else held[-1]
+        rule = RECORDED if RECORDED in held else held[-1]
     return bool(got["from_release"] == rule)
 
 
@@ -468,29 +474,31 @@ def refusal_confirmed(world, check) -> bool:
     return True
 
 
-def record_reach(world, genes_read: set[str], from_release: int) -> set[str]:
-    """Return the gene ids that Ensembl's gene events reach at the snapshot release from genes read at a release.
+def record_reach(world, genes_read: set[str], from_release: int, to_release: int = RECORDED) -> set[str]:
+    """Return the gene ids that Ensembl's gene events reach at a release from genes read at an earlier release.
 
     Walked by the oracle in the tables of the snapshot release (its ``stable_id_event``, which holds every session),
-    at the level of stable ids, sharing no code with the engine: an id reaches the new ids of its events whose old side
-    is at or after the release at which the walk stands on it; the ids listed at the snapshot release are the reach.
+    over the sessions before the release reached, at the level of stable ids, sharing no code with the engine: an id
+    reaches the new ids of its events whose old side is at or after the release at which the walk stands on it and
+    before the release reached; the ids listed at the release reached are the reach.
 
     Args:
         world: The test world.
         genes_read: Gene ids without version.
         from_release: The release they were read at.
+        to_release: The release reached (the recorded release of the answers by default).
 
     Returns:
         set[str]: Gene ids without version.
     """
-    events = world.ensembl.events(world.backbone[SNAPSHOT], SNAPSHOT)
+    events = world.ensembl.events(world.backbone[SNAPSHOT], SNAPSHOT)  # the snapshot's table holds every session
     leaving: dict[str, list[tuple[str, int, int]]] = {}
     for old, new, old_release, new_release in zip(
         events["old_stable_id"], events["new_stable_id"], events["old_release"], events["new_release"]
     ):
         if isinstance(old, str) and isinstance(new, str) and old != new:
             leaving.setdefault(old, []).append((new, int(old_release), int(new_release)))
-    living = set(world.genes_at(SNAPSHOT))
+    living = set(world.genes_at(to_release))
     seen: set[tuple[str, int]] = set()
     pending = [(gene, from_release) for gene in genes_read]
     while pending:
@@ -498,7 +506,9 @@ def record_reach(world, genes_read: set[str], from_release: int) -> set[str]:
         if (gene, release) in seen:
             continue
         seen.add((gene, release))
-        pending.extend((new, at) for new, old_release, at in leaving.get(gene, ()) if release <= old_release < SNAPSHOT)
+        pending.extend(
+            (new, at) for new, old_release, at in leaving.get(gene, ()) if release <= old_release < to_release
+        )
     return {gene for gene, _ in seen} & living
 
 
@@ -533,11 +543,11 @@ def changed_only_by_stated_rules(world, got, expected, conversion_of) -> None:
             continue
         lost, gained = _genes(expected[key]) - _genes(got[key]), _genes(got[key]) - _genes(expected[key])
         identifier, from_release = conversion_of(key, expected[key])
-        result = world.api.convert(identifier, from_release=from_release, to_release=SNAPSHOT, explain=True)
+        result = world.api.convert(identifier, from_release=from_release, to_release=RECORDED, explain=True)
         if not (lost or gained):
             # the same genes, another best among them or another order: only the record's choice inside a fork
             read = {unversioned(c.entry_gene) for c in result.candidates}
-            reach = record_reach(world, read, result.read_at.first if result.read_at is not None else SNAPSHOT)
+            reach = record_reach(world, read, result.read_at.first if result.read_at is not None else RECORDED)
             assert reach and _genes(got[key]) | _genes(expected[key]) <= reach, (key, expected[key], got[key], reach)
             continue
         taken = {unversioned(c.target) for c in result.path.shared_identifiers if c.taken}
@@ -548,7 +558,7 @@ def changed_only_by_stated_rules(world, got, expected, conversion_of) -> None:
         if lost <= refused and gained <= bridged:
             continue
         read = {unversioned(c.entry_gene) for c in result.candidates}
-        reach = record_reach(world, read, result.read_at.first if result.read_at is not None else SNAPSHOT)
+        reach = record_reach(world, read, result.read_at.first if result.read_at is not None else RECORDED)
         # rule F: a gene that only overlaps the place of a gene read is listed among every target, and never votes
         parts = {
             unversioned(c.gene)
@@ -599,11 +609,11 @@ def test_draw_queries_and_answer(real_world, organism):
     expected = EXPECTED["organisms"][organism]
     api = real_world(organism).api
     assembly = int(api.describe().primary_assembly)
-    queries = draw_queries(api, organism, SNAPSHOT, assembly, 60, 0, 5)
+    queries = draw_queries(api, organism, RECORDED, assembly, 60, 0, 5)
     assert _plain(queries) == expected["queries"]
     changed_only_by_stated_rules(
         real_world(organism),
-        _plain(answer(api, queries, SNAPSHOT)),
+        _plain(answer(api, queries, RECORDED)),
         decided(real_world(organism), expected["answer"]),
         lambda i, record: (queries[i]["id"], queries[i]["from_release"]),
     )
@@ -621,14 +631,14 @@ def test_convert(real_world, organism):
     for release, ids_ in sorted(genes.items()):
         changed_only_by_stated_rules(
             world,
-            _plain(convert(api, ids_, SNAPSHOT, from_release=release)),
+            _plain(convert(api, ids_, RECORDED, from_release=release)),
             decided(world, expected["convert_genes"][str(release)]),
             lambda i, record, release=release: (record["query_id"], release),
         )
     symbols = [q["id"] for q in expected["queries"] if q["kind"] == "symbol"]
     changed_only_by_stated_rules(
         world,
-        _plain(convert(api, symbols, SNAPSHOT)),
+        _plain(convert(api, symbols, RECORDED)),
         decided(world, expected["convert_symbols"]),
         lambda i, record: (record["query_id"], None),
     )
@@ -642,10 +652,18 @@ def test_graph_view(real_world, organism):
     assert view.releases == expected["describe"]["releases"]  # rosetta's map_features reads them
     for key, tiers in expected["name_tiers"].items():
         fold, text = key.split(":", 1)
-        got = view.name_tiers(text, fold == "True")
+        got = {
+            tier: {gene: mask & RECORDED_WINDOW for gene, mask in genes.items() if mask & RECORDED_WINDOW}
+            for tier, genes in view.name_tiers(text, fold == "True").items()
+        }  # the releases the answers were recorded on
         tiers_decided(real_world(organism), view, text, fold == "True", got, tiers)
     for base, versions in expected["versions"].items():
-        assert _plain(view.versions(base)) == versions, base
+        recorded = [  # the versions the graph holds at a release up to the recorded one
+            (v, mask & RECORDED_WINDOW)
+            for v, mask in view.versions(base)
+            if view.G.active_releases(v).mask & RECORDED_WINDOW
+        ]
+        assert _plain(recorded) == versions, base
     for key, symbols in expected["symbols"].items():
         base, release, synonyms = key.split(":")
         got = sorted(view.symbols(base, int(release), synonyms == "True"))
@@ -654,7 +672,7 @@ def test_graph_view(real_world, organism):
     older = min(int(k) for k in expected["convert_genes"])
     changed_only_by_stated_rules(
         real_world(organism),
-        _plain(view.convert(bases, older, SNAPSHOT)),
+        _plain(view.convert(bases, older, RECORDED)),
         expected["graph_view_convert"],
         lambda gene, record: (gene, older),
     )

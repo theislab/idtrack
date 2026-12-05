@@ -210,7 +210,7 @@ def test_names_resolve_in_the_repository_without_the_network(released, monkeypat
 @needs_tools
 def test_a_graph_not_in_the_repository_names_the_command_that_fetches_it(released) -> None:
     """Resolving never downloads: the error says how to get the graph."""
-    with pytest.raises(GraphFileError, match="idtrack fetch sus_scrofa@115"):
+    with pytest.raises(GraphFileError, match=f"idtrack fetch sus_scrofa@{SNAPSHOT}"):
         idtrack.API.open("pig")
     with pytest.raises(GraphFileError, match="lists no released graph of sus_scrofa at 114.*idtrack build"):
         catalogue.resolve("pig@114")
@@ -352,7 +352,7 @@ def test_the_tool_refuses_a_file_whose_name_is_not_its_graphs(real_world, tmp_pa
     if not tables_path(PIG).is_file():
         pytest.skip("the cut pig tables are not available")
     built = Path(idtrack.API.graph_path(PIG, SNAPSHOT, real_world(PIG).repository))
-    renamed = tmp_path / built.name.replace("max115", "max114")
+    renamed = tmp_path / built.name.replace(f"max{SNAPSHOT}", f"max{SNAPSHOT - 1}")
     shutil.copyfile(built, renamed)
     with pytest.raises(SystemExit, match="the graph's file name is"):
         load_tool("make_catalogue").entry_of(str(renamed), ("https://example.org/x",))

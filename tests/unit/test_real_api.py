@@ -317,9 +317,10 @@ def test_dataset_of_an_old_release_keeps_every_count_and_sums_what_ensembl_merge
     """``HarmonizeFeatures`` on the gene ids of an old release, counts summed where several ids became one gene.
 
     The dataset holds every gene id that the tables have at the release from which the truth file has the most
-    merged ids. Read from the tables and the truth file: an id that Ensembl still has at the target release is its
-    own feature there (with the symbol the symbol database gives it), an id of the truth file that was merged into
-    another gene is part of that gene's feature, and no count is lost.
+    merged ids; the target is the release those lines of the truth file name. Read from the tables and the truth
+    file: an id that Ensembl still has at the target release is its own feature there (with the symbol the symbol
+    database gives it), an id of the truth file that was merged into another gene is part of that gene's feature, and
+    no count is lost.
     """
     ad = pytest.importorskip("anndata")
     pytest.importorskip("scipy")
@@ -330,18 +331,18 @@ def test_dataset_of_an_old_release_keeps_every_count_and_sums_what_ensembl_merge
     merged = [
         q for q in read_truth(organism) if q["kind"] == "retired_merged" and q["from_release"] and len(q["expect"]) == 1
     ]
-    release = collections.Counter(q["from_release"] for q in merged).most_common(1)[0][0]
-    merged = {q["id"]: q["expect"][0] for q in merged if q["from_release"] == release and q["to_release"] == SNAPSHOT}
+    release, target = collections.Counter((q["from_release"], q["to_release"]) for q in merged).most_common(1)[0][0]
+    merged = {q["id"]: q["expect"][0] for q in merged if (q["from_release"], q["to_release"]) == (release, target)}
     assert merged
-    then, now = world.genes_at(release), world.genes_at(SNAPSHOT)
+    then, now = world.genes_at(release), world.genes_at(target)
     names = sorted(then)
     counts = np.arange(1, 2 * len(names) + 1, dtype=np.float32).reshape(2, len(names))
     path = tmp_path / "old.h5ad"
     ad.AnnData(X=counts, var=pd.DataFrame(index=names)).write_h5ad(path)
-    symbol_database = next(d for d in organisms.SYMBOL_DATABASES[organism] if d in world.api.final_databases(SNAPSHOT))
+    symbol_database = next(d for d in organisms.SYMBOL_DATABASES[organism] if d in world.api.final_databases(target))
 
     harmonizer = HarmonizeFeatures(
-        "real", {"old": str(path)}, str(tmp_path / "project"), world.repository, SNAPSHOT,
+        "real", {"old": str(path)}, str(tmp_path / "project"), world.repository, target,
         from_release_by_dataset={"old": release}, api=world.api, verbosity=0,
     )  # fmt: skip
     data, n_in, n_out = harmonizer.feature_harmonizer("old", merge="sum")
@@ -352,11 +353,11 @@ def test_dataset_of_an_old_release_keeps_every_count_and_sums_what_ensembl_merge
     assert float(values.sum()) == float(counts.sum())  # nothing dropped, nothing counted twice
     assert data.var_names.is_unique
     symbols: dict[str, set[str]] = collections.defaultdict(set)
-    for gene, name, value, kind, form in world.ensembl.links(world.backbone[SNAPSHOT], SNAPSHOT):
+    for gene, name, value, kind, form in world.ensembl.links(world.backbone[target], target):
         if (
             kind == "id"
             and name == symbol_database
-            and world.ensembl.selected(form, name, world.backbone[SNAPSHOT], SNAPSHOT)
+            and world.ensembl.selected(form, name, world.backbone[target], target)
         ):
             symbols[gene].add(value)
     kept = 0

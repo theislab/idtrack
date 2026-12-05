@@ -29,7 +29,7 @@ from tests._real_tables import (
 )
 
 pytestmark = pytest.mark.parametrize("organism", [o for o in ORGANISMS if tables_path(o).is_file()])
-SIZE_LIMIT = 600 * 1024  # bytes per table file: the repository's size check, as tools/cut_tables.py says why
+SIZE_LIMIT = 700 * 1024  # bytes per table file: the repository's size check, as tools/cut_tables.py says why
 SYNONYM = ids.SYNONYM_PREFIX
 
 
@@ -126,7 +126,8 @@ def test_gene_ids_of_every_release_are_those_of_ensembls_tables(organism, real_w
     """A gene id with its version is active in the graph exactly at the releases whose gene table holds it.
 
     This is the history told by the id tables: a mapping session recorded with wrong releases (pig 106 to 107 is
-    recorded as 106 to 104, human 114 to 115 as 114 to 114) must not make an id active where it does not exist.
+    recorded as 106 to 104; human 114 to 115 was recorded as 114 to 114 up to release 115 and is right in 116's tables)
+    must not make an id active where it does not exist.
     """
     world = real_world(organism)
     graph = world.api.graph
@@ -147,7 +148,7 @@ def test_gene_ids_of_every_release_are_those_of_ensembls_tables(organism, real_w
     recorded = {(int(a), int(b)) for a, b in zip(impossible["old_release"], impossible["new_release"])}
     corrections = {tuple(c["recorded"]): tuple(c["used"]) for c in graph.record.history["corrections"]}
     assert set(corrections) == recorded
-    assert corrections == {"sus_scrofa": {(106, 104): (106, 107)}, "homo_sapiens": {(114, 114): (114, 115)}}[organism]
+    assert corrections == {"sus_scrofa": {(106, 104): (106, 107)}, "homo_sapiens": {}}[organism]
 
 
 def test_external_ids_of_every_release_are_those_of_ensembls_tables(organism, real_world):

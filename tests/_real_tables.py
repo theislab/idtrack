@@ -1646,7 +1646,7 @@ def with_y_copies_apart(world, query):
 # --------------------------------------------------------------------------- the graph of a session
 
 ORGANISMS = ("sus_scrofa", "homo_sapiens")
-SNAPSHOT = 115
+SNAPSHOT = 116
 
 
 class RealWorld:
@@ -1719,8 +1719,8 @@ class RealWorld:
 #: The digest of the network of each cut graph (its nodes that carry no link set aside), whatever the tables of the
 #: evidence beside it hold.
 NETWORK_DIGESTS = {
-    "sus_scrofa": "04b8cf3433318a0ff8e876f526dd706edd6429a7c9991456652d6d44a057bffb",
-    "homo_sapiens": "9d1acb1f776d886df4e542eb685d30590ecf854fbc7b99a1aaaf0f5a6f870a99",
+    "sus_scrofa": "450ed3c15c7f63aa3c43e064bc60fbc39c789dd64094318f69edf80a866b2855",
+    "homo_sapiens": "f885ee3b14bcce5e48c6c6f4dca39ef2c2db405c6bde8cb34483e8cea8456186",
 }
 
 

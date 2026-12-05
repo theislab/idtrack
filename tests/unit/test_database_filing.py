@@ -436,7 +436,7 @@ tables = RealTables.load(sys.argv[1])
 with pytest.MonkeyPatch.context() as monkeypatch:
     monkeypatch.setattr(DatabaseManager, "_core_db_index_cache", {})
     tables.install(monkeypatch, sys.argv[2])
-    api = idtrack.API.build(sys.argv[1], 115, sys.argv[2])
+    api = idtrack.API.build(sys.argv[1], int(sys.argv[4]), sys.argv[2])
 print(json.dumps(api.graph.record.source_tables, sort_keys=True))
 """
 
@@ -452,7 +452,7 @@ def test_two_builds_record_the_same_source_tables(tmp_path):
     import sys
     from pathlib import Path
 
-    from tests._real_tables import tables_path
+    from tests._real_tables import SNAPSHOT, tables_path
 
     if not tables_path("sus_scrofa").is_file():
         pytest.skip("the cut pig tables are not available")
@@ -466,7 +466,7 @@ def test_two_builds_record_the_same_source_tables(tmp_path):
         repository = tmp_path / f"build_{seed}"
         repository.mkdir()
         completed = subprocess.run(  # noqa: S603
-            [sys.executable, str(script), "sus_scrofa", str(repository), root],
+            [sys.executable, str(script), "sus_scrofa", str(repository), root, str(SNAPSHOT)],
             capture_output=True, text=True, env=environment, check=False,
         )  # fmt: skip
         assert completed.returncode == 0, completed.stderr[-2000:]
