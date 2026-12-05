@@ -31,13 +31,13 @@ Conversions, graph building and the pure core of harmonization (:py:mod:`idtrack
 without the first, using :py:class:`idtrack.harmonize.HarmonizeFeatures` raises an ImportError that names it, and
 every table is written as TSV without the second.
 
-The same release from GitHub, by its tag (without ``@v0.1.3`` pip installs the current ``main``, which may be ahead
+The same release from GitHub, by its tag (without ``@v0.2.0`` pip installs the current ``main``, which may be ahead
 of these pages):
 
 .. code-block:: console
 
-    $ pip install "git+https://github.com/theislab/idtrack.git@v0.1.3"
-    $ pip install "idtrack[harmonize] @ git+https://github.com/theislab/idtrack.git@v0.1.3"
+    $ pip install "git+https://github.com/theislab/idtrack.git@v0.2.0"
+    $ pip install "idtrack[harmonize] @ git+https://github.com/theislab/idtrack.git@v0.2.0"
 
 In a conda or mamba environment, install Python from conda-forge and IDTrack with pip (IDTrack is not on
 conda-forge or bioconda):
