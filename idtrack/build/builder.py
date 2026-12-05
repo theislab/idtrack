@@ -1470,7 +1470,8 @@ class GraphMaker:
         the session's old release, while its stable id did and its new id exists at the session's new release, is placed
         with the version the id had at the old release (Ensembl's event names the gene; the version field is its slip);
         it is counted and listed. An event that fits only other pairs is placed at the nearest of them (none does in the
-        five graphs; two equally near ones are refused as above). An event that fits no pair is left out and counted.
+        five graphs of Ensembl 115; two equally near ones are refused as above). An event that fits no pair is left out
+        and counted.
 
         Args:
             sessions: The sessions of :py:func:`_sessions_of`.

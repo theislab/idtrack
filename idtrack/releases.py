@@ -243,8 +243,11 @@ def provenance() -> dict[str, Any]:
     Returns:
         dict[str, Any]: ``retrieved`` (the day the sources were fetched, ``YYYY-MM-DD``); ``sources`` (for
         ``ens_release`` the address of the dump, its release and sha256; for ``archive_list`` the address the page
-        answered from and its sha256); ``disagreements`` (each release both sources state with different months: the
-        two months, ``YYYY-MM``, and the source taken). A new copy on each call.
+        answered from and its sha256); ``disagreements`` (each ``{release, about, ens_release, archive_list, taken}``:
+        with ``about`` ``"month"``, a release both sources state with different months, the two months written
+        ``YYYY-MM``; with ``about`` ``"archive"``, a release whose archive site the dump states otherwise than the
+        archive list links, the two addresses, ``None`` where a source states none; ``taken`` is the source whose
+        statement the table holds). A new copy on each call.
     """
     return copy.deepcopy(_table()[1])
 

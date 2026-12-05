@@ -78,7 +78,7 @@ def row(result: ConversionResult, symbols: Mapping[str, str] | None = None, stra
     Args:
         result: The result.
         symbols: The authority's symbol of each gene at the target release (:py:func:`authority_symbols`).
-        strategy: ``"best"`` (the best answer's genes and targets) or ``"all"`` (every candidate's, in rank order).
+        strategy: ``"best"`` (the best answer's genes and targets) or ``"all"`` (every candidate's, the answer's first).
 
     Returns:
         dict[str, Any]: Column to value: text (empty where there is none), and for ``candidates`` an integer.

@@ -24,13 +24,13 @@ here, with its meaning, as a table a program can read:
 **The results.**
 
 - :py:class:`ConversionResult`: one identifier converted (:py:meth:`idtrack.API.convert`). Its
-  :py:attr:`~ConversionResult.candidates` are every target the search reached, ranked, the best marked
-  (:py:attr:`Candidate.best`); ``best`` and ``all`` are two views of the one search
-  (:py:meth:`ConversionResult.view`). :py:attr:`~ConversionResult.decided_by` names the kind of statement that
-  produced the answer, :py:attr:`~ConversionResult.record_answer` what Ensembl's gene record alone gives,
-  :py:attr:`~ConversionResult.agreement` how many independent origins agree, and
-  :py:attr:`~ConversionResult.evidence` the rows a program can check; :py:attr:`~ConversionResult.status` says what
-  came back and :py:attr:`~ConversionResult.notes` say, in words, what a reader should weigh.
+  :py:attr:`~ConversionResult.candidates` are every target the search reached, the answer's first and marked
+  (:py:attr:`Candidate.best`), then the others by the strongest kind of statement that names them; ``best`` and ``all``
+  are two views of the one search (:py:meth:`ConversionResult.view`). :py:attr:`~ConversionResult.decided_by` names the
+  kind of statement that produced the answer, :py:attr:`~ConversionResult.record_answer` what Ensembl's gene record
+  alone gives, :py:attr:`~ConversionResult.agreement` how many independent origins agree, and
+  :py:attr:`~ConversionResult.evidence` the rows a program can check; :py:attr:`~ConversionResult.status` says what came
+  back and :py:attr:`~ConversionResult.notes` say, in words, what a reader should weigh.
 - :py:class:`ConversionTable`: the results of a batch (:py:meth:`idtrack.API.convert_many`), with the
   :py:class:`Provenance` of the call.
 - :py:class:`ExplainedPath`: the path of every candidate as data, one graph per conversion (nodes and steps),
@@ -1656,7 +1656,8 @@ class ConversionResult(_Result):
         to_release (int): The target release.
         final_database (str | None): The database the targets are ids of: the database asked, ``ensembl_gene`` when
             the genes reached have no id in it (``no_target``: the genes stand in), ``None`` without a candidate.
-        candidates (tuple[Candidate, ...]): Every target reached, ranked, the best first and marked.
+        candidates (tuple[Candidate, ...]): Every target reached: the answer's first and marked, then the others by
+            the strongest kind of statement that names them.
         status (str): What came back, a key of :py:data:`STATUSES`.
         route (str | None): What the best answer rests on, a key of :py:data:`ROUTES`: the route of the strongest kind
             of evidence that counts and names a gene of the answer (:py:func:`route_of`); ``None`` without an answer,
@@ -1768,13 +1769,13 @@ class ConversionResult(_Result):
                 raise IntegrityError(f"A result's `{name}` holds what is no origin: {unknown}; known: {list(ORIGINS)}.")
 
     def view(self, strategy: str = "best") -> tuple[Candidate, ...]:
-        """Return the candidates of a strategy: ``best`` (the best answer) or ``all`` (every candidate, ranked).
+        """Return the candidates of a strategy: ``best`` (the best answer) or ``all`` (every candidate).
 
         Args:
             strategy: ``"best"`` or ``"all"``.
 
         Returns:
-            tuple[Candidate, ...]: The candidates, in rank order.
+            tuple[Candidate, ...]: The candidates, in the order of :py:attr:`candidates` (the answer's first).
 
         Raises:
             idtrack.errors.InvalidArgumentError: For another strategy.
@@ -1784,7 +1785,7 @@ class ConversionResult(_Result):
         return self.candidates
 
     def targets(self, strategy: str = "best") -> tuple[str, ...]:
-        """Return the target ids of a strategy, each once, in rank order (for ``no_target``: the genes standing in).
+        """Return the target ids of a strategy, each once, in the candidates' order (``no_target``: the genes instead).
 
         Args:
             strategy: ``"best"`` or ``"all"``.
@@ -1801,7 +1802,7 @@ class ConversionResult(_Result):
 
     @property
     def genes(self) -> tuple[str, ...]:
-        """The genes of the best answer, each once, in rank order (empty without an answer).
+        """The genes of the best answer, each once, in the candidates' order (empty without an answer).
 
         The genes of the decision (:py:attr:`answer_genes`), those without an id in the database asked for included;
         for a result that states none, the genes of the best candidates.

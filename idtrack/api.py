@@ -1016,7 +1016,7 @@ class API:
         budget_states: int | None = None,
         budget_seconds: float | None = None,
     ) -> ConversionResult:
-        """Convert one identifier to a target release and database: every candidate, ranked, the best marked.
+        """Convert one identifier to a target release and database: the answer, what decided it, and every candidate.
 
         The identifier is resolved to a node of the graph (:py:meth:`idtrack.graph.TheGraph.resolve_name`): between
         the nodes the string can mean, one that exists at *from_release* (without one: at *to_release*, or, where none

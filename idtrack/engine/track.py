@@ -1383,7 +1383,7 @@ class Track(SharedIdentifierSearch):
             search (SearchSettings | None): The budget and bridge rules of this call; ``None``: :py:attr:`search`.
 
         Returns:
-            Conversion: The candidates, ranked, the best marked; without candidates, the reason.
+            Conversion: The candidates, the answer's first and marked; without candidates, the reason.
 
         Raises:
             ArgumentTypeError: If ``identifier`` or a database is not a string, a release not an integer, a flag not
