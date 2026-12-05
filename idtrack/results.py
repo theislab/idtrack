@@ -4,7 +4,8 @@ Every result is plain data: strings, integers, floats (never NaN or infinity: a 
 booleans, ``None``, tuples and nested results. ``to_dict()`` turns a result into ``dict``/``list``/scalars that
 ``json.dumps(..., allow_nan=False)`` writes, and ``from_dict()`` reads it back into an equal result. The results
 that hold tables (:py:class:`JoinReport`, :py:class:`Crosswalk`, :py:class:`VocabularyMap`,
-:py:class:`VocabularyCard`) hold pandas and NumPy objects and are written by their own methods instead.
+:py:class:`VocabularyCard`) hold pandas and NumPy objects and are written by their own methods instead; a join's report
+and a crosswalk also have ``to_dict()`` and ``from_dict()``, their frames written as lists of row objects.
 
 **One vocabulary.** Every row IDTrack writes carries the same fields with the same words, each word defined once
 here, with its meaning, as a table a program can read:
@@ -2376,7 +2377,38 @@ class GeneLife(_Result):
     after: tuple[PathStep, ...]
 
 
-# The results below hold pandas and NumPy objects: frozen, compared by identity, not written by `to_dict`.
+# The results below hold pandas and NumPy objects: frozen, compared by identity. A join's report and a crosswalk write
+# their frames as lists of row objects (`to_dict`) and read them back with their dtypes (`from_dict`).
+
+
+def _rows_of(frame: pd.DataFrame) -> list[dict[str, Any]]:
+    """Return a frame's rows as JSON objects, the frame's columns in its order.
+
+    An integer is written as a plain integer, a float as a plain float and a missing number as ``None`` (JSON's
+    ``null``); every other cell as the string the TSV holds.
+    """
+    import numpy as np
+
+    def cell(value: Any) -> Any:
+        if isinstance(value, (bool, np.bool_)):
+            return bool(value)
+        if isinstance(value, (int, np.integer)):
+            return int(value)
+        if isinstance(value, (float, np.floating)):
+            return None if math.isnan(value) else float(value)
+        return "" if value is None else str(value)
+
+    columns = [str(column) for column in frame.columns]
+    return [dict(zip(columns, map(cell, values))) for values in frame.itertuples(index=False, name=None)]
+
+
+def _frame_of(rows: list[dict[str, Any]], columns: Iterable[str], numbers: Mapping[str, str]) -> pd.DataFrame:
+    """Return the frame of :py:func:`_rows_of`'s rows: the columns in order, the numbers of *numbers*, the rest text."""
+    import pandas as pd
+
+    columns = list(columns)
+    frame = pd.DataFrame([[row[column] for column in columns] for row in rows], columns=columns)
+    return frame.astype({column: numbers.get(column, "str") for column in columns})
 
 
 @dataclass(frozen=True, eq=False)
@@ -2398,6 +2430,43 @@ class JoinReport:
     summary: dict[str, Any]
     top: dict[str, pd.DataFrame]
     provenance: Provenance
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return the report as plain JSON data (``json.dumps(..., allow_nan=False)`` writes it).
+
+        Returns:
+            dict[str, Any]: ``table`` (one object per row, the columns of :py:data:`idtrack.join.TABLE_COLUMNS` in
+            order: integers and floats as numbers, a missing count ``null``, every other cell the string the TSV
+            holds), ``summary`` as it is, ``top`` (per class of ``REPORT_CLASSES["join"]``, its rows in the columns of
+            :py:data:`idtrack.join.TOP_COLUMNS`), ``provenance`` and ``methods_sentence`` (computed from the rest, and
+            not read back).
+        """
+        return {
+            "table": _rows_of(self.table),
+            "summary": self.summary,
+            "top": {name: _rows_of(frame) for name, frame in self.top.items()},
+            "provenance": self.provenance.to_dict(),
+            "methods_sentence": self.methods_sentence(),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> JoinReport:
+        """Read a report back from :py:meth:`to_dict`'s data, its frames with the dtypes a join gives them.
+
+        Args:
+            data: The data.
+
+        Returns:
+            JoinReport: The report.
+        """
+        from idtrack.join import NUMBER_COLUMNS, TABLE_COLUMNS, TOP_COLUMNS
+
+        return cls(
+            table=_frame_of(data["table"], TABLE_COLUMNS, NUMBER_COLUMNS),
+            summary=data["summary"],
+            top={name: _frame_of(rows, TOP_COLUMNS, NUMBER_COLUMNS) for name, rows in data["top"].items()},
+            provenance=Provenance.from_dict(data["provenance"]),
+        )
 
     def methods_sentence(self) -> str:
         """Return the sentence a Methods section prints for the join (:py:func:`idtrack.report.methods_sentence`)."""
@@ -2433,6 +2502,33 @@ class Crosswalk:
 
     table: pd.DataFrame
     provenance: Provenance
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return the crosswalk as plain JSON data (``json.dumps(..., allow_nan=False)`` writes it).
+
+        Returns:
+            dict[str, Any]: ``table`` (one object per row, the columns of
+            :py:data:`idtrack.crosswalk.CROSSWALK_COLUMNS` in order: the releases as integers, every other cell the
+            string the TSV holds) and ``provenance``.
+        """
+        return {"table": _rows_of(self.table), "provenance": self.provenance.to_dict()}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Crosswalk:
+        """Read a crosswalk back from :py:meth:`to_dict`'s data, its table with the dtypes a crosswalk gives it.
+
+        Args:
+            data: The data.
+
+        Returns:
+            Crosswalk: The crosswalk.
+        """
+        from idtrack.crosswalk import CROSSWALK_COLUMNS, NUMBER_COLUMNS
+
+        return cls(
+            table=_frame_of(data["table"], CROSSWALK_COLUMNS, NUMBER_COLUMNS),
+            provenance=Provenance.from_dict(data["provenance"]),
+        )
 
     def to_tsv(self, target: str | IO[str]) -> None:
         """Write the table as TSV with its provenance (:py:func:`idtrack.report.write_table`)."""

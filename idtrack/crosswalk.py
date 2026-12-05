@@ -77,6 +77,10 @@ CROSSWALK_COLUMNS: dict[str, str] = {
 _GENE_VERSIONS: weakref.WeakKeyDictionary[TheGraph, tuple[tuple[str, str, int], ...]] = weakref.WeakKeyDictionary()
 
 
+#: The columns of a crosswalk that hold numbers, with their dtype; every other column holds text.
+NUMBER_COLUMNS: dict[str, str] = {"old_release": "int64", "new_release": "int64"}
+
+
 def _gene_versions(graph: TheGraph) -> tuple[tuple[str, str, int], ...]:
     """Return ``(stable id, version node, mask of the releases it is active at)`` of every gene version of a graph."""
     found = _GENE_VERSIONS.get(graph)
@@ -184,12 +188,10 @@ def crosswalk(api: API, from_release: int, to_release: int, *, all_ids: bool = F
             }
         )
     frame: pd.DataFrame = pd.DataFrame(rows, columns=list(CROSSWALK_COLUMNS))
-    frame = frame.astype(
-        {column: "str" for column in CROSSWALK_COLUMNS if column not in ("old_release", "new_release")}
-    )
+    frame = frame.astype({column: "str" for column in CROSSWALK_COLUMNS if column not in NUMBER_COLUMNS})
     report.check_classes("crosswalk", frame["report_class"])
     options = {"from_release": from_release, "to_release": to_release, "all_ids": all_ids, "inference": True}
     return Crosswalk(table=frame, provenance=api.provenance(options))
 
 
-__all__ = ["CROSSWALK_COLUMNS", "crosswalk", "gene_ids_at"]
+__all__ = ["CROSSWALK_COLUMNS", "NUMBER_COLUMNS", "crosswalk", "gene_ids_at"]

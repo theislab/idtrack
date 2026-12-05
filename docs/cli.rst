@@ -311,8 +311,9 @@ Joins two lists (:py:meth:`idtrack.API.join`; :doc:`joining`): each is read as `
 gives its counts), dated from its own identifiers unless ``--from-release-a``/``--from-release-b`` gives a release, a
 range ``A-B`` or ``none``, and carried to ``--to-release``; ``--counts-a``/``--counts-b`` name a matrix folder whose
 counts belong to a list read without them. The command prints the provenance, then the lists, the features per class
-and list (and their counts), what each method of joining does, and the Methods sentence; ``--format json`` prints
-``{"provenance", "summary", "methods_sentence"}``. ``--table`` writes the table of every feature (TSV, or Parquet for a
+and list (and their counts), what each method of joining does, and the Methods sentence; ``--format json`` prints the
+report's ``to_dict()`` (:py:meth:`idtrack.results.JoinReport.to_dict`: ``table``, ``summary``, ``top``, ``provenance``
+and ``methods_sentence``). ``--table`` writes the table of every feature (TSV, or Parquet for a
 name ending in ``.parquet``), ``--report`` the one-page report (HTML). Rows a list sets apart (10x features of another
 type) are named on standard error and not joined.
 

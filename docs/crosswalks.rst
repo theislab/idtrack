@@ -100,7 +100,10 @@ as given, never multiplied), ``place``, ``path`` (what the answer rests on, in o
 conversion's notes, :doc:`notes`). With the later release first (``api.crosswalk(114, 110)``), the history is walked
 backwards and each class reads in that direction: ``retired`` is then an id of 114 that no gene of 110 precedes. The
 table is written with the provenance's comment lines (TSV) or in a Parquet file's metadata (the extra ``parquet``) by
-:py:meth:`idtrack.results.Crosswalk.to_tsv` and :py:meth:`~idtrack.results.Crosswalk.to_parquet`.
+:py:meth:`idtrack.results.Crosswalk.to_tsv` and :py:meth:`~idtrack.results.Crosswalk.to_parquet`; as JSON,
+``walked.to_dict()`` (:py:meth:`~idtrack.results.Crosswalk.to_dict`) holds ``table``, one object per row with the
+columns in order (the two releases as integers, every other cell the string the TSV holds), and ``provenance``, and
+:py:meth:`~idtrack.results.Crosswalk.from_dict` reads it back with the table's dtypes.
 
 
 .. _crosswalks-files:

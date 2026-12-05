@@ -188,6 +188,13 @@ gives them; what every method does (``methods``: kept, lost and another gene per
 and both share (``genes``). ``joined.top`` holds, per class, its five most counted features (or its first five,
 without counts) with what each answer rests on.
 
+**As JSON** (``joined.to_dict()``: :py:meth:`idtrack.results.JoinReport.to_dict`, ``idtrack join --format json``):
+``table`` (one object per feature, its keys the table's columns in order), ``summary`` as it is, ``top`` (per class, the
+same row objects of its seven columns), ``provenance`` and ``methods_sentence``. ``position`` and ``candidates`` are
+integers, ``counts`` a number, ``null`` where a list gives no counts, and every other cell the string the TSV holds.
+:py:meth:`~idtrack.results.JoinReport.from_dict` reads it back, its frames with the same dtypes
+(``json.dumps(joined.to_dict(), allow_nan=False)`` writes it).
+
 **The page** (``joined.to_html(path)``: :py:meth:`idtrack.results.JoinReport.to_html`, ``--report``): one HTML file with
 its style inline, no script and no address outside it, that holds the lists, the classes, the methods, the routes, the
 most counted features of each class, the Methods sentence and the provenance.

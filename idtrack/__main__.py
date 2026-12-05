@@ -958,9 +958,7 @@ def _join(args: argparse.Namespace, argv: list[str]) -> int:
     if args.report is not None:
         joined.to_html(args.report)
     if args.format == "json":
-        data = {"provenance": joined.provenance.to_dict(), "summary": joined.summary}
-        data["methods_sentence"] = joined.methods_sentence()
-        print(json.dumps(data, indent=1, allow_nan=False))
+        print(json.dumps(joined.to_dict(), indent=1, allow_nan=False))
     else:
         for line in output.header_lines(joined.provenance):
             print(line)

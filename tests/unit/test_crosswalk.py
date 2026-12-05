@@ -16,7 +16,7 @@ import idtrack
 import idtrack.__main__ as idtrack_main
 from idtrack import API, crosswalk, report
 from idtrack.errors import ArgumentTypeError, UnknownReleaseError
-from idtrack.results import REPORT_CLASSES
+from idtrack.results import REPORT_CLASSES, Crosswalk
 from tests._real_tables import SNAPSHOT, tables_path
 from tests._report_graph import e, report_graph, v
 from tests._tools import TOOLS, load_tool
@@ -226,3 +226,22 @@ def test_the_crosswalk_s_methods_write_its_table(api, tmp_path):
     assert provenance == walked.provenance and list(frame["old_id"]) == list(walked.table["old_id"])
     with pytest.raises(idtrack.errors.InvalidArgumentError, match=".parquet"):
         walked.to_parquet(str(tmp_path / "w.tsv"))
+
+
+@pytest.mark.skipif(not tables_path(PIG).is_file(), reason="the cut pig tables are not available")
+def test_the_table_is_written_as_json_and_read_back_with_its_dtypes(pig_graph):
+    """A crosswalk of the cut pig graph writes strict JSON, its releases as integers, and reads back equal.
+
+    Fails if a release is written as text, a cell of text as a number, or if the table comes back with other columns,
+    order or dtypes.
+    """
+    import pandas as pd
+
+    walked = API.load(pig_graph).crosswalk(100, 115, all_ids=True)
+    data = json.loads(json.dumps(walked.to_dict(), allow_nan=False))
+    assert list(data) == ["table", "provenance"] and data["table"]
+    assert list(data["table"][0]) == list(crosswalk.CROSSWALK_COLUMNS)
+    assert all(isinstance(row["old_release"], int) and isinstance(row["old_id"], str) for row in data["table"])
+    back = Crosswalk.from_dict(data)
+    pd.testing.assert_frame_equal(back.table, walked.table)
+    assert back.provenance == walked.provenance

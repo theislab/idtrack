@@ -30,7 +30,15 @@ from idtrack import ids, report
 from idtrack.errors import ArgumentTypeError, InvalidArgumentError
 from idtrack.lists import read_gene_list
 from idtrack.output import authority_symbols, row
-from idtrack.results import JOIN_METHODS, REPORT_CLASSES, ROUTES, ConversionResult, GeneList, JoinReport
+from idtrack.results import (
+    JOIN_METHODS,
+    REPORT_CLASSES,
+    ROUTES,
+    STANDARD_COLUMNS,
+    ConversionResult,
+    GeneList,
+    JoinReport,
+)
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -56,6 +64,17 @@ JOIN_COLUMNS: dict[str, str] = {
     "report_class": "The feature's class, a key of ``REPORT_CLASSES['join']`` (:py:func:`idtrack.report.join_class`).",
     "rests_on": "What the answer rests on, in one line (:py:func:`idtrack.report.path_line`).",
 }
+
+#: The columns of a join's table, in order: the feature's side and position, the symbol the list wrote, the
+#: :py:data:`idtrack.results.STANDARD_COLUMNS`, then :py:data:`JOIN_COLUMNS`.
+TABLE_COLUMNS: tuple[str, ...] = ("side", "position", "written_symbol", *STANDARD_COLUMNS, *JOIN_COLUMNS)
+
+#: The columns of each frame of a join's ``top``, in order.
+TOP_COLUMNS: tuple[str, ...] = ("side", "query", "counts", "gene", "symbol", "route", "rests_on")
+
+#: The columns of a join's table and ``top`` that hold numbers, with their dtype; every other column holds text. A
+#: feature of a list without counts has none (``NaN``; ``null`` in JSON).
+NUMBER_COLUMNS: dict[str, str] = {"position": "int64", "candidates": "int64", "counts": "float64"}
 
 #: How many features of each class the report's ``top`` lists.
 TOP = 5
@@ -207,7 +226,7 @@ def _table(api: API, side: _Side, other: _Side, name: str, symbols: Mapping[str,
             "rests_on": report.path_line(result),
         }
         rows.append(line)
-    frame = pd.DataFrame(rows)
+    frame = pd.DataFrame(rows, columns=list(TABLE_COLUMNS))
     frame["counts"] = pd.to_numeric(frame["counts"], errors="coerce")
     return frame
 
@@ -245,7 +264,7 @@ def _methods(frames: Mapping[str, pd.DataFrame], with_counts: Mapping[str, bool]
 def _top(frame: pd.DataFrame, with_counts: bool) -> dict[str, pd.DataFrame]:
     """Per class, its most counted features (or its first, without counts) with what each answer rests on."""
     top: dict[str, pd.DataFrame] = {}
-    columns = ["side", "query", "counts", "gene", "symbol", "route", "rests_on"]
+    columns = list(TOP_COLUMNS)
     for name in REPORT_CLASSES["join"]:
         rows = frame[frame["report_class"] == name]
         if with_counts:
@@ -378,4 +397,4 @@ def join(
     )
 
 
-__all__ = ["JOIN_COLUMNS", "TOP", "join"]
+__all__ = ["JOIN_COLUMNS", "NUMBER_COLUMNS", "TABLE_COLUMNS", "TOP", "TOP_COLUMNS", "join"]

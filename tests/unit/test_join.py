@@ -416,3 +416,45 @@ def test_the_report_s_methods_write_what_the_module_s_functions_write(joined, tm
     joined.to_tsv(str(tmp_path / "a.tsv"))
     frame, provenance = report.read_table(str(tmp_path / "a.tsv"))
     assert provenance == joined.provenance and len(frame) == len(joined.table)
+
+
+@pytest.mark.skipif(not tables_path(PIG).is_file(), reason="the cut pig tables are not available")
+def test_the_report_is_written_as_json_and_read_back_and_the_command_prints_it(pig_graph, tmp_path, capsys):
+    """A join with counts on one list only is written as JSON and read back; the command prints its ``to_dict()``.
+
+    The JSON is strict and the frames come back with their columns, order and dtypes.
+
+    Fails if a missing count is written as NaN (refused by strict JSON) or read back as anything but missing, if a
+    number is written as text or text as a number, if a frame comes back with other columns, order or dtypes, or if
+    ``idtrack join --format json`` prints another serialisation than the report's own.
+    """
+    import pandas as pd
+
+    api = idtrack.API.load(pig_graph)
+    graph = api.graph
+    genes = [n for n in graph.nodes if graph.node_type(n) == ids.GENE and ids.split(n)[1] not in ids.SENTINEL_VERSIONS]
+    first = sorted({ids.split(n)[0] for n in genes if graph.is_active(n, 90)})[:40]
+    second = sorted({ids.split(n)[0] for n in genes if graph.is_active(n, 110)})[:30]
+    joined = api.join(first, second, counts_a=[float(i + 1) for i in range(len(first))])
+    data = json.loads(json.dumps(joined.to_dict(), allow_nan=False))
+    assert list(data) == ["table", "summary", "top", "provenance", "methods_sentence"]
+    assert list(data["table"][0]) == list(join.TABLE_COLUMNS) == list(joined.table.columns)
+    assert {row["counts"] for row in data["table"] if row["side"] == "b"} == {None}
+    assert all(isinstance(row["position"], int) and isinstance(row["candidates"], int) for row in data["table"])
+    assert all(isinstance(row["query"], str) for row in data["table"])
+    back = JoinReport.from_dict(data)
+    pd.testing.assert_frame_equal(back.table, joined.table)
+    assert back.top.keys() == joined.top.keys()
+    for name, frame in joined.top.items():
+        pd.testing.assert_frame_equal(back.top[name], frame)
+    assert back.summary == joined.summary and back.provenance == joined.provenance
+    assert back.methods_sentence() == data["methods_sentence"]
+    a, b = tmp_path / "a.txt", tmp_path / "b.txt"
+    a.write_text("".join(f"{g}\n" for g in first))
+    b.write_text("".join(f"{g}\n" for g in second))
+    assert idtrack_main.main(["join", pig_graph, str(a), str(b), "--format", "json"]) == 0
+    printed = json.loads(capsys.readouterr().out)
+    read = [idtrack.read_gene_list(str(path)) for path in (a, b)]
+    expected = json.loads(json.dumps(api.join(*read).to_dict(), allow_nan=False))
+    expected["provenance"] = printed["provenance"]  # the command's line and the time of the call
+    assert printed == expected
