@@ -6,7 +6,7 @@ Time and Memory
 
 .. include:: performance/values.inc
 
-What building, fetching, loading and converting cost, for human, mouse, pig and the two macaques, snapshot release 115,
+What building, fetching, loading and converting cost, for human, mouse, pig and the two macaques, snapshot release 116,
 the window from each organism's first release and the shipped externals configurations; the other organisms follow in
 :ref:`time-and-memory-other-organisms`. Other pages point here; the tables and the numbers of this page are written by
 ``tools/measure_performance.py`` (``tools/README.md``) from its measures on a Linux server, and nothing on it is typed
@@ -57,7 +57,7 @@ human with :py:meth:`idtrack.API.convert_many`, the graph loaded first, each cal
     :widths: 50 25 25
 
     * - Batch
-      - A release given (``from_release=115``)
+      - A release given (``from_release=116``)
       - The default call (no release)
     * - 30,000 identifiers: 20,000 gene ids and 10,000 names shaped like symbols, a seeded sample of the graph's
       - |perf_batch_ids_given_s| (|perf_batch_ids_given_rate| a second), peak |perf_batch_ids_given_peak|
@@ -89,7 +89,7 @@ symbol, merging the intersection (:py:meth:`idtrack.harmonize.HarmonizeFeatures.
 The other organisms
 -------------------
 
-What building, loading and converting cost for the other organisms, snapshot release 115, the window from each
+What building, loading and converting cost for the other organisms, snapshot release 116, the window from each
 organism's first release and the shipped externals configurations, measured as above:
 
 .. include:: performance/other.inc

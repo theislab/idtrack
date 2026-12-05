@@ -63,7 +63,7 @@ The id has one version, listed at 62 to 75 on chromosome 9 of GRCh37 (assembly 3
 on. It came from two ids at 61 to 62 and passed to two ids at 75 to 76, the change to GRCh38: each event is a split
 (its earlier id passed to another id too) and a merge (another id passed to its later id too), with Ensembl's score,
 and ``places`` says where the later gene lies relative to the earlier one. :py:meth:`idtrack.API.gene_page` of
-ENSG00000277556 and of ENSG00000276119 continues the story forward (OR13C5 and OR13C2 at 115).
+ENSG00000277556 and of ENSG00000276119 continues the story forward (OR13C5 and OR13C2 at 116).
 
 
 .. _genes-and-conversions:

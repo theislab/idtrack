@@ -123,8 +123,8 @@ another):
     $ idtrack fetch human
     $ idtrack graphs
 
-or build one from Ensembl's tables (``idtrack build human 115``; hours for human, :doc:`performance`). Every command
-and function then takes the graph by its name (``human``, ``human@115``, its digest or its file): :doc:`graphs`.
+or build one from Ensembl's tables (``idtrack build human 116``; hours for human, :doc:`performance`). Every command
+and function then takes the graph by its name (``human``, ``human@116``, its digest or its file): :doc:`graphs`.
 
 .. toctree::
    :maxdepth: 1

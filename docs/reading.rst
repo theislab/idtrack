@@ -369,7 +369,7 @@ EMBL protein ids, Havana's ids; a symbol or an NCBI gene id has none), and the g
 list of names. An accession's versions are not ids of their own, as an Ensembl id's versions are, but what its links
 attached at each release, so its rule is said of those links.
 
-An accession written with a version (``match="version"``) is the accession as the links that attached that version carry it, read where they did: without ``from_release`` at the target release if they attached it there, else at the latest release at which they did (pig ``XM_003129161.3``, attached at 67 to 77 to ENSSSCG00000009034 and ENSSSCG00000026015, is read at 77 and answers ENSSSCG00000026015, the one of the two that lives on; ``XM_003129161.4``, attached at 78 to 89 to ENSSSCG00000009034 only, which Ensembl retired at 90, has no conversion to 115); with a ``from_release`` at which no link attached it, by that same rule (``read_at_fallback``). A version above every version the links attached is read as the latest (``match="version_newer_than_graph"``) only where the accession is attached at the graph's last release: only then can it be newer than Ensembl's import (pig ``XM_005662123.4``, an accession attached with version 1 at 78 to 82 and never after, is ``unknown_version``).
+An accession written with a version (``match="version"``) is the accession as the links that attached that version carry it, read where they did: without ``from_release`` at the target release if they attached it there, else at the latest release at which they did (pig ``XM_003129161.3``, attached at 67 to 77 to ENSSSCG00000009034 and ENSSSCG00000026015, is read at 77 and answers ENSSSCG00000026015, the one of the two that lives on; ``XM_003129161.4``, attached at 78 to 89 to ENSSSCG00000009034 only, which Ensembl retired at 90, has no conversion to 116); with a ``from_release`` at which no link attached it, by that same rule (``read_at_fallback``). A version above every version the links attached is read as the latest (``match="version_newer_than_graph"``) only where the accession is attached at the graph's last release: only then can it be newer than Ensembl's import (pig ``XM_005662123.4``, an accession attached with version 1 at 78 to 82 and never after, is ``unknown_version``).
 
 Any version that no link attached (below the latest, in a gap, or above all versions of an accession Ensembl no longer
 attaches) is not answered (``status="unknown_version"``, ``known_versions`` the versions there are). An accession
@@ -384,7 +384,7 @@ the pairs of consecutive releases at which one link (an accession, one version o
 share in which the version differs; above one half (:py:data:`idtrack.settings.VERSION_EDIT_COUNTER_SHARE`) the
 database's number counts the record's edits. For such a database a typed version is not judged: the accession is read
 without it, and the result says so (``match="version_not_judged"``, the note ``version_not_judged`` among ``result.notes``),
-never ``unknown_version``. The shares on the graphs of Ensembl 115 (per cent of the pairs; a database without a
+never ``unknown_version``. The shares on the graphs of Ensembl 116 (per cent of the pairs; a database without a
 versioned link in a graph is not listed):
 
 .. literalinclude:: examples/reading/04_version_shares.py

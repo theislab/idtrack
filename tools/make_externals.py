@@ -4,7 +4,7 @@
 Usage (from the root of the repository, with the package importable)::
 
     IDTRACK_ENSEMBL_ACCESS=https python tools/make_externals.py --organism sus_scrofa \
-        --repository <local repository> --out <folder> [--snapshot 115] [--last-release 116] [--check]
+        --repository <local repository> --out <folder> [--snapshot 116] [--last-release 116] [--check]
 
 What it does: :py:meth:`idtrack.build.DatabaseManager.create_database_content` over every assembly, release and form
 of the organism up to the snapshot release, and over each later release up to ``--last-release`` (a manager of that
@@ -124,7 +124,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--organism", required=True, help="Ensembl's species name, e.g. sus_scrofa")
     parser.add_argument("--repository", required=True, help="the local repository of the tables (read; filled)")
     parser.add_argument("--out", required=True, help="the folder the two YAML files are written to")
-    parser.add_argument("--snapshot", type=int, default=115, help="the graphs' snapshot release (default 115)")
+    parser.add_argument("--snapshot", type=int, default=116, help="the graphs' snapshot release (default 116)")
     parser.add_argument(
         "--last-release", type=int, default=116, help="the last release the files list (default 116, as shipped)"
     )

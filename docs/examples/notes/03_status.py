@@ -34,7 +34,7 @@ note_table(
         ('not_in_graph', 'api.convert("ENSG00000000000")', None),
         ('unknown_version', 'api.convert("ENSG00000141510.3")', None),
         ('not_an_id_of_database', 'api.convert("ENSG00000141510", from_database="HGNC Symbol")', None),
-        ('never_active', None, ('an Ensembl id whose versions are never active on an assembly that serves a release of the graph', '<id> is in the graph but never active on the assemblies that serve 48–115.')),
+        ('never_active', None, ('an Ensembl id whose versions are never active on an assembly that serves a release of the graph', '<id> is in the graph but never active on the assemblies that serve 48–116.')),
         ('no_gene_at_start', None, ('an identifier attached, at the release read, to no gene', 'At release <r>, <identifier> is attached to no gene.')),
         ('no_path_to_target', 'api.convert("ENSG00000072444", from_release=75, inference=False)', None),
         ('no_id_in_final_database', 'api.convert("ENSG00000239945", to_database="HGNC Symbol")', None),

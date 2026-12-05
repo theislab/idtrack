@@ -14,7 +14,7 @@ Each id is read as the earlier release wrote it and followed as that release's m
 given, :doc:`concepts`): the table says what became of what the earlier release called so, the question of a table whose
 features are one release's models, not what a label denotes today.
 
-The example uses the released human graph of 115 (:doc:`installation`).
+The example uses the released human graph of 116 (:doc:`installation`).
 
 
 .. _crosswalks-example:

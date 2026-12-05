@@ -4,7 +4,7 @@ Quickstart
 
 From a list of gene identifiers to their genes at one Ensembl release, in a few minutes. Install IDTrack first
 (``pip install idtrack``; :doc:`installation`). What an answer means is on :doc:`concepts`; when it can be wrong, on
-:doc:`limitations`. The outputs on this page are written by running its code on the graphs of Ensembl 115.
+:doc:`limitations`. The outputs on this page are written by running its code on the graphs of Ensembl 116.
 
 
 1. Get a graph
@@ -19,7 +19,7 @@ listed (:doc:`graphs`):
 .. literalinclude:: examples/usage/01_fetch.out
     :language: console
 
-Afterwards the graph opens by its name (``human``, ``human@115``, the start of its digest, or its file), without
+Afterwards the graph opens by its name (``human``, ``human@116``, the start of its digest, or its file), without
 network:
 
 .. literalinclude:: examples/usage/02_open.py
@@ -28,10 +28,10 @@ network:
 .. literalinclude:: examples/usage/02_open.out
     :language: text
 
-``API.fetch("human")`` does both in Python. ``115`` is the graph's **snapshot release**, the last Ensembl release it
-holds: the same graph gives the same answers in every run, and a graph of release 115 converts to and from every
-release from the organism's first one (human 48) to 115. Ensembl published release 48 in December 2007 and 115 in
-September 2025: ``api.release_dates()`` dates every release of the graph (:doc:`releases`). An organism or a release
+``API.fetch("human")`` does both in Python. ``116`` is the graph's **snapshot release**, the last Ensembl release it
+holds: the same graph gives the same answers in every run, and a graph of release 116 converts to and from every
+release from the organism's first one (human 48) to 116. Ensembl published release 48 in December 2007 and 116 in
+June 2026: ``api.release_dates()`` dates every release of the graph (:doc:`releases`). An organism or a release
 that no version lists is built from Ensembl's tables (``API.build`` or ``idtrack build``; :doc:`installation`): hours
 for human, minutes for the smallest graphs (:doc:`performance`).
 

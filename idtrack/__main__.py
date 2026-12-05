@@ -90,7 +90,7 @@ how to start:
   idtrack convert human TP53 BRCA1 --to-database "HGNC Symbol"
   idtrack convert human -f features.tsv.gz -o converted.tsv
 
-A graph is named by a file, an organism (human), <organism>@<release> (human@115) or the start of its content digest,
+A graph is named by a file, an organism (human), <organism>@<release> (human@116) or the start of its content digest,
 in the repository (-r; else IDTRACK_REPOSITORY; else idtrack_cache). Each command has its own help
 (`idtrack <command> --help`).
 
@@ -153,7 +153,7 @@ def _build_parser() -> argparse.ArgumentParser:
             "instead of the release's assets; the digest still decides."
         ),
     )
-    fetch.add_argument("graph", nargs="?", help="The organism, or <organism>@<release> (human, human@115).")
+    fetch.add_argument("graph", nargs="?", help="The organism, or <organism>@<release> (human, human@116).")
     fetch.add_argument("--digest", help="The content digest of the graph (its first 12 or more characters).")
     fetch.add_argument("--all", action="store_true", help="Fetch every graph of the catalogue.")
     fetch.add_argument("--from", dest="source", help="A mirror: a folder, or the address of a folder of graph files.")
@@ -186,7 +186,7 @@ def _build_parser() -> argparse.ArgumentParser:
     build.add_argument(
         "organism", help="The organism: homo_sapiens, mus_musculus, sus_scrofa, ... or human, mouse, pig."
     )
-    build.add_argument("snapshot_release", type=int, help="The last Ensembl release of the graph (e.g. 115).")
+    build.add_argument("snapshot_release", type=int, help="The last Ensembl release of the graph (e.g. 116).")
     _repository_option(build)
     build.add_argument("--first-release", type=int, help="The first release of the graph (default: the organism's).")
     build.add_argument("--rebuild", action="store_true", help="Build even if the graph file exists, and replace it.")

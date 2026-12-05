@@ -8,7 +8,7 @@ This page says what an answer of :py:meth:`idtrack.API.convert` means, how it wa
 A call answers one of two questions: without a release, *what does this label denote?*; with a release, a range or
 ``"infer"``, *what became of what that release called so?* (:ref:`reading-two-questions`). Each term is defined once,
 here, and the other pages link to it. The outputs on this page are written by running its examples on the graphs of
-Ensembl 115. How the typed string is read before any of this
+Ensembl 116. How the typed string is read before any of this
 happens is on its own page, :doc:`reading`; the cases in which the rules below give a wrong or a missing answer,
 with how often they occur, are in :doc:`limitations`.
 
@@ -49,16 +49,16 @@ version that each cross reference attached to an accession. Loading a graph need
 A graph is fixed by four things, and the same graph gives the same answer to the same call in every run:
 
 * the **organism** (:doc:`organisms`);
-* the **snapshot release**: the last Ensembl release the graph holds (``snapshot_release``: 115 in these pages). A
+* the **snapshot release**: the last Ensembl release the graph holds (``snapshot_release``: 116 in these pages). A
   graph knows nothing after it;
 * the **window**: every release from the organism's first release in IDTrack (48 for most organisms, 52 for gorilla,
   56 for pig and marmoset, 91 for cynomolgus) to the snapshot release (:py:meth:`idtrack.API.releases`). A conversion goes from any
-  release of the window to any release of the window, so a graph of release 115 also converts to release 93;
+  release of the window to any release of the window, so a graph of release 116 also converts to release 93;
 * the **externals configuration**: the YAML file that selects the external databases (:doc:`databases`). Every
   organism ships one, so a graph is built without writing any.
 
 The graph file is named after the organism, the primary assembly and the window
-(``graph_homo_sapiens_assembly38_min48_max115.npz``) and records what it is and what built it
+(``graph_homo_sapiens_assembly38_min48_max116.npz``) and records what it is and what built it
 (:py:meth:`idtrack.API.describe`); graphs of several organisms and snapshot releases live side by side in one
 **local repository**, the folder of downloaded tables and graph files.
 
@@ -352,7 +352,7 @@ statement names a gene at the target release, Ensembl's display name of a gene t
 (``Candidate.display_rank``), then the gene that more databases attach the identifier to, then the gene whose answer
 the stronger kind of statement gives; what remains equal is a tie of their answers. Rhesus ``ATP6V0C`` at 69 is
 ENSMMUG00000019094, which Ensembl displays so, and not ENSMMUG00000005679, which NCBI and UniProt name with it; to
-115, where ENSMMUG00000019094 has no successor, the reading is ENSMMUG00000005679:
+116, where ENSMMUG00000019094 has no successor, the reading is ENSMMUG00000005679:
 
 .. literalinclude:: examples/concepts/03_display_name.py
     :language: python
@@ -390,7 +390,7 @@ asked for: a gene without an id there stays among the tie's genes (``result.gene
 (``result.no_target_genes``, the note ``answer_gene_without_id``). ``result.view("all")`` lists
 every gene a statement names, the answer first.
 
-The cases, on the mouse graph of 115 (``convert_many`` returns, for each, what ``convert`` returns; the harmonizer's
+The cases, on the mouse graph of 116 (``convert_many`` returns, for each, what ``convert`` returns; the harmonizer's
 columns are those of :doc:`harmonization`; the conversions are those of the example below the table):
 
 .. list-table::

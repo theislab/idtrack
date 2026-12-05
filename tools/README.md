@@ -30,7 +30,7 @@ Each is run from the root of the repository with the package importable (the dev
 
 ## Examples
 
-The externals files of pig, from a local repository in which pig's graph of release 115 was built, written to a scratch folder and compared with the shipped files:
+The externals files of pig, from a local repository in which pig's graph of release 116 was built, written to a scratch folder and compared with the shipped files:
 
 ```bash
 IDTRACK_ENSEMBL_ACCESS=https poetry run python tools/make_externals.py --organism sus_scrofa \

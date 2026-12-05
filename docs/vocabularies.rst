@@ -13,7 +13,7 @@ its :py:meth:`~idtrack.results.VocabularyMap.apply` sums a count matrix into the
 tokens that were measured. :py:meth:`idtrack.API.vocabulary_card` describes a vocabulary in the terms a model card can
 print.
 
-The examples use the released human graph of 115 (:doc:`installation`), the 2016 10x dataset ``pbmc3k`` of
+The examples use the released human graph of 116 (:doc:`installation`), the 2016 10x dataset ``pbmc3k`` of
 :doc:`joining`, unpacked into ``pbmc3k/``, and, as the vocabulary, the gene ids of Geneformer's second token dictionary
 (``https://huggingface.co/ctheodoris/Geneformer/resolve/main/geneformer/token_dictionary_gc104M.pkl``), written one per
 line, in the dictionary's order, to ``tokens.txt`` by the example's first lines.

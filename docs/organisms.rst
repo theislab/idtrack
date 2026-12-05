@@ -73,7 +73,7 @@ IDTrack supports the following organisms. Each is declared once, in the organism
       - VGNC Symbol, HGNC Symbol
 
 The releases are Ensembl's numbered releases; Ensembl published release 48 in December 2007, 91 in December 2017 and
-115 in September 2025, and :doc:`releases` dates every one.
+116 in June 2026, and :doc:`releases` dates every one.
 
 The **key** of an assembly is what IDTrack uses everywhere (the ``assembly`` argument of
 :py:class:`idtrack.build.DatabaseManager`, labels such as ``assembly_801_ensembl_gene``, the table folders
@@ -131,7 +131,7 @@ of mCalJac1.pat.X, hold no cross references at all, so a marmoset graph holds no
 that release (:ref:`limitation-no-cross-references`).
 
 The graphs that ``idtrack fetch`` downloads by name (:doc:`graphs`) are of human, mouse, pig and the two macaques;
-the graph of another organism of this page is built (``idtrack build rat 115``, :doc:`performance` gives its cost).
+the graph of another organism of this page is built (``idtrack build rat 116``, :doc:`performance` gives its cost).
 
 IDTrack reads Ensembl ids with their versions: an organism whose Ensembl ids carry no versions is not supported (a
 graph build refuses it with an error that says so). The ids of every organism above carry versions at every release

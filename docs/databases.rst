@@ -139,7 +139,7 @@ assembly: the values ``from_database`` accepts. :py:meth:`idtrack.API.final_data
 the databases of the assembly that serves it, and the two Ensembl gene namespaces (``ensembl_gene``, the id with its
 version, and ``base_ensembl_gene``, without): the values ``to_database`` accepts there (letter case ignored).
 :py:meth:`idtrack.API.databases_by_assembly` and :py:meth:`idtrack.API.database_forms` say on which assembly and form
-each lies. For human at 115:
+each lies. For human at 116:
 
 .. literalinclude:: examples/databases/03_names.py
     :language: python

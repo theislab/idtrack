@@ -15,7 +15,7 @@ A first session
 ---------------
 
 The commands print what follows (the last one the provenance of its table, then one row per identifier); the outputs
-on this page are written by running them on the graphs of Ensembl 115:
+on this page are written by running them on the graphs of Ensembl 116:
 
 .. literalinclude:: examples/cli/01_first_session.out
     :language: console
@@ -33,7 +33,7 @@ each organism's graph file is on :doc:`performance`.
     :language: console
 
 Fetches a released graph of this version's catalogue into the repository (made if missing): ``human`` (the newest
-snapshot listed), ``human@115``, ``--digest`` (12 or more characters of the content digest) or ``--all``. The file is
+snapshot listed), ``human@116``, ``--digest`` (12 or more characters of the content digest) or ``--all``. The file is
 downloaded under a temporary name, its content digest is computed and, only when it is the catalogue's, the file takes
 its name; a graph the repository holds already is checked and kept, and a file of another graph under the released
 graph's name is never replaced. ``--from`` fetches from a mirror (a folder, or the address of a folder of graph files)
@@ -72,7 +72,7 @@ are not downloaded again; if the repository holds the file of this graph, it is 
         ...) or its short name (``human``, ``mouse``, ``rat``, ``zebrafish``, ``pig``, ``rhesus``, ``cynomolgus``,
         ``marmoset``, ``chimpanzee``, ``gorilla``, ``rabbit``, ``"mouse lemur"``).
     * - ``snapshot_release``
-      - The last Ensembl release of the graph (e.g. ``115``).
+      - The last Ensembl release of the graph (e.g. ``116``).
     * - ``-r``, ``--repository``
       - The folder of downloaded tables and graph files; made if missing (default: ``IDTRACK_REPOSITORY``, else
         ``idtrack_cache``).
@@ -95,7 +95,7 @@ A graph you build is named like a released one where the catalogue lists none of
 
 Checks a graph: that this version reads its format, that its record is valid for this version's organism table,
 and that its content gives the digest the file records (seconds); for a graph this version lists, it also says so
-(``released graph: homo_sapiens@115 of this version's catalogue``). With ``--tables`` (the folder of the tables it was
+(``released graph: homo_sapiens@116 of this version's catalogue``). With ``--tables`` (the folder of the tables it was
 built from, the repository of ``idtrack build``; a table it lacks is downloaded), the self-tests of
 :py:class:`idtrack.checks.GraphChecks` also compare the graph with its tables. With ``--results`` (a JSON file of ``idtrack convert --format json`` made on this graph), every row of
 evidence of every conversion is found again in the graph's stored tables by the look-ups of its kind, and each answer

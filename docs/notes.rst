@@ -16,7 +16,7 @@ of :py:mod:`idtrack.notes`; the words are defined in the :doc:`glossary`.
 .. literalinclude:: examples/notes/01_naa38.out
     :language: text
 
-Here ``api`` is the human graph of Ensembl 115 and ``pig`` the pig's, as in every example of this page; the sentences
+Here ``api`` is the human graph of Ensembl 116 and ``pig`` the pig's, as in every example of this page; the sentences
 of the tables below are those the examples return, written by running them.
 
 
@@ -34,11 +34,11 @@ One word per row (:py:data:`idtrack.results.CHANGES`), the first of this order t
 
     * - ``change``
       - When
-      - Example (human, to 115)
+      - Example (human, to 116)
     * - ``reassigned``
       - The organism's name authority gives the string, at the target release, to a gene outside the best answer and
         to no gene of it (note ``name_now_another_gene``).
-      - ``NAA38`` from 75: LSM8; HGNC gives NAA38 to ENSG00000183011 at 115.
+      - ``NAA38`` from 75: LSM8; HGNC gives NAA38 to ENSG00000183011 at 116.
     * - ``split``
       - Ensembl's record leads a gene the identifier was read as to genes of several stable ids at the target
         release: the genes of the record's rows of evidence (note ``split``).
@@ -54,7 +54,7 @@ One word per row (:py:data:`idtrack.results.CHANGES`), the first of this order t
       - The identifier was read as a name (an id of a label database, not a synonym), the best answer is the same
         gene, and at the target release the gene no longer carries the name in any label database (note
         ``renamed``).
-      - ``GNB2L1`` from 75: ENSG00000204628, named RACK1 at 115.
+      - ``GNB2L1`` from 75: ENSG00000204628, named RACK1 at 116.
     * - ``unchanged``
       - None of the above.
       - ``TP53``.

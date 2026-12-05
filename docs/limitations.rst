@@ -9,7 +9,7 @@ What this version does not do yet, with how often it matters, and what it costs 
 expect. Each limitation says how to see it in a result and what to do about it. The terms are those of
 :doc:`concepts` and :doc:`reading`.
 
-Each size is counted by the example beside it on the graphs of the five organisms built with Ensembl 115, and the page
+Each size is counted by the example beside it on the graphs of the five organisms built with Ensembl 116, and the page
 shows what the example printed. A size that cites **the benchmarks** is of the answers of IDTrack 0.1.2 (0.1.3 answers
 alike), not of this version: the benchmark repository `idtrack-reproducibility
 <https://github.com/theislab/idtrack-reproducibility>`_ judges answers against Ensembl's files and the naming
@@ -36,7 +36,7 @@ Without a release, a string is what it means today
 **Without a release, a string is what it means today** (or at the target release; a string the graph does not hold
 there is read at the latest release at which it holds), by design: what it meant at other releases is reported in
 ``result.other_readings`` (``reason="other_release"``, with its releases and the genes it gives), not answered.
-``RNR1`` asked without a release is NR4A2's synonym, as Ensembl's records of release 115 have it; at release 90 it is
+``RNR1`` asked without a release is NR4A2's synonym, as Ensembl's records of release 116 have it; at release 90 it is
 MT-RNR1, whose NCBI symbol it was at releases 86 to 93 and 95:
 
 .. literalinclude:: examples/limitations/02_default_reading.py
@@ -46,7 +46,7 @@ MT-RNR1, whose NCBI symbol it was at releases 86 to 93 and 95:
     :language: text
 
 A name reused for another gene is so read by its present meaning in the default call. The symbols of the naming
-committee at release 115 that have another meaning at other releases, which answers another gene:
+committee at release 116 that have another meaning at other releases, which answers another gene:
 
 .. literalinclude:: examples/limitations/03_other_meanings.py
     :language: python
@@ -102,8 +102,8 @@ marmoset, chimpanzee, gorilla, rabbit and mouse lemur is told apart by the names
 move from Ensembl's scaffolds onto chromosomes at 59 to 60 (one genome in two systems of coordinates:
 :doc:`organisms`).
 
-How often it matters: every stable gene id whose history ends before release 115 is asked at its last release, and
-those whose gene record names no gene at 115 are kept (the example also keeps every answer for the sections below).
+How often it matters: every stable gene id whose history ends before release 116 is asked at its last release, and
+those whose gene record names no gene at 116 are kept (the example also keeps every answer for the sections below).
 By the assembly of the id's last release, how many of them only a bridge answers; and, of the pairs of genes that a
 shared identifier links across two assemblies, each stable id on one chromosome and the two chromosomes of one name,
 how many lie apart: where Ensembl publishes a mapping, those are the pairs the names of chromosomes alone would have
@@ -211,9 +211,9 @@ An id that Ensembl moves to another place
 version event that puts the gene on another chromosome or strand, IDTrack follows the id as Ensembl does; the note
 ``places_apart`` (a warning) says that the history moved it, the explained path marks the step (``PathStep.places`` is
 ``"places_apart"``), and the record's row of evidence gives the event with Ensembl's score, which shows how weak it
-is. Human ``ENSG00000115934`` read at 61 answers its own id at 115, a processed transcript on chromosome 12 from
+is. Human ``ENSG00000115934`` read at 61 answers its own id at 116, a processed transcript on chromosome 12 from
 release 62, although at 61 the id was a protein-coding gene on chromosome 19 (Ensembl's score of the event is low). Its
-one transcript of release 61 is ATF7IP's at 115, a gene that lies apart from it: that transcript id was reused or
+one transcript of release 61 is ATF7IP's at 116, a gene that lies apart from it: that transcript id was reused or
 moved, and its row of evidence does not vote.
 
 .. literalinclude:: examples/limitations/11_moves.py
@@ -346,7 +346,7 @@ Symbols typed in small letters where symbols are written in capitals
 synonym is spelt so.** The rule that reads a string against the organism's letter case first as a symbol without
 letter case (:ref:`reading-rules`) holds where symbols are written in mixed case (mouse); in pig, the macaques and human
 an exact synonym of another gene comes first: pig ``afp`` answers ENSSSCG00000001233, whose NCBI synonym is ``afp``,
-not AFP, ENSSSCG00000008949, which ``afp`` named as a VGNC symbol answers. Of the committee's symbols of release 115
+not AFP, ENSSSCG00000008949, which ``afp`` named as a VGNC symbol answers. Of the committee's symbols of release 116
 that name one gene, each typed in small letters and with a capital first, those that answer another gene:
 
 .. literalinclude:: examples/limitations/18_case.py
@@ -372,7 +372,7 @@ across an assembly change that Ensembl publishes no mapping for, chromosomes of 
 :ref:`limitation-assembly-mapping`), so its gene is the plausible successor at that place, not one that Ensembl's
 history or the place proves. Human ``ENSG00000198477`` (SUHW2 at 48, ZNF280B later, last at release 75), read at 48 and
 converted to 76, answers ENSG00000275004, ZNF280B on GRCh38, through NCBI's id 140883, RefSeq's NM_080764 and the
-symbol ZNF280B at the same place on chromosome 22. Of the gene ids whose history ends before release 115 and whose
+symbol ZNF280B at the same place on chromosome 22. Of the gene ids whose history ends before release 116 and whose
 record names no gene there, each asked at its last release (the answers kept above), by what decides the answer:
 the transcripts (``content``), the gene at the identical place (``place``), a bridge (``shared_identifier``), a tie of
 such genes (``tie``), or nothing (``None``):
@@ -407,9 +407,9 @@ A symbol of an old release answered with an LRG record
 
 **A human symbol read at an old release can be answered with an LRG record as its gene.** LRG records are listed
 apart from the genes of an answer (:ref:`reading-copies`), but where a symbol's genes' history ends and the record is
-the gene the search reaches, the record is the answer: ``ORAI1`` read at 65 and converted to 115 answers ``LRG_93.1``
-(the note ``outside_reference``), while ORAI1 at 115 is ENSG00000276045. The harmonizer names such a feature after the
-record. The committee's symbols of release 65, each read there and converted to 115, that are answered with an LRG
+the gene the search reaches, the record is the answer: ``ORAI1`` read at 65 and converted to 116 answers ``LRG_93.1``
+(the note ``outside_reference``), while ORAI1 at 116 is ENSG00000276045. The harmonizer names such a feature after the
+record. The committee's symbols of release 65, each read there and converted to 116, that are answered with an LRG
 record:
 
 .. literalinclude:: examples/limitations/21_lrg_names.py
@@ -444,7 +444,7 @@ today.** Where Ensembl retired a gene and filed its accession (an NCBI gene id, 
 another gene before, or without, giving the accession to the gene that holds it at the last release, the retired id,
 asked at its last release, can travel by its transcripts or a bridge to another gene than the one the accession names
 now. Of the gene ids whose history ends without a recorded gene and that carried at their last release an accession
-that another gene carries at release 115 (accessions of families such as Rfam not counted), how many answer that gene,
+that another gene carries at release 116 (accessions of families such as Rfam not counted), how many answer that gene,
 another gene, or nothing, with the first that answers another gene:
 
 .. literalinclude:: examples/limitations/22_retired_accession.py
@@ -464,7 +464,7 @@ descendants has none, although another descendant has one.** The answer is first
 the identifiers are those of the genes of that best answer; where none of them has one, the result is those genes
 (``no_target``), in ``view("all")`` too, and the other descendants are listed as genes only. Of the Ensembl gene ids
 whose history ends and splits (several genes in ``view("all")``), each converted at its last release to every external
-database of release 115, those with at least one database where this happens, and the pairs of id and database:
+database of release 116, those with at least one database where this happens, and the pairs of id and database:
 
 .. literalinclude:: examples/limitations/23_split_external.py
     :language: python
@@ -643,7 +643,7 @@ genes without a symbol of their own their Havana gene id as their symbol, and En
 file it as the gene's ``MGI Symbol`` label (``OTTMUSG00000000990`` of ENSMUSG00000018925 at release 52; MGI keeps it
 as a withdrawn symbol of the gene, now Heatr9). The graph files every string of Havana's identifier scheme under
 ``Havana gene`` (:ref:`database-filing`), so ENSMUSG00000018925 converted at 52 to ``MGI Symbol`` answers the gene
-itself with ``status="no_target"``, while ``Havana gene`` answers ``OTTMUSG00000000990`` and, at release 115,
+itself with ``status="no_target"``, while ``Havana gene`` answers ``OTTMUSG00000000990`` and, at release 116,
 ``MGI Symbol`` answers ``Heatr9``:
 
 .. literalinclude:: examples/limitations/31_mgi_havana.py

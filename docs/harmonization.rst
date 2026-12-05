@@ -22,7 +22,7 @@ and needs pandas only. ``idtrack harmonize`` runs it from the command line (:ref
 A small example
 ---------------
 
-Two toy datasets, one with symbols and an Ensembl id, one with a name that is no gene, on the human graph of 115
+Two toy datasets, one with symbols and an Ensembl id, one with a name that is no gene, on the human graph of 116
 (:doc:`installation`):
 
 .. literalinclude:: examples/harmonization/01_toy.py
@@ -33,7 +33,7 @@ Two toy datasets, one with symbols and an Ensembl id, one with a name that is no
 
 The constructor converts every feature of every dataset (the long part: :doc:`performance`) and caches the results;
 the methods after it read them. The two toy datasets are too short to tell their release (their features fit every
-release from 48 to 115 alike), so each is read as without a release: every feature at the target release, where it is
+release from 48 to 116 alike), so each is read as without a release: every feature at the target release, where it is
 active (:ref:`harmonization-dates`).
 
 
@@ -332,7 +332,7 @@ does):
 .. literalinclude:: examples/harmonization/05_datasets.out
     :language: text
 
-and harmonised to 115 on the human graph, once read by the default and once with the releases of their references
+and harmonised to 116 on the human graph, once read by the default and once with the releases of their references
 given (75, 93 and 98), with the graph loaded once (``api=``):
 
 .. literalinclude:: examples/harmonization/06_harmonize.py

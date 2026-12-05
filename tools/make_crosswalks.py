@@ -6,7 +6,7 @@ Usage (from the root of the repository, with the package importable)::
     python tools/make_crosswalks.py <graph> --out <folder> [--repository <folder>] [--pairs consecutive | A:B,C:D,...]
         [--all-ids-pairs A:B,...] [--formats tsv,parquet]
 
-``<graph>`` is a graph file or a name the repository resolves (``human``, ``human@115``, a digest), as every command
+``<graph>`` is a graph file or a name the repository resolves (``human``, ``human@116``, a digest), as every command
 takes it. For each pair of releases (``--pairs``: ``consecutive``, every release of the graph with the next one, the
 default; or pairs ``A:B`` joined by commas) the tool writes the crosswalk of the gene ids of ``A`` that are not active
 at ``B`` (:py:meth:`idtrack.API.crosswalk`) as ``crosswalk_<organism>_<A>_<B>.<format>``; for each pair of
@@ -69,7 +69,7 @@ def _sha256(path: str) -> str:
 def main(argv: list[str] | None = None) -> int:
     """Write the crosswalks and the manifest; return the exit status."""
     parser = argparse.ArgumentParser(prog="make_crosswalks", description=__doc__.split("\n\n")[0])
-    parser.add_argument("graph", help="A graph file, or a name the repository resolves (human, human@115, a digest).")
+    parser.add_argument("graph", help="A graph file, or a name the repository resolves (human, human@116, a digest).")
     parser.add_argument("--out", required=True, help="The folder to write the files and the manifest into.")
     parser.add_argument(
         "--repository", help="The folder of graph files (default: IDTRACK_REPOSITORY, else idtrack_cache)."

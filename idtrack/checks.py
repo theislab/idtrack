@@ -84,7 +84,7 @@ class GraphChecks:
 
     Typical use::
 
-        checks = GraphChecks(api.graph, API.database_manager("homo_sapiens", 115, "./idtrack_cache"))
+        checks = GraphChecks(api.graph, API.database_manager("homo_sapiens", 116, "./idtrack_cache"))
         result = checks.is_id_functions_consistent_ensembl()
         if not result:
             print(result.details)

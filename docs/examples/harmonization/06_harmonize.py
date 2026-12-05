@@ -7,7 +7,7 @@ for by in ("ids", "symbols"):
             data_h5ad_dict=files[by],
             project_local_repository="./harmonization",
             idtrack_local_repository="./idtrack_cache",
-            to_release=115,
+            to_release=116,
             to_database="HGNC Symbol",
             from_release_by_dataset="infer" if reading == "default" else {n: d[2] for n, d in DATASETS.items()},
             api=api,

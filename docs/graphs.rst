@@ -52,17 +52,17 @@ The names of a graph
 
     * - Name
       - The graph
-    * - ``idtrack_cache/graph_homo_sapiens_assembly38_min48_max115.npz``
+    * - ``idtrack_cache/graph_homo_sapiens_assembly38_min48_max116.npz``
       - That file (any path: a string that names an existing file or folder, holds a path separator or ends in
         ``.npz`` is a path).
     * - ``human``, ``homo_sapiens``, ``Homo sapiens``
       - The organism's released graph of the newest snapshot release the catalogue lists (:doc:`organisms`).
-    * - ``human@115``
+    * - ``human@116``
       - The organism's released graph of that snapshot release.
     * - ``<digest>``: 12 to 64 characters of a content digest
       - The graph whose content digest starts so, of the catalogue or of the repository.
 
-``idtrack convert human TP53``, ``idtrack info human@115``, ``idtrack verify <digest>``, ``API.open("human")``: each
+``idtrack convert human TP53``, ``idtrack info human@116``, ``idtrack verify <digest>``, ``API.open("human")``: each
 resolves the name in the repository and never uses the network. A released graph the repository does not hold is an
 error that names the command that fetches it (here in an empty folder given as the repository):
 

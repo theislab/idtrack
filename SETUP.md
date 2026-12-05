@@ -50,7 +50,7 @@ What else the checks need: [pandoc](https://pandoc.org/installing.html) for the 
 
 IDTrack has no configuration file. What it needs:
 
-- **The local repository**: a folder you choose, where IDTrack keeps what it downloads from Ensembl (`idtrack_tables/`, per assembly one compressed HDF5 file per table and release; `ensembl_https_index_*.json`, the listing of Ensembl's dumps; `assembly_chain/`, Ensembl's mappings between assemblies) and the graph files it builds (`graph_<organism>_assembly<key>_min<first>_max<snapshot>.npz`). It is the `local_repository` argument of `idtrack.API.build`, the `repository` of `idtrack.API.fetch` and `idtrack.API.open`, and the `-r`/`--repository` of every command (default: the environment variable `IDTRACK_REPOSITORY`, else `idtrack_cache` in the working folder; `idtrack build` and `idtrack fetch` make it). A graph in it is named by its organism (`human`, `human@115`), its content digest or its file (the documentation's page Graphs by name). The API does not make it: `API.build` refuses a folder that does not exist. A graph file can be copied anywhere and loaded alone (`idtrack.API.load(<file>)`, `idtrack convert <file> ...`): loading needs no tables, no network and no repository. Several graphs (organisms, snapshot releases) share one repository. A file `<organism>_externals_modified.yml` in the repository replaces the selection of external databases shipped with the package (the documentation's page External databases, and its tutorial on the externals configuration); a graph records the selection it was built with and is refused under another.
+- **The local repository**: a folder you choose, where IDTrack keeps what it downloads from Ensembl (`idtrack_tables/`, per assembly one compressed HDF5 file per table and release; `ensembl_https_index_*.json`, the listing of Ensembl's dumps; `assembly_chain/`, Ensembl's mappings between assemblies) and the graph files it builds (`graph_<organism>_assembly<key>_min<first>_max<snapshot>.npz`). It is the `local_repository` argument of `idtrack.API.build`, the `repository` of `idtrack.API.fetch` and `idtrack.API.open`, and the `-r`/`--repository` of every command (default: the environment variable `IDTRACK_REPOSITORY`, else `idtrack_cache` in the working folder; `idtrack build` and `idtrack fetch` make it). A graph in it is named by its organism (`human`, `human@116`), its content digest or its file (the documentation's page Graphs by name). The API does not make it: `API.build` refuses a folder that does not exist. A graph file can be copied anywhere and loaded alone (`idtrack.API.load(<file>)`, `idtrack convert <file> ...`): loading needs no tables, no network and no repository. Several graphs (organisms, snapshot releases) share one repository. A file `<organism>_externals_modified.yml` in the repository replaces the selection of external databases shipped with the package (the documentation's page External databases, and its tutorial on the externals configuration); a graph records the selection it was built with and is refused under another.
 - **How Ensembl is reached**: over HTTPS (`https://ftp.ensembl.org/pub/`, its MySQL dumps, and `https://rest.ensembl.org/`) or over Ensembl's public MySQL server (`ensembldb.ensembl.org`, ports 3306, 5306 and 3337). The tables are the same either way. Many institutional networks and clusters block the MySQL ports; then set `IDTRACK_ENSEMBL_ACCESS=https` (the default, `auto`, probes each port once per process with a short timeout and falls back to HTTPS). The same setting from Python, with the timeouts and retries: `idtrack.settings.configure_ensembl(access="https", reading_timeout=120, rest_attempts=5)`. An HTTPS proxy is read from `HTTPS_PROXY`.
 - **Environment variables**: IDTrack itself reads `IDTRACK_ENSEMBL_ACCESS` (`auto` or `https`) and `IDTRACK_REPOSITORY` (the repository where none is given). The test suite reads `IDTRACK_SKIP_SLOW` (`0` runs the tests marked slow, as `--runslow` does). The tutorial notebooks read the repository from `IDTRACK_REPOSITORY` too, and `IDTRACK_GRAPH_MIRROR` for a folder of released graph files to fetch from (`tools/run_notebooks.py` sets both).
 - **Logging**: IDTrack logs through Python's `logging` under the logger `idtrack`; `idtrack.API.configure_logger("INFO")` shows its messages on the console (`idtrack build` does so).
@@ -70,10 +70,10 @@ A graph is also built from Ensembl's tables of every release and then loaded fro
 
 ```bash
 export IDTRACK_ENSEMBL_ACCESS=https
-idtrack build cynomolgus 115 --repository idtrack_cache
+idtrack build cynomolgus 116 --repository idtrack_cache
 ```
 
-The last two lines it prints are the graph file (`idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz`) and what it holds: the organism, its releases, the file's size and the seconds the build took.
+The last two lines it prints are the graph file (`idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max116.npz`) and what it holds: the organism, its releases, the file's size and the seconds the build took.
 
 The organisms are `homo_sapiens` (`human`), `mus_musculus` (`mouse`), `rattus_norvegicus` (`rat`), `danio_rerio` (`zebrafish`), `sus_scrofa` (`pig`), `macaca_mulatta` (`rhesus`), `macaca_fascicularis` (`cynomolgus`), `callithrix_jacchus` (`marmoset`), `pan_troglodytes` (`chimpanzee`), `gorilla_gorilla` (`gorilla`), `oryctolagus_cuniculus` (`rabbit`) and `microcebus_murinus` (`"mouse lemur"`); `idtrack build --help` lists the options (`--first-release`, `--rebuild`). Sizes and times vary from build to build and machine to machine; the documentation's page Time and memory (<https://idtrack.readthedocs.io/en/latest/performance.html>) gives each organism's build, peak memory, tables, graph file, load and conversion times.
 
@@ -82,19 +82,19 @@ Run a long build where it may run for hours (a batch job on a cluster, or `nohup
 Check a graph file: that this version reads it, that its record fits, and that its content gives the digest it records (seconds); for a graph this version lists it also says so (`idtrack verify cynomolgus` checks the fetched graph by its name):
 
 ```bash
-idtrack verify idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz
+idtrack verify idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max116.npz
 ```
 
 With the repository it was built in, `idtrack verify` also runs the graph's self-tests against those tables (minutes; it prints the seconds of each); the exit status is 0 when everything holds:
 
 ```bash
-idtrack verify idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz --tables idtrack_cache
+idtrack verify idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max116.npz --tables idtrack_cache
 ```
 
 What a graph holds (organism, releases, assemblies, databases, the IDTrack version and commit that built it):
 
 ```bash
-idtrack info idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz
+idtrack info idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max116.npz
 ```
 
 ## 4. Use it

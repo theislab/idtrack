@@ -2,10 +2,10 @@
 
 A graph is named, in every command and function that takes one, by any of:
 
-- a **file path** (``idtrack_cache/graph_homo_sapiens_assembly38_min48_max115.npz``);
+- a **file path** (``idtrack_cache/graph_homo_sapiens_assembly38_min48_max116.npz``);
 - an **organism** (``human``, ``homo_sapiens``): the released graph of the newest snapshot release the catalogue lists
   for it;
-- an **organism at a release** (``human@115``);
+- an **organism at a release** (``human@116``);
 - a **content digest**, its first :py:data:`DIGEST_PREFIX_LENGTH` characters or more (``f922779314f8``).
 
 A name is resolved in the **repository**, the folder of graph files (the argument ``repository``; else the
@@ -151,7 +151,7 @@ class ReleasedGraph:
 
     @property
     def name(self) -> str:
-        """The graph's name by organism and release, ``homo_sapiens@115``."""
+        """The graph's name by organism and release, ``homo_sapiens@116``."""
         return f"{self.organism}@{self.snapshot_release}"
 
     @property

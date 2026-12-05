@@ -15,7 +15,7 @@ on this page, so that the two can be compared row by row from the table alone.
 A join adds columns and classes to conversions and never decides a gene: every row is the answer of
 :py:meth:`idtrack.API.convert_many` (:doc:`concepts`).
 
-The example below uses the released human graph of 115 (:doc:`installation`) and two public files of 10x Genomics: the
+The example below uses the released human graph of 116 (:doc:`installation`) and two public files of 10x Genomics: the
 2016 dataset ``pbmc3k`` (``https://cf.10xgenomics.com/samples/cell-exp/1.1.0/pbmc3k/pbmc3k_filtered_gene_bc_matrices.tar.gz``)
 and the 2021 dataset ``500_PBMC_3p_LT_Chromium_X``
 (``https://cf.10xgenomics.com/samples/cell-exp/6.1.0/500_PBMC_3p_LT_Chromium_X/500_PBMC_3p_LT_Chromium_X_filtered_feature_bc_matrix.tar.gz``),
@@ -33,7 +33,7 @@ The public pair
 .. literalinclude:: examples/joining/02_command_line.out
     :language: console
 
-The first list was written at Ensembl 74 or 75 (GRCh37), the second at 98 (GRCh38); both are carried to 115. The rows
+The first list was written at Ensembl 74 or 75 (GRCh37), the second at 98 (GRCh38); both are carried to 116. The rows
 ``by_id``, ``by_id_then_symbol`` and ``history`` of the summary say, per list, how many features each method joins
 (``kept``), leaves without a partner (``lost``) and joins only to another gene (``another_gene``): exact matching
 joins some features to another gene, the join through identifier history none, and history leaves the fewest features
@@ -57,7 +57,7 @@ A few rows of ``join.tsv`` (some columns), with what the methods do to them:
 
 CCL5's gene id of 2014 is no id of 2019: lost by gene id, joined by its symbol and through Ensembl's gene record.
 NAA38 is joined by gene id, and by symbol to another gene: in the list of 2014, NAA38 names the gene named LSM8 at
-115. NOTCH2NL is joined only through history (the gene that holds its transcripts at 115). The second list holds no
+116. NOTCH2NL is joined only through history (the gene that holds its transcripts at 116). The second list holds no
 GPX1.
 
 
