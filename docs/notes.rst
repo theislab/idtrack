@@ -85,8 +85,10 @@ What a reader should weigh: the notes
 
 A note (:py:class:`idtrack.results.Note`) has a ``code`` of :py:data:`idtrack.results.NOTE_CODES`, its ``tone``
 (``warning``: it changes how far the answer can be trusted; ``fact``: it says what happened), a ``text`` that names the
-row's own identifiers, genes and releases, and the ``genes`` and ``releases`` it is about. A result lists first the
-notes of its status (:py:data:`idtrack.results.STATUS_NOTE_CODES`, in that order: why there is no target, that the
+row's own identifiers, genes and releases, and the ``genes`` and ``releases`` it is about. Each code also has a short
+``title`` in the vocabulary (``NOTE_CODES[code].title``: a few words that name the note where its sentence does not
+fit, a column or a label), which the note itself does not carry; the tables below show it beside the code. A result
+lists first the notes of its status (:py:data:`idtrack.results.STATUS_NOTE_CODES`, in that order: why there is no target, that the
 identifier was read at another release than the one given, that a version was not judged), then its warnings, then
 its facts. The command line prints the codes (``notes``); a table's ``note`` column holds the first warning's sentence
 (or the first fact's).

@@ -32,6 +32,7 @@ from idtrack.results import (
     STATUS_NOTE_CODES,
     STATUSES,
     STEP_KINDS,
+    STEP_REASON_TITLES,
     STEP_REASONS,
     TIE_POLICIES,
     Candidate,
@@ -153,6 +154,38 @@ class TestVocabulary:
                 isinstance(word, str) and isinstance(meaning, str) and meaning for word, meaning in table.items()
             )
         assert all(code.meaning and code.tone in NOTE_TONES for code in NOTE_CODES.values())
+
+    def test_every_note_code_has_a_short_title_that_a_note_does_not_carry(self):
+        """Every note code has a short title of its own, which a note does not carry.
+
+        A title has at most 28 characters, no final period, a small first letter unless its first word is a name
+        (written so in the code's meaning), and no two codes share one; a note's data hold no title.
+
+        Fails if a code lacks a title, if one would not fit the narrowest place it is shown, if two notes would read
+        alike, or if the title entered the serialisation of a note (the digests of whole results would change).
+        """
+        titles = {code: entry.title for code, entry in NOTE_CODES.items()}
+        assert all(isinstance(title, str) and title.strip() == title and title for title in titles.values())
+        assert max(len(title) for title in titles.values()) <= 28
+        assert not [title for title in titles.values() if title.endswith(".")]
+        for code, title in titles.items():
+            first = title.split()[0].rstrip(",")
+            assert title[0].islower() or first in NOTE_CODES[code].meaning, (code, title)
+        assert len(set(titles.values())) == len(titles)
+        note = Note("tie", "warning", "A tie.")
+        assert list(note.to_dict()) == ["code", "tone", "text", "genes", "releases"]
+
+    def test_every_step_reason_has_a_short_title_that_a_step_does_not_carry(self):
+        """``STEP_REASON_TITLES`` holds a title for every reason of ``STEP_REASONS`` and for nothing else.
+
+        A title has at most 28 characters, no final period, and no two reasons share one; a step's data hold no title.
+        Fails if a reason lacks a title, if a title names no reason, or if the title entered the serialisation of a step.
+        """
+        assert list(STEP_REASON_TITLES) == list(STEP_REASONS)
+        titles = list(STEP_REASON_TITLES.values())
+        assert all(isinstance(t, str) and t and t.strip() == t and len(t) <= 28 and not t.endswith(".") for t in titles)
+        assert len(set(titles)) == len(titles)
+        assert "title" not in PathStep(kind="history", source="A.1", target="B.1", reason="replaced").to_dict()
 
     def test_routes_are_ordered_and_the_strongest_kind_of_evidence_names_them(self):
         """Every kind of evidence gives a route; the strongest kind that names a gene decides, never the weakest."""

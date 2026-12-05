@@ -134,159 +134,222 @@ NOTE_TONES: dict[str, str] = {
 
 @dataclass(frozen=True)
 class NoteCode:
-    """The tone and the meaning of a code of :py:data:`NOTE_CODES`.
+    """The tone, the meaning and the title of a code of :py:data:`NOTE_CODES`.
 
     Attributes:
         tone (str): A key of :py:data:`NOTE_TONES`.
         meaning (str): What a note of the code says, in general words (a note's own text gives the row's values).
+        title (str): A few plain words that name the note where its sentence does not fit (a column of a table, a
+            label): at most 28 characters, no final period. A note of a result does not carry it; it is read here by
+            the note's code.
     """
 
     tone: str
     meaning: str
+    title: str
 
 
-#: What a reader should weigh about one answer (:py:attr:`Note.code`): code to its tone and meaning. The first codes
-#: say why a result has no target, or answers another question than the one asked; the others describe the reading,
-#: the path and the answer.
+#: What a reader should weigh about one answer (:py:attr:`Note.code`): code to its tone, meaning and title. The first
+#: codes say why a result has no target, or answers another question than the one asked; the others describe the
+#: reading, the path and the answer.
 NOTE_CODES: dict[str, NoteCode] = {
     # why there is no target, or another question was answered
-    "not_in_graph": NoteCode("fact", "The identifier is not an identifier of this graph at any release."),
+    "not_in_graph": NoteCode(
+        "fact", "The identifier is not an identifier of this graph at any release.", "not in the graph"
+    ),
     "unknown_version": NoteCode(
-        "fact", "The identifier is an Ensembl id, or a sequence accession, with a version this graph does not hold."
+        "fact",
+        "The identifier is an Ensembl id, or a sequence accession, with a version this graph does not hold.",
+        "version not held",
     ),
     "not_an_id_of_database": NoteCode(
-        "fact", "The identifier is an Ensembl id, not an id of the database named as its source."
+        "fact",
+        "The identifier is an Ensembl id, not an id of the database named as its source.",
+        "not an id of that database",
     ),
     "never_active": NoteCode(
-        "fact", "The identifier is never active on the assemblies that serve the releases of this graph."
+        "fact",
+        "The identifier is never active on the assemblies that serve the releases of this graph.",
+        "never active",
     ),
-    "no_gene_at_start": NoteCode("fact", "At the release it is read at, the identifier is attached to no gene."),
+    "no_gene_at_start": NoteCode(
+        "fact", "At the release it is read at, the identifier is attached to no gene.", "attached to no gene"
+    ),
     "no_path_to_target": NoteCode(
-        "fact", "Neither Ensembl's record nor an inferred link allowed leads to a gene at the target release."
+        "fact",
+        "Neither Ensembl's record nor an inferred link allowed leads to a gene at the target release.",
+        "no gene reached",
     ),
-    "no_id_in_final_database": NoteCode("fact", "The genes reached have no id in the database asked."),
-    "error": NoteCode("warning", "The conversion of this identifier raised an error (see `error`)."),
+    "no_id_in_final_database": NoteCode(
+        "fact", "The genes reached have no id in the database asked.", "no id in the database asked"
+    ),
+    "error": NoteCode(
+        "warning", "The conversion of this identifier raised an error (see `error`).", "conversion error"
+    ),
     "read_at_another_release": NoteCode(
         "warning",
         "The graph does not hold the identifier at the release given (`read_at_given`); it was read where the graph "
         "holds it (`read_at`), so the answer is what the identifier meant there, which can be another gene than the "
         "one it meant at the release given.",
+        "read at another release",
     ),
     "version_not_judged": NoteCode(
         "fact",
         "The version written after the accession was not judged: Ensembl's records hold only an edit counter of the "
         "records of its database, not a version of the sequence; the accession was read without it.",
+        "version not judged",
     ),
     # how the identifier was read
-    "match_synonym": NoteCode("warning", "The identifier was read as a synonym, not as the name or id itself."),
+    "match_synonym": NoteCode(
+        "warning", "The identifier was read as a synonym, not as the name or id itself.", "read as a synonym"
+    ),
     "match_copy": NoteCode(
         "warning",
         "The item was read as the copy of another item of the batch (a name with a suffix that single-cell tools "
         "append to make names unique).",
+        "read as another item's copy",
     ),
-    "match_case": NoteCode("warning", "The identifier matched only without letter case."),
-    "match_separator": NoteCode("warning", "The identifier matched only with its separators taken as one."),
+    "match_case": NoteCode("warning", "The identifier matched only without letter case.", "read without letter case"),
+    "match_separator": NoteCode(
+        "warning", "The identifier matched only with its separators taken as one.", "separators taken as one"
+    ),
     "match_version_newer_than_graph": NoteCode(
         "warning",
         "The identifier's version is newer than any version the graph holds: it was read as the latest version held.",
+        "version newer than the graph",
     ),
-    "match_unicode": NoteCode("fact", "The identifier was read after a Unicode normalisation."),
-    "match_punctuation": NoteCode("fact", "The identifier was read with stray punctuation removed."),
-    "match_par_y": NoteCode("fact", "A gene's copy on the Y chromosome's pseudoautosomal region was read as its gene."),
-    "match_lrg": NoteCode("fact", "An LRG record was read as the gene it describes."),
+    "match_unicode": NoteCode("fact", "The identifier was read after a Unicode normalisation.", "Unicode normalised"),
+    "match_punctuation": NoteCode(
+        "fact", "The identifier was read with stray punctuation removed.", "punctuation removed"
+    ),
+    "match_par_y": NoteCode(
+        "fact",
+        "A gene's copy on the Y chromosome's pseudoautosomal region was read as its gene.",
+        "Y copy read as its gene",
+    ),
+    "match_lrg": NoteCode("fact", "An LRG record was read as the gene it describes.", "LRG record read as its gene"),
     "match_isoform": NoteCode(
         "fact",
         "An isoform accession, a record of the graph without links, was read as written: the genes that hold it.",
+        "isoform read as written",
     ),
     "match_isoform_entry": NoteCode(
         "warning",
         "An isoform accession that no translation holds at the release read was read as its entry.",
+        "isoform read as its entry",
     ),
     "match_embedded": NoteCode(
-        "fact", "An identifier inside a longer string (a label that embeds it, a header) was read as that identifier."
+        "fact",
+        "An identifier inside a longer string (a label that embeds it, a header) was read as that identifier.",
+        "embedded identifier",
     ),
     "bare_number": NoteCode(
         "warning",
         "The identifier is a bare number, read in every database whose ids are numbers, and the graph holds it only "
         "at an earlier release than the target: it was read as an id of a database of that time, which may not be the "
         "one meant.",
+        "number of an earlier release",
     ),
     "number_read": NoteCode(
         "fact",
         "The identifier is a bare number, read in every database whose ids are numbers; naming the database "
         "(`from_database`) reads it in one database only.",
+        "number read in each database",
     ),
     "other_release": NoteCode(
         "warning",
         "At other releases the same string is read otherwise and answers other genes than the best answer, part of "
         "it, or none: a list made at that time means those.",
+        "other releases, other genes",
     ),
     "other_release_same_gene": NoteCode(
         "fact",
         "At other releases the same string is read otherwise but answers the same genes as the best answer.",
+        "other releases, same genes",
     ),
     "other_reading": NoteCode(
         "warning",
         "The same string is also read as another identifier, with another answer (`other_readings` give each, with "
         "its reason: among them a name that is also a recorded synonym of another gene).",
+        "another reading",
     ),
-    "also_read_same_step": NoteCode("fact", "The same string is also read as another identifier at the same step."),
+    "also_read_same_step": NoteCode(
+        "fact", "The same string is also read as another identifier at the same step.", "also read at the same step"
+    ),
     "spreadsheet_date": NoteCode(
         "warning",
         "The string is of a form a spreadsheet gives a symbol it read as a date; the symbols it can be are reported as "
         "other readings, never as the answer.",
+        "spreadsheet date",
     ),
     "greek_letter": NoteCode(
         "warning",
         "The string holds a Greek letter; read with the letter as its Latin initial, it names the genes reported as "
         "other readings, never as the answer.",
+        "Greek letter",
     ),
     "answers_differ_in_range": NoteCode(
         "warning",
         "The identifier was read at a range of releases and its answers differ inside the range: the answer is the "
         "tie of those answers, and the note names which release gives which gene.",
+        "answers differ in the range",
     ),
     # what the answer is made of
     "tie": NoteCode(
-        "warning", "Several genes (or ids) that the evidence cannot rank; the note says what each rests on."
+        "warning", "Several genes (or ids) that the evidence cannot rank; the note says what each rests on.", "tie"
     ),
     "renamed": NoteCode(
-        "fact", "The name typed is a former name of the answer gene, which carries another name today."
+        "fact", "The name typed is a former name of the answer gene, which carries another name today.", "former name"
     ),
     "name_now_another_gene": NoteCode(
         "warning",
         "At the target release, the name typed is the organism's name authority's symbol of a gene outside the best "
         "answer, and no gene of the best answer carries it: the name was followed with its gene from the release it "
         "was read at, and at the target release the authority gives it to another gene.",
+        "name now another gene's",
     ),
     "name_elsewhere": NoteCode(
         "warning",
         "The name is read through several databases at the release read, but the best answer through some of them "
         "only, and no gene of it has the name from a name authority or as Ensembl's display name: the databases left "
         "out give the name to other genes.",
+        "other databases, other genes",
     ),
-    "replaced": NoteCode("fact", "The answer is another gene id than the one read, by one chain of links."),
+    "replaced": NoteCode(
+        "fact", "The answer is another gene id than the one read, by one chain of links.", "replaced by another id"
+    ),
     "split": NoteCode(
-        "warning", "The gene read leads to several genes at the target release; the answer is one of them, or a tie."
+        "warning",
+        "The gene read leads to several genes at the target release; the answer is one of them, or a tie.",
+        "split into several genes",
     ),
-    "merged": NoteCode("fact", "The answer gene also receives other genes of the release read (a merge of Ensembl's)."),
+    "merged": NoteCode(
+        "fact",
+        "The answer gene also receives other genes of the release read (a merge of Ensembl's).",
+        "other genes merged in",
+    ),
     "lowest_score": NoteCode(
-        "fact", "The lowest of Ensembl's mapping scores on the best answer's path, stated exactly."
+        "fact",
+        "The lowest of Ensembl's mapping scores on the best answer's path, stated exactly.",
+        "lowest Ensembl score",
     ),
     "places_apart": NoteCode(
         "warning",
         "A step of Ensembl's history on the best answer's path joins two genes that do not lie at one place: the "
         "path follows Ensembl's record, which moved the gene.",
+        "step to another place",
     ),
     "gene_at_old_place": NoteCode(
         "warning",
         "Ensembl's gene record names one gene, which is the answer, while another gene lies at the identical place of "
         "the gene read: that gene is listed as another candidate, and the answer is contested.",
+        "other gene at the old place",
     ),
     "contested": NoteCode(
         "warning",
         "A kind of statement below the one that decided the answer names only other genes: the answer stands, and "
         "the note names the kind and the genes.",
+        "a lower statement disagrees",
     ),
     "id_kept_content_moved": NoteCode(
         "warning",
@@ -294,90 +357,107 @@ NOTE_CODES: dict[str, NoteCode] = {
         "transcripts it had at the release read: within one assembly, with a release given, the answer is a tie of "
         "the id and that gene, the id first (Ensembl's record names the id); across a change of assembly the id "
         "stands and the other gene is a candidate.",
+        "id kept, transcripts moved",
     ),
     "record_contradicted": NoteCode(
         "warning",
         "Ensembl's gene record names one gene of another id, and, with a release given and within one assembly, one "
         "other gene holds strictly more of the transcripts the gene read had: the record's gene stands, and the other "
         "is a candidate.",
+        "record against transcripts",
     ),
     "history_places_unknown": NoteCode(
         "fact",
         "A step of Ensembl's history on the best answer's path joins genes whose places cannot be compared (never on "
         "one assembly at one time, and nothing tells them apart); the path follows Ensembl's record.",
+        "history step, places unknown",
     ),
     "mitochondrial_genome": NoteCode(
         "warning",
         "Ensembl's gene record names a gene only across the mitochondrial genome and a nuclear sequence (Ensembl gave "
         "the id of a gene of one to a gene of the other): the two are not one gene, so it counts for nothing (nor "
         "does a transcript held across the two); it stays in the record's own answer and in the rows of evidence.",
+        "record across two genomes",
     ),
     "transcript_record": NoteCode(
         "warning",
         "Ensembl's gene record is silent or names several genes; the answer is the gene that holds the transcripts of "
         "the gene read at the target release (Ensembl's record at the level of the transcript).",
+        "record of the transcripts",
     ),
     "same_coordinates": NoteCode(
         "warning",
         "Ensembl's record of the gene and of its transcripts ends; the answer lies at exactly the same place "
         "(IDTrack's inference).",
+        "gene at the identical place",
     ),
     "shared_identifier": NoteCode(
         "warning",
         "The best answer is reached through a shared identifier: where every other kind of statement is silent, the "
         "answer is another gene that carried the same identifier, where their places overlap or cannot be compared. "
         "That is IDTrack's inference, not Ensembl's record.",
+        "through a shared identifier",
     ),
     "shared_identifier_beside": NoteCode(
         "warning",
         "A link through a shared identifier on the best answer's path joins two genes that both exist at one release: "
         "the gene it enters lived beside the gene it leaves rather than after it.",
+        "both carriers at one release",
     ),
     "places_unknown": NoteCode(
         "warning",
         "A link through a shared identifier on the best answer's path joins genes whose places cannot be compared, so "
         "it was taken without a check of places.",
+        "shared id, places unknown",
     ),
     "outside_reference": NoteCode(
         "warning",
         "Every gene of the best answer lies outside the reference sequence at the target release (on a haplotype, a "
         "patch or an alternative locus).",
+        "outside the reference",
     ),
     "answer_gene_without_id": NoteCode(
         "warning",
         "A gene of the answer has no id in the database asked for at the target release: it stays in the answer's "
         "genes and its evidence, and the targets are those of the other genes of the answer.",
+        "answer gene without an id",
     ),
     "listed_as_copy": NoteCode(
         "fact",
         "The best answer is also listed among the copies the result sets apart (`alternative_locus_genes`): code that "
         "drops the genes of that list would drop it.",
+        "also listed as a copy",
     ),
     # the ids in the database asked
     "final_other_release": NoteCode(
         "warning",
         "The id in the database asked is attached, at the target release, to a transcript or translation the gene had "
         "at another release, not to the gene itself.",
+        "attached via another release",
     ),
     "one_gene": NoteCode(
         "fact",
         "The targets are every id the best gene carries in the database asked: IDTrack converts at the level of the "
         "gene.",
+        "every id of the gene",
     ),
     "projected_symbols": NoteCode(
         "fact",
         "The database asked is a symbol database that is not the organism's name authority: it holds another "
         "authority's symbols as Ensembl projects them onto the organism's genes.",
+        "projected symbols",
     ),
     "cross_reference": NoteCode(
         "fact",
         "The answer is read through, or answers in, a database of accessions: its ids reach the graph as Ensembl's "
         "cross-references, so an id answers the gene Ensembl gives it.",
+        "cross-reference",
     ),
     "target_at_other_releases": NoteCode(
         "fact",
         "No gene of the answer has an id in the database asked at the target release, but the database gives the "
         "gene ids at other releases.",
+        "ids at other releases",
     ),
 }
 
@@ -430,6 +510,29 @@ STEP_REASONS: dict[str, str] = {
         "Refused: Ensembl's history gives the id of a gene of the mitochondrial genome to a gene of a nuclear sequence, "
         "or the reverse; that is no lineage, and the walk does not follow it."
     ),
+}
+
+#: A short title of each reason of :py:data:`STEP_REASONS`, where its sentence does not fit (a column, a label): reason
+#: to title, at most 28 characters. A step of a result does not carry it; it is read here by the step's reason.
+STEP_REASON_TITLES: dict[str, str] = {
+    "identity": "gene at the target release",
+    "entry": "reading of the identifier",
+    "new_version": "new version",
+    "replaced": "replacement",
+    "split": "split",
+    "merge": "merge",
+    "split_and_merge": "split and merge",
+    "self_loop": "gene mapped to itself",
+    "shared_identifier_out": "leaving through a shared id",
+    "shared_identifier_in": "entering through a shared id",
+    "kept_transcript": "kept transcript",
+    "transcript_history": "transcript history",
+    "kept_translation": "kept translation",
+    "translation_history": "translation history",
+    "same_coordinates": "identical place",
+    "final": "id in the database asked",
+    "final_other_release": "attached via another release",
+    "mitochondrial_genome": "step across two genomes",
 }
 
 #: Where two genes lie relative to each other (:py:attr:`SharedIdentifierCheck.places` and :py:attr:`PathStep.places`), from
@@ -2447,6 +2550,7 @@ __all__ = [
     "STATUS_NOTE_CODES",
     "STEP_KINDS",
     "STEP_REASONS",
+    "STEP_REASON_TITLES",
     "STRATEGIES",
     "TIE_POLICIES",
     "AssemblyDescription",

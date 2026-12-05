@@ -69,7 +69,8 @@ with its meaning, gathered in the :doc:`../glossary`): :py:data:`~idtrack.result
 :py:data:`~idtrack.results.AGREEMENTS`, :py:data:`~idtrack.results.PLACE_CLASSES`,
 :py:data:`~idtrack.results.ASSEMBLY_RELATIONS`,
 :py:data:`~idtrack.results.MATCH_STEPS`, :py:data:`~idtrack.results.MATCH_PREFIXES`,
-:py:data:`~idtrack.results.READING_REASONS`, :py:data:`~idtrack.results.STEP_REASONS`,
+:py:data:`~idtrack.results.READING_REASONS`, :py:data:`~idtrack.results.STEP_REASONS` with its titles
+(:py:data:`~idtrack.results.STEP_REASON_TITLES`),
 :py:data:`~idtrack.results.SHARED_IDENTIFIER_RULES` (explained in :doc:`../concepts`).
 
 **Outputs** (:doc:`output`): the standard columns of a table and its provenance, written as TSV, JSON or xlsx

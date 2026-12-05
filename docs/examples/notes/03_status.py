@@ -8,13 +8,13 @@ def _rst(text: str) -> str:
 
 
 def note_table(rows: list) -> None:
-    """Print a table of notes: for each code, an example call (run on the graphs of this page) and the sentence of its
+    """Print a table of notes: for each code, its title, an example call (run on the graphs of this page) and the sentence of its
     first note, cut after 300 characters; where no call is given, what the note is about and its sentence with its
     values in angle brackets."""
-    print(".. list-table::\n    :header-rows: 1\n    :widths: 22 8 25 45\n")
-    print("    * - Code\n      - Tone\n      - Example\n      - Its sentence")
+    print(".. list-table::\n    :header-rows: 1\n    :widths: 20 14 7 22 37\n")
+    print("    * - Code\n      - Title\n      - Tone\n      - Example\n      - Its sentence")
     for code, call, about in rows:
-        tone = NOTE_CODES[code].tone
+        tone, title = NOTE_CODES[code].tone, NOTE_CODES[code].title
         if call is None:
             example, sentence = about[0], about[1]
         else:
@@ -27,7 +27,7 @@ def note_table(rows: list) -> None:
             sentence = _rst(text if len(text) <= 300 else text[:300].rsplit(" ", 1)[0] + " …")
             shown = call.replace("api.", "").replace("pig.", "pig ")
             example = f"``{shown}``"
-        print(f"    * - ``{code}``\n      - {tone}\n      - {example}\n      - {sentence}")
+        print(f"    * - ``{code}``\n      - {_rst(title)}\n      - {tone}\n      - {example}\n      - {sentence}")
 
 note_table(
     [

@@ -249,8 +249,9 @@ What a reader should weigh: the notes
 
     note
         One thing a reader should weigh about an answer, in words (:py:class:`idtrack.results.Note`): a code of
-        :py:data:`idtrack.results.NOTE_CODES`, its tone and a sentence. A result's ``notes`` hold the notes of its
-        status first (why it has no target, that it was read at another release than the one given).
+        :py:data:`idtrack.results.NOTE_CODES`, its tone and a sentence. The vocabulary gives each code a short title
+        too (``NOTE_CODES[code].title``), read by the code where the sentence does not fit. A result's ``notes`` hold
+        the notes of its status first (why it has no target, that it was read at another release than the one given).
 
     tone
         How much a note weighs (:py:data:`idtrack.results.NOTE_TONES`): a ``warning`` changes how far the answer can be
