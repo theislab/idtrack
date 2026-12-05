@@ -355,7 +355,7 @@ class API:
         repository whose digest starts with it. The graph is then loaded as :py:meth:`load` loads it.
 
         Args:
-            graph: The name of the graph (``"human"``, ``"human@116"``, ``"f922779314f8"``, or a file).
+            graph: The name of the graph (``"human"``, ``"human@116"``, ``"0c48a186f46a"``, or a file).
             repository: The folder of graph files; ``None``: the environment variable ``IDTRACK_REPOSITORY``, else
                 ``idtrack_cache``.
             search: The default search settings of the API (as in :py:meth:`load`).

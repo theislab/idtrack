@@ -3,83 +3,195 @@
     "about": "The graphs this version of IDTrack fetches by name (`idtrack fetch`). Written by tools/make_catalogue.py from the graph files; a fetched file is accepted when the content digest computed from it is the entry's digest.",
     "graphs": [
         {
+            "organism": "callithrix_jacchus",
+            "assembly": 1,
+            "first_release": 56,
+            "snapshot_release": 116,
+            "graph_format": 7,
+            "digest": "41152f8c8014c2a0545e438c2b064e27275acb83ec3e57a23e18d4b709769064",
+            "file": "graph_callithrix_jacchus_assembly1_min56_max116.npz",
+            "size": 50929029,
+            "sha256": "2c61b08f98cd670dfefd3784db6fd7f5f07df1cac1adf2e8d7891dff2f3483ed",
+            "built_by": "0.2.0",
+            "built_commit": "7ea44181a65e1b706a25b6e181894c89a6656409",
+            "addresses": [
+                "https://github.com/theislab/idtrack/releases/download/v0.2.0/graph_callithrix_jacchus_assembly1_min56_max116.npz"
+            ]
+        },
+        {
+            "organism": "danio_rerio",
+            "assembly": 11,
+            "first_release": 48,
+            "snapshot_release": 116,
+            "graph_format": 7,
+            "digest": "a378f461b1e76131330bf045395815a720c32b5308efaa8491e0d9b2b4665d4c",
+            "file": "graph_danio_rerio_assembly11_min48_max116.npz",
+            "size": 75249649,
+            "sha256": "7042234adda618ef7fce4af0308a276bf67367c0a0add983cfb62cf0caa68d01",
+            "built_by": "0.2.0",
+            "built_commit": "7ea44181a65e1b706a25b6e181894c89a6656409",
+            "addresses": [
+                "https://github.com/theislab/idtrack/releases/download/v0.2.0/graph_danio_rerio_assembly11_min48_max116.npz"
+            ]
+        },
+        {
+            "organism": "gorilla_gorilla",
+            "assembly": 4,
+            "first_release": 52,
+            "snapshot_release": 116,
+            "graph_format": 7,
+            "digest": "ff99440ede582d4bed6c0b09aff89cda044a0bea0c4deb0d9c2269c00f71fc60",
+            "file": "graph_gorilla_gorilla_assembly4_min52_max116.npz",
+            "size": 29423391,
+            "sha256": "02eea6b3b29084e3c2436016d8238664341bf77bf1d909b1e728cbf968ec9d24",
+            "built_by": "0.2.0",
+            "built_commit": "7ea44181a65e1b706a25b6e181894c89a6656409",
+            "addresses": [
+                "https://github.com/theislab/idtrack/releases/download/v0.2.0/graph_gorilla_gorilla_assembly4_min52_max116.npz"
+            ]
+        },
+        {
             "organism": "homo_sapiens",
             "assembly": 38,
             "first_release": 48,
-            "snapshot_release": 115,
-            "graph_format": 6,
-            "digest": "f922779314f8a27dd1d1a7a4f24e7b6a316fa7fb8f7b071f3d66857095682cfb",
-            "file": "graph_homo_sapiens_assembly38_min48_max115.npz",
-            "size": 155632271,
-            "sha256": "7d3094b04f39e9d4f1235b459cd386e092df7f28fb2f8e019dd9733a1a927b03",
-            "built_by": "0.1.3",
-            "built_commit": "ac7fd5875dbc06ef26c002e04ee7d56abe78c9dd",
+            "snapshot_release": 116,
+            "graph_format": 7,
+            "digest": "0c48a186f46a69d705f9d3c3d6da15ec91c950c6dbd38e68beefb0d9850e5828",
+            "file": "graph_homo_sapiens_assembly38_min48_max116.npz",
+            "size": 225736380,
+            "sha256": "9caa0292304ba0d0af0a7ab54f6632d9e6be545bcdc15aa78aef31d9ff8b4395",
+            "built_by": "0.2.0",
+            "built_commit": "7ea44181a65e1b706a25b6e181894c89a6656409",
             "addresses": [
-                "https://github.com/theislab/idtrack-web/releases/download/v0.1.3/graph_homo_sapiens_assembly38_min48_max115.npz"
+                "https://github.com/theislab/idtrack/releases/download/v0.2.0/graph_homo_sapiens_assembly38_min48_max116.npz"
             ]
         },
         {
             "organism": "macaca_fascicularis",
             "assembly": 6,
             "first_release": 91,
-            "snapshot_release": 115,
-            "graph_format": 6,
-            "digest": "881d8af7db843120b8bdbb8c9c503089a449f5694dd321baf06c1233ebf9cccc",
-            "file": "graph_macaca_fascicularis_assembly6_min91_max115.npz",
-            "size": 22454067,
-            "sha256": "37cb929c2f649e7a69503afb7c1212843c01f69f5c4f13450f1f766b8564806b",
-            "built_by": "0.1.3",
-            "built_commit": "ac7fd5875dbc06ef26c002e04ee7d56abe78c9dd",
+            "snapshot_release": 116,
+            "graph_format": 7,
+            "digest": "e9d47bd87f73e88674e806079f59bb9943c29a31c7c49db1059af37892585318",
+            "file": "graph_macaca_fascicularis_assembly6_min91_max116.npz",
+            "size": 28395019,
+            "sha256": "3d2ce106010e161a141ae6cebad7cb60319d4f9a65c26408b11ec8f7ec47aa06",
+            "built_by": "0.2.0",
+            "built_commit": "7ea44181a65e1b706a25b6e181894c89a6656409",
             "addresses": [
-                "https://github.com/theislab/idtrack-web/releases/download/v0.1.3/graph_macaca_fascicularis_assembly6_min91_max115.npz"
+                "https://github.com/theislab/idtrack/releases/download/v0.2.0/graph_macaca_fascicularis_assembly6_min91_max116.npz"
             ]
         },
         {
             "organism": "macaca_mulatta",
             "assembly": 10,
             "first_release": 48,
-            "snapshot_release": 115,
-            "graph_format": 6,
-            "digest": "19866fe1699f8de855226a1f8fbf4dc97c4c6e912bc21095ea1a708f289668fa",
-            "file": "graph_macaca_mulatta_assembly10_min48_max115.npz",
-            "size": 34028525,
-            "sha256": "2aa72b645edceb46d8d9256c6cedc41dbe6489b55519e67a7a60ce707262cc6b",
-            "built_by": "0.1.3",
-            "built_commit": "ac7fd5875dbc06ef26c002e04ee7d56abe78c9dd",
+            "snapshot_release": 116,
+            "graph_format": 7,
+            "digest": "bd5c781757fcd5c20aebaaea4c67771b2b57f6534bfc91cf603881f1d7e99fd0",
+            "file": "graph_macaca_mulatta_assembly10_min48_max116.npz",
+            "size": 43191263,
+            "sha256": "f4a6ce94fcd8b2cee14db5c02b5291b13ceea3572876b784c189268a2de42e8f",
+            "built_by": "0.2.0",
+            "built_commit": "7ea44181a65e1b706a25b6e181894c89a6656409",
             "addresses": [
-                "https://github.com/theislab/idtrack-web/releases/download/v0.1.3/graph_macaca_mulatta_assembly10_min48_max115.npz"
+                "https://github.com/theislab/idtrack/releases/download/v0.2.0/graph_macaca_mulatta_assembly10_min48_max116.npz"
+            ]
+        },
+        {
+            "organism": "microcebus_murinus",
+            "assembly": 3,
+            "first_release": 48,
+            "snapshot_release": 116,
+            "graph_format": 7,
+            "digest": "3a0331b3170dfcc18d0ba3128f3d6f79d7c80f3c2448ed5e690640dbd68856f2",
+            "file": "graph_microcebus_murinus_assembly3_min48_max116.npz",
+            "size": 28091859,
+            "sha256": "50e9b0ae5af9088776b6608103f8d4919749529e07e3ad100e116db57ea7a9ad",
+            "built_by": "0.2.0",
+            "built_commit": "7ea44181a65e1b706a25b6e181894c89a6656409",
+            "addresses": [
+                "https://github.com/theislab/idtrack/releases/download/v0.2.0/graph_microcebus_murinus_assembly3_min48_max116.npz"
             ]
         },
         {
             "organism": "mus_musculus",
             "assembly": 39,
             "first_release": 48,
-            "snapshot_release": 115,
-            "graph_format": 6,
-            "digest": "a0663af01bd72b7785c06a69de0eadb7cfc4bf5faa27d8a328fec22a9bf963fc",
-            "file": "graph_mus_musculus_assembly39_min48_max115.npz",
-            "size": 100943092,
-            "sha256": "7d00e9c018c2490fbbb101591372e16c5f1f993e86a0fd10af57caf9774ac59c",
-            "built_by": "0.1.3",
-            "built_commit": "ac7fd5875dbc06ef26c002e04ee7d56abe78c9dd",
+            "snapshot_release": 116,
+            "graph_format": 7,
+            "digest": "7f1027680a911512eb35ce33a635fb49400e32671eee457c6c004d119acb6dca",
+            "file": "graph_mus_musculus_assembly39_min48_max116.npz",
+            "size": 150903968,
+            "sha256": "6c19f54224bb670fbc76ce9436ffee5610832a5ff46abc65e974f4df79355db4",
+            "built_by": "0.2.0",
+            "built_commit": "7ea44181a65e1b706a25b6e181894c89a6656409",
             "addresses": [
-                "https://github.com/theislab/idtrack-web/releases/download/v0.1.3/graph_mus_musculus_assembly39_min48_max115.npz"
+                "https://github.com/theislab/idtrack/releases/download/v0.2.0/graph_mus_musculus_assembly39_min48_max116.npz"
+            ]
+        },
+        {
+            "organism": "oryctolagus_cuniculus",
+            "assembly": 2,
+            "first_release": 48,
+            "snapshot_release": 116,
+            "graph_format": 7,
+            "digest": "6a8b786ac360b3a3c01d124a51ecd28fd4345b4161a3407c4611783833ce5b83",
+            "file": "graph_oryctolagus_cuniculus_assembly2_min48_max116.npz",
+            "size": 27547130,
+            "sha256": "767c8fe09b6f6cbd2ff8ce1a340758051fe608e28deb45c15d3cacbe13443b04",
+            "built_by": "0.2.0",
+            "built_commit": "7ea44181a65e1b706a25b6e181894c89a6656409",
+            "addresses": [
+                "https://github.com/theislab/idtrack/releases/download/v0.2.0/graph_oryctolagus_cuniculus_assembly2_min48_max116.npz"
+            ]
+        },
+        {
+            "organism": "pan_troglodytes",
+            "assembly": 3,
+            "first_release": 48,
+            "snapshot_release": 116,
+            "graph_format": 7,
+            "digest": "6eaae3fa43859060055d309ac246d6b9308bf2e63880913932fdfe31e6b270e8",
+            "file": "graph_pan_troglodytes_assembly3_min48_max116.npz",
+            "size": 43921100,
+            "sha256": "f5e834e9745fa9136a8121feaec7689760973a8e2d4b5d4439c6d8bff207d791",
+            "built_by": "0.2.0",
+            "built_commit": "7ea44181a65e1b706a25b6e181894c89a6656409",
+            "addresses": [
+                "https://github.com/theislab/idtrack/releases/download/v0.2.0/graph_pan_troglodytes_assembly3_min48_max116.npz"
+            ]
+        },
+        {
+            "organism": "rattus_norvegicus",
+            "assembly": 1,
+            "first_release": 48,
+            "snapshot_release": 116,
+            "graph_format": 7,
+            "digest": "a6b65d3a35a7e9d18c5d5cfe71b6bd696d05538c526db46ea3139fa427d86efe",
+            "file": "graph_rattus_norvegicus_assembly1_min48_max116.npz",
+            "size": 71407311,
+            "sha256": "afb2c5618cb17df0a22d5d783433fbcd35c7ea4d2ae3036959eeaeb277804da0",
+            "built_by": "0.2.0",
+            "built_commit": "7ea44181a65e1b706a25b6e181894c89a6656409",
+            "addresses": [
+                "https://github.com/theislab/idtrack/releases/download/v0.2.0/graph_rattus_norvegicus_assembly1_min48_max116.npz"
             ]
         },
         {
             "organism": "sus_scrofa",
             "assembly": 111,
             "first_release": 56,
-            "snapshot_release": 115,
-            "graph_format": 6,
-            "digest": "80bda9b3bb224243664e8b35d2ea602255b02b4dd39abb22e982f7aa2aff62df",
-            "file": "graph_sus_scrofa_assembly111_min56_max115.npz",
-            "size": 40236982,
-            "sha256": "52aa056df325471b60a850e497025021ecf93e1162191d421c5ee9d852de5598",
-            "built_by": "0.1.3",
-            "built_commit": "ac7fd5875dbc06ef26c002e04ee7d56abe78c9dd",
+            "snapshot_release": 116,
+            "graph_format": 7,
+            "digest": "09d6124037ca8b84f68666980bf873302c7b0c44548c03d646c55e50c729d4fe",
+            "file": "graph_sus_scrofa_assembly111_min56_max116.npz",
+            "size": 51614869,
+            "sha256": "ccbc7fad93d8ff80fdadb6e941abbd706f3aeb2381f4a9765bd609d119e78146",
+            "built_by": "0.2.0",
+            "built_commit": "7ea44181a65e1b706a25b6e181894c89a6656409",
             "addresses": [
-                "https://github.com/theislab/idtrack-web/releases/download/v0.1.3/graph_sus_scrofa_assembly111_min56_max115.npz"
+                "https://github.com/theislab/idtrack/releases/download/v0.2.0/graph_sus_scrofa_assembly111_min56_max116.npz"
             ]
         }
     ]

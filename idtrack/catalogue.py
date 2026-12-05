@@ -6,7 +6,7 @@ A graph is named, in every command and function that takes one, by any of:
 - an **organism** (``human``, ``homo_sapiens``): the released graph of the newest snapshot release the catalogue lists
   for it;
 - an **organism at a release** (``human@116``);
-- a **content digest**, its first :py:data:`DIGEST_PREFIX_LENGTH` characters or more (``f922779314f8``).
+- a **content digest**, its first :py:data:`DIGEST_PREFIX_LENGTH` characters or more (``0c48a186f46a``).
 
 A name is resolved in the **repository**, the folder of graph files (the argument ``repository``; else the
 environment variable :py:data:`REPOSITORY_VARIABLE`; else :py:data:`DEFAULT_REPOSITORY`). Resolving never touches the
