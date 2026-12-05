@@ -846,20 +846,22 @@ def _tie(row: _Row) -> list[Note]:
     return notes
 
 
+@_once
 def _tie_made_by(row: _Row) -> str:
     """What made a tie, from the result's own fields: several genes read, or the kinds of statement that name its genes.
 
     Several genes read are several readings of the string, each with its own answer. Else each gene of the tie is named
     by the strongest kind of its links (:py:attr:`idtrack.results.Candidate.links`), or, for a gene without a candidate,
-    of its rows of evidence that vote.
+    of its rows of evidence that vote. The sentence is the row's, the same for every gene of the tie: made once per row.
     """
     r = row.result
     if len({_stable(gene) for gene in r.genes_read}) > 1:
         return "the string reads as several genes, each with its own answer"
     order = list(STATEMENTS)
     statements: set[str] = {_statement_of(c.links[0]) for c in row.bests if c.links}
+    with_candidate = {c.gene for c in row.bests}
     for gene in row.genes:
-        if gene not in {c.gene for c in row.bests}:
+        if gene not in with_candidate:
             kinds = [e.kind for e in r.evidence_of(gene) if e.votes]
             if kinds:
                 statements.add(min((_statement_of(k) for k in kinds), key=order.index))

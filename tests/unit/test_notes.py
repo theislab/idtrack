@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import dataclasses
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -269,6 +270,33 @@ def test_a_tie_says_what_each_gene_rests_on(api):
     tied = [n for n in result.notes if n.code == "tie"]
     assert [n.genes for n in tied] == [("M.1",), ("U.1",)]
     assert all("TWIN" in n.text and "HGNC Symbol" in n.text for n in tied)
+
+
+def test_what_made_a_tie_is_worked_out_once_per_row(monkeypatch):
+    """What made a tie is worked out once per row, not once per gene.
+
+    Three genes that carry one symbol tie, each with transcripts to show: every gene's note says what made the tie, a
+    sentence of the row (worked out for every gene, it made a tie's cost grow with the square of its size).
+    """
+    w = graph()
+    w.xref("TRIPLET", "U.1", SYMBOL, ALL).xref("TRIPLET", "M.1", SYMBOL, ALL).xref("TRIPLET", "N.1", SYMBOL, ALL)
+    tripled = API(w.graph)
+    result = tripled.convert("TRIPLET")
+    assert result.status == "tie" and len(result.genes) == 3
+    shown = dataclasses.replace(
+        result, candidates=tuple(dataclasses.replace(c, content=(1, 1)) if c.best else c for c in result.candidates)
+    )
+    readers: list[str] = []
+    genes_read = ConversionResult.genes_read
+
+    def counted(self):
+        readers.append(sys._getframe(1).f_code.co_name)  # the function that reads the genes read
+        return genes_read.fget(self)
+
+    monkeypatch.setattr(ConversionResult, "genes_read", property(counted))
+    tied = [n for n in notes.notes_of(shown, tripled._facts) if n.code == "tie"]
+    assert len(tied) == 3 and all("which decides nothing" in n.text for n in tied)
+    assert readers.count("_tie_made_by") == 1
 
 
 def test_every_note_is_a_sentence_of_the_row_never_the_code_s_meaning(api):
