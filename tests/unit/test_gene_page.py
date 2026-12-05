@@ -522,6 +522,7 @@ def test_names_of_an_id_without_version_on_the_cut_tables(world):
 # ------------------------------------------------------------------------------------------ the documentation's page
 
 PAGE = Path(__file__).resolve().parents[2] / "docs" / "genes.rst"
+needs_page = pytest.mark.skipif(not PAGE.is_file(), reason="docs/ is not beside the tests")
 
 
 def _blocks(kind: str) -> list[str]:
@@ -530,6 +531,7 @@ def _blocks(kind: str) -> list[str]:
     return [textwrap.dedent(block).strip("\n") + "\n" for block in found]
 
 
+@needs_page
 def test_the_pages_example_prints_what_the_page_shows(real_world):
     """The example of ``docs/genes.rst`` runs as written on the human graph of the cut tables and prints its output.
 
