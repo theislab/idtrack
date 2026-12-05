@@ -27,8 +27,9 @@ jobs:
         # This name shows up in the GitHub UI for each matrix element.
         name: ${{ matrix.session }} (py${{ matrix.python-version }})
         runs-on: ubuntu-22.04
-        # The test suite takes about half an hour and its run under typeguard about twice that.
-        timeout-minutes: 120
+        # On these runners the test suite takes 31 to 51 minutes, by Python version, and its run under typeguard about
+        # 105 minutes; the limit leaves a slow runner room to finish a passing run.
+        timeout-minutes: 180
         strategy:
             # Do not cancel the whole matrix if a single entry fails.
             # This keeps signal for other Python versions/sessions.

@@ -131,7 +131,7 @@ The documentation's Quickstart (`docs/usage.rst`), Command line (`docs/cli.rst`)
 
 In the clone, with the tools of section 1 on the path (`export PATH="$PWD/../idtrack-tools/bin:$PATH"` in a new shell).
 
-The test suite (tests marked slow are skipped; about 30 minutes; it builds the graphs of pig and human from the cut Ensembl tables in `tests/data/real`, without network; tests that need Ensembl skip themselves when it cannot be reached):
+The test suite (tests marked slow are skipped; 30 to 50 minutes, by machine and Python version; it builds the graphs of pig and human from the cut Ensembl tables in `tests/data/real`, without network; tests that need Ensembl skip themselves when it cannot be reached):
 
 ```bash
 make test
