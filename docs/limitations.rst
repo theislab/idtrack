@@ -854,8 +854,9 @@ Read at a range (:ref:`dating-at-a-range`), each identifier is converted at ever
 covers, also where its readings at those releases are the same: two releases at which a string reaches the same gene
 can still differ in what the search finds from there, so no release is left out. The time follows the width of the
 range times the list: on human, |perf_range_items| identifiers take |perf_range_widest_s| at |perf_range_widest|
-releases, |perf_range_growth| times as long as at one (:ref:`measured <time-and-memory-range>`). The same list of
-200 gene ids at one release and at ranges of 5, 20 and 50:
+releases, |perf_range_growth| times as long as at one (:ref:`measured <time-and-memory-range>`, each call in a process
+of its own). The same list of 200 gene ids at one release and at ranges of 5, 20 and 50, in the process that runs this
+page's examples:
 
 .. literalinclude:: examples/limitations/40_range.py
     :language: python
