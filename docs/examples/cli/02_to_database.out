@@ -1,5 +1,5 @@
 $ idtrack convert cynomolgus --to-database "UniProtKB Gene Name" TP53 BRCA1 MT-CO1 | grep -v '^#'
 query	read_as	match	read_at	status	gene	target	symbol	route	change	class	record_answer	candidates	notes	note
-TP53	TP53	exact	115	converted	ENSMFAG00000038506.2	TP53		same_id	unchanged	same_release/corroborated/same/no_fork	ENSMFAG00000038506.2	1		
-BRCA1	BRCA1	exact	115	converted	ENSMFAG00000043956.2	BRCA1		same_id	unchanged	same_release/corroborated/same/no_fork	ENSMFAG00000043956.2	1		
-MT-CO1	MT-CO1	exact	114	converted	ENSMFAG00000060073.1	COX1		same_id	renamed	record/corroborated/same/no_fork	ENSMFAG00000060073.1	1	renamed	MT-CO1 named ENSMFAG00000060073.1 at 114; at 115 the gene no longer carries it and it is named COX1 there.
+TP53	TP53	exact	116	converted	ENSMFAG00000038506.2	TP53		same_id	unchanged	same_release/corroborated/same/no_fork	ENSMFAG00000038506.2	1		
+BRCA1	BRCA1	exact	116	converted	ENSMFAG00000043956.2	BRCA1		same_id	unchanged	same_release/corroborated/same/no_fork	ENSMFAG00000043956.2	1		
+MT-CO1	MT-CO1	exact	114	converted	ENSMFAG00000060073.1	COX1		same_id	renamed	record/corroborated/same/no_fork	ENSMFAG00000060073.1	1	renamed	MT-CO1 named ENSMFAG00000060073.1 at 114; at 116 the gene no longer carries it and it is named COX1 there.

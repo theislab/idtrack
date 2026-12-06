@@ -1,3 +1,3 @@
 $ idtrack fetch cynomolgus -r elsewhere --from "$IDTRACK_REPOSITORY"
-elsewhere/graph_macaca_fascicularis_assembly6_min91_max115.npz	27.8 MB	from idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz (the published file)	1.9 s
-content digest: ok (44720c2b65b2741e3ac684976211c48beb9da5a3eb7d7c94c3b8545bff4d4beb)
+elsewhere/graph_macaca_fascicularis_assembly6_min91_max116.npz	28.4 MB	from idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max116.npz (the published file)	2.4 s
+content digest: ok (e9d47bd87f73e88674e806079f59bb9943c29a31c7c49db1059af37892585318)

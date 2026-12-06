@@ -2,7 +2,7 @@ from collections import Counter
 
 from idtrack import API
 
-# The graphs of the five organisms; the sizes below are counted on them.
+# The graphs of human, mouse, pig and the two macaques; the sizes below are counted on them.
 graphs = {name: API.open(name) for name in ("human", "mouse", "pig", "rhesus", "cynomolgus")}
 human, mouse, pig, rhesus, cynomolgus = graphs.values()
 # The database of each organism's symbols of its naming committee.

@@ -1,2 +1,2 @@
-human 3622 copies; [(('outside_reference', 'refused'), 2705), (('outside_reference', 'taken'), 3301), (('places_apart', 'refused'), 949), (('places_overlap', 'taken'), 26)]
-mouse 929 copies; [(('outside_reference', 'refused'), 138), (('outside_reference', 'taken'), 1816), (('places_apart', 'refused'), 254), (('places_overlap', 'taken'), 2)]
+human 3618 copies; [(('outside_reference', 'refused'), 2750), (('outside_reference', 'taken'), 3542), (('places_apart', 'refused'), 1045), (('places_overlap', 'taken'), 30)]
+mouse 929 copies; [(('outside_reference', 'refused'), 144), (('outside_reference', 'taken'), 2083), (('places_apart', 'refused'), 305), (('places_overlap', 'taken'), 2)]

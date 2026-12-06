@@ -1,8 +1,9 @@
 $ idtrack crosswalk human 110 114 --out crosswalk_110_114.tsv
 crosswalk_110_114.tsv	1254 gene ids of 110 at 114
-merged_into_present	1046
+merged_into_present	1057
 retired	136
-replaced	33
-restored_by_transcript	27
+replaced	36
+restored_by_transcript	11
 inferred	10
-tie	2
+split	3
+tie	1

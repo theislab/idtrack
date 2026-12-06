@@ -1,3 +1,3 @@
 $ idtrack fetch human
-idtrack_cache/graph_homo_sapiens_assembly38_min48_max115.npz	204.7 MB	already in the repository	13.0 s
-content digest: ok (46ce488403860835f2066ae4315dd957815f41e195203c337390e1a55d893d4b)
+idtrack_cache/graph_homo_sapiens_assembly38_min48_max116.npz	225.7 MB	already in the repository	17.4 s
+content digest: ok (0c48a186f46a69d705f9d3c3d6da15ec91c950c6dbd38e68beefb0d9850e5828)

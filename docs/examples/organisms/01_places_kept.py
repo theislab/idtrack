@@ -1,6 +1,7 @@
 from idtrack import API, organisms
 
-for organism in ("human", "mouse", "pig", "rhesus", "cynomolgus"):
+for organism in ("human", "mouse", "pig", "rhesus", "cynomolgus", "rat", "zebrafish", "marmoset", "chimpanzee",
+                 "gorilla", "rabbit", "mouse lemur"):
     graph = API.open(organism).graph
     serving = graph.serving_assembly  # release: the assembly that serves it
     ordered = sorted(serving)

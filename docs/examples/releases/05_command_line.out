@@ -25,5 +25,6 @@ release	published	assembly
 113	October 2024	6
 114	May 2025	6
 115	September 2025	6
+116	June 2026	6
 $ idtrack info cynomolgus | grep '^releases'
-releases: 91 (December 2017) to 115 (September 2025), snapshot 115
+releases: 91 (December 2017) to 116 (June 2026), snapshot 116

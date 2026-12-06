@@ -1,48 +1,59 @@
 .. list-table::
     :header-rows: 1
-    :widths: 22 8 25 45
+    :widths: 20 14 7 22 37
 
     * - Code
+      - Title
       - Tone
       - Example
       - Its sentence
     * - ``not_in_graph``
+      - not in the graph
       - fact
       - ``convert("ENSG00000000000")``
-      - ENSG00000000000 is not an identifier of this graph at any release (48–115).
+      - ENSG00000000000 is not an identifier of this graph at any release (48–116).
     * - ``unknown_version``
+      - version not held
       - fact
       - ``convert("ENSG00000141510.3")``
-      - ENSG00000141510.3 is written with a version this graph does not hold; it holds ENSG00000141510.4, ENSG00000141510.5, ENSG00000141510.6, ENSG00000141510.7 and 13 more.
+      - ENSG00000141510.3 is written with a version this graph does not hold; it holds ENSG00000141510.4, ENSG00000141510.5, ENSG00000141510.6, ENSG00000141510.7 and 14 more.
     * - ``not_an_id_of_database``
+      - not an id of that database
       - fact
       - ``convert("ENSG00000141510", from_database="HGNC Symbol")``
       - ENSG00000141510 is an Ensembl id, not an id of HGNC Symbol.
     * - ``never_active``
+      - never active
       - fact
       - an Ensembl id whose versions are never active on an assembly that serves a release of the graph
-      - <id> is in the graph but never active on the assemblies that serve 48–115.
+      - <id> is in the graph but never active on the assemblies that serve 48–116.
     * - ``no_gene_at_start``
+      - attached to no gene
       - fact
       - an identifier attached, at the release read, to no gene
       - At release <r>, <identifier> is attached to no gene.
     * - ``no_path_to_target``
+      - no gene reached
       - fact
       - ``convert("ENSG00000072444", from_release=75, inference=False)``
-      - ENSG00000072444, read at 75, has no gene at 115: Ensembl's record leads from it to no gene there (inferred links were not allowed).
+      - ENSG00000072444, read at 75, has no gene at 116: Ensembl's record leads from it to no gene there (inferred links were not allowed).
     * - ``no_id_in_final_database``
+      - no id in the database asked
       - fact
       - ``convert("ENSG00000239945", to_database="HGNC Symbol")``
-      - ENSG00000239945.1 has no id in HGNC Symbol at 115; the gene stands in.
+      - ENSG00000239945.1 has no id in HGNC Symbol at 116; the gene stands in.
     * - ``error``
+      - conversion error
       - warning
       - ``convert_many([None])``
       - The conversion of 'None' raised MissingValueError: \`identifiers\` holds a missing value (None), not an identifier.
     * - ``read_at_another_release``
+      - read at another release
       - warning
       - ``convert("ENSG00000242349", from_release=98)``
       - The graph does not hold ENSG00000242349 at release 98; it was read at 93, where it does, so the answer is what it meant there.
     * - ``version_not_judged``
+      - version not judged
       - fact
       - ``convert("P04637.2")``
       - The version 2 after P04637 was not judged: Ensembl's records hold only an edit counter of that database's entries, so the accession was read without it.

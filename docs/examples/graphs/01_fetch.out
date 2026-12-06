@@ -1,10 +1,17 @@
 $ idtrack fetch human
-idtrack_cache/graph_homo_sapiens_assembly38_min48_max115.npz	204.7 MB	already in the repository	11.4 s
-content digest: ok (46ce488403860835f2066ae4315dd957815f41e195203c337390e1a55d893d4b)
+idtrack_cache/graph_homo_sapiens_assembly38_min48_max116.npz	225.7 MB	already in the repository	19.6 s
+content digest: ok (0c48a186f46a69d705f9d3c3d6da15ec91c950c6dbd38e68beefb0d9850e5828)
 $ idtrack graphs
 name	releases	format	digest	size	state
-homo_sapiens@115	48-115	7	46ce48840386	204.7 MB	present
-macaca_fascicularis@115	91-115	7	44720c2b65b2	27.8 MB	present
-macaca_mulatta@115	48-115	7	1339673e0246	43.1 MB	present
-mus_musculus@115	48-115	7	389c54e1b037	131.9 MB	present
-sus_scrofa@115	56-115	7	370c458855c0	51.5 MB	present
+callithrix_jacchus@116	56-116	7	41152f8c8014	50.9 MB	present
+danio_rerio@116	48-116	7	a378f461b1e7	75.2 MB	present
+gorilla_gorilla@116	52-116	7	ff99440ede58	29.4 MB	present
+homo_sapiens@116	48-116	7	0c48a186f46a	225.7 MB	present
+macaca_fascicularis@116	91-116	7	e9d47bd87f73	28.4 MB	present
+macaca_mulatta@116	48-116	7	bd5c781757fc	43.2 MB	present
+microcebus_murinus@116	48-116	7	3a0331b3170d	28.1 MB	present
+mus_musculus@116	48-116	7	7f1027680a91	150.9 MB	present
+oryctolagus_cuniculus@116	48-116	7	6a8b786ac360	27.5 MB	present
+pan_troglodytes@116	48-116	7	6eaae3fa4385	43.9 MB	present
+rattus_norvegicus@116	48-116	7	a6b65d3a35a7	71.4 MB	present
+sus_scrofa@116	56-116	7	09d6124037ca	51.6 MB	present

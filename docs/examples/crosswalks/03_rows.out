@@ -5,3 +5,4 @@ ENSG00000148362       PAXX               replaced                               
 ENSG00000169763      PRYP3                retired                                                     -           -                  -                 -              -                    -
 ENSG00000224287     MSL3P1 restored_by_transcript                                     ENSG00000293137.2       MSL3B                 no           content              -                 half
 ENSG00000235795          -               inferred                                    ENSG00000162695.13     SLC30A7                yes shared_identifier              -              overlap
+ENSG00000248671          -                  split                   ENSG00000293546.1;ENSG00000293548.1           ;              no;no               tie            -;-    identical;overlap

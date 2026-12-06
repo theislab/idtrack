@@ -1,20 +1,20 @@
    dataset         query_id        status        ensembl_gene final_id read_at
-0  study_a             TP53     converted  ENSG00000141510.20     TP53     115
-1  study_a            BRCA1     converted  ENSG00000012048.27    BRCA1     115
-2  study_a  ENSG00000146648     converted  ENSG00000146648.22     EGFR     115
-3  study_b             TP53     converted  ENSG00000141510.20     TP53     115
-4  study_b             KRAS     converted  ENSG00000133703.15     KRAS     115
+0  study_a             TP53     converted  ENSG00000141510.21     TP53     116
+1  study_a            BRCA1     converted  ENSG00000012048.28    BRCA1     116
+2  study_a  ENSG00000146648     converted  ENSG00000146648.23     EGFR     116
+3  study_b             TP53     converted  ENSG00000141510.21     TP53     116
+4  study_b             KRAS     converted  ENSG00000133703.16     KRAS     116
 5  study_b       NOT_A_GENE  not_in_graph                 NaN      NaN     NaN
                    converted_id idtrack_status_study_a    idtrack_status_study_b
-ENSG00000012048.27        BRCA1              converted                       NaN
-ENSG00000133703.15         KRAS                    NaN                 converted
-ENSG00000141510.20         TP53              converted                 converted
-ENSG00000146648.22         EGFR              converted                       NaN
+ENSG00000012048.28        BRCA1              converted                       NaN
+ENSG00000133703.16         KRAS                    NaN                 converted
+ENSG00000141510.21         TP53              converted                 converted
+ENSG00000146648.23         EGFR              converted                       NaN
 NOT_A_GENE                  NaN                    NaN  unconverted_not_in_graph
                     study_a  study_b
-ENSG00000012048.27     True    False
-ENSG00000133703.15    False     True
-ENSG00000141510.20     True     True
-ENSG00000146648.22     True    False
+ENSG00000012048.28     True    False
+ENSG00000133703.16    False     True
+ENSG00000141510.21     True     True
+ENSG00000146648.23     True    False
 NOT_A_GENE            False     True
-cannot tell when it was written: its gene ids and symbols fit every release from 48 (December 2007) to 115 (September 2025) alike (two assemblies); 3 of 3 identifiers found
+cannot tell when it was written: its gene ids and symbols fit every release from 48 (December 2007) to 116 (June 2026) alike (two assemblies); 3 of 3 identifiers found

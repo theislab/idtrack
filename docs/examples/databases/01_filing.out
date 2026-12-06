@@ -1,11 +1,11 @@
-CCDS {'CCDS': ((54, 115),), 'CCDS (on translations)': ((48, 53),)}
-CCDS label {'CCDS label': ((54, 115),), 'CCDS label (on translations)': ((48, 53),)}
-RFAM {'RFAM': ((63, 98), (101, 115)), 'RFAM (on transcripts)': ((48, 62),)}
-RFAM label {'RFAM label': ((63, 98), (101, 115)), 'RFAM label (on transcripts)': ((48, 62),)}
-RefSeq_mRNA {'RefSeq_dna': ((48, 63), (65, 65), (67, 68), (70, 70), (76, 76)), 'RefSeq_mRNA': ((64, 115),)}
-RefSeq_mRNA_predicted {'RefSeq_dna_predicted': ((48, 63), (76, 76)), 'RefSeq_mRNA_predicted': ((64, 115),)}
-RefSeq_ncRNA {'RefSeq_dna': ((48, 63), (65, 65), (67, 68), (70, 70), (76, 76)), 'RefSeq_ncRNA': ((64, 115),)}
-RefSeq_ncRNA_predicted {'RefSeq_dna_predicted': ((48, 63), (76, 76)), 'RefSeq_ncRNA_predicted': ((64, 115),)}
-UniProtKB Gene Name {'UniProtKB Gene Name': ((63, 115),), 'UniProtKB Gene Name (on translations)': ((62, 62),)}
-miRBase {'miRBase': ((63, 115),), 'miRBase (on transcripts)': ((48, 62),)}
-miRBase label {'miRBase label': ((63, 115),), 'miRBase label (on transcripts)': ((48, 62),)}
+CCDS {'CCDS': ((54, 116),), 'CCDS (on translations)': ((48, 53),)}
+CCDS label {'CCDS label': ((54, 116),), 'CCDS label (on translations)': ((48, 53),)}
+RFAM {'RFAM': ((63, 98), (101, 116)), 'RFAM (on transcripts)': ((48, 62),)}
+RFAM label {'RFAM label': ((63, 98), (101, 116)), 'RFAM label (on transcripts)': ((48, 62),)}
+RefSeq_mRNA {'RefSeq_dna': ((48, 63), (65, 65), (67, 68), (70, 70), (76, 76)), 'RefSeq_mRNA': ((64, 116),)}
+RefSeq_mRNA_predicted {'RefSeq_dna_predicted': ((48, 63), (76, 76)), 'RefSeq_mRNA_predicted': ((64, 116),)}
+RefSeq_ncRNA {'RefSeq_dna': ((48, 63), (65, 65), (67, 68), (70, 70), (76, 76)), 'RefSeq_ncRNA': ((64, 116),)}
+RefSeq_ncRNA_predicted {'RefSeq_dna_predicted': ((48, 63), (76, 76)), 'RefSeq_ncRNA_predicted': ((64, 116),)}
+UniProtKB Gene Name {'UniProtKB Gene Name': ((63, 116),), 'UniProtKB Gene Name (on translations)': ((62, 62),)}
+miRBase {'miRBase': ((63, 116),), 'miRBase (on transcripts)': ((48, 62),)}
+miRBase label {'miRBase label': ((63, 116),), 'miRBase label (on transcripts)': ((48, 62),)}

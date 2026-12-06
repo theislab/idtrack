@@ -1,9 +1,9 @@
 $ idtrack vocab human pbmc3k/filtered_gene_bc_matrices/hg19 tokens.txt --card card.json
-# IDTrack unknown
-# graph homo_sapiens 48-115 format 7 digest 46ce488403860835f2066ae4315dd957815f41e195203c337390e1a55d893d4b
+# IDTrack 0.2.0
+# graph homo_sapiens 48-116 format 7 digest 0c48a186f46a69d705f9d3c3d6da15ec91c950c6dbd38e68beefb0d9850e5828
 # command idtrack vocab human pbmc3k/filtered_gene_bc_matrices/hg19 tokens.txt --card card.json
 # options {"dating": "written at Ensembl 74 (December 2013) or 75 (February 2014), GRCh37; by its gene ids, 32738 of 32738 identifiers found", "features": 32738, "from_release": "infer", "inference": true, "read_at": "74-75", "set_apart": 0, "ties": "none", "to_release": 113, "tokens": 20271, "vocabulary_dating": "written at Ensembl 110 (July 2023) to 113 (October 2024), GRCh38; by its gene ids, 20270 of 20271 identifiers found", "vocabulary_read_at": "110-113", "vocabulary_release": "infer"}
-# written 2026-12-04T14:41:26Z
+# written 2026-12-05T21:08:57Z
 class	features	counts
 fed	18973	6,134,318
 fed_after_history	307	1,463

@@ -1,24 +1,24 @@
 $ idtrack fetch cynomolgus
-idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max115.npz	27.8 MB	already in the repository	1.9 s
-content digest: ok (44720c2b65b2741e3ac684976211c48beb9da5a3eb7d7c94c3b8545bff4d4beb)
+idtrack_cache/graph_macaca_fascicularis_assembly6_min91_max116.npz	28.4 MB	already in the repository	7.6 s
+content digest: ok (e9d47bd87f73e88674e806079f59bb9943c29a31c7c49db1059af37892585318)
 $ idtrack info cynomolgus
 organism: macaca_fascicularis
-releases: 91 (December 2017) to 115 (September 2025), snapshot 115
+releases: 91 (December 2017) to 116 (June 2026), snapshot 116
 primary assembly: 6
-assembly 6 (Macaca_fascicularis_6.0): serves 103 to 115, 14 external databases
+assembly 6 (Macaca_fascicularis_6.0): serves 103 to 116, 14 external databases
 assembly 5 (Macaca_fascicularis_5.0): serves 91 to 102, 14 external databases
 external databases: EntrezGene, HGNC Symbol, NCBI gene (formerly Entrezgene), RFAM, RFAM label, RefSeq_mRNA, RefSeq_mRNA_predicted, RefSeq_ncRNA_predicted, RefSeq_peptide, RefSeq_peptide_predicted, UniProtKB Gene Name, Uniprot/SPTREMBL, Uniprot/SWISSPROT, VGNC Symbol
 final databases: EntrezGene, HGNC Symbol, NCBI gene (formerly Entrezgene), RFAM, RFAM label, RefSeq_mRNA, RefSeq_mRNA_predicted, RefSeq_ncRNA_predicted, RefSeq_peptide, RefSeq_peptide_predicted, UniProtKB Gene Name, Uniprot/SPTREMBL, Uniprot/SWISSPROT, VGNC Symbol, base_ensembl_gene, ensembl_gene
-built by: IDTrack none: built from a source folder, not an installed IDTrack (commit None), 2026-12-04T06:54:01Z
-content digest: 44720c2b65b2741e3ac684976211c48beb9da5a3eb7d7c94c3b8545bff4d4beb
+built by: IDTrack 0.2.0 (commit 7ea44181a65e1b706a25b6e181894c89a6656409), 2026-12-05T15:19:47Z
+content digest: e9d47bd87f73e88674e806079f59bb9943c29a31c7c49db1059af37892585318
 $ idtrack convert cynomolgus TP53 BRCA1 MT-CO1 NOT_A_GENE
-# IDTrack unknown
-# graph macaca_fascicularis 91-115 format 7 digest 44720c2b65b2741e3ac684976211c48beb9da5a3eb7d7c94c3b8545bff4d4beb
+# IDTrack 0.2.0
+# graph macaca_fascicularis 91-116 format 7 digest e9d47bd87f73e88674e806079f59bb9943c29a31c7c49db1059af37892585318
 # command idtrack convert cynomolgus TP53 BRCA1 MT-CO1 NOT_A_GENE
-# options {"from_database": null, "from_release": null, "inference": true, "to_database": "ensembl_gene", "to_release": 115}
-# written 2026-12-04T12:16:41Z
+# options {"from_database": null, "from_release": null, "inference": true, "to_database": "ensembl_gene", "to_release": 116}
+# written 2026-12-05T19:59:10Z
 query	read_as	match	read_at	status	gene	target	symbol	route	change	class	record_answer	candidates	notes	note
-TP53	TP53	exact	115	converted	ENSMFAG00000038506.2	ENSMFAG00000038506.2		same_id	unchanged	same_release/corroborated/same/no_fork	ENSMFAG00000038506.2	1		
-BRCA1	BRCA1	exact	115	converted	ENSMFAG00000043956.2	ENSMFAG00000043956.2		same_id	unchanged	same_release/corroborated/same/no_fork	ENSMFAG00000043956.2	1		
-MT-CO1	MT-CO1	exact	114	converted	ENSMFAG00000060073.1	ENSMFAG00000060073.1		same_id	renamed	record/corroborated/same/no_fork	ENSMFAG00000060073.1	1	renamed	MT-CO1 named ENSMFAG00000060073.1 at 114; at 115 the gene no longer carries it and it is named COX1 there.
-NOT_A_GENE				not_found								0	not_in_graph	NOT_A_GENE is not an identifier of this graph at any release (91–115).
+TP53	TP53	exact	116	converted	ENSMFAG00000038506.2	ENSMFAG00000038506.2		same_id	unchanged	same_release/corroborated/same/no_fork	ENSMFAG00000038506.2	1		
+BRCA1	BRCA1	exact	116	converted	ENSMFAG00000043956.2	ENSMFAG00000043956.2		same_id	unchanged	same_release/corroborated/same/no_fork	ENSMFAG00000043956.2	1		
+MT-CO1	MT-CO1	exact	114	converted	ENSMFAG00000060073.1	ENSMFAG00000060073.1		same_id	renamed	record/corroborated/same/no_fork	ENSMFAG00000060073.1	1	renamed	MT-CO1 named ENSMFAG00000060073.1 at 114; at 116 the gene no longer carries it and it is named COX1 there.
+NOT_A_GENE				not_found								0	not_in_graph	NOT_A_GENE is not an identifier of this graph at any release (91–116).

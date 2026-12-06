@@ -1,9 +1,9 @@
 CAV1-1 None | converted ('ENSMFAG00000037274.2',) 98 synonym:separator
 CAV1-1 98 | not_found () None None
 [('ENSMFAG00000046330.2',), ('ENSMFAG00000046330.2',)]
-FY.1 ('ENSG00000145348.18',) synonym:separator
-human 72 of 135129 strings, e.g. ['AGT-1', 'AIDA-1', 'AIP-1']
-mouse 33 of 234876 strings, e.g. ['Ahr-1', 'Aip-1', 'Alk-1']
-pig 33 of 59409 strings, e.g. ['AGT-1', 'AIDA-1', 'AIP-1']
-rhesus 27 of 66525 strings, e.g. ['AGT-1', 'AIDA-1', 'AIP-1']
-cynomolgus 64 of 59778 strings, e.g. ['AGT-1', 'AIP-1', 'APP-1']
+FY.1 ('ENSG00000145348.19',) synonym:separator
+human 72 of 136440 strings, e.g. ['AGT-1', 'AIDA-1', 'AIP-1']
+mouse 33 of 234891 strings, e.g. ['Ahr-1', 'Aip-1', 'Alk-1']
+pig 31 of 59697 strings, e.g. ['AGT-1', 'AIDA-1', 'AIP-1']
+rhesus 30 of 66531 strings, e.g. ['AGT-1', 'AIDA-1', 'AIP-1']
+cynomolgus 62 of 59049 strings, e.g. ['AGT-1', 'AIP-1', 'APP-1']

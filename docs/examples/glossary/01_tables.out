@@ -6,4 +6,4 @@ not_found        The string is no identifier of the graph at any release.
 unknown_version  An Ensembl id or a sequence accession with a version the graph does not hold.
 error            In a batch, the conversion of this item raised an error (a missing value, an exceeded budget).
 ['same_id', 'gene_record', 'transcript_record', 'inferred'] ['unchanged', 'renamed', 'reassigned', 'replaced', 'split', 'merged', 'retired']
-warning
+warning read at another release

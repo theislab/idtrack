@@ -1,7 +1,7 @@
 afp  | converted ('ENSSSCG00000001233.7',) synonym:exact
 Has2  | converted ('ENSSSCG00000057079.1',) synonym:exact
 afp VGNC Symbol | converted ('ENSSSCG00000008949.5',) case
-pig 36 of 14363 symbols, e.g. ['AFP', 'AGPAT2', 'B2M']
+pig 35 of 14363 symbols, e.g. ['AFP', 'AGPAT2', 'B2M']
 rhesus 0 of 15012 symbols, e.g. []
 cynomolgus 0 of 47 symbols, e.g. []
-human 1 of 41093 symbols, e.g. ['CAST']
+human 1 of 41507 symbols, e.g. ['CAST']

@@ -1,9 +1,9 @@
 $ idtrack convert human TP53 BRCA1 --from-release 100
-# IDTrack unknown
-# graph homo_sapiens 48-115 format 7 digest 46ce488403860835f2066ae4315dd957815f41e195203c337390e1a55d893d4b
+# IDTrack 0.2.0
+# graph homo_sapiens 48-116 format 7 digest 0c48a186f46a69d705f9d3c3d6da15ec91c950c6dbd38e68beefb0d9850e5828
 # command idtrack convert human TP53 BRCA1 --from-release 100
-# options {"from_database": null, "from_release": 100, "inference": true, "to_database": "ensembl_gene", "to_release": 115}
-# written 2026-12-04T11:46:08Z
+# options {"from_database": null, "from_release": 100, "inference": true, "to_database": "ensembl_gene", "to_release": 116}
+# written 2026-12-05T20:59:22Z
 query	read_as	match	read_at	status	gene	target	symbol	route	change	class	record_answer	candidates	notes	note
-TP53	TP53	exact	100	converted	ENSG00000141510.20	ENSG00000141510.20	TP53	same_id	unchanged	record/single/same/no_fork	ENSG00000141510.20;LRG_321.1	1	lowest_score	The lowest of Ensembl's mapping scores on the best answer's path is 0.99, at 111→112.
-BRCA1	BRCA1	exact	100	converted	ENSG00000012048.27	ENSG00000012048.27	BRCA1	same_id	unchanged	record/single/same/no_fork	ENSG00000012048.27;LRG_292.1	1	lowest_score	The lowest of Ensembl's mapping scores on the best answer's path is 0.99, at 106→107.
+TP53	TP53	exact	100	converted	ENSG00000141510.21	ENSG00000141510.21	TP53	same_id	unchanged	record/single/same/no_fork	ENSG00000141510.21;LRG_321.1	1	lowest_score	The lowest of Ensembl's mapping scores on the best answer's path is 0.99, at 111→112.
+BRCA1	BRCA1	exact	100	converted	ENSG00000012048.28	ENSG00000012048.28	BRCA1	same_id	unchanged	record/single/same/no_fork	ENSG00000012048.28;LRG_292.1	1	lowest_score	The lowest of Ensembl's mapping scores on the best answer's path is 0.99, at 106→107.

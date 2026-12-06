@@ -1,9 +1,9 @@
 side           query written_symbol  counts               gene    symbol             route by_id    by_symbol history report_class
-   a ENSG00000161570           CCL5  5491.0  ENSG00000271503.7      CCL5       gene_record  lost         kept    kept         kept
-   a ENSG00000117289          TXNIP  4846.0  ENSG00000265972.7     TXNIP transcript_record  lost         kept    kept         kept
-   a ENSG00000108294          PSMB3  1445.0  ENSG00000277791.6     PSMB3          inferred  lost         kept    kept         kept
-   a ENSG00000128534          NAA38   458.0  ENSG00000128534.9      LSM8           same_id  kept another_gene    kept         kept
-   b ENSG00000183011          NAA38   631.0 ENSG00000183011.15     NAA38           same_id  kept another_gene    kept         kept
-   a ENSG00000213240       NOTCH2NL   322.0  ENSG00000264343.8 NOTCH2NLA transcript_record  lost         lost    kept     restored
-   a ENSG00000233276           GPX1  3471.0  ENSG00000233276.9      GPX1           same_id  lost         lost    lost   lost_by_id
+   a ENSG00000161570           CCL5  5491.0  ENSG00000271503.8      CCL5       gene_record  lost         kept    kept         kept
+   a ENSG00000117289          TXNIP  4846.0  ENSG00000265972.8     TXNIP transcript_record  lost         kept    kept         kept
+   a ENSG00000108294          PSMB3  1445.0  ENSG00000277791.7     PSMB3          inferred  lost         kept    kept         kept
+   a ENSG00000128534          NAA38   458.0 ENSG00000128534.10      LSM8           same_id  kept another_gene    kept         kept
+   b ENSG00000183011          NAA38   631.0 ENSG00000183011.16     NAA38           same_id  kept another_gene    kept         kept
+   a ENSG00000213240       NOTCH2NL   322.0  ENSG00000264343.9 NOTCH2NLA transcript_record  lost         lost    kept     restored
+   a ENSG00000233276           GPX1  3471.0 ENSG00000233276.10      GPX1           same_id  lost         lost    lost   lost_by_id
 GPX1 among the second list's symbols: False

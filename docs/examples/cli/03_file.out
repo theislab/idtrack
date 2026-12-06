@@ -1,10 +1,10 @@
 $ idtrack convert human -f pbmc_1k_v3_features.tsv.gz --to-database "HGNC Symbol" -o pbmc1k.tsv
 $ grep -v '^#' pbmc1k.tsv | head -3
 query	read_as	match	read_at	status	gene	target	symbol	route	change	class	record_answer	candidates	notes	note
-ENSG00000243485	ENSG00000243485	exact	115	converted	ENSG00000243485.6	MIR1302-2HG	MIR1302-2HG	same_id	unchanged	same_release/corroborated/same/no_fork	ENSG00000243485.6	1		
-ENSG00000237613	ENSG00000237613	exact	115	converted	ENSG00000237613.3	FAM138A	FAM138A	same_id	unchanged	same_release/corroborated/same/no_fork	ENSG00000237613.3	1		
+ENSG00000243485	ENSG00000243485	exact	116	converted	ENSG00000243485.6	MIR1302-2HG	MIR1302-2HG	same_id	unchanged	same_release/corroborated/same/no_fork	ENSG00000243485.6	1		
+ENSG00000237613	ENSG00000237613	exact	116	converted	ENSG00000237613.3	FAM138A	FAM138A	same_id	unchanged	same_release/corroborated/same/no_fork	ENSG00000237613.3	1		
 $ grep -v '^#' pbmc1k.tsv | tail -n +2 | cut -f5 | sort | uniq -c
-  25836 converted
-   7533 no_target
-     21 tie
-    148 unresolved
+  26078 converted
+   7287 no_target
+     22 tie
+    151 unresolved

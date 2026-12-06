@@ -1,4 +1,4 @@
 $ mkdir elsewhere
-$ idtrack info human@115 -r elsewhere
-idtrack: error: The repository `elsewhere` does not hold the graph homo_sapiens@115 (content digest 46ce48840386); fetch it with `idtrack fetch homo_sapiens@115 -r elsewhere`.
+$ idtrack info human@116 -r elsewhere
+idtrack: error: The repository `elsewhere` does not hold the graph homo_sapiens@116 (content digest 0c48a186f46a); fetch it with `idtrack fetch homo_sapiens@116 -r elsewhere`.
 [exit status 1]

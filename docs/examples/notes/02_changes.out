@@ -1,6 +1,6 @@
-TP53             unchanged   ENSG00000141510.20
-GNB2L1           renamed     ENSG00000204628.13
-NAA38            reassigned  ENSG00000128534.9
+TP53             unchanged   ENSG00000141510.21
+GNB2L1           renamed     ENSG00000204628.14
+NAA38            reassigned  ENSG00000128534.10
 HIST1H4A         split       ENSG00000273542.3, ENSG00000274618.2, ENSG00000275126.2, ENSG00000276966.3, ENSG00000277157.2, ENSG00000278637.3
 ENSG00000237683  retired     
 {'unchanged': 1, 'renamed': 1, 'reassigned': 1, 'split': 1, 'retired': 1}

@@ -1,3 +1,3 @@
-tie 74-77 ('ENSG00000128534.9', 'ENSG00000183011.15')
-NAA38 answers differently inside the range read (at 74–75 ENSG00000128534.9; at 76–77 ENSG00000183011.15): the answer is the tie of those genes.
-converted 74-75 74-76 ('ENSG00000271503.7',)
+tie 74-77 ('ENSG00000128534.10', 'ENSG00000183011.16')
+NAA38 answers differently inside the range read (at 74–75 ENSG00000128534.10; at 76–77 ENSG00000183011.16): the answer is the tie of those genes.
+converted 74-75 74-76 ('ENSG00000271503.8',)

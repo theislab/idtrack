@@ -1,9 +1,9 @@
        dataset         section                 value  features  counts
-        pbmc3k first_exception id_kept_content_moved       217  3961.0
-    pbmc_1k_v3 first_exception                   tie        88  4169.0
-500_PBMC_3p_LT first_exception                   tie        54  4021.0
-           NaN first_exception id_kept_content_moved       217  3961.0
-           NaN first_exception                   tie       142  8190.0
-take_transcript_holder {'pbmc3k': 0, 'pbmc_1k_v3': 88, '500_PBMC_3p_LT': 54}
-take_nearest_successor {'pbmc3k': 46, 'pbmc_1k_v3': 12, '500_PBMC_3p_LT': 10}
-the union by ids: 39009 features, 30378 measured in all three datasets
+        pbmc3k first_exception id_kept_content_moved       216  3958.0
+    pbmc_1k_v3 first_exception                   tie        87  4055.0
+500_PBMC_3p_LT first_exception                   tie        53  3949.0
+           NaN first_exception id_kept_content_moved       216  3958.0
+           NaN first_exception                   tie       140  8004.0
+take_transcript_holder {'pbmc3k': 0, 'pbmc_1k_v3': 87, '500_PBMC_3p_LT': 53}
+take_nearest_successor {'pbmc3k': 47, 'pbmc_1k_v3': 13, '500_PBMC_3p_LT': 12}
+the union by ids: 39008 features, 30379 measured in all three datasets

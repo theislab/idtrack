@@ -1,48 +1,59 @@
 .. list-table::
     :header-rows: 1
-    :widths: 22 8 25 45
+    :widths: 20 14 7 22 37
 
     * - Code
+      - Title
       - Tone
       - Example
       - Its sentence
     * - ``tie``
+      - tie
       - warning
       - ``convert("MLL2")``
-      - ENSG00000167548.18 (KMT2D), one of the 2 genes of the tie: HGNC Symbol gives MLL2 to it at 115; it lies at the old gene's identical place; it holds 35 of the 35 transcripts of release 115, which decides nothing (Ensembl's record names every gene of the tie).
+      - ENSG00000167548.19 (KMT2D), one of the 2 genes of the tie: HGNC Symbol gives MLL2 to it at 116; it lies at the old gene's identical place; it holds 36 of the 36 transcripts of release 116, which decides nothing (the string reads as several genes, each with its own answer).
     * - ``name_now_another_gene``
+      - name now another gene's
       - warning
       - ``convert("CAST")``
-      - At 115, HGNC Symbol gives CAST to ENSG00000153113.25 (rank 2, holding it since 48), outside the best answer (ENSG00000310517.2 carries none); the candidates' evidence at that release (Ensembl's display name, then the databases that give the name) put the best answer first.
+      - At 116, HGNC Symbol gives CAST to ENSG00000153113.25 (rank 2, holding it since 48), outside the best answer (ENSG00000310517.3 carries none); the candidates' evidence at that release (Ensembl's display name, then the databases that give the name) put the best answer first.
     * - ``name_elsewhere``
+      - other databases, other genes
       - warning
       - ``convert("HLA-DRB3", from_release=70, to_release=70, to_database="HGNC Symbol")``
       - At 70, HLA-DRB3 is read through HGNC Symbol, NCBI gene (formerly Entrezgene) and UniProtKB Gene Name, but the best answer only through UniProtKB Gene Name, and no gene of it has the name from a name authority or as Ensembl's display name: HGNC Symbol and NCBI gene (formerly Entrezgene) give the …
     * - ``split``
+      - split into several genes
       - warning
       - ``convert("HIST1H4A", from_release=75)``
-      - Ensembl's record leads ENSG00000196176.7 (HIST1H4A), read at 75, to 6 genes at 115 (ENSG00000273542.3 (H4C12), ENSG00000274618.2 (H4C6), ENSG00000275126.2 (H4C13), ENSG00000276966.3 (H4C5) and 2 more); the answer is the tie of all of them.
+      - Ensembl's record leads ENSG00000196176.7 (HIST1H4A), read at 75, to 6 genes at 116 (ENSG00000273542.3 (H4C12), ENSG00000274618.2 (H4C6), ENSG00000275126.2 (H4C13), ENSG00000276966.3 (H4C5) and 2 more); the answer is the tie of all of them.
     * - ``merged``
+      - other genes merged in
       - fact
       - ``convert("DHRS3", from_release=75)``
       - 1 other gene (ENSG00000272482.2) also passed into ENSG00000162496.10 at 111→112.
     * - ``replaced``
+      - replaced by another id
       - fact
       - ``convert("ENSG00000161570", from_release=75)``
-      - ENSG00000161570.4 (CCL5), read at 75, is replaced at 115 by another gene id, ENSG00000271503.7 (CCL5), reached by Ensembl's history (75→76).
+      - ENSG00000161570.4 (CCL5), read at 75, is replaced at 116 by another gene id, ENSG00000271503.8 (CCL5), reached by Ensembl's history (75→76).
     * - ``renamed``
+      - former name
       - fact
       - ``convert("GNB2L1", from_release=75)``
-      - GNB2L1 named ENSG00000204628.7 at 75; at 115 the gene no longer carries it and HGNC Symbol names it RACK1.
+      - GNB2L1 named ENSG00000204628.7 at 75; at 116 the gene no longer carries it and HGNC Symbol names it RACK1.
     * - ``outside_reference``
+      - outside the reference
       - warning
       - ``convert("ENSG00000204513")``
-      - At 115, ENSG00000279195.2, the best answer, lies outside the reference sequence (HG1342_HG2282_PATCH), on a haplotype, a patch or an alternative locus: the answer holds no gene of the reference sequence.
+      - At 116, ENSG00000279195.2, the best answer, lies outside the reference sequence (HG1342_HG2282_PATCH), on a haplotype, a patch or an alternative locus: the answer holds no gene of the reference sequence.
     * - ``answer_gene_without_id``
+      - answer gene without an id
       - warning
       - ``convert("ENSG00000240466", from_release=57, to_release=105, to_database="HGNC Symbol")``
       - ENSG00000278785.1, of the answer, has no id in HGNC Symbol at 105: it stays in the answer's genes and its evidence, and the targets are those of ENSG00000277582.1 (RN7SL428P) and ENSG00000278422.1 (RN7SL331P).
     * - ``listed_as_copy``
+      - also listed as a copy
       - fact
       - ``convert("LRG_7_g1")``
       - ENSG00000141837.24, the best answer, is also listed among the copies the result sets apart (alternative_locus_genes): code that drops the genes of that list drops the answer.
