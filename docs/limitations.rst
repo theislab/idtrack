@@ -835,11 +835,12 @@ A copy of a name that many genes share costs time in proportion to its tie's siz
 In a batch, an item that is another item with a suffix (a name a single-cell tool made unique, :ref:`reading-rules`)
 is answered as that item, and its notes are written for it again. The notes of a tie take time that grows with the
 number of its genes: per copy, about |perf_ties_per_gene| for each gene of the tie, for |perf_ties_per_gene_of| names
-that name the most human genes at release |perf_ties_release| (:ref:`measured <time-and-memory-ties>`). A matrix whose annotation gives one name to many genes holds such copies:
-|perf_ties_name|, the name of the most genes (|perf_ties_genes|), takes |perf_ties_alone_s| alone,
-|perf_ties_copies_s| with |perf_ties_copies| copies (|perf_ties_per_copy| a copy) and |perf_ties_every_s| with a copy
-for each of its other genes (|perf_ties_every| copies). The cost changes no answer and no note. The name is the one
-that names the most genes at the release, found from the graph:
+that name the most human genes at release |perf_ties_release| (:ref:`measured <time-and-memory-ties>`). A matrix whose
+annotation gives one name to many genes holds such copies: |perf_ties_name|, the name of the most genes
+(|perf_ties_genes|), takes |perf_ties_alone_s| alone, |perf_ties_copies_s| with |perf_ties_copies| copies
+(|perf_ties_per_copy| a copy) and |perf_ties_every_s| with a copy for each of its other genes (|perf_ties_every|
+copies). The cost changes no answer and no note. The name is the one that names the most genes at the release, found
+from the graph:
 
 .. literalinclude:: examples/limitations/41_tie_copies.py
     :language: python

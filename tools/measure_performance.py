@@ -950,7 +950,6 @@ def _ties_values(measure: dict[str, Any]) -> dict[str, str]:
     near = sum(abs(value - median) <= median / 4 for value in per_gene)
     return {
         "perf_ties_release": str(measure["release"]),
-        "perf_ties_names": str(len(with_copies)),
         "perf_ties_name": top["name"],
         "perf_ties_genes": f"{top['tie']:,}",
         "perf_ties_copies": str(TIES_COPIES),
@@ -963,7 +962,6 @@ def _ties_values(measure: dict[str, Any]) -> dict[str, str]:
         "perf_ties_per_gene_of": (
             f"each of the {len(per_gene)}" if near == len(per_gene) else f"{near} of the {len(per_gene)}"
         ),
-        "perf_ties_smallest": f"{min(run['tie'] for run in with_copies):,}",
     }
 
 
@@ -1016,6 +1014,9 @@ def page(folder: Path, out: Path) -> None:
                     values[f"perf_batch_{key}_s"] = f"{run['seconds']:.1f} s"
                     values[f"perf_batch_{key}_rate"] = f"{run['items'] / run['seconds']:,.0f}"
                     values[f"perf_batch_{key}_peak"] = f"{run['peak_gb']:.1f} GB"
+            for key in ("annotation_given", "annotation_default"):
+                if key in measure:
+                    run = measure[key]
                     values[f"perf_batch_{key}_slow"] = f"{run['slow_calls']:,}"
                     values[f"perf_batch_{key}_slow_share"] = f"{100 * run['slow_calls_seconds'] / run['seconds']:.0f} %"
             if "annotation_given" in measure:
@@ -1023,17 +1024,17 @@ def page(folder: Path, out: Path) -> None:
                 values["perf_batch_annotation_release"] = str(measure["annotation_given"]["from_release"])
             for key in ("annotation_copies_given", "annotation_copies_default"):
                 if key in measure:
-                    run = measure[key]
-                    values[f"perf_batch_{key}_copies_s"] = f"{run['copies_notes_seconds']:.0f} s"
-                    values[f"perf_batch_{key}_answers_s"] = f"{run['calls_seconds']:.0f} s"
-                    item, copies, seconds = run["copied"][0]
-                    values[f"perf_batch_{key}_top"] = item
-                    values[f"perf_batch_{key}_top_copies"] = f"{copies:,}"
-                    values[f"perf_batch_{key}_top_share"] = f"{100 * seconds / run['copies_notes_seconds']:.0f} %"
+                    values[f"perf_batch_{key}_copies_s"] = f"{measure[key]['copies_notes_seconds']:.0f} s"
             if "annotation_copies_given" in measure:
                 run = measure["annotation_copies_given"]
                 values["perf_batch_annotation_copies_items"] = f"{run['items']:,}"
                 values["perf_batch_annotation_copies_copies"] = f"{run['copies']:,}"
+                values["perf_batch_annotation_copies_given_answers_s"] = f"{run['calls_seconds']:.0f} s"
+                item, copies, seconds = run["copied"][0]
+                values["perf_batch_annotation_copies_given_top"] = item
+                values["perf_batch_annotation_copies_given_top_copies"] = f"{copies:,}"
+                share = 100 * seconds / run["copies_notes_seconds"]
+                values["perf_batch_annotation_copies_given_top_share"] = f"{share:.0f} %"
         if measure["measure"] == "ties":
             values.update(_ties_values(measure))
         if measure["measure"] == "range":
@@ -1051,8 +1052,6 @@ def page(folder: Path, out: Path) -> None:
             values["perf_harmonize_peak"] = f"{measure['peak_gb']:.1f} GB"
             features = measure["id"]["features"]
             values["perf_harmonize_features"] = ", ".join(f"{features[name]:,}" for name in DATASETS)
-    versions = sorted({m.get("idtrack", "") for m in measures})
-    values["perf_idtrack"] = ", ".join(versions)
     text = [".. The values the page of time and memory states, written by tools/measure_performance.py page."]
     text += [f".. |{key}| replace:: {value}" for key, value in sorted(values.items())]
     (out / "values.inc").write_text("\n".join(text) + "\n", encoding="utf-8")

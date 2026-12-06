@@ -340,10 +340,10 @@ def test_measure_performance_writes_the_pages_table_and_values_from_the_measures
     values = (tmp_path / "out" / "values.inc").read_text()
     assert ".. |perf_batch_ids_default_s| replace:: 48.8 s" in values
     assert ".. |perf_batch_ids_given_rate| replace:: 615" in values
-    assert ".. |perf_batch_ids_given_slow_share| replace:: 10 %" in values
     assert ".. |perf_batch_annotation_items| replace:: 58,398" in values
     assert ".. |perf_batch_annotation_release| replace:: 93" in values
     assert ".. |perf_batch_annotation_given_rate| replace:: 647" in values
+    assert ".. |perf_batch_annotation_given_slow_share| replace:: 5 %" in values
     assert ".. |perf_batch_annotation_copies_items| replace:: 58,395" in values
     assert ".. |perf_batch_annotation_copies_copies| replace:: 1,537" in values
     assert ".. |perf_batch_annotation_copies_given_copies_s| replace:: 480 s" in values
@@ -359,4 +359,3 @@ def test_measure_performance_writes_the_pages_table_and_values_from_the_measures
     assert ".. |perf_ties_per_gene_of| replace:: each of the 2" in values
     assert ".. |perf_range_widest_s| replace:: 300 s" in values
     assert ".. |perf_range_growth| replace:: 60" in values
-    assert ".. |perf_idtrack| replace:: 0.2.0" in values
