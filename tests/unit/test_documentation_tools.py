@@ -292,8 +292,8 @@ def test_measure_performance_writes_the_pages_table_and_values_from_the_measures
         "annotation_given": annotation, "annotation_default": annotation, "idtrack": "0.2.0",
     }  # fmt: skip
     (measures / "batch_homo_sapiens.json").write_text(json.dumps(batch))
-    copies = {**annotation, "items": 58395, "copies": 1537, "copies_notes_seconds": 480.4, "calls_seconds": 89.6}
-    copies["copied"] = [["RF00019", 757, 432.36], ["RF00017", 168, 30.0]]
+    copies: dict[str, object] = {**annotation, "items": 58395, "copies": 1537, "copies_notes_seconds": 480.4}
+    copies.update(calls_seconds=89.6, copied=[["RF00019", 757, 432.36], ["RF00017", 168, 30.0]])
     with_copies = {"measure": "batch", "annotation_copies_given": copies, "idtrack": "0.2.0"}
     (measures / "batch_homo_sapiens_copies.json").write_text(json.dumps(with_copies))
     tool.page(measures, tmp_path / "out")
@@ -302,7 +302,9 @@ def test_measure_performance_writes_the_pages_table_and_values_from_the_measures
         {"width": 1, "from_release": "116", "items": 3000, "readings": None, "seconds": 5.0, "peak_gb": 2.04},
         {"width": 50, "from_release": "67-116", "items": 3000, "readings": 150000, "seconds": 300.0, "peak_gb": 2.5},
     ]
-    (measures / "range_homo_sapiens.json").write_text(json.dumps({"measure": "range", "runs": runs, "idtrack": "0.2.0"}))
+    (measures / "range_homo_sapiens.json").write_text(
+        json.dumps({"measure": "range", "runs": runs, "idtrack": "0.2.0"})
+    )
     assert (tmp_path / "out" / "ties.csv").read_text().splitlines()[1] == '"not measured","","","","","",""'
 
     def tie(name, genes, copies, per_copy):

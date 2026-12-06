@@ -45,7 +45,7 @@ How each row is measured, each measure in a process of its own:
   an external database; 8,000 strings for each organism above), in three runs in one process, the run of the median
   rate kept with its median, 99th percentile and slowest call; the three runs give the same answers. A name that
   Ensembl displays for thousands of genes takes seconds, and tens of seconds for the largest families
-(:ref:`known-costs`).
+  (:ref:`known-costs`).
 
 What the default call costs (:ref:`the two questions <reading-two-questions>`). Without a release, a string is read as
 at the target, and each other meaning of it that leads to another gene is converted once more for the reading listed

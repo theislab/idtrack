@@ -77,6 +77,7 @@ import subprocess  # noqa: S404 - each measure runs in a process of its own
 import sys
 import tempfile
 import time
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -633,8 +634,8 @@ def _range_once(graph: str, width: int) -> dict[str, Any]:
     readings = [0]
     groups = dating._meanings
 
-    def counted(covered: Any) -> Any:
-        found = groups(covered)
+    def counted(releases: Sequence[int]) -> list[tuple[int, ...]]:
+        found = groups(releases)
         readings[0] += sum(len(group) for group in found)
         return found
 
