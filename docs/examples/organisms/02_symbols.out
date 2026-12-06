@@ -1,0 +1,14 @@
+homo_sapiens HGNC Symbol 41,580 at 115, 41,990 at 116
+mus_musculus MGI Symbol 77,600 at 115, 77,636 at 116
+sus_scrofa VGNC Symbol 14,363 at 115, 14,363 at 116; HGNC Symbol 14,079 at 115, 14,209 at 116
+macaca_mulatta VGNC Symbol 15,012 at 115, 15,012 at 116; HGNC Symbol 362 at 115, 130 at 116
+macaca_fascicularis VGNC Symbol 47 at 115, 47 at 116; HGNC Symbol 705 at 115, 688 at 116
+rattus_norvegicus RGD Symbol 23,266 at 115, 27,222 at 116
+danio_rerio ZFIN 26,592 at 115, 26,826 at 116
+callithrix_jacchus VGNC Symbol 26 at 115, 26 at 116; HGNC Symbol 375 at 115, 409 at 116
+pan_troglodytes VGNC Symbol 16,592 at 115, 16,592 at 116; HGNC Symbol 613 at 115, 374 at 116
+gorilla_gorilla HGNC Symbol 1,959 at 115, 10,589 at 116
+oryctolagus_cuniculus HGNC Symbol 13,091 at 115, 483 at 116
+microcebus_murinus VGNC Symbol 48 at 115, 48 at 116; HGNC Symbol 588 at 115, 623 at 116
+rabbit BRCA2 to HGNC Symbol at 116 no_target ('ENSOCUG00000016878.4',) ('no_id_in_final_database', 'target_at_other_releases')
+rabbit BRCA2 to HGNC Symbol at 115 converted ('BRCA2',) ()

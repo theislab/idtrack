@@ -5,20 +5,23 @@
 Limitations and Known Costs
 =============================
 
+.. include:: performance/values.inc
+
 What this version does not do yet, with how often it matters, and what it costs where that is not what a reader would
 expect. Each limitation says how to see it in a result and what to do about it. The terms are those of
 :doc:`concepts` and :doc:`reading`.
 
-Each size is counted by the example beside it on the graphs of the five organisms built with Ensembl 116, and the page
-shows what the example printed. A size that cites **the benchmarks** is of the answers of IDTrack 0.1.2 (0.1.3 answers
-alike), not of this version: the benchmark repository `idtrack-reproducibility
-<https://github.com/theislab/idtrack-reproducibility>`_ judges answers against Ensembl's files and the naming
-authorities, family by family, and its table of known limitations (``results/limitations/limitations.tsv``) counts
-each limitation in the complete run of the families on the graphs of 115. Such a count is of the answers the benchmark
-judged wrong (each line answered under the views ``best`` and ``all``), or, for the comparison with other tools, of the
-lines of its read sample where IDTrack 0.1.2 is wrong (:doc:`comparison`).
+Each size is counted by the example beside it on the graphs of human, mouse, pig, rhesus and cynomolgus built with
+Ensembl 116 (the five organisms the benchmarks judge), and the page shows what the example printed. A size that cites
+**the benchmarks** is of the answers of IDTrack 0.1.2 (0.1.3 answers alike), not of this version: the benchmark
+repository `idtrack-reproducibility <https://github.com/theislab/idtrack-reproducibility>`_ judges answers against
+Ensembl's files and the naming authorities, family by family, and its table of known limitations
+(``results/limitations/limitations.tsv``) counts each limitation in the complete run of the families on the graphs of
+115. Such a count is of the answers the benchmark judged wrong (each line answered under the views ``best`` and
+``all``), or, for the comparison with other tools, of the lines of its read sample where IDTrack 0.1.2 is wrong
+(:doc:`comparison`).
 
-The examples open the five graphs and share four helpers:
+The examples open these five graphs and share four helpers:
 
 .. literalinclude:: examples/limitations/01_open.py
     :language: python
@@ -232,6 +235,25 @@ The stable gene ids whose versions lie, on one assembly, on chromosomes of two n
 
 Where a move matters, convert with ``explain=True`` and read the ``places`` of the history steps.
 
+An id whose transcripts another gene holds as much as the id itself
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**An id whose transcripts of the release read one other gene holds as much as the id itself gets no note.** The note
+``id_kept_content_moved`` is given where one other gene holds strictly more of the id's transcripts of the release
+read, counted by the transcripts that vote (rule D of :ref:`concept-ranking`); where one other gene holds exactly as
+many, the answer is the id, from its record, with no note of it. Human ``ENSG00000276468`` read at 76 (it and
+``ENSG00000283846`` each hold 1 of its 7 transcripts of release 76 at the snapshot release) answers itself with the notes
+``outside_reference`` and ``lowest_score`` only. The pairs of a gene id listed at the snapshot release and the first
+release of one of its versions where this happens:
+
+.. literalinclude:: examples/limitations/38_equal_votes.py
+    :language: python
+
+.. literalinclude:: examples/limitations/38_equal_votes.out
+    :language: text
+
+Read the candidates' ``content`` in ``result.view("all")`` for such ids.
+
 An id with two lives
 ~~~~~~~~~~~~~~~~~~~~
 
@@ -277,6 +299,24 @@ known. The transcript versions of the first release, each asked at that release,
     :language: text
 
 Read ``result.read_at`` against the release asked; ask by the gene id where it matters.
+
+A protein id that Ensembl replaced by another gene's protein
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**A protein id that Ensembl replaced by another gene's protein answers the gene that held it.** A translation id is
+read as the gene that holds it at the release read, and that gene's record is followed; where Ensembl's history of
+translations replaces the id by a translation of another gene, that replacement is not followed. Human
+``ENSP00000520926``, replaced at 113 to 114 by ``ENSP00000521043`` of ENSG00000198964, answers ENSG00000243627. Of the
+translation ids no longer listed at the snapshot release that Ensembl replaced by one other translation id listed
+there in one gene, those that answer the replacing translation's gene, a tie holding it, another gene, or nothing:
+
+.. literalinclude:: examples/limitations/37_replaced_protein.py
+    :language: python
+
+.. literalinclude:: examples/limitations/37_replaced_protein.out
+    :language: text
+
+Convert the replacing protein id, or its gene, where the protein's own history matters.
 
 A symbol of the name authority can answer another gene
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -325,17 +365,28 @@ database (``from_database="HGNC Symbol"``) and read each candidate's ``entry_dat
 
 .. _limitation-spellings:
 
-A name in one letter case that another gene's link spells so
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+A name in one letter case that another gene's link gives exactly so
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**A name in one letter case that a link of another gene spells exactly so answers that gene, not the gene the name
-authority displays with it in mixed case.** Where, at one release, Ensembl displays a name for one mouse gene as the
-authority writes it (``Foxl1``) and for another gene in capitals, the string in one letter case is an exact match of the
-links spelt so, and an exact match follows only those links (:ref:`reading-matching`): the authority's gene is then not
-among the genes reached, and the rule that ranks the authority's display name first, read without letter case, ranks
-only the genes reached. Reading such strings without letter case at the exact step would undo the exact match for
-strings that do name a gene as typed, which is kept. Written as the authority writes it, the name is read as that
-gene's display name.
+**A string in one letter case that a link gives one gene exactly so as its name is read as that gene's name, not as the
+symbol that the name authority writes with the same letters in mixed case for another gene.** A string in one letter
+case is read first as a mouse symbol without letter case only where it is not exactly a name of the release
+(:ref:`reading-rules`). Where a link of another gene writes it exactly so as its name (some of UniProt's gene names and
+Rfam's labels write mouse names in capitals: at 71 Rfam's label ``SNORD12`` names three snoRNA genes, and MGI's symbol
+``Snord12`` a fourth), the string is an exact match of those links, and an exact match follows only them
+(:ref:`reading-matching`): the answer is made from the genes those links reach, which hold MGI's gene for some such
+strings and not for others. Reading such strings without letter case at the exact step would undo the exact match for
+strings that do name a gene as typed, which is kept. The strings and releases of the mouse graph where this happens, and
+how many of them answer MGI's gene:
+
+.. literalinclude:: examples/limitations/39_one_case.py
+    :language: python
+
+.. literalinclude:: examples/limitations/39_one_case.out
+    :language: text
+
+Write the name as the authority writes it, or name the authority's database (``from_database="MGI Symbol"``): either is
+read as MGI's symbol.
 
 .. _limitation-case:
 
@@ -601,12 +652,14 @@ Databases the graph does not hold
 **Identifiers of databases that the graph does not hold answer nothing.** A graph holds the databases that its
 externals configuration selects (``idtrack/default_config/<organism>_externals_modified.yml``;
 :py:meth:`idtrack.API.external_databases` lists them), and the shipped configurations do not select RNAcentral,
-UniProt's secondary accessions and entry names (but the entry names that early releases display as genes' names); the
-name authorities' own ids (HGNC, MGI, VGNC, RGD and ZFIN ids) are held as cross references of the genes
+the International Protein Index (IPI, whose accessions Ensembl attached to human proteins up to release 70 and to mouse
+proteins up to 73), UniProt's secondary accessions and entry names (but the entry names that early releases display as
+genes' names); the name authorities' own ids (HGNC, MGI, VGNC, RGD and ZFIN ids) are held as cross references of the genes
 (:ref:`selected-databases`), which no conversion reads (UniProt's isoforms, held so too, are read by the rules of their
 form: :ref:`reading-forms`). Such an identifier is not found, never another gene, unless the same string is an
 identifier of a database the graph holds: human ``Q15086`` (a secondary accession of TP53's P04637),
-``URS0000761A87`` (RNAcentral's id of a MALAT1 transcript) and ``P53_HUMAN``, mouse ``MGI:98834`` (Trp53) and pig
+``URS0000761A87`` (RNAcentral's id of a MALAT1 transcript), ``P53_HUMAN`` and ``IPI00025087``, mouse ``MGI:98834``
+(Trp53) and pig
 ``VGNC:100174`` are not found. At mouse release 49 Ensembl's GTF names many genes by their MGI accession, so these
 names are not found at 49 either (``MGI:2687328``):
 
@@ -758,13 +811,13 @@ Known costs
 
 :doc:`performance` gives the build, load, memory and conversion times of each organism, measured with this version.
 
-A name that is the display name of very many genes takes seconds on every call
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+A name that is the display name of very many genes takes seconds or tens of seconds on every call
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Ensembl displays the names of some RNA families for hundreds or thousands of genes, and ranking them by their
 display names takes time that grows with the number of genes, each time such a name is asked: nothing is kept between
 calls. These names make the slowest calls of pig and the macaques (:doc:`performance`, the slowest conversion). The
-genes such names reach:
+genes such names reach, and how long one call takes (the largest families, thousands of genes, take tens of seconds):
 
 .. literalinclude:: examples/limitations/36_costs.py
     :language: python
@@ -774,6 +827,45 @@ genes such names reach:
 
 Convert such a name once and reuse its result; in one :py:meth:`idtrack.API.convert_many` each distinct string is
 converted once.
+
+A copy of a name that many genes share costs the square of its tie's size
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+In a batch, an item that is another item with a suffix (a name a single-cell tool made unique, :ref:`reading-rules`)
+is answered as that item, and its notes are written for it again. The notes of a tie take time that grows with the
+square of the number of its genes: per copy, |perf_ties_squared| times the genes squared for |perf_ties_squared_near|
+of the |perf_ties_names| names that name the most human genes at release |perf_ties_release|, more for the others
+(:ref:`measured <time-and-memory-ties>`). A matrix whose annotation gives one name to many genes holds such copies:
+|perf_ties_name|, the name of the most genes (|perf_ties_genes|), takes |perf_ties_alone_s| alone,
+|perf_ties_copies_s| with |perf_ties_copies| copies (|perf_ties_per_copy| a copy) and |perf_ties_every_s| with a copy
+for each of its other genes (|perf_ties_every| copies). The cost changes no answer and no note. The name is the one
+that names the most genes at the release, found from the graph:
+
+.. literalinclude:: examples/limitations/41_tie_copies.py
+    :language: python
+
+.. literalinclude:: examples/limitations/41_tie_copies.out
+    :language: text
+
+A list read at a range of releases is converted once at every release of the range
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Read at a range (:ref:`dating-at-a-range`), each identifier is converted at every release of the range that the graph
+covers, also where its readings at those releases are the same: two releases at which a string reaches the same gene
+can still differ in what the search finds from there, so no release is left out. The time follows the width of the
+range times the list: on human, |perf_range_items| identifiers take |perf_range_widest_s| at |perf_range_widest|
+releases, |perf_range_growth| times as long as at one (:ref:`measured <time-and-memory-range>`). The same list of
+200 gene ids at one release and at ranges of 5, 20 and 50:
+
+.. literalinclude:: examples/limitations/40_range.py
+    :language: python
+
+.. literalinclude:: examples/limitations/40_range.out
+    :language: text
+
+Give the release where it is known (``from_release=<release>``); where it is not, date the list first
+(:py:meth:`idtrack.API.date_list`) and read it at the range its identifiers fit, rather than at a wide range chosen by
+hand.
 
 The harmonizer reads its own result cache slowly
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

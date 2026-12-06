@@ -25,7 +25,7 @@ The things
         Any string that stands for a gene in a list: an Ensembl gene id, a symbol, an id of another database.
 
     gene id
-        An Ensembl stable gene identifier (``ENSG00000141510``), with or without its version (``ENSG00000141510.20``).
+        An Ensembl stable gene identifier (``ENSG00000141510``), with or without its version (``ENSG00000141510.21``).
 
     symbol
         A gene's short name as a nomenclature committee approves it or a database writes it (``TP53``).

@@ -152,8 +152,8 @@ with its values in angle brackets.
         and against it are <n>:<m> (<origins> against <origins>).
     * - ``id_kept_content_moved``
       - warning
-      - the id read is still listed, and one other gene holds strictly more of its transcripts of the release read (a
-        release given)
+      - the id read is still listed, and one other gene holds strictly more of its transcripts of the release read,
+        counted by the transcripts that vote (a release given; :ref:`concept-ranking`, rule D)
       - <id> is still listed at <r>, but <gene> holds <k> of its <n> transcripts of release <r>: it answers a tie of the
         id and that gene, each with its evidence, while Ensembl's record names the id.
         Across a change of assembly: ... the answer stays Ensembl's record's gene, and the gene that holds the

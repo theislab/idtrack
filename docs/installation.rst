@@ -185,8 +185,11 @@ read as "Ensembl has no such release". On a slow network, raise the timeouts bef
     idtrack.settings.configure_ensembl(reading_timeout=120, rest_attempts=5)
 
 **What needs the network.** Only fetching a released graph (``idtrack fetch``, :py:meth:`idtrack.API.fetch`; from a
-mirror folder, not even that), downloading Ensembl's tables (a build) and asking for the latest release
-(:py:meth:`idtrack.API.ensembl_organism`). The names of a supported organism (``"homo_sapiens"``, ``"Homo sapiens"``,
+mirror folder, not even that), a build, and asking for the latest release (:py:meth:`idtrack.API.ensembl_organism`). A
+build downloads the tables its repository lacks and lists the folder of Ensembl's assembly mappings of each release
+it has not listed yet (both are kept in the repository); in every process it also reads over the network the schema of
+each release before 65 of an organism that has such releases, which it does not keep, so a build of such an organism
+needs the network even where its repository holds every table. The names of a supported organism (``"homo_sapiens"``, ``"Homo sapiens"``,
 ``"human"``, ``"GRCh38"``) resolve without it, and a graph on disk loads and converts without it, by its file or its name, as does a
 harmonization whose graph is on disk. The local repository may be read-only: it then serves the tables and graphs it
 holds, and a table that would have to be computed raises :py:class:`PermissionError` naming the folder.

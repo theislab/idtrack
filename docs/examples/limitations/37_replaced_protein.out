@@ -1,0 +1,7 @@
+human 3,345 ids, 2,000 asked: the replacing translation's gene 1,963, a tie holding it 6, another gene 30, nothing 1
+mouse 136 ids, 136 asked: the replacing translation's gene 95, a tie holding it 19, another gene 22, nothing 0
+pig 522 ids, 522 asked: the replacing translation's gene 471, a tie holding it 35, another gene 13, nothing 3
+rhesus 38 ids, 38 asked: the replacing translation's gene 29, a tie holding it 5, another gene 4, nothing 0
+cynomolgus 14 ids, 14 asked: the replacing translation's gene 10, a tie holding it 1, another gene 3, nothing 0
+ENSP00000520926.1 -> ENSP00000521043.1 at 113 to 114; ENSP00000521043 is held by ['ENSG00000198964.16']
+ENSP00000520926 converted ('ENSG00000243627.6',) record ()

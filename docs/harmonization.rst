@@ -177,7 +177,7 @@ conversion's rows of evidence by :py:func:`idtrack.harmonize.tie_rule` with the 
       - The tie
     * - ``first_exception``
       - The id read is still listed at the target release and one other gene holds strictly more of the transcripts it
-        had at the release read (rule D): the tie of the id and that gene.
+        had at the release read, counted by the transcripts that vote (rule D): the tie of the id and that gene.
     * - ``record``
       - Ensembl's gene record names several genes, the recorded successors (rule B).
     * - ``content``

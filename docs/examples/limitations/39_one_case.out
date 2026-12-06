@@ -1,0 +1,4 @@
+2,021 strings with a release: {"MGI's gene": 1371, 'other genes only': 627, 'no gene': 23}
+SNORD12 None read at 71: tie ('ENSMUSG00000077294.3', 'ENSMUSG00000077515.3', 'ENSMUSG00000077565.3')
+Snord12 None read at 71: converted ('ENSMUSG00000077698.3',)
+SNORD12 MGI Symbol read at 71: converted ('ENSMUSG00000077698.3',)

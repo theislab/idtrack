@@ -126,7 +126,8 @@ spreadsheet (``7157.0``, ``7.157e+03``) or with leading zeros (``07157``), lette
 Latin ones (a Cyrillic ``ТР53``), brackets, emoji and spaces inside an identifier (``TP(53)``, ``TP 53``), the text of
 a terminal's escape sequence that is left once its control character is removed (``[1mTP53[0m``), and version forms
 other than ``.<version>`` (``ENSG00000141510-5``, ``ENSG00000141510_5``, ``ENSG00000141510.v5``: a ``-`` or ``_`` and
-digits after an Ensembl id is as often a tool's suffix for a repeated name as a version, so it is no version). A Greek
+digits after an Ensembl id is as often a tool's suffix for a repeated name as a version, so it is no version; so are
+GENCODE's ids lifted to another assembly, ``ENSG00000223972.5_2``). A Greek
 letter (``IL-1β``) and a date a spreadsheet made of a symbol (``1-Mar``) are not read as the answer either; their
 readings are offered beside it (:ref:`reading-offered`).
 
@@ -206,7 +207,17 @@ would answer):
   another gene than the one an authority's symbol written before the suffix names at the release asked about
   (:ref:`limitation-suffix`): ``SRF.1`` alone is not the synonym ``SRF-1`` of SPATA6 (the reading is reported,
   ``reason="make_unique_suffix"``, and ``SRF.1`` is not found). A name is still read so (``MIR138_2`` is
-  ``MIR138-2``).
+  ``MIR138-2``). An item is read by the other items of its batch only where it is a copy, and it is one also where
+  alone it is a name by a looser reading: ``Y-RNA-2`` alone is read with its separators taken as one, as
+  ``Y_RNA.2``, a name of an earlier release, and answers that name's gene; beside ``Y-RNA`` it is that item's copy
+  (``copy:separator``) and answers its tie:
+
+  .. literalinclude:: examples/reading/05_copy.py
+      :language: python
+
+  .. literalinclude:: examples/reading/05_copy.out
+      :language: text
+
 * **A separator reading of several names that exist at one release is one answer.** Where ``-``, ``_`` and ``.``
   read as one reach several names of the release read, their answers join, the second reading reported
   (``reason="same_step"``), and the best answer of every reading whose answer rests on the strongest kind of statement among them
@@ -353,7 +364,7 @@ An Ensembl gene id without version stands for its version at the starting releas
 does not hold is not answered with another version's gene: the result has no candidate, ``status`` is
 ``"unknown_version"`` and ``known_versions`` lists the versions that exist. The one exception is a version higher than every version the
 graph holds of an id that is still active at the snapshot release: it may come from a release newer than the graph, so it
-is read as the latest version (``ENSG00000141510.25`` as ``ENSG00000141510.20``) and ``match`` is
+is read as the latest version (``ENSG00000141510.25`` as ``ENSG00000141510.21``) and ``match`` is
 ``"version_newer_than_graph"``. Transcript and translation ids are read like gene ids (with or without version) and
 converted to their gene.
 

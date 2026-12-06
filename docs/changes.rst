@@ -16,6 +16,10 @@ Version numbers follow ``pyproject.toml``; the package, its web app (`idtrack-we
 build your graphs again: a graph file of 0.1.3 (graph format 7 replaces 6) is not read, and a graph of 0.2.0 has
 another content digest than the 0.1.3 graph of the same organism and release.
 
+**The released graphs end at Ensembl 116** (June 2026), where those of 0.1.3 ended at 115. At 116 Ensembl gives human
+and mouse genes many more transcripts and translations and new versions of many of their genes, and links HGNC symbols
+to far fewer rabbit genes (:doc:`organisms` gives the counts); an answer to 115 is asked with ``to_release=115``.
+
 .. list-table::
     :header-rows: 1
     :widths: 45 55
@@ -170,13 +174,14 @@ releases 68 to 72, beside ``RNU6``); in 0.1.3 each was the other item's copy.
   ``(7, 8)``), the identical and the nearest place, the records of other databases. A gene the record reaches only
   across the mitochondrial genome and a nuclear sequence stays in ``record_answer`` and in the rows, which do not vote
   (the note ``mitochondrial_genome``).
-* **One vocabulary for every output** (:doc:`glossary`): the tables of :py:mod:`idtrack.results` give every word
-  with its meaning: :py:data:`idtrack.results.STATUSES`, :py:data:`idtrack.results.ROUTES` (what an answer rests on),
-  :py:data:`idtrack.results.CHANGES` (what became of the identifier), :py:data:`idtrack.results.NOTE_CODES` with
-  their tones, :py:data:`idtrack.results.REPORT_CLASSES`, :py:data:`idtrack.results.STEP_KINDS`. A result has the
-  fields ``route`` and ``change`` beside its ``status``, and each candidate ``route``, ``links`` and its places;
-  ``result.genes``, ``result.gene`` and ``result.target`` give the answer's genes and target directly, and
-  ``result.answer_genes`` and ``result.genes_read`` the genes of the answer and the genes read it rests on.
+* **One vocabulary for every output** (:doc:`glossary`): the tables of :py:mod:`idtrack.results` give every word with
+  its meaning: :py:data:`idtrack.results.STATUSES`, :py:data:`idtrack.results.ROUTES` (what an answer rests on),
+  :py:data:`idtrack.results.CHANGES` (what became of the identifier), :py:data:`idtrack.results.NOTE_CODES` with their
+  tones and short titles, :py:data:`idtrack.results.REPORT_CLASSES`, :py:data:`idtrack.results.STEP_KINDS`, the reasons
+  of a step with their titles (:py:data:`idtrack.results.STEP_REASON_TITLES`). A result has the fields ``route`` and
+  ``change`` beside its ``status``, and each candidate ``route``, ``links`` and its places; ``result.genes``,
+  ``result.gene`` and ``result.target`` give the answer's genes and target directly, and ``result.answer_genes`` and
+  ``result.genes_read`` the genes of the answer and the genes read it rests on.
 * **A batch's provenance**: ``convert_many`` gives the version of IDTrack, the graph's content digest and the options
   of the call (:py:class:`idtrack.results.Provenance`).
 * **Every answer says what happened, in words** (:doc:`notes`): ``result.change`` names in one word what became of the
@@ -229,12 +234,14 @@ releases 68 to 72, beside ``RNU6``); in 0.1.3 each was the other item's copy.
   what exact matching by gene id, by symbol and by both, and the release-aware walk of Ensembl's record, do with each
   feature, its class (``kept``, ``lost_by_id``, ``lost_by_symbol``, ``restored``, ``another_gene_by_symbol``,
   ``merged_in_list``, ``tie``, ``unresolved``, ``not_found``), the counts by features and by molecules, one self-contained HTML
-  page and the sentence a Methods section prints (:py:mod:`idtrack.report`).
+  page and the sentence a Methods section prints (:py:mod:`idtrack.report`); the report is written as JSON and read
+  back (:py:meth:`idtrack.results.JoinReport.to_dict`, ``from_dict``; ``idtrack join --format json``).
 * **What became of a whole release** (:doc:`crosswalks`): :py:meth:`idtrack.API.crosswalk` and ``idtrack crosswalk``
   give every gene id of one release with its class at another (``same``, ``replaced``, ``merged_into_present``,
   ``split``, ``restored_by_transcript``, ``inferred``, ``retired``, ``tie``), the conversion's words beside it;
   ``tools/make_crosswalks.py`` writes them as the files a release attaches. Tables are written as TSV with their
-  provenance, or as Parquet with the new extra ``parquet`` (``pip install "idtrack[parquet]"``).
+  provenance, or as Parquet with the new extra ``parquet`` (``pip install "idtrack[parquet]"``); a crosswalk also as
+  JSON, read back by :py:meth:`idtrack.results.Crosswalk.from_dict`.
 * **Onto a model's vocabulary** (:doc:`vocabularies`): :py:meth:`idtrack.API.map_to_vocabulary` and ``idtrack vocab``
   carry a dataset's features onto a vocabulary's tokens at the vocabulary's release, with a written rule for features
   that reach several tokens (``ties``: ``none``, ``split``, ``each``); :py:meth:`idtrack.results.VocabularyMap.apply` sums a
@@ -245,8 +252,7 @@ releases 68 to 72, beside ``RNU6``); in 0.1.3 each was the other item's copy.
   (``marmoset``), chimpanzee (``chimpanzee``), gorilla (``gorilla``), rabbit (``rabbit``) and grey mouse lemur
   (``"mouse lemur"``), each with every assembly Ensembl published for it from release 48, its externals configuration
   and its symbol databases (RGD's for rat, ZFIN's for zebrafish, VGNC's and HGNC's for the primates and HGNC's for
-  rabbit). Their graphs are built (``idtrack build rat 115``), not fetched: the catalogue lists the released graphs of
-  the five other organisms.
+  rabbit). The catalogue lists their graphs beside those of the five other organisms: ``idtrack fetch rat``.
 * **One assembly under several of Ensembl's codes**: an entry of the organism table may list ``Filings``, the releases
   at which Ensembl filed the assembly under another code or name (rabbit's OryCun2.0 is ``_3`` at 60 to 72 and ``_2``
   from 73); :py:func:`idtrack.organisms.filings`, :py:func:`~idtrack.organisms.db_suffixes` and

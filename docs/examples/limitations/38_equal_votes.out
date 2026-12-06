@@ -1,0 +1,6 @@
+human 2,453 pairs of an id and a release, 0 with the note
+mouse 1,103 pairs of an id and a release, 0 with the note
+pig 346 pairs of an id and a release, 0 with the note
+rhesus 273 pairs of an id and a release, 0 with the note
+cynomolgus 189 pairs of an id and a release, 0 with the note
+('ENSG00000276468.5',) [('ENSG00000276468.5', (1, 7)), ('ENSG00000283846.1', (1, 7))] ('outside_reference', 'lowest_score')

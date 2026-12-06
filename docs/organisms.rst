@@ -93,7 +93,7 @@ releases are an assembly of their own; no mapping between them is published, and
 places of two genes by the names of their sequence regions alone (:ref:`limitation-assembly-mapping`). No other organism
 has one genome under two codes: at its other changes of assembly, few of the genes that keep their ids keep their place
 (their sequence region, first and last base and strand at the last release of one assembly and the first of the next).
-This counts them on the graphs of human, mouse, pig and the two macaques:
+This counts them on the graphs of the twelve organisms:
 
 .. literalinclude:: examples/organisms/01_places_kept.py
     :language: python
@@ -130,8 +130,26 @@ it links to rat genes, are not selected (:doc:`databases`). Ensembl's tables of 
 of mCalJac1.pat.X, hold no cross references at all, so a marmoset graph holds no symbol or other external identifier at
 that release (:ref:`limitation-no-cross-references`).
 
-The graphs that ``idtrack fetch`` downloads by name (:doc:`graphs`) are of human, mouse, pig and the two macaques;
-the graph of another organism of this page is built (``idtrack build rat 116``, :doc:`performance` gives its cost).
+Release 116 gives one organism far fewer symbols and another many more. Ensembl links HGNC symbols to 483 rabbit genes
+at 116, where it linked them to 13,091 at 115, and to 10,589 gorilla genes, where it linked them to 1,959; HGNC is
+rabbit's only symbol database, so a rabbit gene converted to ``HGNC Symbol`` at 116 has mostly none (``no_target``, with
+the note ``target_at_other_releases``): convert to 115 for rabbit's symbols. Zebrafish genes keep ZFIN's symbols at 116;
+the HGNC symbols Ensembl linked to them up to 115, which the shipped selection does not hold, are gone. The genes that
+carry a symbol of each symbol database at 115 and 116:
+
+.. literalinclude:: examples/organisms/02_symbols.py
+    :language: python
+
+.. literalinclude:: examples/organisms/02_symbols.out
+    :language: text
+
+``idtrack fetch`` downloads the graph of every organism of this page by name (:doc:`graphs`); a graph is built
+(``idtrack build rat 116``; :doc:`performance` gives each organism's cost) for another snapshot release or for an
+externals selection of one's own. The benchmark repository judges the answers of human, mouse, pig and the two
+macaques. For the other seven organisms this version gives the build's own guarantees (the build from Ensembl's tables
+and the build with the derived tables stored give one content digest, and the graph's self-tests against Ensembl's
+tables hold, as ``idtrack verify --tables`` checks them), and the places named above where release 116 or an earlier
+one gives few names or none: rabbit's HGNC symbols at 116, zebrafish's HGNC symbols, and marmoset's release 105.
 
 IDTrack reads Ensembl ids with their versions: an organism whose Ensembl ids carry no versions is not supported (a
 graph build refuses it with an error that says so). The ids of every organism above carry versions at every release
