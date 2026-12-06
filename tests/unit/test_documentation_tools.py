@@ -311,17 +311,17 @@ def test_measure_performance_writes_the_pages_table_and_values_from_the_measures
         return {"name": name, "tie": genes, "copies": copies, "seconds": 2.0 + per_copy * copies,
                 "copies_notes_seconds": per_copy * copies}  # fmt: skip
 
-    ties = [tie("RF00026", 1000, 20, 2.0), tie("Y_RNA", 500, 20, 0.5), tie("RF00026", 1000, 0, 0.0)]
+    ties = [tie("RF00026", 1000, 20, 2.0), tie("Y_RNA", 500, 20, 1.0), tie("RF00026", 1000, 0, 0.0)]
     ties.append(tie("RF00026", 1000, 999, 2.0))
     (measures / "ties_homo_sapiens.json").write_text(
         json.dumps({"measure": "ties", "release": 116, "runs": ties, "idtrack": "0.2.0"})
     )
     tool.page(measures, tmp_path / "out")
     assert (tmp_path / "out" / "ties.csv").read_text().splitlines()[1:] == [
-        '"RF00026","1,000","20","42.0 s","40.0 s","2.00 s","2.0 µs"',
-        '"Y_RNA","500","20","12.0 s","10.0 s","0.50 s","2.0 µs"',
+        '"RF00026","1,000","20","42.0 s","40.0 s","2.0 s","2000.0 µs"',
+        '"Y_RNA","500","20","22.0 s","20.0 s","1.0 s","2000.0 µs"',
         '"RF00026","1,000","0","2.0 s","","",""',
-        '"RF00026","1,000","999","33 min","33 min","2.00 s","2.0 µs"',
+        '"RF00026","1,000","999","33 min","33 min","2.0 s","2000.0 µs"',
     ]
     assert (tmp_path / "out" / "range.csv").read_text().splitlines()[1:] == [
         '"1 (116)","5.0 s","600","1.67 ms","2.0 GB"',
@@ -355,8 +355,8 @@ def test_measure_performance_writes_the_pages_table_and_values_from_the_measures
     assert ".. |perf_ties_name| replace:: RF00026" in values
     assert ".. |perf_ties_per_copy| replace:: 2.0 s" in values
     assert ".. |perf_ties_every_s| replace:: 33 min" in values
-    assert ".. |perf_ties_squared| replace:: 2.0 µs" in values
-    assert ".. |perf_ties_squared_near| replace:: 2" in values
+    assert ".. |perf_ties_per_gene| replace:: 2000 µs" in values
+    assert ".. |perf_ties_per_gene_of| replace:: each of the 2" in values
     assert ".. |perf_range_widest_s| replace:: 300 s" in values
     assert ".. |perf_range_growth| replace:: 60" in values
     assert ".. |perf_idtrack| replace:: 0.2.0" in values

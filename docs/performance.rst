@@ -99,7 +99,7 @@ the item it copies, and its notes are written for it again. With the release giv
 |perf_batch_annotation_copies_given_copies_s| (|perf_batch_annotation_copies_default_copies_s| in the default call),
 |perf_batch_annotation_copies_given_top_share| of them for the |perf_batch_annotation_copies_given_top_copies| copies
 of |perf_batch_annotation_copies_given_top|, a name that hundreds of genes share. The notes of a tie take time that
-grows with the square of its size: the names that name the most genes at release |perf_ties_release|, each with
+grows with its size: the names that name the most genes at release |perf_ties_release|, each with
 |perf_ties_copies| copies, then the first alone and with a copy for each of its other genes, each call in a process
 of its own (:ref:`known-costs`):
 
@@ -109,8 +109,7 @@ of its own (:ref:`known-costs`):
     :file: performance/ties.csv
     :header-rows: 1
 
-For |perf_ties_squared_near| of the |perf_ties_names| names a copy costs about |perf_ties_squared| times the square of
-its tie's size (the last column); the others cost more.
+For |perf_ties_per_gene_of| names a copy costs about |perf_ties_per_gene| for each gene of its tie (the last column).
 
 .. _time-and-memory-range:
 

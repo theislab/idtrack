@@ -911,7 +911,7 @@ def _ties_table(path: Path, measure: dict[str, Any] | None) -> None:
     with open(path, "w", encoding="utf-8", newline="") as handle:
         table = csv.writer(handle, quoting=csv.QUOTE_ALL, lineterminator="\n")
         table.writerow([
-            "Name", "Genes of its tie", "Copies", "Time", "Notes of the copies", "Per copy", "Per copy and gene squared",
+            "Name", "Genes of its tie", "Copies", "Time", "Notes of the copies", "Per copy", "Per copy and gene of its tie",
         ])  # fmt: skip
         if measure is None:
             table.writerow(["not measured", "", "", "", "", "", ""])
@@ -921,8 +921,8 @@ def _ties_table(path: Path, measure: dict[str, Any] | None) -> None:
             table.writerow([
                 run["name"], f"{run['tie']:,}", f"{run['copies']:,}", _seconds(run["seconds"]),
                 _seconds(run["copies_notes_seconds"]) if per_copy is not None else "",
-                f"{per_copy:.2f} s" if per_copy is not None else "",
-                f"{1e6 * per_copy / run['tie'] ** 2:.1f} µs" if per_copy is not None else "",
+                _short(per_copy) if per_copy is not None else "",
+                f"{1e6 * per_copy / run['tie']:.1f} µs" if per_copy is not None else "",
             ])  # fmt: skip
 
 
@@ -930,19 +930,24 @@ def _seconds(seconds: float) -> str:
     return _minutes(seconds) if seconds >= 600 else f"{seconds:.1f} s"
 
 
+def _short(seconds: float) -> str:
+    return f"{seconds:.1f} s" if seconds >= 1 else f"{1000 * seconds:.1f} ms"
+
+
 def _ties_values(measure: dict[str, Any]) -> dict[str, str]:
     """The values of the sentences on names with copies: the most shared name's calls, and how a copy's cost grows.
 
-    A copy's cost per gene of its tie squared, for each name with copies: its median, and how many names lie within a
-    quarter of it (the names whose copies cost the square of the tie's size times one constant).
+    A copy's cost per gene of its tie, for each name with copies: its median, and how many of the names lie within a
+    quarter of it (the names whose copies cost the tie's size times one constant).
     """
     runs = measure["runs"]
     with_copies = [run for run in runs if run["copies"] == TIES_COPIES]
     top = with_copies[0]
     alone = next(run for run in runs if run["name"] == top["name"] and run["copies"] == 0)
     every = max((run for run in runs if run["name"] == top["name"]), key=lambda run: run["copies"])
-    squared = [run["copies_notes_seconds"] / run["copies"] / run["tie"] ** 2 for run in with_copies]
-    median = statistics.median(squared)
+    per_gene = [run["copies_notes_seconds"] / run["copies"] / run["tie"] for run in with_copies]
+    median = statistics.median(per_gene)
+    near = sum(abs(value - median) <= median / 4 for value in per_gene)
     return {
         "perf_ties_release": str(measure["release"]),
         "perf_ties_names": str(len(with_copies)),
@@ -950,12 +955,14 @@ def _ties_values(measure: dict[str, Any]) -> dict[str, str]:
         "perf_ties_genes": f"{top['tie']:,}",
         "perf_ties_copies": str(TIES_COPIES),
         "perf_ties_copies_s": _seconds(top["seconds"]),
-        "perf_ties_per_copy": f"{top['copies_notes_seconds'] / top['copies']:.1f} s",
+        "perf_ties_per_copy": _short(top["copies_notes_seconds"] / top["copies"]),
         "perf_ties_alone_s": _seconds(alone["seconds"]),
         "perf_ties_every": f"{every['copies']:,}",
         "perf_ties_every_s": _seconds(every["seconds"]),
-        "perf_ties_squared": f"{1e6 * median:.1f} µs",
-        "perf_ties_squared_near": str(sum(abs(value - median) <= median / 4 for value in squared)),
+        "perf_ties_per_gene": f"{1e6 * median:.0f} µs",
+        "perf_ties_per_gene_of": (
+            f"each of the {len(per_gene)}" if near == len(per_gene) else f"{near} of the {len(per_gene)}"
+        ),
         "perf_ties_smallest": f"{min(run['tie'] for run in with_copies):,}",
     }
 
@@ -1039,7 +1046,8 @@ def page(folder: Path, out: Path) -> None:
             values["perf_harmonize_id_s"] = f"{measure['id']['construct_s']:.0f} s"
             values["perf_harmonize_symbol_s"] = f"{measure['symbol']['construct_s']:.0f} s"
             merges = [measure[by]["intersect_s"] for by in ("id", "symbol")]
-            values["perf_harmonize_merge_s"] = f"{min(merges):.0f} to {max(merges):.0f} s"
+            low, high = f"{min(merges):.0f}", f"{max(merges):.0f}"
+            values["perf_harmonize_merge_s"] = f"{low} s" if low == high else f"{low} to {high} s"
             values["perf_harmonize_peak"] = f"{measure['peak_gb']:.1f} GB"
             features = measure["id"]["features"]
             values["perf_harmonize_features"] = ", ".join(f"{features[name]:,}" for name in DATASETS)
