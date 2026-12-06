@@ -1,1 +1,4 @@
-None of the other organisms' graphs was measured with this version; ``tools/measure_performance.py`` measures them as it measures the five above.
+.. csv-table::
+    :file: organisms_other.csv
+    :header-rows: 1
+    :stub-columns: 1

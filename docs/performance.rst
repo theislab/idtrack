@@ -44,7 +44,8 @@ How each row is measured, each measure in a process of its own:
   other external ids, each read at a seeded release of its life and converted to the snapshot release, one in four to
   an external database; 8,000 strings for each organism above), in three runs in one process, the run of the median
   rate kept with its median, 99th percentile and slowest call; the three runs give the same answers. A name that
-  Ensembl displays for thousands of genes takes seconds (:ref:`known-costs`).
+  Ensembl displays for thousands of genes takes seconds, and tens of seconds for the largest families
+(:ref:`known-costs`).
 
 What the default call costs (:ref:`the two questions <reading-two-questions>`). Without a release, a string is read as
 at the target, and each other meaning of it that leads to another gene is converted once more for the reading listed
@@ -57,18 +58,75 @@ human with :py:meth:`idtrack.API.convert_many`, the graph loaded first, each cal
     :widths: 50 25 25
 
     * - Batch
-      - A release given (``from_release=116``)
+      - A release given (``from_release``: 116; for the annotation's names, 93)
       - The default call (no release)
-    * - 30,000 identifiers: 20,000 gene ids and 10,000 names shaped like symbols, a seeded sample of the graph's
+    * - 30,000 identifiers: 20,000 gene ids and 10,000 names shaped like symbols, a seeded sample of the graph's own
+        identifiers
       - |perf_batch_ids_given_s| (|perf_batch_ids_given_rate| a second), peak |perf_batch_ids_given_peak|
       - |perf_batch_ids_default_s| (|perf_batch_ids_default_rate| a second), peak |perf_batch_ids_default_peak|
     * - 20,000 distinct gene names of public mutation tables (the names the benchmark repository's experiment
         ``crossmodal`` reads from them)
       - |perf_batch_names_given_s| (|perf_batch_names_given_rate| a second), peak |perf_batch_names_given_peak|
       - |perf_batch_names_default_s| (|perf_batch_names_default_rate| a second), peak |perf_batch_names_default_peak|
+    * - The |perf_batch_annotation_items| distinct gene names of Ensembl's annotation of release
+        |perf_batch_annotation_release|, each gene's display name there as the graph records it: the features of a
+        matrix made with that annotation, converted to release 116
+      - |perf_batch_annotation_given_s| (|perf_batch_annotation_given_rate| a second), peak
+        |perf_batch_annotation_given_peak|
+      - |perf_batch_annotation_default_s| (|perf_batch_annotation_default_rate| a second), peak
+        |perf_batch_annotation_default_peak|
+    * - The name of every gene of the same annotation, |perf_batch_annotation_copies_items| names, the names of
+        several genes made unique by a suffix as a matrix's features are (``RF00019``, ``RF00019-1``, ...):
+        |perf_batch_annotation_copies_copies| of them copies
+      - |perf_batch_annotation_copies_given_s| (|perf_batch_annotation_copies_given_rate| a second), peak
+        |perf_batch_annotation_copies_given_peak|
+      - |perf_batch_annotation_copies_default_s| (|perf_batch_annotation_copies_default_rate| a second), peak
+        |perf_batch_annotation_copies_default_peak|
 
 Names cost more than gene ids in the default call because a name's meanings are read from every database that files
-it, and a name that has named several genes is converted once more for each of them.
+it, and a name that has named several genes is converted once more for each of them. The answer's change and notes
+are written a second time once its other meanings are listed. The annotation's names are converted faster, name for
+name, than the mutation tables' names: each is the display name of a gene at the release it is read at, and most of
+them name one gene, whose history from that release to 116 is followed once. Its few slow calls are names that
+Ensembl displays for very many genes, such as the families of Rfam (:ref:`known-costs`): the calls that take a second
+or more, |perf_batch_annotation_given_slow| with the release given and |perf_batch_annotation_default_slow| in the
+default call, take |perf_batch_annotation_given_slow_share| and |perf_batch_annotation_default_slow_share| of the
+batch's time.
+
+The names made unique cost more than the distinct names for their copies, not their answers: a copy is answered as
+the item it copies, and its notes are written for it again. With the release given, the conversions take
+|perf_batch_annotation_copies_given_answers_s| and the notes of the copies
+|perf_batch_annotation_copies_given_copies_s| (|perf_batch_annotation_copies_default_copies_s| in the default call),
+|perf_batch_annotation_copies_given_top_share| of them for the |perf_batch_annotation_copies_given_top_copies| copies
+of |perf_batch_annotation_copies_given_top|, a name that hundreds of genes share. The notes of a tie take time that
+grows with the square of its size: the names that name the most genes at release |perf_ties_release|, each with
+|perf_ties_copies| copies, then the first alone and with a copy for each of its other genes, each call in a process
+of its own (:ref:`known-costs`):
+
+.. _time-and-memory-ties:
+
+.. csv-table::
+    :file: performance/ties.csv
+    :header-rows: 1
+
+For |perf_ties_squared_near| of the |perf_ties_names| names a copy costs about |perf_ties_squared| times the square of
+its tie's size (the last column); the others cost more.
+
+.. _time-and-memory-range:
+
+A list read at a range of releases (:ref:`dating-at-a-range`) is converted at every release of the range: measured on
+human with :py:meth:`idtrack.API.convert_many`, the first |perf_range_items| identifiers of the batch of 30,000 above,
+read at ranges that end at release 116, each call in a process of its own:
+
+.. csv-table::
+    :file: performance/range.csv
+    :header-rows: 1
+
+The cost follows the width of the range times the list: from five releases on, each identifier and release costs
+about as much (the last column, a little less than a reading at one release), so a range of |perf_range_widest|
+releases takes |perf_range_growth| times as long as one release, and the peak memory stays that of one release. A list
+whose release is known is given that release (``from_release=<release>``); a range is for a list that cannot be dated
+more narrowly (:ref:`known-costs`).
 
 Each conversion has a budget (:py:class:`idtrack.settings.SearchSettings`: 200,000 search states and 30 s by default;
 ``API.load(path, search=SearchSettings(...))`` sets other defaults for an API, and ``budget_states=`` /

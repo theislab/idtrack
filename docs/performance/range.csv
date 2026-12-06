@@ -1,0 +1,5 @@
+"Releases in the range","Time","Identifiers a second","Per identifier and release","Peak"
+"1 (116)","5.6 s","538","1.86 ms","2.4 GB"
+"5 (112-116)","19.8 s","152","1.32 ms","2.4 GB"
+"20 (97-116)","69.7 s","43","1.16 ms","2.4 GB"
+"50 (67-116)","178.0 s","17","1.19 ms","2.4 GB"

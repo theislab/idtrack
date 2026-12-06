@@ -190,6 +190,57 @@ def test_measure_performance_times_a_fixed_sample_with_equal_answers(real_world)
     assert measured["median_ms"] <= measured["p99_ms"] <= 1000 * measured["slowest_s"]
 
 
+@needs_pig_tables
+def test_measure_performance_names_an_old_annotation_by_its_display_names(real_world) -> None:
+    """The annotation's batch is each gene's display name at its release, as the graph records it, once per name.
+
+    Made unique, it is one name per gene, a repeated name followed by ``-<n>`` as AnnData makes it unique.
+
+    Fails if a name is not the display name of a gene listed at the release, or a name is given twice; made unique, if
+    a name is given twice, or a name is neither a display name nor one followed by ``-<n>``.
+    """
+    tool = load_tool("measure_performance")
+    api = real_world(PIG).api
+    graph = api.graph
+    release = min(r for r in api.releases() if r >= tool.ANNOTATION_RELEASE)
+    names = tool.annotation_names(api, release)
+    assert names and len(names) == len(set(names))
+    shown = {
+        name.casefold()
+        for gene in (n for n in graph.nodes if graph.node_type(n) == "ensembl_gene" and graph.is_active(n, release))
+        for name in graph.predecessors(gene)
+        if any(mask >> release & 1 for mask in graph.display_links(name, gene).values())
+    }
+    assert {name.casefold() for name in names} <= shown
+    unique = tool.annotation_names(api, release, made_unique=True)
+    assert len(unique) == len(set(unique)) > len(names)
+    copies = [name for name in unique if name not in set(names)]
+    assert all(re.fullmatch(r"-[0-9]+", name[len(name.rsplit("-", 1)[0]) :]) for name in copies)
+    assert {name.rsplit("-", 1)[0] for name in copies} <= set(names)
+
+
+@needs_pig_tables
+def test_measure_performance_reads_a_list_at_every_release_of_a_range(real_world, monkeypatch) -> None:
+    """A list read at a range is counted as one reading per identifier and release of the range the graph covers.
+
+    Fails if the readings counted are not the list's identifiers times the releases covered, if a range of one release
+    is counted as a range, or if the count is left in place after the call.
+    """
+    from idtrack import dating
+
+    tool = load_tool("measure_performance")
+    world = real_world(PIG)
+    graph = idtrack.API.graph_path(PIG, SNAPSHOT, world.repository)
+    monkeypatch.setattr(tool, "RANGE_ITEMS", 20)
+    meanings = dating._meanings  # noqa: SLF001
+    last = world.api.graph.snapshot_release
+    covered = [r for r in world.api.releases() if last - 2 <= r <= last]
+    wide, one = tool._range_once(graph, 3), tool._range_once(graph, 1)  # noqa: SLF001
+    assert wide["items"] == wide["distinct"] == 20 and wide["readings"] == 20 * len(covered)
+    assert wide["from_release"] == f"{last - 2}-{last}" and one["from_release"] == str(last) and one["readings"] is None
+    assert dating._meanings is meanings  # noqa: SLF001
+
+
 def test_measure_performance_links_only_ensembl_tables_into_a_first_build(tmp_path) -> None:
     """The repository of a first build holds Ensembl's own tables, the index and the assembly mappings, and nothing derived.
 
@@ -234,10 +285,46 @@ def test_measure_performance_writes_the_pages_table_and_values_from_the_measures
     for organism in ("homo_sapiens", "macaca_fascicularis"):
         (measures / f"graph_{organism}.json").write_text(json.dumps({**graph, "organism": organism}))
     (measures / "build_macaca_fascicularis.json").write_text(json.dumps({**build, "organism": "macaca_fascicularis"}))
-    run = {"items": 30000, "seconds": 48.75, "peak_gb": 2.46}
-    batch = {"measure": "batch", "organism": "homo_sapiens", "ids_given": run, "ids_default": run, "idtrack": "0.2.0"}
+    run = {"items": 30000, "seconds": 48.75, "peak_gb": 2.46, "slow_calls": 3, "slow_calls_seconds": 4.875}
+    annotation = {**run, "items": 58398, "seconds": 90.2, "from_release": 93}
+    batch = {
+        "measure": "batch", "organism": "homo_sapiens", "ids_given": run, "ids_default": run,
+        "annotation_given": annotation, "annotation_default": annotation, "idtrack": "0.2.0",
+    }  # fmt: skip
     (measures / "batch_homo_sapiens.json").write_text(json.dumps(batch))
+    copies = {**annotation, "items": 58395, "copies": 1537, "copies_notes_seconds": 480.4, "calls_seconds": 89.6}
+    copies["copied"] = [["RF00019", 757, 432.36], ["RF00017", 168, 30.0]]
+    with_copies = {"measure": "batch", "annotation_copies_given": copies, "idtrack": "0.2.0"}
+    (measures / "batch_homo_sapiens_copies.json").write_text(json.dumps(with_copies))
     tool.page(measures, tmp_path / "out")
+    assert (tmp_path / "out" / "range.csv").read_text().splitlines()[1] == '"not measured","","","",""'
+    runs = [
+        {"width": 1, "from_release": "116", "items": 3000, "readings": None, "seconds": 5.0, "peak_gb": 2.04},
+        {"width": 50, "from_release": "67-116", "items": 3000, "readings": 150000, "seconds": 300.0, "peak_gb": 2.5},
+    ]
+    (measures / "range_homo_sapiens.json").write_text(json.dumps({"measure": "range", "runs": runs, "idtrack": "0.2.0"}))
+    assert (tmp_path / "out" / "ties.csv").read_text().splitlines()[1] == '"not measured","","","","","",""'
+
+    def tie(name, genes, copies, per_copy):
+        return {"name": name, "tie": genes, "copies": copies, "seconds": 2.0 + per_copy * copies,
+                "copies_notes_seconds": per_copy * copies}  # fmt: skip
+
+    ties = [tie("RF00026", 1000, 20, 2.0), tie("Y_RNA", 500, 20, 0.5), tie("RF00026", 1000, 0, 0.0)]
+    ties.append(tie("RF00026", 1000, 999, 2.0))
+    (measures / "ties_homo_sapiens.json").write_text(
+        json.dumps({"measure": "ties", "release": 116, "runs": ties, "idtrack": "0.2.0"})
+    )
+    tool.page(measures, tmp_path / "out")
+    assert (tmp_path / "out" / "ties.csv").read_text().splitlines()[1:] == [
+        '"RF00026","1,000","20","42.0 s","40.0 s","2.00 s","2.0 µs"',
+        '"Y_RNA","500","20","12.0 s","10.0 s","0.50 s","2.0 µs"',
+        '"RF00026","1,000","0","2.0 s","","",""',
+        '"RF00026","1,000","999","33 min","33 min","2.00 s","2.0 µs"',
+    ]
+    assert (tmp_path / "out" / "range.csv").read_text().splitlines()[1:] == [
+        '"1 (116)","5.0 s","600","1.67 ms","2.0 GB"',
+        '"50 (67-116)","300.0 s","10","2.00 ms","2.5 GB"',
+    ]
     rows = (tmp_path / "out" / "organisms.csv").read_text().splitlines()
     assert rows[0] == '"","Cynomolgus","Human"'
     assert rows[1] == '"First build (Ensembl\'s tables on disk)","12 min","not measured"'
@@ -251,4 +338,23 @@ def test_measure_performance_writes_the_pages_table_and_values_from_the_measures
     values = (tmp_path / "out" / "values.inc").read_text()
     assert ".. |perf_batch_ids_default_s| replace:: 48.8 s" in values
     assert ".. |perf_batch_ids_given_rate| replace:: 615" in values
+    assert ".. |perf_batch_ids_given_slow_share| replace:: 10 %" in values
+    assert ".. |perf_batch_annotation_items| replace:: 58,398" in values
+    assert ".. |perf_batch_annotation_release| replace:: 93" in values
+    assert ".. |perf_batch_annotation_given_rate| replace:: 647" in values
+    assert ".. |perf_batch_annotation_copies_items| replace:: 58,395" in values
+    assert ".. |perf_batch_annotation_copies_copies| replace:: 1,537" in values
+    assert ".. |perf_batch_annotation_copies_given_copies_s| replace:: 480 s" in values
+    assert ".. |perf_batch_annotation_copies_given_answers_s| replace:: 90 s" in values
+    assert ".. |perf_batch_annotation_copies_given_top| replace:: RF00019" in values
+    assert ".. |perf_batch_annotation_copies_given_top_copies| replace:: 757" in values
+    assert ".. |perf_batch_annotation_copies_given_top_share| replace:: 90 %" in values
+    assert ".. |perf_range_items| replace:: 3,000" in values
+    assert ".. |perf_ties_name| replace:: RF00026" in values
+    assert ".. |perf_ties_per_copy| replace:: 2.0 s" in values
+    assert ".. |perf_ties_every_s| replace:: 33 min" in values
+    assert ".. |perf_ties_squared| replace:: 2.0 µs" in values
+    assert ".. |perf_ties_squared_near| replace:: 2" in values
+    assert ".. |perf_range_widest_s| replace:: 300 s" in values
+    assert ".. |perf_range_growth| replace:: 60" in values
     assert ".. |perf_idtrack| replace:: 0.2.0" in values

@@ -181,8 +181,9 @@ one list, and its provenance names the range and the dating:
 file.) A single identifier with ``"infer"`` is dated alone: it fits every release at which it is an identifier.
 
 **The cost.** Reading at a range costs one conversion per release of the range: a list dated to one or two releases
-costs one or two batches; a short list that cannot date itself is read at every release it fits, which is cheap because
-the list is short. Dating itself reads each identifier at the runs of releases at which its readings change.
+costs one or two batches, and a list that cannot date itself is read at every release it fits, so the time follows the
+width of the range times the list (:ref:`measured <time-and-memory-range>`; give the release where it is known). Dating
+itself reads each identifier at the runs of releases at which its readings change.
 
 
 **From the command line**, ``idtrack date <graph> <file>`` prints a list's dating, and ``idtrack convert -f <file>
