@@ -27,7 +27,7 @@ entry of a graph format this version does not read (a catalogue not made again a
 one line per graph and exits with status 0 when every graph is right, 1 otherwise.
 
 Time: loading and digesting a graph takes seconds (human about 7 s and 2.0 GB of memory); ``check`` adds the copy or
-download of each file (about 780 MB for the twelve organisms' graphs at Ensembl 115).
+download of each file (about 830 MB for the twelve organisms' graphs at Ensembl 116).
 """
 
 from __future__ import annotations
