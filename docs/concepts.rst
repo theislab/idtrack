@@ -297,7 +297,9 @@ The rules, in this order (:py:mod:`idtrack.engine.decide`):
         where places are missing or cannot be compared the content is the one in which every holder votes.
     * - D, stated exceptions
       - Where the id read is still listed at the target, a release was given, and one other gene holds strictly more of
-        the transcripts it had at that release, within one assembly the answer is a tie of the id and that gene (the id
+        the transcripts it had at that release (counted as the content counts them, by the transcripts that vote, so that
+        a holder of another id that lies apart from the gene read, a holder across the mitochondrial genome and a nuclear
+        sequence, and a copy outside the reference sequence that is set apart count none), within one assembly the answer is a tie of the id and that gene (the id
         first; Ensembl's record names the id), and across a change of assembly the id stands; the note
         ``id_kept_content_moved`` says so. Where, with a release given and within one assembly, the record's one gene
         is another id and one other gene holds strictly more of the transcripts, the record's gene stands with the note
@@ -330,6 +332,27 @@ The rules, in this order (:py:mod:`idtrack.engine.decide`):
     * - K, inference off
       - ``inference=False`` asks the record and the content only: every row is then a row of Ensembl's tables.
 
+Rule D counts the transcripts as the content counts them. Mouse ENSMUSG00000067562 read at 48 answers itself without
+the note: its one transcript of release 48 is held at the target release by ENSMUSG00000067561, which lies apart from
+it, and that row of evidence does not vote:
+
+.. literalinclude:: examples/concepts/08_votes.py
+    :language: python
+
+.. literalinclude:: examples/concepts/08_votes.out
+    :language: text
+
+A row does not say why it does not vote: the reason is one of the rules above, read from the row's events (an event
+of a fork) or from the two genes' places, as here. A gene that only rows that do not vote name is still a candidate:
+its ``links`` are empty and its ``route`` is ``None``, its ``path`` holds the steps to the gene read alone, it is never
+part of the best answer, and ``result.evidence_of(gene)`` gives its rows. Human ``XM_001719071``:
+
+.. literalinclude:: examples/concepts/09_no_links.py
+    :language: python
+
+.. literalinclude:: examples/concepts/09_no_links.out
+    :language: text
+
 Each choice between two readings that a measured comparison may change is a constant of
 :py:mod:`idtrack.engine.defaults`, at its default above. A result says what decided it (``result.decided_by``, a key
 of :py:data:`idtrack.results.DECIDED_BY`: ``same_release``, a kind of statement, ``shared_identifier`` or ``tie``),
@@ -339,7 +362,8 @@ record never does so silently), and how many independent **origins** agree on it
 coordinates behind the place, the attachment of another database's record behind a shared identifier;
 ``corroborated`` where two or three are for and none against, ``single`` where one is, ``contested`` where one that
 speaks names only other genes). A candidate's ``content`` gives its share of the transcripts (``(7, 8)``), its
-``links`` the kinds of evidence that name its gene and its ``route`` the strongest of them; ``result.fork`` says
+``links`` the kinds of evidence that name its gene and vote (empty for a candidate that only rows that do not vote
+name) and its ``route`` the strongest of them; ``result.fork`` says
 whether an event of the answer's rows belongs to a fork. The **class** of an answer, ``result.answer_class``, is the
 label ``"<decided_by>/<agreement>/<assembly relation>/<fork|no_fork>"`` (``place/single/same/fork``), a function of
 the rows; ``api.verify_evidence(result)`` finds every row again in the graph's stored tables by the look-ups of each
@@ -571,7 +595,8 @@ assemblies that serve them, and for a gene its places) and every step once (:py:
 kind, ``entry``, ``history``, ``self_loop``, ``shared_identifier`` (either side of a bridge), ``final`` or ``identity``; the releases;
 Ensembl's score; the splits and merges of a history event; where the later gene lies relative to the earlier one,
 ``places``; the databases and assembly of a cross reference; why it was taken, ``reason``). Each candidate lists the
-indices of its steps (``path`` to the gene, ``final_path`` from the gene to the target). ``result.path.shared_identifiers``
+indices of its steps (``path`` to the gene, or to the gene read where neither Ensembl's record nor a voting row
+reaches it, ``final_path`` from the gene to the target). ``result.path.shared_identifiers``
 lists every bridge considered, and ``result.path.refused`` the history steps refused.
 
 .. literalinclude:: examples/concepts/07_explained.py

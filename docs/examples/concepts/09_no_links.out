@@ -1,0 +1,3 @@
+tie ('NBPF11', 'NBPF9', 'NBPF14', 'NBPF19', 'NBPF10')
+ENSG00000142794.21 False () None | path ends at ENSG00000203832.4
+    kept_transcript ('ENST00000454000',) votes: False read as: ENSG00000203832.4 place: apart

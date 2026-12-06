@@ -1289,14 +1289,21 @@ class Candidate(_Result):
             transcript or translation that belonged to the gene at another release; ``None``: no gene has an id in
             the requested database and the gene itself is the target.
         path (tuple[int, ...]): With ``explain``: the indices of :py:attr:`ExplainedPath.steps` from the identifier
-            to :py:attr:`gene`, in order; empty otherwise.
+            to the gene it was read as (:py:attr:`entry_gene`) and on to :py:attr:`gene`, in order: Ensembl's record
+            walked to it, the steps through a shared identifier, or one step of the strongest kind of its voting rows
+            that a step shows (:py:attr:`EvidenceKind.step`). A candidate reached by none of these, such as one that
+            only rows that do not vote name (:py:attr:`links` is empty), has the steps to :py:attr:`entry_gene` alone;
+            :py:meth:`ConversionResult.evidence_of` gives the rows that name it. Empty without ``explain``.
         final_path (tuple[int, ...]): With ``explain``: the indices of the steps from :py:attr:`gene` to
             :py:attr:`target` (empty when the gene is the target).
         route (str | None): What the candidate rests on, a key of :py:data:`ROUTES` (:py:func:`route_of` of
-            :py:attr:`links`); ``None`` where the engine did not state it.
-        links (tuple[str, ...]): The kinds of the evidence that names the candidate's gene (keys of
-            :py:data:`EVIDENCE_KINDS`: the kinds of its rows of :py:attr:`ConversionResult.evidence` that count), each
-            once, the strongest first; empty where the engine did not state them (then :py:attr:`route` is ``None``).
+            :py:attr:`links`); ``None`` where :py:attr:`links` is empty.
+        links (tuple[str, ...]): The kinds of the rows of :py:attr:`ConversionResult.evidence` that name the
+            candidate's gene and vote (keys of :py:data:`EVIDENCE_KINDS`), each once, the strongest first. Empty where
+            only rows that do not vote name it: a transcript whose record leads to several ids or whose id has several
+            holders, a holder that lies apart or across the mitochondrial genome and a nuclear sequence, a gene that
+            only overlaps the place, a step of the record across the two genomes (then :py:attr:`route` is ``None``).
+            Such a candidate is never part of the best answer.
         place_at_start (GenePlace | None): Where :py:attr:`entry_gene` lies at the release read; ``None`` where the
             graph holds no place or it was not asked.
         place_at_target (GenePlace | None): Where :py:attr:`gene` lies at the target release; ``None`` likewise.
