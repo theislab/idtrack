@@ -43,9 +43,10 @@ FAMILY_DATABASES: frozenset[str] = frozenset({"RFAM"})
 #: (:py:meth:`idtrack.graph.TheGraph.edit_counter_databases`): a version of the sequence holds while the link holds, so
 #: that "the releases at which the accession had that version" are a stretch of time; a number that changes with nearly
 #: every release (UniProt's entry version, ``Q9TSV4.120``) identifies no state that a typed version could mean. Measured
-#: on the five graphs of Ensembl 115: RefSeq, CCDS, Havana and Vega 0 to 3.8 % of the pairs (human's Havana translations
-#: 14.6 %), UniProt's Swiss-Prot and TrEMBL 58 to 99.7 % (the documentation's page How an identifier is read); one
-#: half lies in the gap between the two.
+#: on the graphs of human, mouse, pig, rhesus and cynomolgus of Ensembl 116: RefSeq, CCDS, Havana and Vega 0 to 3.7 % of
+#: the pairs (human's Havana translations 14.6 %, and human's ``Vega gene`` 45.5 % of its 11 pairs), UniProt's
+#: Swiss-Prot and TrEMBL 61.8 to 99.8 % (the documentation's page How an identifier is read); one half lies in the gap
+#: between the two.
 VERSION_EDIT_COUNTER_SHARE = 0.5
 
 #: External databases whose ids name a clone or a region rather than a gene, or a family of genes
