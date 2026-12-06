@@ -360,6 +360,28 @@ class TestConversionResult:
         ids = result((candidate("G.1", "S1"), candidate("G.1", "S2")), status="tie")
         assert (ids.gene, ids.target, ids.targets()) == ("G.1", None, ("S1", "S2"))
 
+    def test_the_genes_of_a_tie_are_told_from_the_decision_s_by_a_set(self):
+        """The best candidates' genes outside the decision's are told apart by one set of the decision's genes.
+
+        Not by a search of its tuple for each gene, which made the genes of a tie cost the square of its size.
+        """
+
+        class Searched(tuple):
+            searches = 0
+
+            def __contains__(self, item):
+                type(self).searches += 1
+                return super().__contains__(item)
+
+        tie = result(
+            (candidate("G.1", "S"), candidate("H.1", "T"), candidate("K.1", "U")),
+            status="tie",
+            answer_genes=Searched(("G.1",)),
+            answer_read=("G.1",),
+        )
+        assert tie.genes == ("G.1", "H.1", "K.1")
+        assert Searched.searches == 0
+
     def test_no_target_never_has_a_gene_id_as_its_target(self):
         """For ``no_target`` the gene is the gene and the target is empty; the targets stand in as they do."""
         none = result((candidate("G.1", "G.1"),), status="no_target", final_database="ensembl_gene")

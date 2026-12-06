@@ -1815,7 +1815,8 @@ class ConversionResult(_Result):
         for a result that states none, the genes of the best candidates.
         """
         found = dict.fromkeys(c.gene for c in self.best)
-        return (*self.answer_genes, *(gene for gene in found if gene not in self.answer_genes))
+        decided = set(self.answer_genes)
+        return (*self.answer_genes, *(gene for gene in found if gene not in decided))
 
     @property
     def genes_read(self) -> tuple[str, ...]:
