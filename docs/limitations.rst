@@ -811,13 +811,14 @@ Known costs
 
 :doc:`performance` gives the build, load, memory and conversion times of each organism, measured with this version.
 
-A name that is the display name of very many genes takes seconds or tens of seconds on every call
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+A name that is the display name of very many genes takes seconds on every call
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Ensembl displays the names of some RNA families for hundreds or thousands of genes, and ranking them by their
 display names takes time that grows with the number of genes, each time such a name is asked: nothing is kept between
 calls. These names make the slowest calls of pig and the macaques (:doc:`performance`, the slowest conversion). The
-genes such names reach, and how long one call takes (the largest families, thousands of genes, take tens of seconds):
+genes such names reach, and how long one call takes (the largest families, thousands of genes, take more than ten
+seconds):
 
 .. literalinclude:: examples/limitations/36_costs.py
     :language: python
@@ -828,14 +829,13 @@ genes such names reach, and how long one call takes (the largest families, thous
 Convert such a name once and reuse its result; in one :py:meth:`idtrack.API.convert_many` each distinct string is
 converted once.
 
-A copy of a name that many genes share costs the square of its tie's size
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+A copy of a name that many genes share costs time in proportion to its tie's size
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 In a batch, an item that is another item with a suffix (a name a single-cell tool made unique, :ref:`reading-rules`)
 is answered as that item, and its notes are written for it again. The notes of a tie take time that grows with the
-square of the number of its genes: per copy, |perf_ties_squared| times the genes squared for |perf_ties_squared_near|
-of the |perf_ties_names| names that name the most human genes at release |perf_ties_release|, more for the others
-(:ref:`measured <time-and-memory-ties>`). A matrix whose annotation gives one name to many genes holds such copies:
+number of its genes: per copy, about |perf_ties_per_gene| for each gene of the tie, for |perf_ties_per_gene_of| names
+that name the most human genes at release |perf_ties_release| (:ref:`measured <time-and-memory-ties>`). A matrix whose annotation gives one name to many genes holds such copies:
 |perf_ties_name|, the name of the most genes (|perf_ties_genes|), takes |perf_ties_alone_s| alone,
 |perf_ties_copies_s| with |perf_ties_copies| copies (|perf_ties_per_copy| a copy) and |perf_ties_every_s| with a copy
 for each of its other genes (|perf_ties_every| copies). The cost changes no answer and no note. The name is the one
