@@ -13,8 +13,10 @@ Usage (from the root of the repository, with the package importable)::
 
 Each measure writes one JSON file; ``page`` reads every file of a folder and writes the data the page includes
 (``docs/performance/`` by default): ``organisms.csv``, the table of human, mouse, pig and the two macaques, one column
-per organism measured; ``other.inc``, the table of the other organisms measured, or a sentence where none was; and
-``values.inc``, the substitutions the page's sentences use (``|perf_batch_ids_default_s|``). Run each measure in a
+per organism measured; ``organisms_other.csv``, the same table of the other organisms measured, and ``other.inc``, which
+includes it, or a sentence where none was; ``range.csv``, the table of a list read at ranges of releases; ``ties.csv``,
+the table of names that many genes share, with copies; and ``values.inc``, the substitutions the page's sentences use
+(``|perf_batch_ids_default_s|``). Run each measure in a
 process of its own on an otherwise idle machine (a batch job with the cores it asks for); every time is the wall time
 of the process that measures it.
 

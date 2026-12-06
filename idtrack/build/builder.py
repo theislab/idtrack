@@ -1469,8 +1469,9 @@ class GraphMaker:
         births and one version change). An event takes its session's pair. An event whose old version did not exist at
         the session's old release, while its stable id did and its new id exists at the session's new release, is placed
         with the version the id had at the old release (Ensembl's event names the gene; the version field is its slip);
-        it is counted and listed. An event that fits only other pairs is placed at the nearest of them (none does in the
-        five graphs of Ensembl 115; two equally near ones are refused as above). An event that fits no pair is left out
+        it is counted and listed. An event that fits only other pairs is placed at the nearest of them (of the twelve
+        graphs of Ensembl 116, rat's alone has such events: one of genes, one of transcripts and 71 of translations;
+        two equally near ones are refused as above). An event that fits no pair is left out
         and counted.
 
         Args:
