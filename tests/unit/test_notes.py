@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from idtrack import API, notes, reading
+from idtrack.graph.names import NameResolution
 from idtrack.results import (
     CHANGES,
     NOTE_CODES,
@@ -297,6 +298,119 @@ def test_what_made_a_tie_is_worked_out_once_per_row(monkeypatch):
     tied = [n for n in notes.notes_of(shown, tripled._facts) if n.code == "tie"]
     assert len(tied) == 3 and all("which decides nothing" in n.text for n in tied)
     assert readers.count("_tie_made_by") == 1
+
+
+def _a_tie_of(count: int) -> tuple[API, ConversionResult]:
+    """A name that *count* genes carry, read at 5 with its path: a tie of *count* genes, each read as itself."""
+    w = graph()
+    for gene in ("U.1", "M.1", "N.1", "S.1")[:count]:
+        w.xref("MANY", gene, SYMBOL, ALL)
+    tied = API(w.graph)
+    result = tied.convert("MANY", from_release=5, explain=True)
+    assert result.status == "tie" and len(result.genes) == len(result.genes_read) == count
+    return tied, result
+
+
+def _without_ids(result: ConversionResult) -> ConversionResult:
+    """The tie with candidates for its first gene only: the others are answered by their rows (``_tie_by_rows``)."""
+    first = result.genes[0]
+    return dataclasses.replace(result, candidates=tuple(c for c in result.candidates if c.gene == first))
+
+
+def _callers(monkeypatch, owner: type, name: str) -> list[str]:
+    """Record, for every call of a method or read of a property of *owner*, the name of the function that makes it."""
+    found: list[str] = []
+    kept = owner.__dict__[name]
+
+    if isinstance(kept, property):
+
+        def read(self):
+            found.append(sys._getframe(1).f_code.co_name)
+            return kept.fget(self)
+
+        monkeypatch.setattr(owner, name, property(read))
+    else:
+
+        def call(self, *args, **kwargs):
+            found.append(sys._getframe(1).f_code.co_name)
+            return kept(self, *args, **kwargs)
+
+        monkeypatch.setattr(owner, name, call)
+    return found
+
+
+class _Passes(tuple):
+    """The rows of a result's evidence, counting the passes made over them."""
+
+    passes = 0
+
+    def __iter__(self):
+        type(self).passes += 1
+        return super().__iter__()
+
+
+def _passes_over_the_evidence(tied: API, result: ConversionResult) -> int:
+    """The passes over a result's rows of evidence that its notes make."""
+
+    class Counted(_Passes):
+        pass
+
+    notes.notes_of(dataclasses.replace(result, evidence=Counted(result.evidence)), tied._facts)
+    return Counted.passes
+
+
+def test_a_row_asks_its_result_for_the_answer_s_genes_once(monkeypatch):
+    """Every rule of a row reads the answer's genes; the row asks its result for them once, not at every use."""
+    tied, result = _a_tie_of(3)
+    asked = _callers(monkeypatch, ConversionResult, "genes")
+    notes.notes_of(result, tied._facts)
+    assert len(asked) == 1
+
+
+def test_a_tie_s_notes_take_each_gene_s_rows_from_one_grouping_made_once_per_row(monkeypatch):
+    """A tie's notes take the rows of evidence of each gene from one grouping of the rows made once per row.
+
+    With candidates and without (answered by its rows): no pass over every row for each gene, so a tie of four genes
+    makes as many passes over the rows as a tie of three.
+    """
+    for made in (lambda r: r, _without_ids):
+        passes = [_passes_over_the_evidence(tied, made(result)) for tied, result in (_a_tie_of(3), _a_tie_of(4))]
+        assert passes[0] == passes[1]
+    tied, result = _a_tie_of(3)
+    asked = _callers(monkeypatch, ConversionResult, "evidence_of")
+    notes.notes_of(_without_ids(result), tied._facts)
+    assert not {"_tie", "_tie_made_by", "_tie_by_rows"} & set(asked)
+
+
+def test_the_rules_of_each_gene_read_take_its_rows_from_one_grouping_made_once_per_row(monkeypatch):
+    """The rules that look at the rows of each gene read take them from one grouping made once per row.
+
+    The first exception, the content's and the place's notes: not a pass over every row for each gene read.
+    """
+    monkeypatch.setattr(ConversionResult, "evidence_of", lambda self, gene: ())  # the rows of each gene left aside
+    passes = [_passes_over_the_evidence(tied, result) for tied, result in (_a_tie_of(3), _a_tie_of(4))]
+    assert passes[0] == passes[1]
+
+
+def test_the_gene_read_of_each_gene_of_a_tie_is_worked_out_once_per_row(monkeypatch):
+    """The gene read each gene of a tie rests on is worked out for every gene at once, per row.
+
+    A tie's genes without a candidate say it; it is not asked of the result for each gene (a pass over the answer's
+    genes each time).
+    """
+    tied, result = _a_tie_of(3)
+    asked = _callers(monkeypatch, ConversionResult, "gene_read_of")
+    tie = [n for n in notes.notes_of(_without_ids(result), tied._facts) if n.code == "tie"]
+    assert len(tie) == 3
+    assert not {"_tie_by_rows", "_decided_by_content", "_decided_by_place"} & set(asked)
+
+
+def test_the_genes_that_carry_a_renamed_name_are_looked_up_once_per_row(monkeypatch):
+    """Whether each candidate still carries the name read is one look-up of the name's genes per row, not one each."""
+    tied, result = _a_tie_of(3)
+    looked = _callers(monkeypatch, NameResolution, "genes_carrying")
+    notes.notes_of(result, tied._facts)
+    assert looked.count("_renamed") + looked.count("carries") == 1
 
 
 def test_every_note_is_a_sentence_of_the_row_never_the_code_s_meaning(api):

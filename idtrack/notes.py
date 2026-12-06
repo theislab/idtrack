@@ -414,8 +414,14 @@ class _Row:
 
     @property
     def genes(self) -> list[str]:
-        """The genes of the answer: the gene-level decision, a gene without an id in the database asked for included."""
-        return list(self.result.genes)
+        """The genes of the answer: the gene-level decision, a gene without an id in the database asked for included.
+
+        Asked of the result once per result the row holds, and given as a new list at each use.
+        """
+        kept = self.kept.get("genes")
+        if kept is None or kept[0] is not self.result:
+            kept = self.kept["genes"] = (self.result, tuple(self.result.genes))
+        return list(kept[1])
 
     def steps_of(self, candidate: Candidate) -> list[PathStep]:
         path = self.result.path
@@ -472,6 +478,46 @@ def _distinct(candidates: Iterable[Candidate]) -> list[Candidate]:
             seen.add(candidate.path)
             out.append(candidate)
     return out
+
+
+@_once
+def _rows_of_gene(row: _Row) -> dict[str, list[EvidenceRow]]:
+    """The rows of evidence by the gene they name, in order: :py:meth:`ConversionResult.evidence_of` of every gene."""
+    found: dict[str, list[EvidenceRow]] = {}
+    for e in row.result.evidence:
+        found.setdefault(e.gene, []).append(e)
+    return found
+
+
+@_once
+def _rows_of_entry(row: _Row) -> dict[str | None, list[EvidenceRow]]:
+    """The rows of evidence by the gene read they are about, in order."""
+    found: dict[str | None, list[EvidenceRow]] = {}
+    for e in row.result.evidence:
+        found.setdefault(e.entry_gene, []).append(e)
+    return found
+
+
+@_once
+def _read_of(row: _Row) -> dict[str, str | None]:
+    """The gene read that each gene of the best answer rests on: :py:meth:`ConversionResult.gene_read_of` of every gene."""
+    r = row.result
+    found: dict[str, str | None] = {}
+    for answer, read in zip(r.answer_genes, r.answer_read):
+        found.setdefault(answer, read)
+    for candidate in r.best:
+        found.setdefault(candidate.gene, candidate.entry_gene)
+    return found
+
+
+@_once
+def _genes_of_read(row: _Row) -> dict[str | None, list[str]]:
+    """The genes of the answer (:py:attr:`_Row.genes`, in order) by the gene read each rests on."""
+    read_of = _read_of(row)
+    found: dict[str | None, list[str]] = {}
+    for gene in row.genes:
+        found.setdefault(read_of.get(gene), []).append(gene)
+    return found
 
 
 def _shared_links(row: _Row, candidate: Candidate) -> list[tuple[str, str, str]]:
@@ -631,11 +677,16 @@ def _renamed(row: _Row) -> list[Candidate]:
     r = row.result
     if not _is_name(row) or "synonym" in str(r.match or "").split(":"):
         return []
-    return [
-        c
-        for c in _distinct(row.bests)
-        if _stable(c.gene) == _stable(c.entry_gene) and not row.facts.carries(c.gene, row.name, row.to)
-    ]
+    carrying: set[str] | None = None  # the genes that carry the name: one look-up per row (Facts.carries of each)
+    renamed = []
+    for c in _distinct(row.bests):
+        if _stable(c.gene) != _stable(c.entry_gene):
+            continue
+        if carrying is None:
+            carrying = row.facts.graph.genes_carrying(row.name, row.to, row.facts.labels, reference_only=False)
+        if c.gene not in carrying:
+            renamed.append(c)
+    return renamed
 
 
 def _changes(row: _Row) -> list[str]:
@@ -788,9 +839,13 @@ def _tie(row: _Row) -> list[Note]:
     if r.status != "tie":
         return []
     genes = row.genes
+    rows_of = _rows_of_gene(row)
+    of_gene: dict[str, list[Candidate]] = {}
+    for c in row.bests:
+        of_gene.setdefault(c.gene, []).append(c)
     notes = []
     for gene in genes:
-        mine = [c for c in row.bests if c.gene == gene]
+        mine = of_gene.get(gene, [])
         if not mine:
             notes.append(_tie_by_rows(row, gene, len(genes)))  # no id in the database asked for: no candidate
             continue
@@ -812,15 +867,15 @@ def _tie(row: _Row) -> list[Note]:
             else:
                 databases = _list(list(first.entry_databases)) or "a database"
                 how = f"{databases} give{'s' if len(first.entry_databases) == 1 else ''} {row.query} to it at {row.read_words}"
-        elif _shared_links(row, first):
-            through = _list(list(dict.fromkeys(i for _, i, _ in _shared_links(row, first))))
+        elif shared := _shared_links(row, first):
+            through = _list(list(dict.fromkeys(i for _, i, _ in shared)))
             how = f"it is reached from {first.entry_gene} through the shared identifier {through}"
         else:
             how = f"it is {_reached_by(row, first)}"
         shown = f"{gene} ({_some(targets)})" if targets else row.label(gene)
         shown_evidence = []
         place_of = {
-            e.place for e in r.evidence_of(gene) if e.kind == "nearest_place" and e.entry_gene == first.entry_gene
+            e.place for e in rows_of.get(gene, ()) if e.kind == "nearest_place" and e.entry_gene == first.entry_gene
         }
         for found in ("identical", "half", "overlap"):
             if found in place_of:
@@ -862,7 +917,7 @@ def _tie_made_by(row: _Row) -> str:
     with_candidate = {c.gene for c in row.bests}
     for gene in row.genes:
         if gene not in with_candidate:
-            kinds = [e.kind for e in r.evidence_of(gene) if e.votes]
+            kinds = [e.kind for e in _rows_of_gene(row).get(gene, ()) if e.votes]
             if kinds:
                 statements.add(min((_statement_of(k) for k in kinds), key=order.index))
     named = sorted(statements or {"record"}, key=order.index)
@@ -874,8 +929,8 @@ def _tie_made_by(row: _Row) -> str:
 def _tie_by_rows(row: _Row, gene: str, among: int) -> Note:
     """The tie's note of a gene of the answer without an id in the database asked for, read from its rows."""
     r = row.result
-    entry = r.gene_read_of(gene)
-    rows = [e for e in r.evidence_of(gene) if e.entry_gene == entry]
+    entry = _read_of(row).get(gene)
+    rows = [e for e in _rows_of_gene(row).get(gene, ()) if e.entry_gene == entry]
     shared = list(dict.fromkeys(o for e in rows if e.kind == "shared_identifier" for o in e.objects))
     if entry is not None and _stable(entry) == _stable(gene):
         how = (
@@ -1848,9 +1903,7 @@ def _record_stands(row: _Row) -> list[Note]:
         return []
     notes = []
     for entry in r.genes_read:
-        found = decide.first_exception(
-            [e for e in r.evidence if e.entry_gene == entry], entry, True, r.assembly_relation
-        )
+        found = decide.first_exception(list(_rows_of_entry(row).get(entry, ())), entry, True, r.assembly_relation)
         if found is None:
             continue
         code, kept, other = found
@@ -1920,11 +1973,12 @@ def _decided_by_content(row: _Row) -> list[Note]:
     r = row.result
     notes = []
     for entry in r.genes_read:
-        rows = [e for e in r.evidence if e.entry_gene == entry]
+        rows = list(_rows_of_entry(row).get(entry, ()))
         if decide.named(rows, r.assembly_relation).get("record"):
             continue
         content = [e for e in rows if e.votes and _statement_of(e.kind) == "content"]
-        held = [g for g in row.genes if r.gene_read_of(g) == entry and g in {e.gene for e in content}]
+        named = {e.gene for e in content}
+        held = [g for g in _genes_of_read(row).get(entry, ()) if g in named]
         if not held:
             continue
         parts = list(dict.fromkeys(o for e in content if e.gene in held for o in e.objects))
@@ -1948,10 +2002,11 @@ def _decided_by_place(row: _Row) -> list[Note]:
     r = row.result
     notes = []
     for entry in r.genes_read:
-        said = decide.named([e for e in r.evidence if e.entry_gene == entry], r.assembly_relation)
+        said = decide.named(list(_rows_of_entry(row).get(entry, ())), r.assembly_relation)
         if said.get("record") or said.get("content"):
             continue
-        genes = [g for g in row.genes if r.gene_read_of(g) == entry and g in said.get("place", ())]
+        place = set(said.get("place", ()))
+        genes = [g for g in _genes_of_read(row).get(entry, ()) if g in place]
         if genes:
             notes.append(
                 _note(
