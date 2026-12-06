@@ -203,9 +203,9 @@ class Facts:
             found[gene] = (first, spelt)
         return found
 
-    def carries(self, gene: str, name: str, release: int) -> bool:
-        """Whether a gene carries a name (not as a synonym, in any letter case) in a label database at a release."""
-        return gene in self.graph.genes_carrying(name, release, self.labels, reference_only=False)
+    def carrying(self, name: str, release: int) -> set[str]:
+        """The genes that carry a name (not as a synonym, in any letter case) in a label database at a release."""
+        return self.graph.genes_carrying(name, release, self.labels, reference_only=False)
 
     def ids_in(self, gene: str, database: str, release: int) -> list[str]:
         """The ids of a database that a gene carries at a release, as a conversion's last step gives them."""
@@ -677,13 +677,13 @@ def _renamed(row: _Row) -> list[Candidate]:
     r = row.result
     if not _is_name(row) or "synonym" in str(r.match or "").split(":"):
         return []
-    carrying: set[str] | None = None  # the genes that carry the name: one look-up per row (Facts.carries of each)
+    carrying: set[str] | None = None  # the genes that carry the name: one look-up per row, made where it is needed
     renamed = []
     for c in _distinct(row.bests):
         if _stable(c.gene) != _stable(c.entry_gene):
             continue
         if carrying is None:
-            carrying = row.facts.graph.genes_carrying(row.name, row.to, row.facts.labels, reference_only=False)
+            carrying = row.facts.carrying(row.name, row.to)
         if c.gene not in carrying:
             renamed.append(c)
     return renamed

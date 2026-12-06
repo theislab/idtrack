@@ -410,7 +410,7 @@ def test_the_genes_that_carry_a_renamed_name_are_looked_up_once_per_row(monkeypa
     tied, result = _a_tie_of(3)
     looked = _callers(monkeypatch, NameResolution, "genes_carrying")
     notes.notes_of(result, tied._facts)
-    assert looked.count("_renamed") + looked.count("carries") == 1
+    assert looked.count("carrying") == 1
 
 
 def test_every_note_is_a_sentence_of_the_row_never_the_code_s_meaning(api):
