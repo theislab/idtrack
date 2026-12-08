@@ -869,6 +869,107 @@ Give the release where it is known (``from_release=<release>``); where it is not
 (:py:meth:`idtrack.API.date_list`) and read it at the range its identifiers fit, rather than at a wide range chosen by
 hand.
 
+.. _limitation-budget:
+
+A name that once named hundreds of genes takes a minute or two; a budget of states bounds every search
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Every search has a budget, counted in the steps of its own work and never in time
+(:py:class:`idtrack.settings.SearchSettings`, ``budget_states``: 10,000,000 search states by default; a state is a
+gene at a release that the walk of Ensembl's record reaches, a node that the walk through shared identifiers expands,
+a transcript or translation whose own record is read, and each lineage of one carried an event on or looked up at
+the target release). A search therefore stops at the same state on every machine, and no conversion reads the clock:
+a limit of time exists only where a caller gives one (``budget_seconds``), and under it the same asking can raise on a
+slow machine and answer on a fast one.
+
+The default is the round number above the largest search measured, since a whole result comes before a fast one, and
+a search that would never end still stops after an amount of work that no machine changes. Measured on the twelve
+graphs of Ensembl 116 (``tools/sweep_conversions.py``, its measure ``states``: 300,000 strings of human and of mouse
+and 60,000 of each other organism, of every kind, each asked alone without a release, with one and with a wrong one,
+with and without inferred links, to release 116 and to an earlier one: 13.8 million askings), the largest search of
+each organism counts:
+
+.. list-table::
+    :header-rows: 1
+    :widths: 22 18 22 38
+
+    * - Organism
+      - Askings
+      - States of the largest search
+      - What it is
+    * - Human
+      - 3,437,232
+      - 6,371
+      - a name of many genes (a tie)
+    * - Mouse
+      - 3,418,980
+      - 4,153,903
+      - a family's name read at release 52 (a tie, about 70 to 90 s)
+    * - Pig
+      - 698,400
+      - 230,348
+      - a family's accession read at release 60 (a tie)
+    * - Rhesus
+      - 694,828
+      - 187,239
+      - a family's name read at release 53 (a tie)
+    * - Cynomolgus
+      - 682,600
+      - 9,822
+      - a name of many genes (a tie)
+    * - Rat
+      - 690,488
+      - 3,422,014
+      - a family's accession read at release 57 (a tie, about 50 to 65 s)
+    * - Zebrafish
+      - 697,380
+      - 6,293,041
+      - a family's accession read at release 59 (a tie, about two minutes)
+    * - Marmoset
+      - 709,868
+      - 12,612
+      - a name of many genes (a tie)
+    * - Chimpanzee
+      - 687,160
+      - 13,989
+      - a name on a chromosome's many genes
+    * - Gorilla
+      - 693,420
+      - 10,297
+      - a family's accession read at release 61 (a tie)
+    * - Rabbit
+      - 693,776
+      - 42,209
+      - a name of many genes (a tie)
+    * - Mouse lemur
+      - 694,020
+      - 11,809
+      - an identifier that reaches no gene at the target
+
+
+Every search measured ends under the default, which leaves a margin of 1.6 over the largest; 14 askings count more
+than a million states, all of mouse, rat and zebrafish, and no human search counts 10,000. The searches of millions
+of states are of names that once named many genes with a long history, and they are the cost: a mouse clone name that
+names one gene today was given, at releases 52 and 53, to several genes of a cluster of small nucleolar RNA genes
+whose records lead to more than a hundred genes at release 116. Asked without a release it answers the gene of today
+at once, and following its earlier meaning for the listing beside the answer (:ref:`reading-two-questions`) takes
+the seconds below (1.7 million states); the family's name read at release 52 answers a tie of more than a hundred
+genes after about a minute.
+
+A smaller ``budget_states`` bounds a call more tightly (for one call, or ``API.load(path,
+search=SearchSettings(...))`` for every call of an API), and a result says what was not done. A search of the answer
+itself past its budget raises :py:class:`idtrack.errors.SearchBudgetExceededError` (in a batch, the item's status
+``error`` with that type in ``result.error``). A reading that is only listed beside the answer never costs the
+answer: a meaning whose search needs more than the budget is listed with its releases and without genes
+(``reason="not_followed"``), with the note ``other_reading_not_followed``, and the answer, its status and what decided
+it are those of the whole call:
+
+.. literalinclude:: examples/limitations/42_other_meaning.py
+    :language: python
+
+.. literalinclude:: examples/limitations/42_other_meaning.out
+    :language: text
+
 The harmonizer reads its own result cache slowly
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

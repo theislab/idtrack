@@ -94,7 +94,9 @@ table was made with when its identifiers are that release's gene models (a count
 
 The arguments are checked once, before any conversion, and each distinct identifier is converted once. An error of
 one item (an empty string, a missing value such as ``nan``, a search past its budget) does not stop the batch: that
-item has ``status == "error"`` and the error in ``result.error``. An item that repeats another item of the batch with
+item has ``status == "error"`` and the error in ``result.error``, whose ``type`` tells a search stopped at its budget
+(``SearchBudgetExceededError``) from an item refused (``input_error``) and from a fault of the package (any other
+type). An item that repeats another item of the batch with
 a suffix of a single-cell tool (``SRF.1`` beside ``SRF``) is that item's copy (:ref:`reading-rules`). The batch is a
 :py:class:`idtrack.results.ConversionTable`: a sequence of results with the provenance of the call
 (``results.provenance``: the version of IDTrack, the graph's content digest and the options); ``summary()`` counts its

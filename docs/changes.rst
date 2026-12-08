@@ -59,6 +59,9 @@ to far fewer rabbit genes (:doc:`organisms` gives the counts); an answer to 115 
     * - ``idtrack convert --json``; its output of four columns
       - ``--format json`` (or ``tsv``, the default, or ``xlsx``), ``-o``; a table of the standard columns with its
         provenance (:ref:`cli-outputs`)
+    * - a search stopped after 30 seconds (``SearchSettings.budget_seconds``) or 200,000 search states
+      - no limit of time unless you give one (``budget_seconds=None`` by default), and a budget of 10,000,000 search
+        states that counts the whole work of a search (:ref:`limitation-budget`)
     * - ``Candidate.bridges``, ``Candidate.bridge_gap``
       - removed; with ``explain=True`` a bridge is two steps of the kind ``shared_identifier`` on the candidate's
         path, and no release distance between its two sides is stated
@@ -121,7 +124,9 @@ readings.
 there, else at the latest release at which it does), and every meaning of it (:py:meth:`idtrack.graph.TheGraph.meanings`,
 now for every string the graph links: the records of its issuers, else the genes Ensembl's history or an identical
 place joins) that does not hold there and leads to other genes is listed in ``other_readings`` with its releases, once
-per set of genes, and its note gives the years they span. A release, a range or ``"infer"`` is the other question, read as before.
+per set of genes, and its note gives the years they span. A meaning whose search needs more than the search's budget
+is listed without genes (``reason="not_followed"``, the note ``other_reading_not_followed``): a reading listed beside
+an answer never changes the answer. A release, a range or ``"infer"`` is the other question, read as before.
 
 **Identifiers inside other forms are read** (:ref:`reading-forms`): an isoform accession (``P04637-2``) as written
 where Ensembl attaches the isoform at the release read (match prefix ``isoform``), else as its entry (match prefix ``isoform_entry``); a label that
@@ -189,6 +194,11 @@ releases 68 to 72, beside ``RNU6``); in 0.1.3 each was the other item's copy.
   note's text is a sentence with the row's own identifiers, genes and releases (one per gene of a tie), the warnings
   before the facts. A conversion builds the path of every candidate for its notes, whether or not ``explain`` is asked
   (:ref:`known-costs`).
+* **No answer depends on the clock** (:ref:`limitation-budget`): a search is bounded by a budget of search states,
+  the steps of its own work (10,000,000 by default: every search measured on the released graphs ends under it), so
+  the same asking gives the same result, or stops at the same state with the same words, on every machine. In 0.1.3
+  a search also stopped after 30 seconds, so an asking near that limit answered on one machine and raised on another;
+  ``budget_seconds`` is now a limit you give knowingly, and only its error states a time.
 * **Deciding by kinds of statement, with rows of evidence, costs time**: every conversion reads, for each gene read,
   the record, the content and the place at the target release and keeps their rows of evidence, and the default call
   converts each other meaning of a string once more for the reading listed beside its answer; :doc:`performance` gives

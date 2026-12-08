@@ -22,6 +22,11 @@
       - warning
       - ``convert("MCM2")``
       - MCM2 is also a synonym that HGNC Symbol records at 116 for ENSG00000166508.21 (MCM7), another gene than the name's; read as that synonym, it answers ENSG00000166508.21 (MCM7) (the name is the answer).
+    * - ``other_reading_not_followed``
+      - a reading not followed
+      - warning
+      - ``convert("NAA38", budget_states=25)``
+      - At releases 62–77 (2011 to 2014), NAA38 has another meaning, and following it to release 116 needs more than the search's budget: the genes it answers are not listed, and the answer does not rest on it. To read it, give from_release and a larger budget_states.
     * - ``also_read_same_step``
       - also read at the same step
       - fact

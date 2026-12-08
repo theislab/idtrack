@@ -523,8 +523,11 @@ their meanings, are in the :doc:`glossary`.
     * - ``error``
       - ``error``
       - In a batch: this item raised (an empty string, a missing value, a search past its budget); ``result.error``
-        has its type and message.
-      - Correct the item; a single call raises the error instead.
+        has its type and message. A search past its budget is ``SearchBudgetExceededError`` (no fault: the search
+        was stopped at its budget of states, at the same state on every machine); a missing value or an item
+        refused is an input error (``result.error.input_error``); any other type is a fault of the package.
+      - Correct the item, or give a search past its budget a larger ``budget_states``; a single call raises the
+        error instead.
     * - (any with targets)
       - ``read_at_another_release``
       - The graph does not hold the identifier at the ``from_release`` given; it was read where it does

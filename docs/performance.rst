@@ -127,11 +127,13 @@ releases takes |perf_range_growth| times as long as one release, and the peak me
 whose release is known is given that release (``from_release=<release>``); a range is for a list that cannot be dated
 more narrowly (:ref:`known-costs`).
 
-Each conversion has a budget (:py:class:`idtrack.settings.SearchSettings`: 200,000 search states and 30 s by default;
-``API.load(path, search=SearchSettings(...))`` sets other defaults for an API, and ``budget_states=`` /
-``budget_seconds=`` of :py:meth:`idtrack.API.convert` bound one call); a search past it raises
-:py:class:`idtrack.errors.SearchBudgetExceededError` (no conversion of the measures came near it). Threads share a
-loaded graph but do not convert in parallel; a server scales with processes (:ref:`known-costs`).
+Each search has a budget of search states, the steps of its own work (:py:class:`idtrack.settings.SearchSettings`:
+10,000,000 by default, and no limit of time, so that no conversion reads the clock and a result does not depend on the
+machine; ``API.load(path, search=SearchSettings(...))`` sets other defaults for an API, and ``budget_states=`` of
+:py:meth:`idtrack.API.convert` bounds one call, ``budget_seconds=`` adds a limit of time to it). A search of the
+answer past its budget raises :py:class:`idtrack.errors.SearchBudgetExceededError`; no conversion of the measures
+came near it, and :ref:`limitation-budget` gives the searches that do and what they cost. Threads share a loaded
+graph but do not convert in parallel; a server scales with processes (:ref:`known-costs`).
 
 The harmonizer (:doc:`harmonization`) converts every feature of every dataset in its constructor: on three public 10x
 Genomics datasets of human blood cells (``pbmc3k`` of 2016, ``pbmc_1k_v3`` of 2018 and ``500_PBMC_3p_LT_Chromium_X``

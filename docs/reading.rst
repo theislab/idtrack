@@ -25,8 +25,11 @@ accession, an NCBI gene id or an Ensembl id is its own record and has one) that 
 to other genes are listed in ``result.other_readings`` (``reason="other_release"``, with their releases and the genes
 they lead to; the meanings that lead to one set of genes, as the records of two databases that named one gene, are
 one reading over their releases), and a note gives each with the years its releases span. A meaning of the answer's
-own genes is no other meaning. A name reused for another gene is so read in its present meaning, its
-earlier meaning listed beside the answer (:ref:`limitations`). :py:func:`idtrack.dating.read_by_meanings` is the one
+own genes is no other meaning. What is listed beside an answer never changes it: a meaning whose search to the target
+release needs more than the search's budget (:ref:`limitation-budget`) is listed with its releases, without genes
+(``reason="not_followed"``, the note ``other_reading_not_followed``), and the answer stands. A name reused for another
+gene is so read in its present meaning, its earlier meaning listed beside the answer (:ref:`limitations`).
+:py:func:`idtrack.dating.read_by_meanings` is the one
 function every entry point calls for it (:py:meth:`idtrack.API.convert`, :py:meth:`idtrack.API.convert_many`,
 ``idtrack convert``).
 
@@ -242,7 +245,8 @@ Readings offered beside the answer
 
 Three rules add a reading of the string to ``result.other_readings``, each with a note that says it in words
 (:doc:`notes`). None of them changes the answer: the status, the candidates and the best answer are those of the
-string as read above.
+string as read above. A reading beside the answer whose own search needs more than the search's budget is listed as
+not followed (``reason="not_followed"``, without genes; the note ``other_reading_not_followed``).
 
 * **A name that is also another gene's synonym.** A string that a step reads as a name is also looked up as a synonym
   by the same step at the same release; where a database records it there as a synonym of genes the name does not

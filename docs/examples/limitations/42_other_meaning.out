@@ -1,0 +1,8 @@
+budget 10,000,000 | converted ('ENSMUSG00000118828.1',) read at 103 | 21.2 s
+    beside it (reason, releases, genes): [('other_release', (52, 53), 127)]
+    warnings: ['other_release']
+budget 200,000 | converted ('ENSMUSG00000118828.1',) read at 103 | 2.5 s
+    beside it (reason, releases, genes): [('not_followed', (52, 53), 0)]
+    warnings: ['other_reading_not_followed']
+budget 10,000,000 | tie of 137 genes | 51.2 s
+budget 1,000,000 | SearchBudgetExceededError: The conversion of 'SNORD115' was stopped after 1006016 search states (budget: 1000000 states). Give the call a larger `budget_states` (or a `SearchSettings` with one) to let it run longer. | 11.9 s
