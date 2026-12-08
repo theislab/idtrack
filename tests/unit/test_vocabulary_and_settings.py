@@ -65,9 +65,9 @@ class TestSearchAndGraphSettings:
     """Settings that a call or a loaded graph carries, never the process."""
 
     def test_search_defaults(self):
-        """The search settings' defaults are the documented budgets and jump limit."""
+        """The search settings' defaults are the documented budget of states, no budget of seconds, and the jump limit."""
         search = settings.SearchSettings()
-        assert (search.budget_states, search.budget_seconds, search.bridge_limit) == (200_000, 30.0, 2)
+        assert (search.budget_states, search.budget_seconds, search.bridge_limit) == (5_000_000, None, 2)
         assert any(name.startswith("Clone_based") for name in search.non_bridging_databases)
 
     def test_search_settings_are_checked_and_frozen(self):
@@ -82,7 +82,9 @@ class TestSearchAndGraphSettings:
         with pytest.raises(dataclasses.FrozenInstanceError):
             search.bridge_limit = 3  # type: ignore[misc]
         assert search.replace(budget_seconds=1.0).budget_seconds == 1.0
-        assert search.budget_seconds == 30.0
+        assert search.budget_seconds is None and search.replace(budget_seconds=None).budget_seconds is None
+        with pytest.raises(errors.InvalidArgumentError):
+            settings.SearchSettings(budget_seconds=0)
 
     def test_graph_settings(self):
         """The graph settings' defaults, their check of cache sizes, and their hash."""

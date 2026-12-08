@@ -83,10 +83,27 @@ def _positive_number(value: Any, name: str, integer: bool = False) -> None:
 class SearchSettings:
     """How one conversion searches: its budget and the rules of bridges through external ids.
 
+    The budget of a search is counted in **search states**, the steps of its work, so that the same search stops at the
+    same step on every machine: one state is a gene at a release that the walk of Ensembl's record reaches, a node or
+    an identifier that the walk through shared identifiers expands, a part (a transcript or a translation) whose own
+    record is read, and one lineage of a part (the part with the events that carried it so far) each time it is
+    carried one event on or looked up at the target release. A string read at one release has the whole budget for
+    what Ensembl's record and the content say of the genes it is read as, and the whole budget again for the walk
+    through shared identifiers; every other reading of the string that a conversion follows (a meaning of other
+    releases, a reading listed beside the answer) has budgets of its own. A search past its budget raises
+    :py:class:`idtrack.errors.SearchBudgetExceededError` where it is the answer's, and is listed as not followed
+    where it is of a reading beside the answer, which never changes the answer.
+
+    The default lets every search end that was measured on the released graphs of Ensembl 116 (300,000 strings of
+    human and of mouse, of every kind, each asked up to twelve ways: no human search counts 10,000 states; the largest
+    mouse search, a family's name read at an old release that answers a tie of hundreds of genes, counts 4.2 million):
+    a result is whole before it is fast. Give a smaller budget to bound a call more tightly.
+
     Attributes:
-        budget_states (int): Largest number of search states one conversion may expand before
-            :py:class:`idtrack.errors.SearchBudgetExceededError` is raised.
-        budget_seconds (float): Longest time one conversion may take before the same error is raised.
+        budget_states (int): Largest number of search states one search may count before it is stopped.
+        budget_seconds (float | None): Longest time one search may take before the same error is raised; ``None``
+            (the default): no limit of time, and no conversion reads the clock. A limit of time is a guard a caller
+            asks for: under it the same asking can end in the error on one machine and answer on another.
         bridge_limit (int): Most bridges through external ids (or shared transcripts) one path may take.
         non_bridging_databases (frozenset[str]): External databases whose ids are names of a clone or region, or of a
             family of genes, rather than of a gene; they are never used as a bridge between two genes.
@@ -97,15 +114,16 @@ class SearchSettings:
         idtrack.errors.InvalidArgumentError: For a budget that is not positive and finite, or a negative bridge limit.
     """
 
-    budget_states: int = 200_000
-    budget_seconds: float = 30.0
+    budget_states: int = 5_000_000
+    budget_seconds: float | None = None
     bridge_limit: int = 2
     non_bridging_databases: frozenset[str] = NON_BRIDGING_DATABASES
 
     def __post_init__(self) -> None:
         """Check every value."""
         _positive_number(self.budget_states, "budget_states", integer=True)
-        _positive_number(self.budget_seconds, "budget_seconds")
+        if self.budget_seconds is not None:
+            _positive_number(self.budget_seconds, "budget_seconds")
         if isinstance(self.bridge_limit, bool) or not isinstance(self.bridge_limit, numbers.Integral):
             raise ArgumentTypeError(
                 f"`bridge_limit` must be an integer, got {self.bridge_limit!r}.", argument="bridge_limit"

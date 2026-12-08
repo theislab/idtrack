@@ -124,7 +124,10 @@ class _Carrier:
                         if not (release <= event.old_release < target):
                             continue
                         following, at = ids.split(event.new)[0], event.new_release
-                    for branch in self.carry(following, at, form):
+                    carried = self.carry(following, at, form)
+                    if self.spend is not None and carried:
+                        self.spend(len(carried))  # each lineage carried one event on is a state of the search
+                    for branch in carried:
                         events = (event, *branch.events) if not reverse else (*branch.events, event)
                         branches.setdefault((branch.stable_id, events), _Branch(branch.stable_id, events))
             found = tuple(branches[key] for key in sorted(branches, key=lambda k: (k[0], _events_key(k[1]))))
@@ -171,7 +174,8 @@ def content(
         gene: A gene version, active at ``read_release``.
         read_release: The release at which it was read.
         target: The target release (later, earlier or the same).
-        spend: Counts each id carried against the budget of the conversion; ``None``: no budget.
+        spend: Counts the states of the work against the budget of the conversion (each part whose record is read,
+            each lineage of a part carried one event on or looked up at the target release); ``None``: no budget.
 
     Returns:
         Content: The rows and the votes.
@@ -209,6 +213,8 @@ def content(
                     form, carried_as, branches = "translation", translation_id, found
                     break
         holders: list[tuple[_Branch, str]] = []
+        if spend is not None and branches:
+            spend(len(branches))  # each lineage looked up at the target release is a state of the search
         for branch in branches:
             for holder in graph.holders_of_part(branch.stable_id, target):
                 if (holder.via is None) == (form == "transcript"):

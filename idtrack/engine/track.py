@@ -412,7 +412,8 @@ class _Search:
         self.settings = settings
         self.budget_states = settings.budget_states
         self.budget_seconds = settings.budget_seconds
-        self.started = time.monotonic()
+        #: The clock's reading at the start, where the caller gave a budget of seconds; else the clock is never read.
+        self.started = None if settings.budget_seconds is None else time.monotonic()
         self.states = 0
         self._history: dict[tuple, list] = {}
         self._xrefs: dict[tuple, list] = {}
@@ -439,16 +440,14 @@ class _Search:
             SearchBudgetExceededError: If the conversion is over its budget of states or seconds.
         """
         self.states += amount
-        if self.states > self.budget_states or (
-            self.states % 256 < amount and time.monotonic() - self.started > self.budget_seconds
-        ):
-            raise SearchBudgetExceededError(
-                self.identifier,
-                self.states,
-                time.monotonic() - self.started,
-                self.budget_states,
-                self.budget_seconds,
-            )
+        if self.states > self.budget_states:
+            raise SearchBudgetExceededError(self.identifier, self.states, None, self.budget_states, self.budget_seconds)
+        if self.started is not None and self.budget_seconds is not None and self.states % 256 < amount:
+            seconds = time.monotonic() - self.started
+            if seconds > self.budget_seconds:
+                raise SearchBudgetExceededError(
+                    self.identifier, self.states, seconds, self.budget_states, self.budget_seconds
+                )
 
     def history(self, n: str, reverse: bool) -> list:
         """History edges of a node, read once per conversion.

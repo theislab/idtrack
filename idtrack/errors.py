@@ -218,25 +218,37 @@ class GraphMismatchError(GraphFileError):
 
 
 class SearchBudgetExceededError(IdtrackError):
-    """A conversion needed more search states or more time than its budget allows.
+    """A search needed more search states than its budget allows, or more time than the caller allowed it.
+
+    The budget of states (:py:class:`idtrack.settings.SearchSettings`) counts the search's work, so a search that
+    exceeds it does so at the same state on every machine, and the error says nothing a clock measured. Only where
+    the caller gave a budget of seconds and the search ran out of it does the error hold the seconds spent.
 
     Attributes:
         identifier (str): The graph node of the query.
-        states (int): Number of search states expanded when the search stopped.
-        seconds (float): Seconds spent when the search stopped.
+        states (int): Number of search states counted when the search stopped.
+        seconds (float | None): Seconds spent when the search stopped on its budget of seconds; ``None`` where it
+            stopped on its budget of states.
         budget_states (int): The budget of states of the call.
-        budget_seconds (float): The budget of seconds of the call.
+        budget_seconds (float | None): The budget of seconds of the call (``None``: none was given).
     """
 
-    def __init__(self, identifier: str, states: int, seconds: float, budget_states: int, budget_seconds: float):
+    def __init__(
+        self,
+        identifier: str,
+        states: int,
+        seconds: float | None,
+        budget_states: int,
+        budget_seconds: float | None,
+    ):
         """Keep the work done and the budget.
 
         Args:
             identifier: The graph node of the query.
-            states: Number of search states expanded when the search stopped.
-            seconds: Seconds spent when the search stopped.
+            states: Number of search states counted when the search stopped.
+            seconds: Seconds spent when the search stopped on its budget of seconds, else ``None``.
             budget_states: The budget of states of the call.
-            budget_seconds: The budget of seconds of the call.
+            budget_seconds: The budget of seconds of the call, or ``None``.
         """
         super().__init__(identifier, states, seconds, budget_states, budget_seconds)
         self.identifier = identifier
@@ -251,6 +263,12 @@ class SearchBudgetExceededError(IdtrackError):
         Returns:
             str: The message of the error.
         """
+        if self.seconds is None or self.budget_seconds is None:
+            return (
+                f"The conversion of {self.identifier!r} was stopped after {self.states} search states (budget: "
+                f"{self.budget_states} states). Give the call a larger `budget_states` (or a `SearchSettings` with "
+                "one) to let it run longer."
+            )
         return (
             f"The conversion of {self.identifier!r} was stopped after {self.states} search states and "
             f"{self.seconds:.1f} s (budget: {self.budget_states} states, {self.budget_seconds:.1f} s). Give the call "

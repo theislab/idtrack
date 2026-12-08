@@ -132,7 +132,7 @@ def test_per_call_budget_reaches_the_engine(api):
     api.convert("QSER1", budget_states=7, budget_seconds=2.5)
     used = api.engine.calls[-1]["search"]
     assert (used.budget_states, used.budget_seconds) == (7, 2.5)
-    assert api.search.budget_states == 200_000
+    assert api.search.budget_states == 5_000_000
     api.convert("QSER1")
     assert api.engine.calls[-1]["search"] is api.search
 

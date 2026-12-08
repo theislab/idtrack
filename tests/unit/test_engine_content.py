@@ -175,3 +175,70 @@ def test_content_answers_without_inference():
     w.gene("A", [(1, 1, 4)]).gene("B", [(1, 5, 9)])
     w.transcript("T1.1", "A.1", range(1, 5)).transcript("T1.1", "B.1", range(5, 10))
     assert API(w.graph.freeze()).convert("A.1", from_release=2, inference=False).genes == ("B.1",)
+
+
+def _forking(levels: int):
+    """``A.1`` (1 to 2) holds ``T0``; from release 2 on each transcript id is followed by two new ids, for *levels* events.
+
+    The ids of the last level are ``B.1``'s. One part, and two to the power of *levels* lineages of it at the target.
+    """
+    w = _Writer()
+    last = 2 + levels
+    w.gene("A", [(1, 1, 2)]).gene("B", [(1, 3, 9)])
+    w.transcript("T0.1", "A.1", range(1, 3))
+    events = []
+    names = ["T0"]
+    for level in range(levels):
+        release = 2 + level
+        following = []
+        for name in names:
+            for branch in "ab":
+                new = f"{name}{branch}"
+                held = range(release + 1, 10) if level == levels - 1 else range(release + 1, release + 2)
+                w.transcript(f"{new}.1", "B.1", held)
+                events.append((f"{name}.1", f"{new}.1", release, 0.9))
+                following.append(new)
+        names = following
+    assert last <= 9
+    return _with_part_events(w, events)
+
+
+def test_the_budget_counts_the_lineages_of_a_part_and_stops_at_the_same_state_every_time():
+    """The content's work is counted in the lineages it carries, so a budget stops it at one count on every run.
+
+    A part whose record forks at every event has a number of lineages that doubles with each event, while the ids whose
+    records are read grow only by the ids. Fails where only the ids read are counted (the count would stay near the
+    number of ids while the work doubles: the budget of states did not bound a search of seventeen seconds).
+    """
+    from idtrack.errors import SearchBudgetExceededError
+    from idtrack.settings import SearchSettings
+
+    counts = []
+    for levels in (2, 4, 6):
+        graph = _forking(levels)
+        spent = []
+        said = content.content(graph, "A.1", 2, 9, spent.append)
+        lineages = 2**levels
+        assert sum(len(row.events) for row in said.rows) >= levels  # the lineages reach the target
+        assert sum(spent) >= lineages  # every lineage looked up at the target is counted
+        counts.append(sum(spent))
+        assert counts[-1] == sum(_spent(graph))  # the same count on a second run
+    assert counts[2] > 3 * counts[1] > 9 * counts[0]  # the count follows the lineages, not the ids read
+    graph = _forking(6)
+    api = API(graph, search=SearchSettings(budget_states=40))
+    stopped = []
+    for _ in range(3):
+        try:
+            api.convert("A.1", from_release=2)
+        except SearchBudgetExceededError as error:
+            stopped.append((error.states, error.seconds, str(error)))
+    assert len(stopped) == 3 and len(set(stopped)) == 1  # the same state, and the same words, on every run
+    assert stopped[0][0] > 40 and stopped[0][1] is None and " s (" not in stopped[0][2]
+    whole = API(graph).convert("A.1", from_release=2)  # within the default budget the same search ends
+    assert {row.gene for row in whole.evidence} == {"B.1"}
+
+
+def _spent(graph) -> list[int]:
+    spent: list[int] = []
+    content.content(graph, "A.1", 2, 9, spent.append)
+    return spent
