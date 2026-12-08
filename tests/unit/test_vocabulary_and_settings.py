@@ -67,7 +67,7 @@ class TestSearchAndGraphSettings:
     def test_search_defaults(self):
         """The search settings' defaults are the documented budget of states, no budget of seconds, and the jump limit."""
         search = settings.SearchSettings()
-        assert (search.budget_states, search.budget_seconds, search.bridge_limit) == (5_000_000, None, 2)
+        assert (search.budget_states, search.budget_seconds, search.bridge_limit) == (10_000_000, None, 2)
         assert any(name.startswith("Clone_based") for name in search.non_bridging_databases)
 
     def test_search_settings_are_checked_and_frozen(self):

@@ -94,10 +94,13 @@ class SearchSettings:
     :py:class:`idtrack.errors.SearchBudgetExceededError` where it is the answer's, and is listed as not followed
     where it is of a reading beside the answer, which never changes the answer.
 
-    The default lets every search end that was measured on the released graphs of Ensembl 116 (300,000 strings of
-    human and of mouse, of every kind, each asked up to twelve ways: no human search counts 10,000 states; the largest
-    mouse search, a family's name read at an old release that answers a tie of hundreds of genes, counts 4.2 million):
-    a result is whole before it is fast. Give a smaller budget to bound a call more tightly.
+    The default is the round number above the largest search measured on the twelve released graphs of Ensembl 116
+    (the measure ``states`` of ``tools/sweep_conversions.py``: 13.8 million askings, 300,000 strings of human and of
+    mouse and 60,000 of each other organism, of every kind, each asked alone in up to twelve ways). No human search
+    counts 10,000 states; the largest of all, a family's name read at an old release that answers a tie of hundreds of
+    zebrafish genes, counts 6.3 million, so that the default leaves a margin of 1.6. Every search measured ends
+    under it: a result is whole before it is fast, and a search that would never end stops after an amount of work
+    that no machine changes. Give a smaller budget to bound a call more tightly.
 
     Attributes:
         budget_states (int): Largest number of search states one search may count before it is stopped.
@@ -114,7 +117,7 @@ class SearchSettings:
         idtrack.errors.InvalidArgumentError: For a budget that is not positive and finite, or a negative bridge limit.
     """
 
-    budget_states: int = 5_000_000
+    budget_states: int = 10_000_000
     budget_seconds: float | None = None
     bridge_limit: int = 2
     non_bridging_databases: frozenset[str] = NON_BRIDGING_DATABASES
