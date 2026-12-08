@@ -34,6 +34,7 @@ from tests._real_tables import (
     without_version,
 )
 from tests._results import first_note, release_read, shared_identifier_links
+from tests._tools import TOOLS, load_tool
 from tests.unit._paths import raw_steps
 
 AVAILABLE = [organism for organism in ORGANISMS if tables_path(organism).is_file() and truth_path(organism).is_file()]
@@ -196,6 +197,7 @@ def test_batch_gives_the_answers_of_single_conversions_in_the_order_asked(real_w
     assert asked >= 100
 
 
+@pytest.mark.skipif(not TOOLS.is_dir(), reason="tools/ is not beside the tests")
 def test_no_asking_of_any_kind_ends_in_an_error_the_package_raised(real_world, organism):
     """Strings of every kind of the graph, asked in every way, are answered or stop on their budget: no raised fault.
 
@@ -207,8 +209,6 @@ def test_no_asking_of_any_kind_ends_in_an_error_the_package_raised(real_world, o
     status), if a single call raises one, or if a batch answers an item that is no copy of another item otherwise
     than the single call does.
     """
-    from tests._tools import load_tool
-
     tool = load_tool("sweep_conversions")
     api = real_world(organism).api
     drawn = tool.sample(api, size=160, floor=4)

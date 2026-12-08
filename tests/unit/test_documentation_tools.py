@@ -444,3 +444,29 @@ def test_sweep_conversions_counts_the_states_of_every_asking_and_judges_the_budg
     with gzip.open(tmp_path / "tight" / "states_0_of_1.tsv.gz", "rt", encoding="utf-8") as handle:
         header = handle.readline().rstrip("\n").split("\t")
     assert header[0] == "item" and header[-1] == "under_the_default_budget"
+
+
+def test_a_tool_that_fails_to_load_leaves_no_module_behind(tmp_path, monkeypatch) -> None:
+    """A tool whose file is missing or raises is not kept half-made: the next load fails alike, and a repaired one loads.
+
+    Fails if a failed load leaves the empty module in ``sys.modules``, so that a second call returns a module
+    without the tool's names (an ``AttributeError`` far from its cause).
+    """
+    import sys
+
+    from tests import _tools
+
+    monkeypatch.setattr(_tools, "TOOLS", tmp_path)
+    for _ in range(2):
+        with pytest.raises(FileNotFoundError):
+            _tools.load_tool("absent_tool")
+        assert "idtrack_tool_absent_tool" not in sys.modules
+    (tmp_path / "broken_tool.py").write_text("VALUE = 1\nraise RuntimeError('no')\n", encoding="utf-8")
+    with pytest.raises(RuntimeError):
+        _tools.load_tool("broken_tool")
+    assert "idtrack_tool_broken_tool" not in sys.modules
+    (tmp_path / "broken_tool.py").write_text("VALUE = 2\n", encoding="utf-8")
+    try:
+        assert _tools.load_tool("broken_tool").VALUE == 2
+    finally:
+        sys.modules.pop("idtrack_tool_broken_tool", None)
