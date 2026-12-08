@@ -40,7 +40,7 @@ from collections.abc import Iterable, Sequence
 from typing import TYPE_CHECKING, Any
 
 from idtrack import _arguments, ids, notes, organisms
-from idtrack.errors import InputError
+from idtrack.errors import InputError, SearchBudgetExceededError
 from idtrack.lists import is_ensembl_id
 from idtrack.reading import Reading, read_identifier
 from idtrack.releases import ReleaseRange, in_use, release_date
@@ -587,7 +587,9 @@ def read_by_meanings(
     3. Every meaning that does not hold at the release read is listed in ``other_readings`` (reason
        ``other_release``, with its releases and the genes it leads to, read where it holds without the string's other
        meanings; no gene where it leads to none), but a meaning of the answer's own genes: each set of genes once,
-       over the releases of every meaning that leads to it. None of them changes the answer.
+       over the releases of every meaning that leads to it. None of them changes the answer: a meaning whose search
+       needs more than its budget is listed with its releases as not followed (reason ``not_followed``, no gene),
+       and the answer stands.
 
     Args:
         api: The API of the graph.
@@ -661,7 +663,9 @@ def _with_other_meanings(
     listed = list(result.other_readings)
     seen = {(o.genes, o.releases) for o in listed}
     added: dict[tuple[str, ...], int] = {}  # genes: their place in `listed`
-    answered: dict[int, ConversionResult] = {}  # the string read at a release, once per release (the call's arguments)
+    # the string read at a release, once per release (the call's arguments); None: the search exceeded its budget
+    answered: dict[int, ConversionResult | None] = {}
+    unfollowed: dict[int, set[int]] = {}  # per release read, the releases of the meanings not followed there
     for meaning in sorted(others, key=lambda m: (min(int(r) for r in m.releases), m.database)):
         releases = tuple(sorted(int(r) for r in meaning.releases))
         # read where the meaning holds without the string's other meanings (else at its last release)
@@ -673,12 +677,18 @@ def _with_other_meanings(
             carriers = {meaning.gene} if meaning.gene else set()
         if carriers and carriers <= own_stable:
             continue  # the answer's own gene
-        part = answered.get(at)
-        if part is None:
+        if at not in answered:
             # only its genes, its reading and its match are listed: the answer alone, without what lies beside it
-            part = answered[at] = api._answer(
-                identifier, reading, at, to_release, to_database, from_database, inference, search, whole=False
-            )
+            try:
+                answered[at] = api._answer(
+                    identifier, reading, at, to_release, to_database, from_database, inference, search, whole=False
+                )
+            except SearchBudgetExceededError:
+                answered[at] = None  # another meaning never changes the answer: listed as not followed
+        part = answered[at]
+        if part is None:
+            unfollowed.setdefault(at, set()).update(releases)
+            continue
         genes = tuple(dict.fromkeys(c.gene for c in part.candidates if c.best))
         if (genes and genes == own) or (genes, releases) in seen:
             continue
@@ -691,6 +701,10 @@ def _with_other_meanings(
         listed.append(
             OtherReading(part.graph_id or reading.text, part.match or "exact", "other_release", genes, releases)
         )
+    for at in sorted(unfollowed):
+        other = OtherReading(reading.text, "exact", "not_followed", (), tuple(sorted(unfollowed[at])))
+        if other not in listed:
+            listed.append(other)
     joined = dataclasses.replace(result, other_readings=tuple(listed))
     return _reworded(api, joined, reading, to_database, from_database, inference)
 

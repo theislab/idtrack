@@ -11,7 +11,7 @@ import os
 
 import pytest
 
-from idtrack import API
+from idtrack import API, errors
 from idtrack.build.builder import GraphMaker
 from tests.unit.test_graph_truth import World, lifetimes
 
@@ -166,3 +166,111 @@ def test_the_meanings_that_lead_to_one_other_gene_are_one_reading(api):
     assert best(result) == ["ENSSSCG2.1"]
     listed = [(o.genes, o.releases) for o in result.other_readings if o.reason == "other_release"]
     assert listed == [(("ENSSSCG1.1",), (110, 111, 112))]
+
+
+def followed_world() -> World:
+    """``BUSY``: G1's name at 110 to 112 and G3's from 113; G1 ends at 112 and Ensembl's record carries it to G2.
+
+    The meaning of today (G3, listed at the target) is answered where it is read; the earlier meaning (G1) is followed
+    over an event of Ensembl's record to G2, which takes more states of the search than the answer does.
+    """
+    genes = lifetimes({"ENSSSCG1": [(110, 112, 1)], "ENSSSCG2": [(113, 115, 1)], "ENSSSCG3": [(110, 115, 1)]})
+    externals = {r: [("ENSSSCG1.1" if r <= 112 else "ENSSSCG3.1", "BUSY", DISPLAYED, 111)] for r in RELEASES}
+    return World(
+        "sus_scrofa",
+        {111: genes},
+        events=[(7, "ENSSSCG1", 1, "ENSSSCG2", 1, 0.9)],
+        sessions=[(7, 112, 113)],
+        externals=externals,
+    )
+
+
+@pytest.fixture
+def followed(monkeypatch, tmp_path) -> API:
+    """An API over the built graph of :py:func:`followed_world`."""
+    os.makedirs(tmp_path, exist_ok=True)
+    w = followed_world()
+    w.install(monkeypatch)
+    return API(GraphMaker(w.manager(tmp_path, 111)).construct_graph())
+
+
+def _states(api: API, monkeypatch, **arguments) -> list[int]:
+    """The states that each search of one conversion counted, in the order the searches were made."""
+    from idtrack.engine import track
+
+    made: list = []
+    kept = track._Search.__init__
+
+    def init(self, *args, **kwargs):
+        kept(self, *args, **kwargs)
+        made.append(self)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(track._Search, "__init__", init)
+        api.convert("BUSY", **arguments)
+    return [search.states for search in made]
+
+
+def test_an_answer_found_is_never_discarded_by_the_search_of_another_meaning(followed, monkeypatch):
+    """Where following another meaning needs more than the budget, the answer stands and the meaning is listed as not followed.
+
+    ``BUSY`` answers G3 with the default budget and lists G1's meaning with the gene it leads to (G2). With a budget
+    that the answer's search fits and the other meaning's search does not, the answer is the same and the meaning is
+    listed with its releases and without genes (``not_followed``), with the note ``other_reading_not_followed``; a
+    batch gives the same result. Fails where the budget's error of the other meaning's search becomes the conversion's
+    (raised by ``convert``, the status ``error`` in a batch), as it did while the answer was thrown away.
+    """
+    whole = followed.convert("BUSY")
+    assert best(whole) == ["ENSSSCG3.1"]
+    assert [(o.reason, o.genes, o.releases) for o in whole.other_readings] == [
+        ("other_release", ("ENSSSCG2.1",), (110, 111, 112))
+    ]
+    counted = _states(followed, monkeypatch)
+    answer = max(_states(followed, monkeypatch, from_release=115))
+    other = max(_states(followed, monkeypatch, from_release=112))
+    assert max(counted) == other > answer  # the other meaning's search is the larger one
+    result = followed.convert("BUSY", budget_states=answer)
+    assert best(result) == best(whole) and result.status == whole.status and result.decided_by == whole.decided_by
+    assert [(o.graph_id, o.reason, o.genes, o.releases) for o in result.other_readings] == [
+        ("BUSY", "not_followed", (), (110, 111, 112))
+    ]
+    (note,) = (n for n in result.notes if n.code == "other_reading_not_followed")
+    assert note.releases == (110, 111, 112) and "110–112" in note.text and "budget_states" in note.text
+    assert "other_release" not in result.note_codes() and "other_reading_not_followed" not in whole.note_codes()
+    (item,) = followed.convert_many(["BUSY"], budget_states=answer)
+    assert item == result and item.error is None
+    # asked at the release of the other meaning, the same search is the answer's, and its budget is the answer's
+    with pytest.raises(errors.SearchBudgetExceededError) as stopped:
+        followed.convert("BUSY", from_release=112, budget_states=answer)
+    assert stopped.value.seconds is None and " s " not in str(stopped.value)
+    (item,) = followed.convert_many(["BUSY"], from_release=112, budget_states=answer)
+    assert item.status == "error" and item.error.type == "SearchBudgetExceededError"
+
+
+def test_no_default_conversion_reads_the_clock(api, monkeypatch):
+    """With the engine's clock jumping an hour at every reading, every result is what it is under the real clock.
+
+    No budget of seconds is set by default, so the clock is never read and a result cannot depend on the machine.
+    Fails where a default conversion reads the clock at all (a default budget of seconds made an asking that
+    converts on one machine an error on another).
+    """
+    from idtrack.engine import track
+
+    items = ["RN", "ONE", "STAY", "LATE", "MOVED", "ALIAS", "SAME", "TWICE", "ENSSSCG1", "ENSSSCG4.1", "NOTHING"]
+    askings = [{}, {"from_release": 111}, {"to_release": 110}, {"inference": False}, {"explain": True}]
+    real = [(api.convert_many(items, **asking), [api.convert(item, **asking) for item in items]) for asking in askings]
+    readings = []
+
+    class Clock:
+        @staticmethod
+        def monotonic() -> float:
+            readings.append(1)
+            return 3600.0 * len(readings)
+
+    monkeypatch.setattr(track, "time", Clock)
+    for asking, (batch, singles) in zip(askings, real, strict=True):
+        assert list(api.convert_many(items, **asking)) == list(batch), asking
+        assert [api.convert(item, **asking) for item in items] == singles, asking
+    assert api.search.budget_seconds is None and not readings
+    api.convert("RN", budget_seconds=5.0)  # a caller who gives a budget of seconds has the clock read
+    assert readings

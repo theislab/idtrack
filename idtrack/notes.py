@@ -1647,6 +1647,23 @@ def _readings(row: _Row) -> list[Note]:
                 )
             )
             continue
+        if reading.reason == "not_followed":
+            if reading.releases:
+                at = _runs(list(reading.releases))
+                years = _years(list(reading.releases))
+                where = f"At releases {f'{at} ({years})' if years else at}, {q} has another meaning"
+            else:
+                where = f"{q} is also read as {reading.graph_id} ({reading.match})"
+            out.append(
+                _note(
+                    "other_reading_not_followed",
+                    f"{where}, and following it to release {row.to} needs more than the search's budget: the genes it "
+                    "answers are not listed, and the answer does not rest on it. To read it, give from_release and a "
+                    "larger budget_states",
+                    releases=reading.releases,
+                )
+            )
+            continue
         if reading.reason == "same_step":
             out.append(
                 _note(

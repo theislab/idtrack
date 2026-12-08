@@ -363,6 +363,7 @@ def test_every_match_kind_is_documented():
         "make_unique_suffix",
         "same_step",
         "other_release",
+        "not_followed",
         "unversioned_database",
         "synonym_of_another_gene",
         "spreadsheet_date",

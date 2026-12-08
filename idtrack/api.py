@@ -36,6 +36,7 @@ from idtrack.errors import (
     InputError,
     InvalidArgumentError,
     MissingValueError,
+    SearchBudgetExceededError,
     UnknownReleaseError,
 )
 from idtrack.graph import GRAPH_FORMAT_VERSION, files
@@ -1070,8 +1071,12 @@ class API:
                 nothing), and, where every kind is silent, a link through an identifier two genes carried
                 (:py:meth:`idtrack.engine.track.Track.convert`). ``False`` reads Ensembl's record of the genes and of
                 their transcripts alone.
-            budget_states: The search budget of this call in states (default: :py:attr:`search`).
-            budget_seconds: The search budget of this call in seconds (default: :py:attr:`search`).
+            budget_states: The budget of each search of this call in search states, the steps of its work
+                (:py:class:`idtrack.settings.SearchSettings`; default: :py:attr:`search`'s). The same search stops
+                at the same state on every machine.
+            budget_seconds: A limit of time for each search of this call (default: :py:attr:`search`'s, which is
+                none: no conversion reads the clock). Under a limit of time an asking can raise
+                :py:class:`~idtrack.errors.SearchBudgetExceededError` on one machine and answer on another.
 
         Returns:
             ConversionResult: The result. A string the graph does not hold is a result too (status ``not_found``, or
@@ -1087,7 +1092,10 @@ class API:
                 :py:class:`~idtrack.errors.UnknownReleaseError` for a release (or a range) the graph does not cover;
                 an :py:class:`~idtrack.errors.UnknownDatabaseError` for a database the graph does not have (at
                 *to_release*).
-            idtrack.errors.SearchBudgetExceededError: If the search needs more than its budget.
+            idtrack.errors.SearchBudgetExceededError: If the search of the answer needs more than its budget. A
+                reading that is only listed beside the answer never raises it: where its search needs more than the
+                budget, the answer is returned and the reading is listed as not followed (``other_readings``, reason
+                ``not_followed``; the note ``other_reading_not_followed``).
         """
         given, to_rel, database, source = self._conversion_arguments(
             from_release, to_release, to_database, from_database
@@ -1223,16 +1231,10 @@ class API:
                 partners.append(partner)
             others.append(OtherReading(text, reading.prefix + "exact", "same_step", _best_genes(partner)))
         for node, how, why in found.set_aside if whole else ():
-            other = self._reading(node, read_at, plain)
-            others.append(OtherReading(ids.public_name(node), reading.prefix + how, why, _best_genes(other)))
+            others.append(self._beside(node, reading.prefix + how, why, read_at, plain))
         for node, how, releases in found.other_releases if whole else ():
             # what the string meant at other releases only: read where it had that meaning
-            other = self._reading(node, releases[-1], plain)
-            others.append(
-                OtherReading(
-                    ids.public_name(node), reading.prefix + how, "other_release", _best_genes(other), tuple(releases)
-                )
-            )
+            others.append(self._beside(node, reading.prefix + how, "other_release", releases[-1], plain, releases))
         if whole:
             others += self._damaged_readings(
                 query, from_release, from_database, to_release, plain, {o.graph_id for o in others}
@@ -1383,8 +1385,7 @@ class API:
                 if public in seen:
                     continue
                 seen.add(public)
-                other = self._reading(node, None if fallback else from_release, arguments)
-                found.append(OtherReading(public, how, why, _best_genes(other)))
+                found.append(self._beside(node, how, why, None if fallback else from_release, arguments))
         return found
 
     def _lrg_record(self, conversion: Conversion | None) -> str | None:
@@ -1511,6 +1512,37 @@ class API:
             return self.engine._convert(node, from_release=from_release, **arguments)
         except InactiveAtReleaseError:
             return self.engine._convert(node, from_release=None, **arguments)
+
+    def _beside(
+        self,
+        node: str,
+        match: str,
+        reason: str,
+        from_release: int | None,
+        arguments: dict[str, Any],
+        releases: Iterable[int] = (),
+    ) -> OtherReading:
+        """Return a reading that is listed beside the answer, converted with the call's arguments for its genes.
+
+        A reading beside the answer never changes the answer: where the search that follows it needs more than its
+        budget, the answer stands and the reading is listed as not followed (``not_followed``, without genes).
+
+        Args:
+            node: The node the string is also read as.
+            match: How the string matched it.
+            reason: Why it is reported (a key of :py:data:`idtrack.results.READING_REASONS`).
+            from_release: The release it is read at (``None``: as the engine chooses).
+            arguments: The engine's arguments of the conversion.
+            releases: For a meaning of other releases, those releases.
+
+        Returns:
+            OtherReading: The reading, with the genes of its best answer, or as not followed.
+        """
+        try:
+            other = self._reading(node, from_release, arguments)
+        except SearchBudgetExceededError:
+            return OtherReading(ids.public_name(node), match, "not_followed", (), tuple(releases))
+        return OtherReading(ids.public_name(node), match, reason, _best_genes(other), tuple(releases))
 
     def convert_many(
         self,

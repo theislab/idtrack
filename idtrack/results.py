@@ -274,6 +274,12 @@ NOTE_CODES: dict[str, NoteCode] = {
         "its reason: among them a name that is also a recorded synonym of another gene).",
         "another reading",
     ),
+    "other_reading_not_followed": NoteCode(
+        "warning",
+        "The same string has another reading (a meaning of other releases, or another identifier) whose search needs "
+        "more than its budget: the answer does not rest on it, and the genes it would answer are not listed.",
+        "a reading not followed",
+    ),
     "also_read_same_step": NoteCode(
         "fact", "The same string is also read as another identifier at the same step.", "also read at the same step"
     ),
@@ -967,6 +973,12 @@ READING_REASONS: dict[str, str] = {
         "at: what it meant at another time (a name of one gene then, a synonym of another gene now). Give "
         "from_release to read it there."
     ),
+    "not_followed": (
+        "The string has this other reading (for a meaning of other releases, at the releases listed), and the search "
+        "that follows it to the target release needed more than its budget: its genes are not listed. The answer never "
+        "rests on a reading beside it. Give from_release to read the string at a release of that meaning, and a larger "
+        "budget_states to follow it."
+    ),
     "unversioned_database": (
         "The string is an identifier followed by a version, and the identifier is, at the release read, also an id of a "
         "database that writes its ids without a version (an NCBI gene id spelt like a numeric Havana id of the early "
@@ -1502,9 +1514,11 @@ class OtherReading(_Result):
         match (str): How the identifier matched it (:py:data:`MATCH_STEPS`, :py:data:`MATCH_PREFIXES`).
         reason (str): Why it is reported: a key of :py:data:`READING_REASONS`.
         genes (tuple[str, ...]): The genes of the best answer that a conversion of this reading gives (the same
-            target release and arguments), ascending; empty when it gives none.
-        releases (tuple[int, ...]): For a reading of reason ``other_release``, the releases at which the string has
-            this meaning, ascending; empty otherwise.
+            target release and arguments), ascending; empty when it gives none, and for a reading of reason
+            ``not_followed``, whose conversion was not finished.
+        releases (tuple[int, ...]): For a meaning of other releases (reason ``other_release``, or ``not_followed``
+            where such a meaning was not followed), the releases at which the string has this meaning, ascending;
+            empty otherwise.
     """
 
     graph_id: str
@@ -1716,7 +1730,8 @@ class ConversionResult(_Result):
             (:py:meth:`idtrack.graph.TheGraph.readings`); its meanings at other releases only, with those releases
             (``other_release``: without a release given, every meaning the graph holds of the string,
             :py:func:`idtrack.dating.read_by_meanings`); and the forms a spreadsheet or a Greek letter made
-            (``spreadsheet_date``, ``greek_letter``). Only ``same_step`` changes the answer.
+            (``spreadsheet_date``, ``greek_letter``). Only ``same_step`` changes the answer; a reading beside the
+            answer whose search needs more than its budget is listed without genes (``not_followed``).
         evidence (tuple[EvidenceRow, ...]): The evidence of every candidate, each row once: ordered by the position
             of its gene among the candidates, then the gene read, then the kind (:py:data:`EVIDENCE_KINDS`), the rows
             that count first. Without an answer, the rows that name a gene and count for nothing (a gene the record
