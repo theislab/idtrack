@@ -414,3 +414,33 @@ def test_sweep_conversions_compares_two_versions_asking_by_asking(real_world, tm
     assert row[0] == PIG and row[2] == "error" and row[4] == "KeyError" and strings[int(cells[0])] in row[-1]
     errors_table = (tmp_path / "changed" / "errors.tsv").read_text()
     assert "\tother\tfault\tKeyError\t" in errors_table and "\tone\t" not in errors_table
+
+
+@needs_pig_tables
+def test_sweep_conversions_counts_the_states_of_every_asking_and_judges_the_budget(real_world, tmp_path) -> None:
+    """Every asking is counted by the states of its largest search, and those over the budget say what the budget does.
+
+    Fails if an asking is counted twice or not at all, if an asking over the API's budget is not asked under it, or
+    if the engine's search is left changed after the count.
+    """
+    import gzip
+
+    from idtrack.engine import track
+    from idtrack.settings import SearchSettings
+
+    tool = load_tool("sweep_conversions")
+    api = real_world(PIG).api
+    drawn = tool.sample(api, size=40, floor=1)
+    before = track._Search.__init__  # noqa: SLF001
+    whole = tool.states(api, drawn, tmp_path / "whole")
+    assert track._Search.__init__ is before  # noqa: SLF001
+    assert whole["askings"] == sum(whole["digits"].values()) >= 8 * len(drawn["items"])
+    assert whole["budget_states"] == SearchSettings().budget_states and whole["beyond"] == {}
+    assert 0 < whole["largest"] < whole["budget_states"]
+    tight = idtrack.API(api.graph, search=SearchSettings(budget_states=2))
+    judged = tool.states(tight, drawn, tmp_path / "tight")
+    assert judged["digits"] == whole["digits"] and judged["largest"] == whole["largest"]  # counted whole either way
+    assert sum(judged["beyond"].values()) > 0 and any(key.startswith("error: Search") for key in judged["beyond"])
+    with gzip.open(tmp_path / "tight" / "states_0_of_1.tsv.gz", "rt", encoding="utf-8") as handle:
+        header = handle.readline().rstrip("\n").split("\t")
+    assert header[0] == "item" and header[-1] == "under_the_default_budget"

@@ -6,6 +6,7 @@ Usage (from the root of the repository; ``ask`` runs with the version of the pac
     python tools/sweep_conversions.py sample <graph> --out <sample.json> [--size <strings>] [--floor <strings>]
     python tools/sweep_conversions.py ask <graph> <sample.json> --out <folder> [--shard <i>/<n>] [--label <text>]
     python tools/sweep_conversions.py compare <sample.json> <folder of one version> <folder of the other> --out <folder>
+    python tools/sweep_conversions.py states <graph> <sample.json> --out <folder> [--shard <i>/<n>]
 
 The sweep is the check that a change of the package moves no answer it was not meant to move, and that no asking
 ends in an error the package raised: it asks the same strings in every way a caller can, under two versions, and
@@ -39,6 +40,15 @@ compares the whole results. ``tools/README.md`` says when it is run.
   than a single call, an item read as a copy of another item of its batch apart: the one rule by which an item's
   reading depends on its batch); ``slow.tsv`` (the single calls of at least :py:data:`SLOW_S` seconds). It exits
   with 1 where a version has a fault, 0 otherwise.
+- ``states``: the measurement the default budget of a search rests on
+  (:py:class:`idtrack.settings.SearchSettings`): every asking of the sample one at a time with a budget of
+  :py:data:`STATES_BUDGET` states, so that a search the default would stop is counted whole, and for each the
+  states of its largest search. An asking whose largest search is over the API's own budget is asked again with
+  that budget, and what the budget does to it is kept: the answer (status, match, genes and targets) the same with
+  every reading followed, the same with a reading beside it not followed, another answer, or the budget's error.
+  Written to ``<folder>/states_<i>_of_<n>.json`` (the askings by the number of digits of their largest search's
+  states, the largest, and what the default budget does) and ``.tsv.gz`` (one row per asking of at least
+  :py:data:`STATES_ROW` states).
 """
 
 from __future__ import annotations
@@ -67,6 +77,8 @@ BATCH = 1000
 SLOW_S = 1.0
 #: The types of the errors that say a conversion needed more than its budget (no fault of the package).
 BUDGET_ERRORS = frozenset({"SearchBudgetExceededError"})
+#: The budget of states ``states`` asks with, and the states from which an asking is written as a row.
+STATES_BUDGET, STATES_ROW = 50_000_000, 1000
 #: How a string is asked: without a release, with a release at which the graph holds it, with one at which not.
 MODES = ("none", "given", "wrong")
 #: The examples kept of each group of differences.
@@ -297,6 +309,95 @@ def ask(api: Any, drawn: dict[str, Any], out: Path, shard: tuple[int, int] = (0,
     return asked
 
 
+def _under(api: Any, string: str, arguments: dict[str, Any], budget: int) -> tuple[Any, bool]:
+    """Return an asking's answer under a budget (or its error's type) and whether a reading was not followed."""
+    try:
+        result = api.convert(string, budget_states=budget, **arguments)
+    except Exception as error:  # noqa: BLE001 - the error raised is the asking's outcome
+        return type(error).__name__, False
+    answer = (result.status, result.match, tuple(result.genes), tuple(result.targets()))
+    return answer, "other_reading_not_followed" in result.note_codes()
+
+
+def states(api: Any, drawn: dict[str, Any], out: Path, shard: tuple[int, int] = (0, 1)) -> dict[str, Any]:
+    """Count the states of the largest search of every asking of a sample's shard, each asked alone.
+
+    Args:
+        api: An API over the sample's graph; its own budget of states is the one judged.
+        drawn: The sample (:py:func:`sample`).
+        out: The folder of the counts and the rows.
+        shard: ``(i, n)``: the strings whose number in the sample is ``i`` modulo ``n``.
+
+    Returns:
+        dict[str, Any]: The askings by the digits of their largest search's states (``digits``), the largest
+        (``largest``), and, for the askings over the API's budget, what the budget does (``beyond``).
+    """
+    from idtrack.engine import track
+
+    index, parts = shard
+    items = [(number, item) for number, item in enumerate(drawn["items"]) if number % parts == index]
+    default = int(api.search.budget_states)
+    digits: Counter[int] = Counter()
+    beyond: Counter[str] = Counter()
+    made: list[Any] = []
+    searching = track._Search  # noqa: SLF001 - the engine's count of states, which no result carries
+    kept = searching.__init__
+
+    def counted(self: Any, *given: Any, **named: Any) -> None:
+        kept(self, *given, **named)
+        made.append(self)
+
+    out.mkdir(parents=True, exist_ok=True)
+    name = f"states_{index}_of_{parts}"
+    asked, largest, started = 0, 0, time.perf_counter()
+    searching.__init__ = counted  # type: ignore[method-assign]
+    try:
+        with gzip.open(out / f"{name}.tsv.gz", "wt", encoding="utf-8", newline="") as handle:
+            table = csv.writer(handle, delimiter="\t", lineterminator="\n")
+            table.writerow(("item", "string", "mode", "release", "inference", "to_release", "outcome", "states",
+                            "searches", "seconds", "under_the_default_budget"))  # fmt: skip
+            for mode, inference, release, to_release, members in askings(items, int(drawn["snapshot_release"])):
+                arguments = {"from_release": release, "to_release": to_release, "inference": inference}
+                for number in members:
+                    string = drawn["items"][number]["string"]
+                    made.clear()
+                    clock = time.perf_counter()
+                    whole, _ = _under(api, string, arguments, STATES_BUDGET)
+                    seconds = time.perf_counter() - clock
+                    count, searches = max((search.states for search in made), default=0), len(made)
+                    asked, largest = asked + 1, max(largest, count)
+                    digits[len(str(count)) if count else 0] += 1
+                    judged = ""
+                    if count > default:
+                        found, stopped = _under(api, string, arguments, default)
+                        if isinstance(found, str):
+                            judged = f"error: {found}"
+                        elif found != whole:
+                            judged = "another answer"
+                        else:
+                            judged = "the answer, a reading not followed" if stopped else "the answer"
+                        beyond[judged] += 1
+                    if count >= STATES_ROW or isinstance(whole, str):
+                        outcome = f"error: {whole}" if isinstance(whole, str) else whole[0]
+                        table.writerow((number, string, mode, release or "", int(inference), to_release, outcome, count,
+                                        searches, f"{seconds:.2f}", judged))  # fmt: skip
+    finally:
+        searching.__init__ = kept  # type: ignore[method-assign]
+    counts = {
+        "organism": drawn["organism"],
+        "content_digest": drawn["content_digest"],
+        "shard": [index, parts],
+        "budget_states": default,
+        "askings": asked,
+        "digits": {str(size): digits[size] for size in sorted(digits)},
+        "largest": largest,
+        "beyond": dict(sorted(beyond.items())),
+        "seconds": round(time.perf_counter() - started, 1),
+    }
+    (out / f"{name}.json").write_text(json.dumps(counts, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return counts
+
+
 def error_class(name: str) -> str:
     """Return what an error's type says: ``budget``, ``refused`` (an input the package refuses) or ``fault``.
 
@@ -468,6 +569,11 @@ def main(argv: list[str] | None = None) -> int:
     compared.add_argument("one", type=Path)
     compared.add_argument("other", type=Path)
     compared.add_argument("--out", type=Path, required=True)
+    counted = modes.add_parser("states", help="count the states of every asking's largest search")
+    counted.add_argument("graph")
+    counted.add_argument("sample", type=Path)
+    counted.add_argument("--out", type=Path, required=True)
+    counted.add_argument("--shard", default="0/1")
     arguments = parser.parse_args(argv)
     if arguments.mode == "compare":
         drawn = json.loads(arguments.sample.read_text(encoding="utf-8"))
@@ -482,6 +588,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{drawn['organism']}: {len(drawn['items']):,} strings of {len(drawn['kinds'])} kinds")
         return 0
     index, parts = (int(part) for part in arguments.shard.split("/"))
+    if arguments.mode == "states":
+        found = states(api, json.loads(arguments.sample.read_text(encoding="utf-8")), arguments.out, (index, parts))
+        print(json.dumps(found, sort_keys=True))
+        return 0
     done = ask(
         api, json.loads(arguments.sample.read_text(encoding="utf-8")), arguments.out, (index, parts), arguments.label
     )
