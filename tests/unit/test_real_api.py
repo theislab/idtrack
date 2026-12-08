@@ -196,6 +196,38 @@ def test_batch_gives_the_answers_of_single_conversions_in_the_order_asked(real_w
     assert asked >= 100
 
 
+def test_no_asking_of_any_kind_ends_in_an_error_the_package_raised(real_world, organism):
+    """Strings of every kind of the graph, asked in every way, are answered or stop on their budget: no raised fault.
+
+    The sample and the askings are the sweep's (``tools/sweep_conversions.py``): Ensembl ids with and without version,
+    the identifiers of every external database, and the forms of another kind of identifier; each without a release,
+    with a release at which the graph holds it and with one at which it does not, with inferred links and without,
+    to the snapshot release and to an earlier one, in a batch and one at a time. Fails if an asking's status is an
+    error that is neither an exceeded budget nor a refused input (a fault of the package returned as an item's
+    status), if a single call raises one, or if a batch answers an item that is no copy of another item otherwise
+    than the single call does.
+    """
+    from tests._tools import load_tool
+
+    tool = load_tool("sweep_conversions")
+    api = real_world(organism).api
+    drawn = tool.sample(api, size=160, floor=4)
+    assert len(drawn["kinds"]) >= 12 and all(kind["drawn"] for kind in drawn["kinds"].values())
+    items = list(enumerate(drawn["items"]))
+    asked, modes = 0, set()
+    for mode, inference, release, to_release, members in tool.askings(items, drawn["snapshot_release"]):
+        strings = [drawn["items"][number]["string"] for number in members]
+        arguments = {"from_release": release, "to_release": to_release, "inference": inference}
+        for string, result in zip(strings, api.convert_many(strings, **arguments), strict=True):
+            said = (string, mode, release, inference, to_release)
+            assert result.error is None or tool.error_class(result.error.type) != "fault", (said, result.error)
+            if result.error is None and not str(result.match or "").startswith("copy"):
+                assert api.convert(string, **arguments) == result, said
+            asked += 1
+        modes.add((mode, inference, to_release == drawn["snapshot_release"]))
+    assert len(modes) == 12 and asked >= 8 * len(items)  # a string held at every release has no wrong release
+
+
 # --------------------------------------------------------------------------- the explanation of an answer
 
 

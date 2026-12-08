@@ -359,3 +359,58 @@ def test_measure_performance_writes_the_pages_table_and_values_from_the_measures
     assert ".. |perf_ties_per_gene_of| replace:: each of the 2" in values
     assert ".. |perf_range_widest_s| replace:: 300 s" in values
     assert ".. |perf_range_growth| replace:: 60" in values
+
+
+def test_sweep_conversions_shares_a_sample_among_the_kinds() -> None:
+    """Every kind gets its floor (a small kind all its strings) and the rest of the sample in proportion to what is left.
+
+    Fails if a kind of few strings is left out of a sample, or if a kind is drawn beyond its strings.
+    """
+    tool = load_tool("sweep_conversions")
+    drawn = tool.shares({"few": 3, "some": 100, "many": 900}, size=213, floor=10)
+    assert drawn["few"] == 3 and drawn["some"] == 10 + 190 * 90 // 980 and drawn["many"] == 10 + 190 * 890 // 980
+    assert tool.shares({"few": 3, "some": 100}, size=10_000, floor=10) == {"few": 3, "some": 100}
+    assert [tool.error_class(name) for name in ("SearchBudgetExceededError", "MissingValueError", "KeyError")] == [
+        "budget",
+        "refused",
+        "fault",
+    ]
+
+
+@needs_pig_tables
+def test_sweep_conversions_compares_two_versions_asking_by_asking(real_world, tmp_path, capsys) -> None:
+    """The same package asked twice differs in nothing; a row changed on one side is a difference, and a fault is counted.
+
+    Fails if the sample or the rows depend on the run (a difference between two askings of one package), if a row
+    that differs is not reported with its string, or if an error that is no budget is not told as a fault.
+    """
+    import gzip
+
+    tool = load_tool("sweep_conversions")
+    api = real_world(PIG).api
+    drawn = tool.sample(api, size=40, floor=1)
+    assert drawn == tool.sample(api, size=40, floor=1) and drawn["organism"] == PIG
+    strings = [item["string"] for item in drawn["items"]]
+    assert strings == sorted(strings) and len(strings) == len(set(strings)) >= 30
+    assert all(item["given"] is not None and item["earlier"] < drawn["snapshot_release"] for item in drawn["items"])
+    one, other = tmp_path / "one", tmp_path / "other"
+    asked = tool.ask(api, drawn, one, label="one")
+    tool.ask(api, drawn, other, label="other")
+    assert asked["strings"] == len(strings) and asked["rows"] >= 16 * len(strings)
+    assert tool.compare(drawn, one, other, tmp_path / "same") == 0
+    assert (tmp_path / "same" / "differences.tsv").read_text().count("\n") == 1  # the header alone
+    with gzip.open(other / "shard_0_of_1.tsv.gz", "rt", encoding="utf-8") as handle:
+        lines = handle.read().splitlines()
+    cells = lines[1].split("\t")
+    names = tool.COLUMNS
+    cells[names.index("status")], cells[names.index("error")], cells[names.index("digest")] = "error", "KeyError", "0"
+    with gzip.open(other / "shard_0_of_1.tsv.gz", "wt", encoding="utf-8") as handle:
+        handle.write("\n".join([lines[0], "\t".join(cells), *lines[2:]]) + "\n")
+    capsys.readouterr()
+    assert tool.compare(drawn, one, other, tmp_path / "changed") == 1
+    printed = capsys.readouterr().out
+    assert "differences between the versions: 1 askings in 1 groups" in printed and "fault: KeyError" in printed
+    row = (tmp_path / "changed" / "differences.tsv").read_text().splitlines()[1].split("\t")
+    assert row[0] == PIG and row[2] == "error" and row[4] == "KeyError" and strings[int(cells[0])] in row[-1]
+    errors_table = (tmp_path / "changed" / "errors.tsv").read_text()
+    assert "\tother\tfault\tKeyError\t" in errors_table and "\tone\t" not in errors_table
