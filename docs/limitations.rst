@@ -457,8 +457,8 @@ so taken as a set it is more often not the truth's set than the answer is** (``r
 reader sees what else the evidence points to. On the benchmark repository's modest set, the view ``all`` that 0.1.3 had
 exactly right is not exactly the truth's genes in this version on 21,663 lines: on 21,260 of them it holds every gene of
 the truth and more, on 396 it lists genes where the truth expects none, and on 7 it lacks the truth's genes; on the same
-lines the answer is right on 20,888. Of the gene ids whose history ends before release 116 (above), those whose view
-``all`` holds more genes than the answer:
+lines the answer is right on 20,888. Of the gene ids whose history ends before release 116 without a recorded gene
+(above), those whose view ``all`` holds more genes than the answer:
 
 .. literalinclude:: examples/limitations/43_view_all.py
     :language: python
