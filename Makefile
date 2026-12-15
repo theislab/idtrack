@@ -3,8 +3,9 @@
 .PHONY: help install test test-slow coverage lint format docs servedocs dist clean
 .DEFAULT_GOAL := help
 
-# The Python files of the repository, as the pre-commit hooks of CI see them (notebooks are not formatted).
-PYTHON_FILES := $(shell git ls-files '*.py' '*.pyi')
+# The Python files of the repository, as the pre-commit hooks of CI see them (notebooks are not formatted; the
+# documentation's examples and the files of its page of time and memory are left out, as .pre-commit-config.yaml does).
+PYTHON_FILES := $(shell git ls-files '*.py' '*.pyi' ':!:docs/examples/' ':!:docs/performance/')
 
 help: ## list the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z-]+:.*## / {printf "%-12s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
