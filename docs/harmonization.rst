@@ -36,6 +36,14 @@ the methods after it read them. The two toy datasets are too short to tell their
 release from 48 to 116 alike), so each is read as without a release: every feature at the target release, where it is
 active (:ref:`harmonization-dates`).
 
+**What it is for.** The harmonizer pools datasets written at many releases into one feature space. For one pair of
+datasets that carry gene ids of one assembly, a plain join by gene id loses fewer genes: in the benchmark repository's
+experiment ``integration`` (twelve public datasets of one tissue), a join by gene id loses 16.0 genes a pair and the
+harmonizer 46.4, while pooled, all twelve together, the harmonizer loses the fewest (22 of 31,476 genes, the join by
+gene id 44; :ref:`limitation-pairs`). Many datasets made with one reference hold one list of features: convert each
+distinct list once (:py:func:`idtrack.harmonize.convert_features`, or :py:meth:`idtrack.API.convert_many`) and reuse
+its table for every dataset that holds it, rather than converting the same list again.
+
 
 .. _harmonization-dates:
 

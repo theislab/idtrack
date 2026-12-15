@@ -118,3 +118,20 @@ of its table alone (equal between two runs of one version on one graph).
 
 The manifest also gives each file's counts per class and the seconds it took, and the peak memory of the run;
 ``tools/README.md`` states the time and memory of a whole organism.
+
+A GitHub release holds at most 1,000 files, so the release attaches, per organism, its manifest and one archive of the
+tables the manifest lists, ``crosswalk_<organism>.tar.gz`` (organisms by their production names, as in the files'
+names). To read an organism's tables, download both from the release (``SETUP.md`` of the repository, section Release,
+says how the archive is made), unpack the archive and check every file against the manifest; for cynomolgus:
+
+.. code-block:: bash
+
+    base=https://github.com/theislab/idtrack/releases/download/v0.2.0
+    curl -L -O $base/crosswalk_macaca_fascicularis.tar.gz -O $base/crosswalk_macaca_fascicularis_manifest.json
+    mkdir crosswalks && tar -xzf crosswalk_macaca_fascicularis.tar.gz -C crosswalks && cd crosswalks
+    python -c "import json, sys; [print(f['sha256'], f['file'], sep='  ') for f in json.load(open(sys.argv[1]))['files']]" \
+        ../crosswalk_macaca_fascicularis_manifest.json | sha256sum -c --quiet && echo "every file is right"
+
+The last line prints ``every file is right`` when every file the manifest lists is there with its sha256; otherwise
+``sha256sum`` names each file that differs or is missing and exits with status 1 (on macOS, ``shasum -a 256 -c``
+reads the same lines).

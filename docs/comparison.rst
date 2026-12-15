@@ -8,9 +8,10 @@ Which tool answers which question about gene identifiers, and how often it is ri
 repository `idtrack-reproducibility <https://github.com/theislab/idtrack-reproducibility>`_ asked the tools people use
 for these questions the same lines IDTrack answers, judged every answer by the same truth and the same scorer, and
 read a sample of every disagreement with IDTrack (its family G, ``docs/families/g.md``). Every number below is copied
-from its published tables (``results/g/main/all/``) and its table of known limitations
-(``results/limitations/limitations.tsv``). IDTrack's answers in them are those of IDTrack 0.1.2 (0.1.3 gives the same
-answers), on its graphs of Ensembl 115; this version's answers differ where :doc:`changes` says so.
+from its published tables: ``results/g/v0.2.0/all/``, its table of known limitations
+(``results/limitations/limitations.tsv``) and, for retired gene ids beside Ensembl's own service, its experiment
+``tools`` (``docs/experiments/tools.md``). IDTrack's answers in them are those of this version: on its graphs of
+Ensembl 115 for the five tasks, where the benchmarks' questions end, and on its graph of 116 for the retired gene ids.
 
 
 The questions and the lines
@@ -28,20 +29,23 @@ The lines are seeded samples of the benchmarks' families of IDTrack (their publi
 per organism and family up to 10,000 lines asked of each web service and up to 100,000 of each local tool. A tool is
 asked a line only where it can pose it (its organisms, tasks and releases); every other line is ``not_supported`` and
 stays out of its rate. A tool that answers at another release than 115 is judged only on the lines whose truth is the
-same at its release as at 115 (the rule of equal truth: at most 4.3 % of a tool's posed lines are left out). A
-tool is asked an identifier without its version (``.<n>``), as none of them documents versioned input; IDTrack is
-asked the line as it stands.
+same at its release as at 115 (the rule of equal truth: it leaves out at most 4.4 % of a tool's posed lines). A tool is
+asked an identifier without its version (``.<n>``), as none of them documents versioned input; IDTrack is asked the
+line as it stands.
 
-A **rate** is right / (right + wrong + error), the lines the truth cannot decide set apart, under the view ``all``: the
-answer must be exactly the truth's genes (compared without versions). IDTrack's rate is on the same lines as the
-tool's.
+A **rate** is right / (right + wrong + error), the lines the truth cannot decide set apart, by the exact test: an answer
+is right when it is exactly the truth's genes (compared without versions). A tool's answer is the one set its documented
+call returns; IDTrack's answer is ``result.targets("best")``, what a conversion returns by default (a tie gives every
+gene of the tie). Beside it stands IDTrack's listing, ``result.targets("all")``, every gene a statement names, by the
+same test, and the published tables also judge every answer by the lenient test (right when it is a non-empty part of
+the truth's genes, or nothing where the truth is nothing). IDTrack's rates are on the same lines as the tool's.
 
 
 The tools
 ---------
 
 Each tool was asked once, on 2026-11-24 and 25 (the local packages at the versions named), as its own documentation
-says, with its best settings for the question.
+says, with its best settings for the question; every answer is scored from the responses as they were stored then.
 
 .. list-table::
     :header-rows: 1
@@ -68,7 +72,7 @@ says, with its best settings for the question.
       - all five
       - b, c, d, e
     * - MyGene.info
-      - build 20261117
+      - builds 20261117 (2026-11-24) and 20261122 (2026-11-25)
       - 116
       - all five
       - b, c, d, e
@@ -136,18 +140,19 @@ biomaRt send BioMart's own query and are scored as BioMart.
 The rates
 ---------
 
-Each cell is the tool's rate / IDTrack's rate on the same lines, in per cent, with the number of lines (a dash where
-the tool does not pose the task for the organism).
+Each cell is the tool's rate / the rate of IDTrack's answer / the rate of IDTrack's listing on the same lines, in per
+cent, with the number of lines (a dash where the tool does not pose the task for the organism).
 
-Only Ensembl REST (``archive/id``) and IDTrack pose task a, 44 to 50 % of the lines asked of the web services. On
-Ensembl ids at their own release (task b) most tools and IDTrack are right on every line. On symbols (c), previous
-symbols and aliases (d) and external identifiers (e) no tool's rate reaches IDTrack's on the same lines in any organism.
+Only Ensembl REST (``archive/id``) and IDTrack pose task a, 44 to 47 % of the lines asked of the web services. On
+Ensembl ids at their own release (task b) most tools are right on every line, and so is IDTrack's answer (its listing
+on 99.9 % of them or more). On symbols (c), previous symbols and aliases (d) and external identifiers (e) no tool's rate
+reaches that of IDTrack's answer, or that of its listing, on the same lines in any organism.
 
 **a: an old Ensembl id to its gene at 115**
 
 .. list-table::
     :header-rows: 1
-    :widths: 30 14 14 14 14 14
+    :widths: 25 15 15 15 15 15
 
     * - Tool
       - Pig
@@ -156,17 +161,17 @@ symbols and aliases (d) and external identifiers (e) no tool's rate reaches IDTr
       - Rhesus
       - Cynomolgus
     * - Ensembl REST
-      - 76 / 98 (24,171)
-      - 92 / 99 (23,259)
-      - 94 / 98 (24,503)
-      - 82 / 100 (18,494)
-      - 100 / 100 (17,772)
+      - 74 / 100 / 93 (18,827)
+      - 92 / 99 / 95 (18,278)
+      - 94 / 99 / 94 (18,521)
+      - 82 / 100 / 97 (18,494)
+      - 100 / 100 / 98 (17,772)
 
 **b: an Ensembl id at its own release**
 
 .. list-table::
     :header-rows: 1
-    :widths: 30 14 14 14 14 14
+    :widths: 25 15 15 15 15 15
 
     * - Tool
       - Pig
@@ -175,59 +180,59 @@ symbols and aliases (d) and external identifiers (e) no tool's rate reaches IDTr
       - Rhesus
       - Cynomolgus
     * - Ensembl REST
-      - 100 / 100 (1,173)
-      - 100 / 100 (1,721)
-      - 100 / 100 (1,478)
-      - 100 / 100 (1,506)
-      - 100 / 100 (2,228)
+      - 100 / 100 / 100 (1,173)
+      - 100 / 100 / 100 (1,721)
+      - 100 / 100 / 100 (1,478)
+      - 100 / 100 / 100 (1,506)
+      - 100 / 100 / 100 (2,228)
     * - BioMart
-      - 100 / 100 (1,173)
-      - 100 / 100 (1,721)
-      - 100 / 100 (1,478)
-      - 100 / 100 (1,506)
-      - 100 / 100 (2,228)
+      - 100 / 100 / 100 (1,173)
+      - 100 / 100 / 100 (1,721)
+      - 100 / 100 / 100 (1,478)
+      - 100 / 100 / 100 (1,506)
+      - 100 / 100 / 100 (2,228)
     * - g:Profiler
-      - 100 / 100 (1,173)
-      - 100 / 100 (1,721)
-      - 90 / 100 (1,478)
-      - 100 / 100 (1,506)
-      - 100 / 100 (2,228)
+      - 100 / 100 / 100 (1,173)
+      - 100 / 100 / 100 (1,721)
+      - 90 / 100 / 100 (1,478)
+      - 100 / 100 / 100 (1,506)
+      - 100 / 100 / 100 (2,228)
     * - MyGene.info
-      - 98 / 100 (1,173)
-      - 100 / 100 (1,721)
-      - 100 / 100 (1,478)
-      - 99 / 100 (1,506)
-      - 100 / 100 (2,228)
+      - 98 / 100 / 100 (1,173)
+      - 100 / 100 / 100 (1,721)
+      - 100 / 100 / 100 (1,478)
+      - 99 / 100 / 100 (1,506)
+      - 100 / 100 / 100 (2,228)
     * - BridgeDb
-      - 93 / 100 (1,172)
-      - 100 / 100 (1,499)
-      - 91 / 100 (1,285)
-      - 99 / 100 (1,506)
+      - 93 / 100 / 100 (1,172)
+      - 100 / 100 / 100 (1,499)
+      - 91 / 100 / 100 (1,285)
+      - 99 / 100 / 100 (1,506)
       - –
     * - gget
-      - 100 / 100 (1,173)
-      - 100 / 100 (1,721)
-      - 100 / 100 (1,478)
-      - 100 / 100 (1,506)
-      - 100 / 100 (2,228)
+      - 100 / 100 / 100 (1,173)
+      - 100 / 100 / 100 (1,721)
+      - 100 / 100 / 100 (1,478)
+      - 100 / 100 / 100 (1,506)
+      - 100 / 100 / 100 (2,228)
     * - pyensembl
-      - 100 / 100 (8,595)
-      - 100 / 100 (13,223)
-      - 100 / 100 (13,934)
-      - 100 / 100 (9,863)
-      - 100 / 100 (13,124)
+      - 100 / 100 / 100 (8,595)
+      - 100 / 100 / 100 (13,223)
+      - 100 / 100 / 100 (13,934)
+      - 100 / 100 / 100 (9,863)
+      - 100 / 100 / 100 (13,124)
     * - EnsDb 113
-      - 100 / 100 (8,595)
-      - 100 / 100 (13,216)
-      - 100 / 100 (13,921)
-      - 100 / 100 (9,863)
-      - 100 / 100 (13,124)
+      - 100 / 100 / 100 (8,595)
+      - 100 / 100 / 100 (13,216)
+      - 100 / 100 / 100 (13,921)
+      - 100 / 100 / 100 (9,863)
+      - 100 / 100 / 100 (13,124)
 
 **c: a symbol or name**
 
 .. list-table::
     :header-rows: 1
-    :widths: 30 14 14 14 14 14
+    :widths: 25 15 15 15 15 15
 
     * - Tool
       - Pig
@@ -236,87 +241,87 @@ symbols and aliases (d) and external identifiers (e) no tool's rate reaches IDTr
       - Rhesus
       - Cynomolgus
     * - Ensembl REST
-      - 93 / 98 (9,783)
-      - 90 / 98 (9,677)
-      - 64 / 98 (8,847)
-      - 92 / 100 (5,054)
-      - 93 / 100 (6,320)
+      - 94 / 99 / 99 (5,148)
+      - 86 / 95 / 93 (4,699)
+      - 67 / 90 / 93 (4,860)
+      - 92 / 98 / 98 (5,054)
+      - 93 / 100 / 99 (6,320)
     * - Ensembl REST ``lookup/symbol``
-      - 90 / 98 (9,783)
-      - 83 / 98 (9,677)
-      - 67 / 98 (8,847)
-      - 86 / 100 (5,054)
-      - 81 / 100 (6,320)
+      - 89 / 99 / 99 (5,148)
+      - 78 / 95 / 93 (4,699)
+      - 65 / 90 / 93 (4,860)
+      - 86 / 98 / 98 (5,054)
+      - 81 / 100 / 99 (6,320)
     * - BioMart
-      - 91 / 99 (10,124)
-      - 87 / 98 (9,876)
-      - 68 / 98 (8,952)
-      - 87 / 100 (5,412)
-      - 88 / 100 (6,677)
+      - 90 / 99 / 99 (5,468)
+      - 86 / 95 / 93 (4,877)
+      - 71 / 90 / 93 (4,955)
+      - 87 / 98 / 99 (5,412)
+      - 88 / 99 / 99 (6,677)
     * - g:Profiler
-      - 92 / 99 (10,274)
-      - 87 / 98 (9,848)
-      - 69 / 98 (9,365)
-      - 88 / 100 (5,659)
-      - 92 / 100 (7,772)
+      - 92 / 99 / 99 (5,630)
+      - 86 / 94 / 93 (4,874)
+      - 68 / 91 / 94 (5,388)
+      - 88 / 98 / 99 (5,659)
+      - 92 / 99 / 99 (7,772)
     * - MyGene.info
-      - 90 / 98 (9,811)
-      - 86 / 98 (9,715)
-      - 69 / 98 (8,891)
-      - 83 / 100 (5,081)
-      - 80 / 100 (6,342)
+      - 89 / 99 / 99 (5,176)
+      - 84 / 95 / 93 (4,737)
+      - 70 / 90 / 93 (4,904)
+      - 83 / 98 / 98 (5,081)
+      - 80 / 100 / 99 (6,342)
     * - HGNC
       - –
       - –
-      - 71 / 98 (8,847)
+      - 67 / 90 / 93 (4,860)
       - –
       - –
     * - BridgeDb
       - –
       - –
-      - 70 / 98 (8,607)
+      - 69 / 91 / 94 (4,720)
       - –
       - –
     * - pyensembl
-      - 90 / 100 (92,841)
-      - 78 / 98 (102,278)
-      - 68 / 98 (103,226)
-      - 86 / 100 (81,506)
-      - 95 / 100 (83,390)
+      - 89 / 98 / 99 (76,333)
+      - 86 / 92 / 91 (56,490)
+      - 70 / 95 / 94 (59,406)
+      - 86 / 98 / 99 (81,506)
+      - 95 / 100 / 99 (83,390)
     * - EnsDb 113
-      - 89 / 100 (80,068)
-      - 74 / 98 (84,766)
-      - 62 / 97 (86,952)
-      - 82 / 100 (68,852)
-      - 94 / 100 (73,354)
+      - 88 / 99 / 98 (63,584)
+      - 80 / 96 / 91 (39,208)
+      - 64 / 95 / 92 (43,353)
+      - 82 / 99 / 98 (68,852)
+      - 94 / 100 / 99 (73,354)
     * - org.*.eg.db
       - –
-      - 60 / 99 (88,435)
-      - 59 / 97 (87,412)
-      - 74 / 100 (68,983)
+      - 58 / 96 / 91 (42,647)
+      - 56 / 95 / 92 (43,592)
+      - 74 / 99 / 98 (68,983)
       - –
     * - NCBI's files
-      - 23 / 100 (78,091)
-      - 60 / 99 (88,164)
-      - 63 / 97 (87,141)
-      - 74 / 100 (64,161)
-      - 67 / 100 (71,826)
+      - 28 / 99 / 98 (61,635)
+      - 58 / 96 / 91 (42,461)
+      - 59 / 95 / 92 (43,460)
+      - 74 / 99 / 98 (64,161)
+      - 67 / 100 / 99 (71,826)
     * - limma
       - –
-      - 64 / 99 (88,435)
-      - 62 / 97 (87,412)
+      - 60 / 96 / 91 (42,647)
+      - 57 / 95 / 92 (43,592)
       - –
       - –
     * - HGNChelper
       - –
-      - 72 / 99 (88,435)
-      - 61 / 97 (87,412)
+      - 59 / 96 / 91 (42,647)
+      - 57 / 95 / 92 (43,592)
       - –
       - –
     * - Seurat
       - –
       - –
-      - 59 / 98 (8,891)
+      - 55 / 90 / 93 (4,904)
       - –
       - –
 
@@ -324,7 +329,7 @@ symbols and aliases (d) and external identifiers (e) no tool's rate reaches IDTr
 
 .. list-table::
     :header-rows: 1
-    :widths: 30 14 14 14 14 14
+    :widths: 25 15 15 15 15 15
 
     * - Tool
       - Pig
@@ -333,69 +338,69 @@ symbols and aliases (d) and external identifiers (e) no tool's rate reaches IDTr
       - Rhesus
       - Cynomolgus
     * - Ensembl REST
-      - 79 / 100 (2,374)
-      - 90 / 100 (3,116)
-      - 85 / 99 (3,011)
-      - 82 / 100 (2,438)
-      - 45 / 99 (1,323)
+      - 79 / 99 / 98 (2,374)
+      - 90 / 100 / 99 (3,116)
+      - 85 / 99 / 98 (3,011)
+      - 82 / 100 / 99 (2,438)
+      - 45 / 99 / 99 (1,323)
     * - Ensembl REST ``lookup/symbol``
-      - 10 / 100 (2,374)
-      - 15 / 100 (3,116)
-      - 6 / 99 (3,011)
-      - 12 / 100 (2,438)
-      - 32 / 99 (1,323)
+      - 10 / 99 / 98 (2,374)
+      - 15 / 100 / 99 (3,116)
+      - 6 / 99 / 98 (3,011)
+      - 12 / 100 / 99 (2,438)
+      - 32 / 99 / 99 (1,323)
     * - BioMart
-      - 73 / 100 (2,951)
-      - 90 / 100 (3,383)
-      - 91 / 99 (3,041)
-      - 76 / 100 (2,478)
-      - 35 / 99 (1,350)
+      - 73 / 100 / 99 (2,951)
+      - 90 / 100 / 99 (3,383)
+      - 91 / 99 / 98 (3,041)
+      - 76 / 100 / 99 (2,478)
+      - 35 / 99 / 99 (1,350)
     * - g:Profiler
-      - 17 / 100 (2,964)
-      - 15 / 100 (3,654)
-      - 8 / 100 (3,530)
-      - 16 / 100 (3,192)
-      - 27 / 99 (1,618)
+      - 17 / 100 / 99 (2,964)
+      - 15 / 100 / 99 (3,654)
+      - 8 / 99 / 98 (3,530)
+      - 16 / 100 / 100 (3,192)
+      - 27 / 99 / 99 (1,618)
     * - MyGene.info
-      - 92 / 100 (2,385)
-      - 80 / 100 (3,130)
-      - 73 / 99 (3,024)
-      - 90 / 100 (2,442)
-      - 72 / 99 (1,325)
+      - 92 / 99 / 98 (2,385)
+      - 80 / 100 / 99 (3,130)
+      - 73 / 99 / 98 (3,024)
+      - 90 / 100 / 99 (2,442)
+      - 72 / 99 / 99 (1,325)
     * - HGNC
       - –
       - –
-      - 92 / 99 (3,011)
+      - 92 / 99 / 98 (3,011)
       - –
       - –
     * - org.*.eg.db
       - –
-      - 80 / 100 (35,349)
-      - 68 / 100 (33,844)
+      - 80 / 100 / 99 (35,349)
+      - 68 / 99 / 98 (33,844)
       - –
       - –
     * - NCBI's files
-      - 10 / 99 (10,130)
-      - 82 / 100 (35,287)
-      - 71 / 100 (33,715)
-      - 78 / 99 (6,588)
-      - 49 / 99 (3,434)
+      - 10 / 99 / 98 (10,130)
+      - 82 / 100 / 99 (35,287)
+      - 71 / 99 / 98 (33,715)
+      - 78 / 99 / 99 (6,588)
+      - 49 / 99 / 98 (3,434)
     * - limma
       - –
-      - 80 / 100 (35,349)
-      - 67 / 100 (33,844)
+      - 80 / 100 / 99 (35,349)
+      - 67 / 99 / 98 (33,844)
       - –
       - –
     * - HGNChelper
       - –
-      - 32 / 100 (35,349)
-      - 82 / 100 (33,844)
+      - 32 / 100 / 99 (35,349)
+      - 82 / 99 / 98 (33,844)
       - –
       - –
     * - Seurat
       - –
       - –
-      - 38 / 99 (3,025)
+      - 38 / 99 / 98 (3,025)
       - –
       - –
 
@@ -403,7 +408,7 @@ symbols and aliases (d) and external identifiers (e) no tool's rate reaches IDTr
 
 .. list-table::
     :header-rows: 1
-    :widths: 30 14 14 14 14 14
+    :widths: 25 15 15 15 15 15
 
     * - Tool
       - Pig
@@ -412,73 +417,123 @@ symbols and aliases (d) and external identifiers (e) no tool's rate reaches IDTr
       - Rhesus
       - Cynomolgus
     * - Ensembl REST
-      - 68 / 100 (8,200)
-      - 69 / 100 (8,432)
-      - 60 / 100 (7,779)
-      - 69 / 100 (8,298)
-      - 69 / 100 (7,389)
+      - 68 / 100 / 99 (8,200)
+      - 69 / 100 / 99 (8,432)
+      - 61 / 100 / 98 (7,778)
+      - 69 / 100 / 99 (8,298)
+      - 69 / 100 / 99 (7,389)
     * - BioMart
-      - 70 / 100 (8,908)
-      - 70 / 100 (8,879)
-      - 66 / 100 (8,045)
-      - 70 / 100 (8,444)
-      - 72 / 100 (8,476)
+      - 70 / 100 / 99 (8,908)
+      - 70 / 100 / 99 (8,879)
+      - 66 / 100 / 99 (8,045)
+      - 70 / 100 / 99 (8,444)
+      - 72 / 100 / 99 (8,476)
     * - g:Profiler
-      - 73 / 100 (9,482)
-      - 73 / 100 (9,642)
-      - 69 / 100 (8,941)
-      - 73 / 100 (9,588)
-      - 74 / 100 (9,084)
+      - 73 / 100 / 99 (9,482)
+      - 73 / 100 / 99 (9,642)
+      - 69 / 100 / 99 (8,941)
+      - 73 / 100 / 99 (9,588)
+      - 74 / 100 / 99 (9,084)
     * - MyGene.info
-      - 51 / 100 (8,200)
-      - 69 / 100 (8,432)
-      - 63 / 100 (7,779)
-      - 53 / 100 (8,298)
-      - 55 / 100 (7,389)
+      - 51 / 100 / 99 (8,200)
+      - 69 / 100 / 99 (8,432)
+      - 63 / 100 / 98 (7,778)
+      - 53 / 100 / 99 (8,298)
+      - 55 / 100 / 99 (7,389)
     * - HGNC
       - –
       - –
-      - 40 / 100 (7,779)
+      - 40 / 100 / 98 (7,778)
       - –
       - –
     * - UniProt
-      - 65 / 100 (3,831)
-      - 48 / 100 (4,226)
-      - 74 / 100 (4,314)
-      - 78 / 100 (3,641)
-      - 75 / 100 (3,812)
+      - 65 / 100 / 99 (3,831)
+      - 48 / 100 / 99 (4,226)
+      - 74 / 100 / 99 (4,313)
+      - 78 / 100 / 99 (3,641)
+      - 75 / 100 / 99 (3,812)
     * - BridgeDb
-      - 71 / 100 (7,796)
-      - 67 / 100 (7,936)
-      - 68 / 100 (7,626)
-      - 68 / 100 (8,294)
+      - 71 / 100 / 99 (7,796)
+      - 67 / 100 / 99 (7,936)
+      - 68 / 100 / 98 (7,626)
+      - 68 / 100 / 99 (8,294)
       - –
     * - EnsDb 113
-      - 81 / 100 (11,215)
-      - 60 / 99 (13,580)
-      - 58 / 99 (13,342)
-      - 77 / 100 (11,994)
-      - 76 / 100 (10,442)
+      - 81 / 100 / 99 (11,215)
+      - 60 / 99 / 96 (13,580)
+      - 58 / 100 / 95 (13,342)
+      - 77 / 100 / 98 (11,994)
+      - 76 / 100 / 99 (10,442)
     * - org.*.eg.db
       - –
-      - 68 / 100 (83,657)
-      - 57 / 100 (77,681)
-      - 73 / 100 (82,129)
+      - 68 / 100 / 99 (83,657)
+      - 57 / 100 / 98 (77,681)
+      - 73 / 100 / 99 (82,129)
       - –
     * - NCBI's files
-      - 40 / 100 (43,657)
-      - 67 / 100 (40,655)
-      - 63 / 100 (32,748)
-      - 64 / 100 (44,196)
-      - 57 / 100 (37,098)
+      - 40 / 100 / 99 (43,657)
+      - 67 / 100 / 99 (40,655)
+      - 63 / 100 / 98 (32,748)
+      - 64 / 100 / 99 (44,196)
+      - 57 / 100 / 99 (37,098)
+
+
+Retired gene ids beside Ensembl's own service
+---------------------------------------------
+
+Ensembl REST's ``archive/id`` names an id's possible replacements at the release that retired it. Asked again for every
+replacement that is not current, until each answer is current or has none, it walks Ensembl's record of gene events to
+its end, as a patient user would. The benchmark repository's experiment ``tools`` sets this followed service beside the
+service asked once and beside IDTrack on its graph of release 116, for the old human gene ids of task a: 9,659 lines
+of 3,635 lineages (the half of the lines, drawn by lineage, that was held out until the analysis was fixed), each judged
+by the exact test against Ensembl's record, the lines the truth cannot decide counted as not right:
+
+.. list-table::
+    :header-rows: 1
+    :widths: 60 20 20
+
+    * - Route
+      - Right (%)
+      - Lines right
+    * - Ensembl REST ``archive/id``, followed to its end
+      - 99.4
+      - 9,597
+    * - Ensembl REST ``archive/id``, asked once
+      - 90.8
+      - 8,775
+    * - IDTrack with recorded links only (``inference=False``), its answer
+      - 95.3
+      - 9,209
+    * - IDTrack with recorded links only, its listing
+      - 91.2
+      - 8,812
+    * - IDTrack's default call (inferred links on), its answer
+      - 88.6
+      - 8,560
+
+IDTrack with recorded links only is 4.0 points behind the followed service (95 % interval 3.2 to 5.0, by a bootstrap
+over lineages). The gap is mostly lines the truth cannot decide: of the 3,508 lines whose gene record names no
+successor, IDTrack answers 424 with a gene, 371 of them by Ensembl's record of the gene's transcripts and translations,
+one tier below the gene record; the truth leaves 417 of the 424 undetermined (a gene lies at the old id's place) and
+judges 7 another gene. Where the truth decides, IDTrack is right on 99.7 % of the lines (9,209
+of 9,234) and the followed service on 99.9 % (9,597 of 9,608). Weighted by how many retired human ids each line of
+family A1 stands for (4,865 lines), IDTrack with recorded links only is right on 98.7 % and the followed service on
+99.9 %, 1.2 points apart (0.9 to 1.6). IDTrack's default call answers with a gene also where Ensembl's records name
+none (:ref:`limitation-bridges`): the truth leaves most of those undetermined, and 74 of the 9,659 lines are another
+gene. These shares are on IDTrack's graph of 116 and count the undetermined lines as not right; the rates of task a
+above, on its graphs of 115, set them apart.
+
+The ID History Converter, which reads the same record, and Geneslator, whose database merges past releases into one
+table, were not run: the experiment computes their documented readings from Ensembl's record and from Geneslator's
+published database, and gives them there as readings, not as runs of the tools.
 
 
 What the disagreements are
 --------------------------
 
-The rates are no ranking of the tools on what each is built for. Of every disagreement with IDTrack, a seeded sample
-of at most 200 lines per tool, task and organism was read, each from the stored responses and Ensembl's tables of the
-release the tool answers at; a line where the tool is wrong falls in one of four groups:
+The rates are no ranking of the tools on what each is built for. Of every disagreement with IDTrack's answer, a seeded
+sample of at most 200 lines per tool, task and organism was read, each from the stored responses and Ensembl's tables
+of the release the tool answers at; a line where the tool is wrong falls in one of four groups:
 
 * **not a question the tool claims**: the line asks a name, id or accession as an earlier release read it, and the tool
   reads today's tables (it claims no history); a synonym asked of a lookup that reads display names only; no answer
@@ -491,12 +546,12 @@ release the tool answers at; a line where the tool is wrong falls in one of four
 * **the service failed**: an error answer.
 
 For Ensembl REST on tasks c, d and e, for BioMart, HGNC, UniProt, EnsDb and pyensembl, for g:Profiler and BridgeDb on
-tasks c and e, for Seurat on c, and for the external identifiers (task e) of every tool, the largest group of the wrong
-lines is questions the tool does not claim to answer (43 to 100 %), and Ensembl REST's ``archive/id`` is right under
-another reading on 99 % of its wrong lines; the lines truly wrong are the largest group for limma, HGNChelper,
-org.*.eg.db and NCBI's files on tasks c and d, for Seurat, MyGene.info and g:Profiler on d, for MyGene.info on c, and on
-task b, where g:Profiler, BridgeDb and MyGene.info lack an Ensembl gene in their own database. The shares are weighted
-back from the sample to all of a tool's disagreements of that task, every organism together:
+tasks c and e, for Seurat and HGNChelper on c, for ``lookup/symbol`` on d, and for the external identifiers (task e) of
+every tool, the largest group of the wrong lines is questions the tool does not claim to answer (44 to 99 %), and
+Ensembl REST's ``archive/id`` is right under another reading on all of its wrong lines read; the lines truly wrong are
+the largest group for limma, org.*.eg.db, NCBI's files and MyGene.info on tasks c and d, for g:Profiler, HGNChelper and
+Seurat on d, and on task b, where g:Profiler, BridgeDb and MyGene.info lack an Ensembl gene in their own database. The
+shares are weighted back from the sample to all of a tool's disagreements of that task, every organism together:
 
 .. list-table::
     :header-rows: 1
@@ -511,63 +566,63 @@ back from the sample to all of a tool's disagreements of that task, every organi
       - The service failed (%)
     * - Ensembl REST
       - a
-      - 207
+      - 206
       - 0
-      - 99
-      - 1
+      - 100
+      - 0
       - 0
     * - Ensembl REST
       - c
-      - 433
-      - 53
-      - 42
-      - 0
-      - 5
+      - 456
+      - 61
+      - 30
+      - 3
+      - 7
     * - Ensembl REST
       - d
-      - 746
+      - 645
       - 86
       - 14
       - 0
       - 0
     * - Ensembl REST
       - e
-      - 529
-      - 82
+      - 506
+      - 81
       - 17
-      - 2
+      - 1
       - 0
     * - Ensembl REST ``lookup/symbol``
       - c
-      - 313
-      - 44
+      - 545
+      - 40
       - 43
-      - 13
+      - 17
       - 0
     * - Ensembl REST ``lookup/symbol``
       - d
-      - 853
+      - 769
       - 95
       - 0
       - 5
       - 0
     * - BioMart
       - c
-      - 311
+      - 402
       - 66
-      - 18
-      - 16
+      - 24
+      - 10
       - 0
     * - BioMart
       - d
-      - 761
-      - 74
+      - 666
+      - 73
       - 6
       - 21
       - 0
     * - BioMart
       - e
-      - 578
+      - 556
       - 85
       - 15
       - 0
@@ -581,23 +636,23 @@ back from the sample to all of a tool's disagreements of that task, every organi
       - 0
     * - g:Profiler
       - c
-      - 363
-      - 60
+      - 370
+      - 62
       - 23
-      - 17
+      - 14
       - 0
     * - g:Profiler
       - d
-      - 857
-      - 16
-      - 0
-      - 84
+      - 760
+      - 17
+      - 1
+      - 83
       - 0
     * - g:Profiler
       - e
-      - 573
-      - 85
-      - 14
+      - 551
+      - 86
+      - 13
       - 1
       - 0
     * - MyGene.info
@@ -609,52 +664,52 @@ back from the sample to all of a tool's disagreements of that task, every organi
       - 0
     * - MyGene.info
       - c
-      - 330
-      - 33
-      - 25
-      - 41
+      - 379
+      - 36
+      - 19
+      - 46
       - 0
     * - MyGene.info
       - d
-      - 810
-      - 19
-      - 24
-      - 58
+      - 719
+      - 16
+      - 25
+      - 59
       - 0
     * - MyGene.info
       - e
-      - 513
-      - 71
+      - 495
+      - 70
       - 14
       - 15
       - 0
     * - HGNC
       - c
-      - 46
-      - 72
-      - 28
-      - 0
+      - 84
+      - 70
+      - 29
+      - 1
       - 0
     * - HGNC
       - d
-      - 177
-      - 59
+      - 179
+      - 58
       - 38
-      - 3
+      - 4
       - 0
     * - HGNC
       - e
-      - 148
-      - 67
+      - 140
+      - 66
       - 1
-      - 32
+      - 33
       - 0
     * - UniProt
       - e
-      - 771
+      - 742
       - 90
       - 3
-      - 7
+      - 8
       - 0
     * - BridgeDb
       - b
@@ -665,122 +720,122 @@ back from the sample to all of a tool's disagreements of that task, every organi
       - 0
     * - BridgeDb
       - c
-      - 45
-      - 73
-      - 22
-      - 4
+      - 78
+      - 63
+      - 26
+      - 12
       - 0
     * - BridgeDb
       - e
-      - 463
+      - 455
       - 84
       - 13
       - 3
       - 0
     * - pyensembl
       - c
-      - 197
-      - 46
-      - 20
-      - 34
+      - 224
+      - 58
+      - 31
+      - 11
       - 0
     * - EnsDb 113
       - c
-      - 196
-      - 53
-      - 19
-      - 29
+      - 233
+      - 60
+      - 23
+      - 17
       - 0
     * - EnsDb 113
       - e
-      - 430
-      - 100
-      - 0
+      - 438
+      - 99
+      - 1
       - 0
       - 0
     * - org.*.eg.db
       - c
-      - 112
-      - 29
-      - 12
-      - 60
+      - 128
+      - 27
+      - 16
+      - 57
       - 0
     * - org.*.eg.db
       - d
-      - 89
-      - 7
-      - 5
-      - 89
+      - 95
+      - 10
+      - 10
+      - 80
       - 0
     * - org.*.eg.db
       - e
-      - 170
+      - 177
       - 80
       - 11
       - 9
       - 0
     * - NCBI's files
       - c
-      - 226
-      - 19
-      - 37
-      - 44
+      - 317
+      - 17
+      - 35
+      - 47
       - 0
     * - NCBI's files
       - d
-      - 421
-      - 9
-      - 41
-      - 50
+      - 425
+      - 10
+      - 45
+      - 45
       - 0
     * - NCBI's files
       - e
-      - 354
-      - 46
-      - 32
+      - 357
+      - 49
+      - 29
       - 22
       - 0
     * - limma
       - c
-      - 68
-      - 41
-      - 7
-      - 51
+      - 78
+      - 37
+      - 15
+      - 48
       - 0
     * - limma
       - d
-      - 98
-      - 10
-      - 20
+      - 104
+      - 8
+      - 22
       - 70
       - 0
     * - HGNChelper
       - c
-      - 68
-      - 38
-      - 18
+      - 79
       - 44
+      - 16
+      - 40
       - 0
     * - HGNChelper
       - d
-      - 102
-      - 12
-      - 7
-      - 81
+      - 132
+      - 16
+      - 4
+      - 80
       - 0
     * - Seurat
       - c
-      - 37
-      - 43
-      - 24
-      - 32
+      - 49
+      - 51
+      - 31
+      - 18
       - 0
     * - Seurat
       - d
-      - 134
-      - 4
-      - 3
-      - 93
+      - 147
+      - 7
+      - 5
+      - 88
       - 0
 
 What a tool is not built for, as the reading found it: Ensembl REST's ``archive/id`` names an id's possible
@@ -796,8 +851,12 @@ When another tool is the better choice
 --------------------------------------
 
 * **The current release.** The web services answer at Ensembl's current release (116 when they were asked) and at
-  today's state of the authorities; a graph of IDTrack answers up to its snapshot release (115 here) until a graph of a
-  later release is built.
+  today's state of the authorities; a graph of IDTrack answers up to its snapshot release (116 for the graphs released
+  with this version), and a later release needs a graph built to it.
+* **Following one retired id.** Asked again for every replacement until the answer is current, Ensembl REST's
+  ``archive/id`` reads Ensembl's record of gene events to its end and is right more often than IDTrack with recorded
+  links only (above); IDTrack also answers through Ensembl's record of transcripts and translations where the gene
+  record is silent, and its note ``transcript_record`` says so.
 * **No graph to build.** A service or an annotation package answers at once; IDTrack needs its graph, fetched once or
   built once from Ensembl's tables in minutes to hours (:doc:`performance`).
 * **Other databases and attributes.** BioMart, MyGene.info, g:Profiler and UniProt's ID mapping reach databases and
@@ -816,8 +875,10 @@ to the target through Ensembl's own history, with the path that led there and a 
 Where IDTrack was wrong on these lines
 --------------------------------------
 
-Of the sampled lines where IDTrack 0.1.2 is wrong (1,015: pig 163, mouse 375, human 408, rhesus 52, cynomolgus 17),
-every one was read to its cause:
+Of the sampled lines where IDTrack's answer is wrong by the exact test (1,577: pig 182, mouse 490, human 641, rhesus
+192, cynomolgus 72), each is classed by its cause in the benchmarks' runs and that cause's row of the known-limitations
+table; a line with no cause there is classed by its explained path once that path is read, and until then by what the
+answer is:
 
 .. list-table::
     :header-rows: 1
@@ -827,60 +888,52 @@ every one was read to its cause:
       - Lines
       - Where stated
     * - A bridge where Ensembl's history gives the id no successor, to a gene away from the old place
-      - 361
+      - 254
       - :ref:`limitation-bridges`
-    * - Ensembl's history carries the gene to another place
-      - 130
-      - :ref:`limitation-moves`
-    * - A name another source gives another gene, a string read as another gene's name or at another release, a value
-        of another database, an Rfam family label
-      - 213
-      - :ref:`limitation-other-sources`
+    * - A name of several genes: the answer is the gene more sources name, the others are in the listing
+      - 167
+      - :ref:`concept-ranking`
     * - A symbol matched only in another letter case
-      - 78
+      - 89
       - :ref:`limitation-case`
+    * - A string that another database or another name source also gives a gene, an Rfam family label
+      - 78
+      - :ref:`limitation-other-sources`
     * - A name read at an old release whose genes' history ends, answered through a bridge
-      - 74
+      - 47
       - :ref:`limitation-bridges`, :ref:`limitation-assembly-mapping`
-    * - A name only copies on patches or haplotypes display, or one in the truth's answer: IDTrack answers the gene of
-        the reference sequence and lists the copies apart
-      - 68
-      - :ref:`reading-copies`
     * - Two genes with one string in two letter cases
-      - 14
+      - 7
       - :ref:`limitation-spellings`
-    * - A name that is an identifier of a database the graph does not hold
-      - 11
-      - :ref:`limitation-databases`
-    * - miRBase's names on miRNA genes only
-      - 17
-      - :ref:`limitation-mirbase`
-    * - A display name of the list's release that the graph does not hold (pig miRNA names of release 101)
-      - 4
-      - :ref:`limitation-mirbase`
     * - A number read in another numbering scheme
       - 6
       - :ref:`limitation-numbers`
+    * - A name that is an identifier of a database the graph does not hold
+      - 6
+      - :ref:`limitation-databases`
     * - An NCBI gene id that NCBI retired and Ensembl keeps as a synonym
       - 3
       - :ref:`limitation-cross-references`
     * - An accession's version read where Ensembl attached it
-      - 3
+      - 2
       - :ref:`reading-accession-versions`
-    * - Ensembl gave the gene a new id without an event (no successor)
-      - 3
-      - :ref:`limitation-bridges`
     * - A string that stands for a missing value, refused
       - 1
       - :ref:`reading-cleaning`
-    * - The benchmark's truth: UniProt's gene names of releases 62 to 72 not read, a name of Ensembl's Vega or
-        Havana records not read, a string read at an earlier release than the target
-      - 29
+    * - A UniProt isoform answered otherwise than a rule the benchmark records as decided for IDTrack
+      - 1
+      - the benchmark repository
+    * - The benchmark's truth: a string read at an earlier release than the one IDTrack reads it at
+      - 2
       - not IDTrack's
+    * - Not read yet: another gene (739), a gene where the truth names none (168), the gene of the reference sequence
+        where the truth's answer holds copies on patches or haplotypes (7)
+      - 914
+      - the benchmark repository
 
-Of the 1,015 lines, 97 are the benchmark's own truth (the last row and 68 lines of copies, where the answer is the
-gene of the reference sequence at the copies' place, :ref:`reading-copies`); the benchmark repository's
-known-limitations table gives each cause's lines per organism.
+So 660 of the 1,577 lines are a limitation stated on these pages, 1 is a rule of the benchmark's own, 2 are the
+benchmark's truth, and 914 have no cause in the benchmarks' runs and no explained path read yet; the benchmark
+repository's known-limitations table gives each cause's lines per organism.
 
 
 The limits of the comparison
@@ -896,4 +949,5 @@ The limits of the comparison
 * NCBI's files and the org.*.eg.db packages name no Ensembl release; they are judged at 116 and 115.
 * The reading is a seeded sample of at most 200 lines per tool, task and organism, its shares weighted back to every
   disagreement; a group is what Ensembl's tables show, not a statement of a tool's intent.
-* IDTrack's answers are those of 0.1.2, on its graphs of release 115; no graph of 116 was built.
+* IDTrack's answers to the five tasks are those of this version on its graphs of release 115, where the benchmarks'
+  questions end; the services answered at their own releases (116 for Ensembl REST).

@@ -200,7 +200,17 @@ The version is written in one place, `version` in `[project]` of `pyproject.toml
 
     The last line ends `every graph is right`. Other files the release carries for users (fetched once and cut sources of the build, tables of whole releases) are attached to the same draft. Asset names are one flat namespace: each kind of file has its own name prefix (`graph_`, `crosswalk_`).
 
-    The crosswalks, the tables of what became of every gene id between two releases, for readers who never install IDTrack: for each organism's graph of the folder, `python tools/make_crosswalks.py <graph file> --out <crosswalks folder> --pairs consecutive --all-ids-pairs <A:B,...> --formats tsv,parquet`, with every gene id for the pairs of releases that resources pin (`tools/README.md` lists them; the tool prints its seconds and peak memory). Each organism's manifest, `crosswalk_<organism>_manifest.json`, gives every file's pair, rows, bytes and sha256. Attach them to the draft (`gh release upload v<version> <crosswalks folder>/crosswalk_*`), download them back with the other assets and compare each file's sha256 with its manifest's.
+    The crosswalks, the tables of what became of every gene id between two releases, for readers who never install IDTrack: for each organism's graph of the folder, `python tools/make_crosswalks.py <graph file> --out <crosswalks folder> --pairs consecutive --all-ids-pairs <A:B,...> --formats tsv,parquet`, with every gene id for the pairs of releases that resources pin (`tools/README.md` lists them; the tool prints its seconds and peak memory). Each organism's manifest, `crosswalk_<organism>_manifest.json`, gives every file's pair, rows, bytes and sha256. A GitHub release holds at most 1,000 assets, so the release attaches, per organism, its manifest and one archive of the tables the manifest lists, `crosswalk_<organism>.tar.gz`. The archive is made from the crosswalks folder by one command (GNU tar and gzip), with the names in sorted order and a fixed owner, group, mode and time, so that the same files always give the same archive, byte for byte; for each organism:
+
+    ```bash
+    python -c "import json, sys; print(*sorted(f['file'] for f in json.load(open(sys.argv[1]))['files']), sep='\n')" \
+        <crosswalks folder>/crosswalk_<organism>_manifest.json \
+      | tar --create --directory <crosswalks folder> --files-from - --format=gnu --owner=0 --group=0 --numeric-owner \
+            --mode=a=r,u+w --mtime=@0 \
+      | gzip -n -9 > crosswalk_<organism>.tar.gz
+    ```
+
+    Attach the manifests and the archives to the draft (`gh release upload v<version> <crosswalks folder>/crosswalk_*_manifest.json crosswalk_*.tar.gz`), download them back with the other assets, unpack each archive and check its files against the manifest (`docs/crosswalks.rst`, Crosswalks as files, gives the command): every file's sha256 must be its manifest's.
 
 6. Publish the release (`gh release edit v<version> --draft=false`): the only `published` event of the version, which starts `publish_package.yml`; it checks that the tag equals the version, builds and uploads to PyPI with the repository secret `PYPI_TOKEN` (an API token of the PyPI project). A version that is already on PyPI fails: a version is published once, so every check of this section is green before the release is published. Then `python tools/make_catalogue.py check` (no mirror: from the catalogue's public addresses) ends `every graph is right`. Read the Docs builds the documentation of `main` on every push.
 

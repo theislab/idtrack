@@ -145,11 +145,75 @@ carry a symbol of each symbol database at 115 and 116:
 
 ``idtrack fetch`` downloads the graph of every organism of this page by name (:doc:`graphs`); a graph is built
 (``idtrack build rat 116``; :doc:`performance` gives each organism's cost) for another snapshot release or for an
-externals selection of one's own. The benchmark repository judges the answers of human, mouse, pig and the two
-macaques. For the other seven organisms this version gives the build's own guarantees (the build from Ensembl's tables
+externals selection of one's own. The benchmark repository's families judge the answers of human, mouse, pig and the
+two macaques. For the other seven organisms this version gives, beside the judgement of inferred answers below, the
+build's own guarantees (the build from Ensembl's tables
 and the build with the derived tables stored give one content digest, and the graph's self-tests against Ensembl's
 tables hold, as ``idtrack verify --tables`` checks them), and the places named above where release 116 or an earlier
 one gives few names or none: rabbit's HGNC symbols at 116, zebrafish's HGNC symbols, and marmoset's release 105.
+
+.. _organisms-inferred:
+
+**Where inferred answers were judged.** Where Ensembl's record names no successor, IDTrack's inferred links (the gene
+at the identical place, a link through a shared identifier: :ref:`concept-bridges`) answer, and how often they are
+right differs by organism. The benchmark repository's experiment ``sequence`` aligns a retired gene's transcripts to
+the genome of release 116 and, where the old sequence names one gene there, judges IDTrack's inferred answers by it.
+The rules were developed on human, mouse, pig and the two macaques (their sizes are of the half of the ids held out
+until this version was frozen); six organisms were never used to set a rule (every id of theirs is held out), and
+zebrafish was held out for the rules of place. An organism is judged only where the instrument's controls pass its
+gates, and a share holds where its 95 % interval lies at or above 90 %, and fails where it lies below:
+
+.. list-table::
+    :header-rows: 1
+    :widths: 24 28 48
+
+    * - Organism
+      - Inferred answers exactly the sequence's gene
+      - Judged
+    * - Human
+      - 97.0 % (96.2 to 97.7)
+      - developed on
+    * - Mouse
+      - 96.8 % (95.9 to 97.6)
+      - developed on
+    * - Pig
+      - 93.2 % (91.4 to 94.7)
+      - developed on
+    * - Rhesus
+      - 95.9 % (94.8 to 97.1)
+      - developed on
+    * - Cynomolgus
+      - 97.6 % (95.1 to 99.6)
+      - developed on
+    * - Chimpanzee
+      - 92.8 % (91.2 to 94.4)
+      - holds
+    * - Mouse lemur
+      - 93.2 % (92.1 to 94.2)
+      - holds
+    * - Gorilla
+      - 79.0 % (75.9 to 82.0)
+      - fails
+    * - Rat
+      - 86.4 % (84.4 to 88.3)
+      - not judged (the controls' sensitivity, 84.4 %, is under the gate of 85 %)
+    * - Rabbit
+      - 87.9 % (84.3 to 91.3)
+      - not judged (at the step from release 56 to 57 the controls' gene models lie on scaffolds that the genome
+        aligned to does not name, and the sensitivity there is 0)
+    * - Marmoset
+      - 68.1 % (64.8 to 71.7)
+      - not judged (the controls' sensitivity, 83.6 %, is under the gate of 85 %)
+    * - Zebrafish
+      - 89.7 % (88.4 to 91.0)
+      - held out for the rules of place
+
+In gorilla and marmoset many inferred answers are ties: 19.9 % of gorilla's and 29.7 % of marmoset's, nearly all of
+them holding the sequence's gene (145 of 146, and 1,717 of 1,831), and a tie counts as not exactly right. Counted over
+every retired id whose record names no successor and whose sequence names one gene, a user of gorilla receives exactly
+that gene for 13.0 %, a tie that holds it for 3.2 %, another answer for 0.2 % and nothing for 83.5 %; of marmoset,
+21.7 %, 8.4 %, 2.8 % and 67.2 %. Beyond the five organisms of development, read an inferred answer with its notes, or
+convert with ``inference=False`` (:ref:`limitations`).
 
 IDTrack reads Ensembl ids with their versions: an organism whose Ensembl ids carry no versions is not supported (a
 graph build refuses it with an error that says so). The ids of every organism above carry versions at every release

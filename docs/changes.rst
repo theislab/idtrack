@@ -9,8 +9,8 @@ Version numbers follow ``pyproject.toml``; the package, its web app (`idtrack-we
 ``v<version>``.
 
 
-0.2.0 (not yet released)
-------------------------
+0.2.0 (2026-12-17)
+------------------
 
 **What you must do:** rename what your code calls, as the table says; nothing is kept under its old name. Fetch or
 build your graphs again: a graph file of 0.1.3 (graph format 7 replaces 6) is not read, and a graph of 0.2.0 has
@@ -118,6 +118,17 @@ release), and decides a feature's gene as Ensembl genes, so that a tie of a gene
 output names and one without stays a tie (0.1.3 converted the feature to the named gene). The texts of the notes are
 sentences about the row (in 0.1.3 the field ``reason`` held a code only), and a result can hold more notes and other
 readings.
+
+Measured on the benchmark repository's modest set, against 0.1.3 (3,073,659 lines with their truth, each judged by its
+answer, the view ``best``): 0.2.0 is right on 95.48 % of them (0.1.3: 95.87 %), wrong on 9,869 (9,038) and
+undetermined on 119,683 (108,488). Of the lines wrong, 840 more are lists dated, where the releases that fit a list are
+not contiguous and the range of :py:meth:`idtrack.API.date_list` holds the releases between them too
+(:ref:`limitation-dating`); without them, 0.2.0 is wrong on 8,877 lines and 0.1.3 on 8,886. 0.2.0 answers a gene on
+10,568 lines where Ensembl's record names none and 0.1.3 answered nothing, which that truth cannot judge, and on 507
+lines a tie of the right gene and a second one (rule D of :ref:`concept-ranking`: an id still listed whose transcripts
+another gene holds more of). The view ``all`` lists, beside the answer, every gene a lower kind of statement names:
+judged as an exact set, it differs from 0.1.3's on 21,663 lines, and 21,260 of them hold every gene of the truth and
+more (:ref:`limitation-view-all`).
 
 **The default call answers what a string denotes, its other meanings listed** (:ref:`the two questions
 <reading-two-questions>`). With no release given, a string is read as before (at the target where the graph holds it

@@ -134,6 +134,21 @@ GENCODE's ids lifted to another assembly, ``ENSG00000223972.5_2``). A Greek
 letter (``IL-1β``) and a date a spreadsheet made of a symbol (``1-Mar``) are not read as the answer either; their
 readings are offered beside it (:ref:`reading-offered`).
 
+**Names that software changed**, and what IDTrack does with each:
+
+* a date a spreadsheet made of a symbol (``1-Mar``): not found, the symbols of that form offered beside it
+  (:ref:`reading-offered`);
+* the number a spreadsheet stores for such a date (``43525``): read as a number in every database whose ids are
+  numbers, never as a date (:ref:`limitation-numbers`);
+* an NCBI gene id a spreadsheet wrote as a number (``7157.0``, ``7.157e+03``) or with leading zeros (``07157``): not
+  found;
+* R's ``make.names``, which data frames apply to their column names: its ``.`` for ``-`` is read back by the separator
+  step (``HLA.A`` is ``HLA-A``, :ref:`reading-matching`), and the ``X`` it puts before a name that begins with a digit
+  is not (``X7SK`` is not found; remove the ``X``);
+* a suffix that makes repeated names unique (``.1`` of R's ``make.unique``, ``-1`` of scanpy's
+  ``var_names_make_unique``): in a batch, the copy of the item it repeats (:ref:`reading-rules`); alone, not found
+  where the name with its suffix is no name of the graph (``TP53.1``).
+
 An external node of the graph that carries no link (the key of a record that only the tables of the graph's evidence
 name) is no identifier to a reading of a string: not by its exact name, not in another letter case or with separators folded, not
 as a candidate of a string, and not in the dating of a list. A string that is also an identifier of a link (the same

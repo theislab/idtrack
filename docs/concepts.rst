@@ -212,8 +212,9 @@ one gene became the other, so it is taken only where the identifier is evidence 
       - The graph holds no place of a gene (a graph made in memory) and both genes carried the id at one release.
 
 Identifiers of databases that name a family or a clone, not a gene (Rfam's accessions, the clone-based names:
-:py:data:`idtrack.settings.NON_BRIDGING_DATABASES`), and labels that named more genes over their releases than
-:py:attr:`idtrack.settings.GraphSettings.hyperconnective_threshold` (5 by default), are never bridges. ``result.path.shared_identifiers`` lists
+:py:data:`idtrack.settings.NON_BRIDGING_DATABASES`), an external identifier that Ensembl attaches to more genes at one
+release than :py:attr:`idtrack.settings.GraphSettings.hyperconnective_threshold` (5 by default), and a label that
+named more genes than that over its releases are never bridges (:py:attr:`idtrack.graph.TheGraph.hyperconnective_nodes`). ``result.path.shared_identifiers`` lists
 every bridge the search considered, taken or refused, with its rule (:py:class:`idtrack.results.SharedIdentifierCheck`), also
 when nothing was found. How often a bridge decides an answer, and why its answer is a plausible successor rather
 than a proven one: :doc:`limitations`.
@@ -251,8 +252,12 @@ set apart as a copy, and is the best answer whatever else its history reaches.
 How an answer is decided
 ------------------------
 
-For each gene read, four **kinds of statement** are read at the target release (:py:data:`idtrack.results.STATEMENTS`),
-each as **rows of evidence** a program can check (``result.evidence``, :py:class:`idtrack.results.EvidenceRow`):
+For each gene read, IDTrack reads at the target release the **kinds of statement** that name a gene, each as **rows of
+evidence** a program can check (``result.evidence``, :py:class:`idtrack.results.EvidenceRow`): three kinds, and, where
+none of them names one, a fourth, a link through a shared identifier (:ref:`concept-bridges`). Beside them travel the
+keys, rows that name no gene and are no kind of statement (:py:data:`idtrack.results.STATEMENTS` lists them with the
+kinds, and :py:data:`idtrack.results.ORIGINS` with the attachment of another database's record, but they decide
+nothing and count in no agreement):
 
 - the **record**: the genes Ensembl's gene-level events reach, and the gene's own id where it is listed at the target
   release (:ref:`above <concept-history>`; ``result.record_answer``); where the own id is listed, it is the record's
@@ -280,8 +285,9 @@ The rules, in this order (:py:mod:`idtrack.engine.decide`):
     * - A, first to speak
       - The answer comes from the first kind that names a gene, in the order record, content, place (the keys name
         none, above); where none does, a link through a shared identifier, the last kind.
-    * - B, a tie of the record's genes
-      - Where that kind names several genes, the answer is a tie of them. Each carries, as rows of evidence that do not
+    * - B, a tie of the first kind's genes
+      - Where the kind that spoke first names several genes (the record's successors of a split, the holders of the
+        content in equal shares, or the genes a shared identifier reaches), the answer is a tie of them. Each carries, as rows of evidence that do not
         decide, whether it lies at the old gene's nearest place (identical, each covering half of the other, any
         overlap: :py:data:`idtrack.results.PLACE_CLASSES`) and how many of the old gene's transcripts it holds;
         Ensembl's score orders the listing and chooses nothing. No statement separates recorded successors: which
@@ -456,6 +462,10 @@ columns are those of :doc:`harmonization`; the conversions are those of the exam
 default) and ``result.targets("all")`` their target ids. In ``"all"`` the genes of the best answer lead and the others
 follow, the targets of one gene together.
 
+In a count matrix, a feature whose answer is a tie stays unconverted (``unconverted_tie``): its counts are not given to
+any one gene of the tie. Two options of the harmonizer, off by default, each take one gene of one kind of tie by a
+written rule (:ref:`harmonization-ties`).
+
 
 .. _concept-statuses:
 
@@ -519,7 +529,8 @@ their meanings, are in the :doc:`glossary`.
       - ``no_path_to_target``
       - Neither Ensembl's history nor an inferred link allowed (a bridge) leads to a gene at the target release: a
         retired id.
-      - ``result.path.shared_identifiers`` with ``explain=True`` shows what was considered.
+      - ``result.path.shared_identifiers`` with ``explain=True`` shows what was considered;
+        :py:meth:`idtrack.API.gene_page` shows every event and version of the gene id (:doc:`genes`).
     * - ``error``
       - ``error``
       - In a batch: this item raised (an empty string, a missing value, a search past its budget); ``result.error``

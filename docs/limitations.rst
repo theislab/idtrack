@@ -13,13 +13,16 @@ expect. Each limitation says how to see it in a result and what to do about it. 
 
 Each size is counted by the example beside it on the graphs of human, mouse, pig, rhesus and cynomolgus built with
 Ensembl 116 (the five organisms the benchmarks judge), and the page shows what the example printed. A size that cites
-**the benchmarks** is of the answers of IDTrack 0.1.2 (0.1.3 answers alike), not of this version: the benchmark
-repository `idtrack-reproducibility <https://github.com/theislab/idtrack-reproducibility>`_ judges answers against
-Ensembl's files and the naming authorities, family by family, and its table of known limitations
-(``results/limitations/limitations.tsv``) counts each limitation in the complete run of the families on the graphs of
-115. Such a count is of the answers the benchmark judged wrong (each line answered under the views ``best`` and
-``all``), or, for the comparison with other tools, of the lines of its read sample where IDTrack 0.1.2 is wrong
-(:doc:`comparison`).
+**the benchmarks** is of this version's answers in the benchmark repository `idtrack-reproducibility
+<https://github.com/theislab/idtrack-reproducibility>`_, which judges answers against Ensembl's files and the naming
+authorities, family by family, and whose table of known limitations (``results/limitations/limitations.tsv``) counts
+each limitation in the complete run of the families. The families' questions end at release 115, so they are asked of
+graphs built to 115 by this version. Such a count is of the answers the benchmark judged wrong (each line answered under
+the views ``best`` and ``all``, added together), or, for the comparison with other tools, of the lines of its read
+sample on which IDTrack's answer (``result.targets()``) is not exactly the truth's genes (:doc:`comparison`). A size
+that names one of the benchmark repository's **experiments** is of this version's answers on the graphs of 116, read
+from that experiment's published tables; where an experiment divides its items into two halves, the size is of the half
+held out until this version was frozen, unless the sentence says otherwise.
 
 The examples open these five graphs and share four helpers:
 
@@ -63,7 +66,7 @@ the join, the vocabulary map) do the latter by default (:ref:`the two questions 
 
 A string is read in every name database the graph holds, so without a release a symbol is read at the target release
 wherever any of them gives it there, also where Ensembl's display name of the list's own release belonged to another
-gene: in the benchmarks' marker lists asked without a release (CellMarker and PanglaoDB), mouse 49 and human 713
+gene: in the benchmarks' marker lists asked without a release (CellMarker and PanglaoDB), mouse 44 and human 1,096
 answers.
 
 .. _limitation-dating:
@@ -83,7 +86,30 @@ a release (``read_at_fallback``). A model's vocabulary built from two references
 
 **A short list cannot tell its release** (``ListDate.datable`` is false, and the sentence says so). Read at its range, a
 name with one meaning there has one answer, and a name with several is a tie of them; give the year the list was
-written (``written=``) to cut the range.
+written (``written=``) to cut the range. The few names of one paper are such a list: in the benchmark repository's
+experiments on names printed in papers, the names of one paper, dated together, fit a range a median of 43.5 releases
+wide (over all 2,652 papers that print primers, ``uc_lncrna``) and 69 releases wide (over all 4,247 association
+studies, ``uc_gwas``). Of 76 names
+of the primers' papers that named more than one gene over the releases, read at the range their paper's names date to,
+IDTrack answers 26 right, 41 with a tie that holds the primers' gene and 9 with another gene; read without a release,
+61 right and 15 with another gene. For the names of a paper, convert without a release, or with the release you know.
+
+**A list's range runs from the first to the last release it fits, also over releases it does not fit.** The band of a
+kind of identifier (``ListDate.by_kind``) holds the releases its identifiers cannot tell apart from the best one, and
+these need not follow one another; the range (``ListDate.range``) runs from the first of them to the last
+(:ref:`dating-a-list`), so a list read at its range is read at the releases between the band's parts too. Of the
+benchmark repository's 17,438 dated lists of its modest set (family D: lists of one release's identifiers, some with
+a share of another release's), the range of 840 holds releases outside the band, which the benchmark judges wrong
+(human 341 of 6,043, mouse 365 of 6,040, pig 134 of 5,355). A list whose band has a gap:
+
+.. literalinclude:: examples/limitations/47_band_gap.py
+    :language: python
+
+.. literalinclude:: examples/limitations/47_band_gap.out
+    :language: text
+
+Read ``ListDate.by_kind[...].band`` beside the range; where it has gaps, give the release you know, or read the list
+at the releases of the band one at a time.
 
 **The two thresholds are stated defaults** (``DATABLE_YEARS``, ``RELEASE_LAG_YEARS``: :ref:`dating-constants`), not
 yet measured on real lists.
@@ -134,8 +160,17 @@ afterwards is a candidate. The first pig gene id of Sscrofa10.2 whose bridges re
     :language: text
 
 ``inference=False`` turns bridges off; ``result.path.shared_identifiers`` lists each with its rule. In the benchmarks'
-comparison with other tools, 35 of the sampled wrong lines are names read at an old release and carried so across an
-assembly change without a published mapping (pig 24, rhesus 10, mouse 1).
+comparison with other tools, names read at an old release and carried so across an assembly change without a published
+mapping are among the sampled wrong lines that :ref:`limitation-bridges` counts.
+
+**Across a change of assembly, the gene that holds the old gene's transcripts is right less often where it only
+overlaps the old place.** Where the record names no successor, the content's holder answers (:ref:`concept-ranking`);
+the benchmark repository's experiment ``contests`` judges these answers by the nomenclature authorities' records, by the
+class of the holder's place against the old gene's carried place. Through a change of assembly, on held-out human genes,
+a holder at the identical place is right for 60 of 61, and one that only overlaps it for 28 of 35 (80 %, its 95 %
+interval ending at 89.96 %, below the bar of 90 % that the benchmark sets for such a rule); within one assembly an
+overlapping holder is right for 31 of 34. With ``explain=True`` the places of the answer's steps (``PathStep.places``)
+say which case an answer is.
 
 .. _limitation-copies:
 
@@ -156,6 +191,23 @@ other gene lies and whether the rules took the link:
 
 .. literalinclude:: examples/limitations/07_copies.out
     :language: text
+
+**A name read as a gene whose own id lies outside the reference sequence at the target release answers another
+gene.** The read gene's own id is never set apart for an Ensembl id asked directly (:ref:`concept-places`), but for a
+name or another external identifier it is: where the record names that id, and the id lies on a patch or haplotype at
+the target release, it is listed in ``alternative_locus_genes`` and the gene of the reference sequence at its place
+answers. Human ``RNU6-318P`` read at 75 is ENSG00000207477, which the record carries to 116; the answer is
+ENSG00000283256:
+
+.. literalinclude:: examples/limitations/45_own_id_apart.py
+    :language: python
+
+.. literalinclude:: examples/limitations/45_own_id_apart.out
+    :language: text
+
+The modest set of the benchmark repository holds 2 such human lines (``RNU6-318P`` and ``RNU6-292P``, each read at
+75); how many names of genes outside the reference sequence it concerns is not measured. Read ``result.record_answer``
+beside the answer, or convert the read gene's id (``result.genes_read``).
 
 .. _limitation-numbers:
 
@@ -187,7 +239,7 @@ The numbers with a version that are a Havana translation id and, without the ver
     :language: text
 
 The benchmarks count mouse 149 and human 123 such answers among NCBI gene ids of other organisms, and 6 human lines
-(date serials 4, discontinued NCBI ids 2) in the comparison with other tools. Name the database of NCBI gene ids
+(date serials and discontinued NCBI ids) in the comparison with other tools. Name the database of NCBI gene ids
 (``from_database="NCBI gene (formerly Entrezgene)"``), give the release a table was made with, or write the NCBI id
 without a suffix; keep symbols from being turned into dates before converting a table.
 
@@ -234,6 +286,20 @@ The stable gene ids whose versions lie, on one assembly, on chromosomes of two n
     :language: text
 
 Where a move matters, convert with ``explain=True`` and read the ``places`` of the history steps.
+
+An id kept while its transcripts moved to another gene
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Where Ensembl keeps an id listed while the transcripts it had move to another gene, the reads once counted under
+the id belong to that other gene, and no answer by identifier places them.** With a release given and within one
+assembly, IDTrack answers a tie of the id and the gene that holds more of its transcripts, with the note
+``id_kept_content_moved`` (rule D of :ref:`concept-ranking`); otherwise the id. The benchmark repository's experiment
+``recount`` counts a library's reads again at two releases and judges each gene by where its molecules lie: of the
+pilot library's 14 detected genes that a join by gene id puts on another gene than their molecules, IDTrack answers 6
+with a tie that holds the molecules' gene and 8 with another gene, and Ensembl's record, walked, all 14 with another
+gene; over the recounted human libraries, of 50 detected genes whose id was kept while their molecules moved, IDTrack
+answers 43 with such a tie and 7 with another gene. Only counting the reads again, or the overlap of the gene models,
+places them. Keep such a tie as it is: the gene of the reads is among its genes.
 
 An id whose transcripts another gene holds as much as the id itself
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -336,6 +402,22 @@ it, the best answers that hold a gene the committee does not give the name there
 Each candidate says whether an authority gave it the name (``Candidate.authority``) and whether it is the gene's display
 name (``Candidate.display_name``); in rhesus the authority's names are themselves projected from human.
 
+**Where Ensembl gives an approved symbol to two gene records, IDTrack answers one of them.** In the benchmark
+repository's census of every approved human symbol (experiment ``knowledge``, both halves), IDTrack, given no release,
+answers 206 of 42,228 with another gene id than the one in the committee's own column (a widely used updater: 126).
+In 190 of the 206, release 116 itself carries two gene records under the symbol (the committee's identifier attached to
+both in 188, the two overlapping on one region in 188); in 175 one is a transcribed pseudogene and the other a long
+non-coding RNA gene of the same locus, the committee's column naming the pseudogene (174) and IDTrack the other, newer
+record. Where recounted molecules can judge (49 of the 190), they lie on IDTrack's gene for 47. Of the other 16, in 7
+the committee's column names a gene on a patch or alternate region and IDTrack one of the primary assembly, and in 3
+IDTrack answers several genes. Such a symbol has two right answers in Ensembl, and IDTrack's names one of them.
+
+**For symbols the committee knows, its own checker is ahead.** On the changed human symbols that the committee's
+current file reads to a gene (experiment ``authority_record``, held-out half), the committee's table read in the order
+approved, previous, alias is right for 98.9 % and IDTrack for 93.0 %, 6.0 points behind (5.2 to 6.9), of which 3.0
+points are ties of IDTrack that hold the committee's gene. For a human symbol, read the committee's own table first,
+and IDTrack where it gives no gene.
+
 .. _limitation-other-sources:
 
 A name that another source gives another gene
@@ -358,10 +440,33 @@ apart; named as an HGNC symbol it answers those genes:
 
 A string that is also a value of another database (a symbol that is a clone name, a number that is an old Havana id)
 names the genes of both. The benchmarks count these answers where the truth reads the display name or the authority's
-file: a name of another name source, pig 24, mouse 476, human 2,720 and cynomolgus 8 answers (in the comparison with
-other tools 109 lines); a string read as another gene's name, a synonym or at another release than the list's, pig 32,
-mouse 252 and human 406 (36 lines); a value of another database, pig 30, mouse 2,703 and human 7,499 (59 lines). Name the
-database (``from_database="HGNC Symbol"``) and read each candidate's ``entry_databases`` and ``display_name``.
+file: a name of another name source, pig 2, mouse 854, human 3,237, rhesus 4 and cynomolgus 8 answers (in the
+comparison with other tools 7 lines); a value of another database, pig 24,689, mouse 10,393, human 48,315, rhesus 5,194
+and cynomolgus 1,697 answers (62 lines). Name the database (``from_database="HGNC Symbol"``) and read each candidate's
+``entry_databases`` and ``display_name``.
+
+.. _limitation-view-all:
+
+The view ``all`` lists more genes than the answer
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**``result.view("all")`` lists, after the answer, every gene that a kind of statement below the deciding one names,
+so taken as a set it is more often not the truth's set than the answer is.** The answer (``result.targets()``, the view
+``best``) comes from the first kind of statement that names a gene (:ref:`concept-ranking`); the view ``all`` adds the
+genes the other kinds name, with their rows of evidence, so that a reader sees what else the evidence points to. On the
+benchmark repository's modest set, the view ``all`` of this version differs from that of 0.1.3 on 21,663 lines; on
+21,260 of them it holds every gene of the truth and more, on 396 it lists genes where the truth expects none, and on 7
+it lacks the truth's genes; on the same lines the answer is right on 20,888. Of the gene ids whose history ends before
+release 116 (above), those whose view ``all`` holds more genes than the answer:
+
+.. literalinclude:: examples/limitations/43_view_all.py
+    :language: python
+
+.. literalinclude:: examples/limitations/43_view_all.out
+    :language: text
+
+Take ``result.targets()`` as the answer, and read ``view("all")`` as what else the evidence names, never as the
+answer.
 
 .. _limitation-spellings:
 
@@ -407,10 +512,25 @@ that name one gene, each typed in small letters and with a capital first, those 
     :language: text
 
 Type the symbol as the authority writes it (``AFP``), or name its database. In the benchmarks' comparison with other
-tools, 78 of the sampled wrong lines are strings matched only in another letter case (pig 39, rhesus 15, cynomolgus 15,
-mouse 5, human 4), mostly aliases as NCBI's files type them: read as another gene's synonym, or as a synonym of the gene
-the alias names where the truth, which reads no other case, expects none (pig ``NGN3`` answers NEUROG3,
+tools, 89 of the sampled wrong lines are strings matched only in another letter case (pig 41, rhesus 16, cynomolgus 15,
+mouse 14, human 3), mostly aliases as NCBI's files type them: read as another gene's synonym, or as a synonym of the
+gene the alias names where the truth, which reads no other case, expects none (pig ``NGN3`` answers NEUROG3,
 ENSSSCG00000034488, through its synonym ``Ngn3`` of release 98).
+
+A retired gene id whose gene record names no successor
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Where Ensembl's gene history names no successor, IDTrack still answers from Ensembl's record of transcripts and
+translations, also with inferred links off, where Ensembl's own service says that the gene has none.** The content
+(:ref:`concept-content`) carries the old gene's transcripts to the gene that holds them, by Ensembl's own events of
+transcripts and translations, from which Ensembl names no gene. In the benchmark repository's experiment ``tools``
+(retired human gene ids, held-out half), of 3,508 ids whose gene record names no successor, Ensembl's service followed
+to its end answers nothing for 3,468, and IDTrack with ``inference=False`` names a gene for 424, for 371 of them from
+the record of transcripts and translations; a truth made of the gene history cannot credit these, and judges 417 of
+the 424 undetermined and 7 wrong. With inferred links (the default), IDTrack answers a gene beyond the gene record on
+1,034 of 9,659 retired ids, and another gene than the truth's on 74. Each such answer says what it rests on
+(``result.decided_by``, the notes ``transcript_record``, ``same_coordinates``, ``shared_identifier``); where only
+Ensembl's gene history may answer, read ``result.record_answer``.
 
 .. _limitation-bridges:
 
@@ -448,10 +568,30 @@ the gene's last release, that only a bridge answers, with the first of them aske
     :language: text
 
 The benchmarks count the answers that only a bridge reaches and that do not lie at the old gene's place, where their
-truth follows Ensembl's history alone: pig 58,235, mouse 372,446, human 1,042,878, rhesus 6 and cynomolgus 14 answers
+truth follows Ensembl's history alone: pig 41,718, mouse 323,105, human 1,049,214, rhesus 7 and cynomolgus 14 answers
 over the families of Ensembl ids, names, external identifiers, lists and datasets, and in the comparison with other
-tools 361 lines, with 74 more names read at an old release (at the old place 30, across an assembly change without a
-published mapping 35, through a copy outside the reference sequence 8, and one RFAM accession read as such).
+tools 254 lines, with 47 more names read at an old release (pig 16, mouse 15, human 10, rhesus 6: at the old gene's
+place, across an assembly change without a published mapping, or through a copy outside the reference sequence).
+
+Judged by sequence instead, these answers are mostly right. The benchmark repository's experiment ``sequence`` aligns
+a retired gene's transcripts to the genome of the target release; where the record ends and the sequence names one
+gene there (held-out half), IDTrack's inferred answers (the gene at the identical place and links through a shared
+identifier) are exactly that gene for 97.0 % in human, 96.8 % in mouse, 93.2 % in pig, 95.9 % in rhesus and 97.6 % in
+cynomolgus; counted over every such id, IDTrack answers another gene for 0.4 %, 0.8 %, 1.4 %, 2.0 % and 0.3 %. Where
+the old sequence lies in no gene of the target release, IDTrack leaves 99.2 %, 98.2 %, 99.4 %, 99.1 % and 99.9 % of the
+ids unanswered. :doc:`organisms` gives the same measure on the other organisms.
+
+Inferred answers on organisms on which nothing was developed
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**How often an inferred answer is right is established on human, mouse, pig and the two macaques, and not beyond
+them.** The rules of inferred links were developed on these five organisms. On six that were never used to set a
+rule, judged by sequence as above, the share of inferred answers that is exactly the sequence's gene is 92.8 % in
+chimpanzee and 93.2 % in mouse lemur, but 79.0 % in gorilla, and 68.1 % in marmoset, where the benchmark could not
+judge it (its instrument's controls fall short there, as in rat and rabbit); many of gorilla's and marmoset's inferred
+answers are ties that hold the right gene (:ref:`organisms-inferred`). On these organisms, read an inferred answer
+with its notes, or ask with ``inference=False``, which answers from rows of Ensembl's tables alone (the record and the
+content).
 
 A symbol of an old release answered with an LRG record
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -469,7 +609,7 @@ record:
 .. literalinclude:: examples/limitations/21_lrg_names.out
     :language: text
 
-The benchmarks count 2 human features of their datasets so answered. Convert the gene of the record (``LRG_93``
+The benchmarks count 1 human feature of their datasets so answered. Convert the gene of the record (``LRG_93``
 answers it), or ask the symbol at the target release.
 
 .. _limitation-records:
@@ -510,10 +650,11 @@ then; ``result.path.shared_identifiers`` shows a bridge taken.
 A split gene converted to an external database
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**A gene whose history splits, converted to an external database, answers no identifier where the first-ranked of its
-descendants has none, although another descendant has one.** The answer is first a gene, ranked as Ensembl genes, and
-the identifiers are those of the genes of that best answer; where none of them has one, the result is those genes
-(``no_target``), in ``view("all")`` too, and the other descendants are listed as genes only. Of the Ensembl gene ids
+**A gene whose history splits, converted to an external database, answers no identifier where the genes of its answer
+have none, although another gene that ``view("all")`` lists has one.** The answer is first a gene, decided as Ensembl
+genes (:ref:`concept-ranking`), and the identifiers are those of the genes of that answer; where none of them has one,
+the result is those genes (``no_target``), in ``view("all")`` too, and the other genes a statement names are listed as
+genes only. Of the Ensembl gene ids
 whose history ends and splits (several genes in ``view("all")``), each converted at its last release to every external
 database of release 116, those with at least one database where this happens, and the pairs of id and database:
 
@@ -608,6 +749,22 @@ everywhere; in a batch with the name it repeats, as a single-cell matrix holds i
 .. literalinclude:: examples/limitations/27_suffix.out
     :language: text
 
+**In a batch, a name that the graph spells in another letter case can be taken for a copy of another item.** The rule
+of copies (:ref:`reading-rules`) keeps an item that is a name at any release from being a copy; it looks the name up
+as the graph spells its node, in one letter case. Pig ``BHMT-2`` is a name of releases 67 to 82, and the graph's node
+of it is spelt ``bhmt-2``: alone, ``BHMT-2`` is read without letter case and answers ENSSSCG00000054426; in a batch
+beside ``BHMT`` it is taken for that item's copy and answers BHMT's gene, unlike the same string alone:
+
+.. literalinclude:: examples/limitations/44_batch_copy.py
+    :language: python
+
+.. literalinclude:: examples/limitations/44_batch_copy.out
+    :language: text
+
+The benchmark repository's modest set holds 16 lines of this one pig name; how many names of a graph are spelt in
+another letter case than at some release that writes them is not measured. Give the release (``from_release=67``),
+at which the batch and a single call agree, or convert such names alone.
+
 .. _limitation-lrg-gene-ids:
 
 The GRCh37 gene ids of LRG records list their answer among the copies
@@ -628,6 +785,25 @@ example counts the three forms:
 
 The answer is right; code that drops the genes of ``alternative_locus_genes`` from a result would drop it. Convert by the
 record's id (``LRG_7``) or by the gene, or keep ``result.targets()`` whatever ``alternative_locus_genes`` holds.
+
+A string that only looks like a versioned Ensembl id, in a batch
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**In a batch, a string that looks like an Ensembl id with its version but is none can be read as the copy of the same
+string without the version.** An Ensembl id with a suffix is never a copy (:ref:`reading-rules`), but a string with a
+letter of another script or an emoji in it is not read as an Ensembl id, so beside the same string without ``.2`` it is
+taken for that item's copy, its version for a single-cell tool's suffix. The answer is the same (``not_found``), but
+the result is the other item's: its note names the string without the version, and a reading offered beside the
+string alone (:ref:`reading-offered`) is not offered:
+
+.. literalinclude:: examples/limitations/46_batch_lookalike.py
+    :language: python
+
+.. literalinclude:: examples/limitations/46_batch_lookalike.out
+    :language: text
+
+The benchmark repository's tests of determinism meet it in 6 cynomolgus strings of look-alike letters and emoji. Clean
+such strings before converting, or convert them alone.
 
 Low-9 quotation marks
 ~~~~~~~~~~~~~~~~~~~~~
@@ -670,8 +846,12 @@ names are not found at 49 either (``MGI:2687328``):
     :language: text
 
 In the benchmarks, 79,786 mouse answers to names of release 49 are such accessions (and 16 cynomolgus answers to names
-that are accessions of another database). Ask by the primary accession, the symbol or the Ensembl id; to read another
-database of Ensembl, build a graph whose configuration selects it (:doc:`databases`).
+that are accessions of another database), and 6 mouse lines of the comparison with other tools. The probe set ids of
+expression arrays are no identifiers of a graph either: Ensembl's tables attach them to transcripts at releases 48 to
+55 only (``AFFY_HG_U133_Plus_2`` and other array databases), and the shipped configurations do not select them. Read an
+array's table by the platform's column of gene ids or symbols (its annotation), not by the probe's own id. Ask by the primary
+accession, the symbol or the Ensembl id; to read another database of Ensembl, build a graph whose configuration selects
+it (:doc:`databases`).
 
 .. _limitation-no-cross-references:
 
@@ -725,10 +905,9 @@ display name it is there too:
 .. literalinclude:: examples/limitations/32_mirbase.out
     :language: text
 
-The benchmarks count 62 answers to a miRBase name that is not found (human 24, pig 14, rhesus 24) and, among the
-display names of miRBase and of names of several genes at early releases, answers read at another release (pig 20,
-mouse 40, human 56, rhesus 28); in the comparison with other tools, 17 lines (8 of them such host genes), and 4 more
-lines of pig miRNA names of release 101 that are not found. Ask by the gene's Ensembl id or its symbol (``MIR126``).
+The benchmarks count 42 answers to a miRBase name that is not found (human 4, pig 14, rhesus 24) and, among the
+display names of miRBase and of names of several genes at early releases, answers read at another release (pig 15,
+mouse 4, human 71, rhesus 40). Ask by the gene's Ensembl id or its symbol (``MIR126``).
 
 **A miRNA's name can be attached to another locus's gene in Ensembl's tables than in its gene annotation file.** At
 mouse release 73, Ensembl's cross references give ``mmu-let-7d`` and ``mmu-mir-29b-2`` (as MGI symbols and miRBase
@@ -741,8 +920,7 @@ of that release names other genes with them (for mmu-let-7d, ENSMUSG00000097375)
 .. literalinclude:: examples/limitations/33_mirna_locus.out
     :language: text
 
-The benchmarks count 3 mouse features of their datasets so answered. Where the locus matters, check a miRNA's answer
-against the annotation file the data was made with.
+Where the locus matters, check a miRNA's answer against the annotation file the data was made with.
 
 Synonyms that are fragments of UniProt's evidence text
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -803,6 +981,61 @@ and mouse were not compared. In the benchmarks' comparison with other tools, 3 m
 retired and Ensembl keeps as synonyms. Where it matters which gene a database gives its own identifier today, check
 the answer against that database's own file or service.
 
+**What a database withdrew is answered with the gene Ensembl last attached it to.** In the benchmark repository's
+experiment ``connected`` (human, held-out half), IDTrack answers a gene for 1,244 of the 1,522 NCBI gene ids that
+NCBI's own record marks discontinued (81.7 %), and for 20,392 of the 21,150 unreviewed UniProt accessions that UniProt
+deleted (96.4 %); by each database's own record, none of them has a gene. ``result.read_at`` shows the release of the
+last attachment.
+
+**An NCBI gene id is read through the genes Ensembl attached it to, and NCBI's own history read first is ahead.** On
+the human NCBI gene ids of the same experiment that NCBI's record leads to a gene, NCBI's history file read to the id
+that survives, then Ensembl's table of the target release, is right for 67.2 %, 4.4 points ahead of IDTrack (1.1 to
+8.0), and that file first with IDTrack where it gives no gene for 69.0 %. Of the living NCBI gene ids that Ensembl's
+table of today no longer attaches and that NCBI pairs with an Ensembl gene, IDTrack answers another gene than NCBI's
+pairing for 27.5 % in human and 29.8 % in mouse. On tables keyed by NCBI gene ids (experiment ``crossmodal``),
+IDTrack is behind the sources tried in turn by 2.0 points on the mouse array GPL1261 and by 0.8 points on a mouse
+chromatin annotation (geneAnnoMm10).
+
+Keep what a database has withdrawn as withdrawn: read the database's own history file first, and ask IDTrack where it
+is silent.
+
+Names that only NCBI used
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Names that only one database used, most of them NCBI's placeholder names (``LOC`` and a number), are read right about
+half the time.** A ``LOC`` name is read as the NCBI gene id inside it (:ref:`reading-forms`), so it answers the genes
+Ensembl attached that id to. In the benchmark repository's experiment ``authority_record`` (held-out half), of the
+changed symbols of NCBI's era that the committee's current file does not read, IDTrack reads 49.5 % right (48.0 to
+51.1); of those of the form ``LOC`` and a number (88 % of them), IDTrack reads 48.7 % right, and NCBI's own files read
+directly (the number as an NCBI gene id, its history to the id listed today, its pairing with Ensembl's genes) 56.5 %.
+For such names, read NCBI's own files first.
+
+.. _limitation-pairs:
+
+Two datasets that share gene ids join best by gene id
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**The harmonizer is for pooling datasets written at many releases, not for one pair of datasets of one reference.**
+It reads each dataset at its own date and converts every feature to the target release (:doc:`harmonization`), so a
+feature whose gene the target release no longer lists, or whose answer is a tie, leaves the shared space; a plain join
+by gene id keeps every id the two datasets share. In the benchmark repository's experiment ``integration`` (twelve
+public datasets of one tissue, every pair of them; the experiment's open half, which development could see), a join by
+gene id loses 16.0 genes a pair and joins two genes in one row in none, the harmonizer loses 46.4 and joins 0.99 a pair;
+pooled, all twelve together, the harmonizer loses the fewest genes of the truth's shared space (22 of 31,476, the join
+by gene id 44). A classifier of cell types trained on the harmonizer's feature space labels a held-out dataset 0.27
+points worse than on the join by name's (-0.82 to 0.38): no result downstream moved. For two datasets that carry gene
+ids of one assembly, join them by gene id; pool many datasets with the harmonizer.
+
+Reading a model's padded targets
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+**Reading the targets of a model's vocabulary with IDTrack did not improve the model's output.** A model fine-tuned
+on a vocabulary that exact matching pads (genes it cannot find are filled in) has adapted to the padding. In the
+benchmark repository's experiment ``uc_models`` (its open half), on the 10 test conditions of a tutorial whose target
+exact matching pads, the model's output (the correlation of the change of the most changed genes) is 0.866 where IDTrack
+read the targets and 0.922 where exact matching padded them (-0.056 on the mean of three seeds; lower in 9 of the 10
+conditions and in each seed). What IDTrack gives here is the reading of the targets, not a better model.
+
 
 .. _known-costs:
 
@@ -826,6 +1059,9 @@ seconds):
 .. literalinclude:: examples/limitations/36_costs.out
     :language: text
 
+The slowest such call measured with this version is of zebrafish, a label asked without a release: 47 to 59 seconds a
+call in the sweep of the twelve graphs (``tools/sweep_conversions.py``), although its search counts under 6,000 states
+(:ref:`limitation-budget`); the time goes into the paths and notes of the candidates of a tie of very many genes.
 Convert such a name once and reuse its result; in one :py:meth:`idtrack.API.convert_many` each distinct string is
 converted once.
 

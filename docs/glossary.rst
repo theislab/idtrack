@@ -117,7 +117,9 @@ What came back: the status
         together, never chosen among (:ref:`concept-ties`).
 
     unresolved
-        An identifier for which neither a recorded nor an inferred link leads to a gene at the release asked.
+        An identifier for which neither a recorded link, the successor by transcripts nor an inferred link leads to a
+        gene at the release asked. What Ensembl's records say of such a gene id over all its releases is its page,
+        :py:meth:`idtrack.API.gene_page` (:doc:`genes`).
 
     no target
         A gene was reached, but it has no id in the database asked (status ``no_target``).
@@ -138,11 +140,20 @@ What the answer rests on: the route
     recorded link
         A step from one gene id to its successor that Ensembl's history states, with Ensembl's mapping score.
 
+    successor by transcripts
+        The gene of the target release that holds the most of a gene's transcripts, carried by Ensembl's own events of
+        transcripts and translations (the kind of statement ``content``, the route ``transcript_record``). Ensembl names
+        no gene from those events: the successor by transcripts is IDTrack's derivation from them, and it answers with
+        ``inference=False`` too.
+
     inferred link
         A link IDTrack makes where Ensembl records no successor: to the gene at the identical place (the evidence kind
         ``same_coordinates``, the place class ``identical``), or, last, to a gene whose place overlaps or cannot be
         compared and that carried the same identifier (a link through a **shared identifier**, the kind
-        ``shared_identifier``); ``inference=False`` follows Ensembl's record alone.
+        ``shared_identifier``); ``inference=False`` follows Ensembl's record and the successor by transcripts alone.
+        Publications on IDTrack and its benchmark repository name the three groups of links so: **Ensembl's gene
+        history** (recorded links), the **successor by transcripts** (derived from Ensembl's recorded events) and the
+        **inferred** links (the identical place, a shared identifier).
 
     bridge
         A link through a shared identifier (above). The word stays in the names of a setting and a table:
@@ -165,9 +176,11 @@ What decided the answer: statements, origins, evidence
         One kind of evidence about which gene of the target release a gene is, one word of
         :py:data:`idtrack.results.STATEMENTS`, read in this order: the ``record`` (Ensembl's gene id history, and the
         id itself where it is still listed), the ``content`` (the genes that hold the gene's transcripts), the
-        ``place`` (the gene at the identical place), the ``keys`` (the records of other databases the gene held, rows
-        that name no gene and decide nothing) and, last, a ``shared_identifier``. The first that names a gene gives
-        the answer; where it names several, the answer is a tie of them.
+        ``place`` (the gene at the identical place) and, last, a ``shared_identifier``: four kinds (Ensembl's gene
+        history, the successor by transcripts, the identical place and a shared identifier). The first
+        that names a gene gives the answer; where it names several, the answer is a tie of them. The table also lists
+        the ``keys`` (the records of other databases the gene held), which are no kind of statement: rows that name no
+        gene, decide nothing and count in no agreement.
 
     decided by
         The kind of statement that produced an answer (``decided_by``, one word of
@@ -175,9 +188,10 @@ What decided the answer: statements, origins, evidence
         was read at, or ``tie``. Empty where a conversion does not state it.
 
     record
-        Ensembl's gene record: the events of its gene id history, and a gene id listed at a release. The kind of
-        statement ``record``, the route ``gene_record`` and ``record_answer`` are of it; the record of another
-        database is a key.
+        **Ensembl's record** of a gene: the events of its gene id history, and the gene id listed at a release. The kind
+        of statement ``record``, the route ``gene_record`` and ``record_answer`` are of it. Ensembl's events of
+        transcripts and translations are recorded too, but name no gene: the successor by transcripts is derived from
+        them (above). A record of another database is a key; everything else Ensembl publishes is its tables.
 
     key
         A record of another database that a gene holds (a naming committee's record, an NCBI gene, a protein or
@@ -191,7 +205,8 @@ What decided the answer: statements, origins, evidence
     origin
         An independent source of evidence (:py:data:`idtrack.results.ORIGINS`): Ensembl's ``mapping`` of stable ids
         (the record and the content are one origin), the ``coordinates`` of the genes, and the ``attachment`` of
-        another database's record.
+        another database's record behind a shared identifier. The text of ``ORIGINS`` names the keys under the
+        attachment too, but the keys count in no agreement.
 
     agreement
         How many origins agree on an answer, one word of :py:data:`idtrack.results.AGREEMENTS`: ``corroborated`` (two
