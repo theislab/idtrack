@@ -119,9 +119,13 @@ of its table alone (equal between two runs of one version on one graph).
 The manifest also gives each file's counts per class and the seconds it took, and the peak memory of the run;
 ``tools/README.md`` states the time and memory of a whole organism.
 
-A GitHub release holds at most 1,000 files, so the release attaches, per organism, its manifest and one archive of the
-tables the manifest lists, ``crosswalk_<organism>.tar.gz`` (organisms by their production names, as in the files'
-names). To read an organism's tables, download both from the release (``SETUP.md`` of the repository, section Release,
+A GitHub release holds at most 1,000 files, so the release attaches, for every organism, its manifest and one archive
+of the tables the manifest lists, ``crosswalk_<organism>.tar.gz`` (organisms by their production names, as in the
+files' names). The archive holds the tables at its top level, without a folder, each under the name its manifest
+lists. The tables of the five organisms the web app serves (human, mouse, pig, rhesus and cynomolgus macaque) are
+also attached singly, the same files as in their archives, so that the web app can link each table at an address of
+its own (``.../download/v0.2.0/crosswalk_homo_sapiens_115_116.tsv``). To read an organism's tables, download the
+archive and the manifest from the release (``SETUP.md`` of the repository, section Release,
 says how the archive is made), unpack the archive and check every file against the manifest; for cynomolgus:
 
 .. code-block:: bash
