@@ -85,14 +85,14 @@ a release (``read_at_fallback``). A model's vocabulary built from two references
 ``ListDate.found`` against ``ListDate.distinct``, and in the band of each kind (``ListDate.by_kind``).
 
 **A short list cannot tell its release** (``ListDate.datable`` is false, and the sentence says so). Read at its range, a
-name with one meaning there has one answer, and a name with several is a tie of them; give the year the list was
-written (``written=``) to cut the range. The few names of one paper are such a list: in the benchmark repository's
-experiments on names printed in papers, the names of one paper, dated together, fit a range a median of 43.5 releases
-wide (over all 2,652 papers that print primers, ``uc_lncrna``) and 69 releases wide (over all 4,247 association
-studies, ``uc_gwas``). Of 76 names
-of the primers' papers that named more than one gene over the releases, read at the range their paper's names date to,
-IDTrack answers 26 right, 41 with a tie that holds the primers' gene and 9 with another gene; read without a release,
-61 right and 15 with another gene. For the names of a paper, convert without a release, or with the release you know.
+name with one meaning there has one answer, and a name with several is a tie of them; give the year the list was written
+(``written=``) to cut the range. The few names of one paper are such a list: in the benchmark repository's experiments
+on names printed in papers, the names of one paper, dated together, fit a range a median of 43.5 releases wide (over all
+2,652 papers that print primers, ``uc_lncrna``) and 69 releases wide (over all 4,247 association studies, ``uc_gwas``).
+Of 76 names of the primers' papers that named more than one gene over the releases, read at the range their paper's
+names date to, IDTrack answers 26 right, 41 with a tie that holds the primers' gene and 9 with another gene; read
+without a release, 61 right and 15 with another gene. For the names of a paper, convert without a release, or with the
+release you know.
 
 **A list's range runs from the first to the last release it fits, also over releases it does not fit.** The band of a
 kind of identifier (``ListDate.by_kind``) holds the releases its identifiers cannot tell apart from the best one, and
@@ -450,14 +450,15 @@ and cynomolgus 1,697 answers (62 lines). Name the database (``from_database="HGN
 The view ``all`` lists more genes than the answer
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**``result.view("all")`` lists, after the answer, every gene that a kind of statement below the deciding one names,
-so taken as a set it is more often not the truth's set than the answer is.** The answer (``result.targets()``, the view
-``best``) comes from the first kind of statement that names a gene (:ref:`concept-ranking`); the view ``all`` adds the
-genes the other kinds name, with their rows of evidence, so that a reader sees what else the evidence points to. On the
-benchmark repository's modest set, the view ``all`` that 0.1.3 had exactly right is not exactly the truth's genes in
-this version on 21,663 lines: on 21,260 of them it holds every gene of the truth and more, on 396 it lists genes where
-the truth expects none, and on 7 it lacks the truth's genes; on the same lines the answer is right on 20,888. Of the gene ids whose history ends before
-release 116 (above), those whose view ``all`` holds more genes than the answer:
+**The view of all genes lists, after the answer, every gene that a kind of statement below the deciding one names,
+so taken as a set it is more often not the truth's set than the answer is** (``result.view("all")``). The answer
+(``result.targets()``, the view ``best``) comes from the first kind of statement that names a gene
+(:ref:`concept-ranking`); the view ``all`` adds the genes the other kinds name, with their rows of evidence, so that a
+reader sees what else the evidence points to. On the benchmark repository's modest set, the view ``all`` that 0.1.3 had
+exactly right is not exactly the truth's genes in this version on 21,663 lines: on 21,260 of them it holds every gene of
+the truth and more, on 396 it lists genes where the truth expects none, and on 7 it lacks the truth's genes; on the same
+lines the answer is right on 20,888. Of the gene ids whose history ends before release 116 (above), those whose view
+``all`` holds more genes than the answer:
 
 .. literalinclude:: examples/limitations/43_view_all.py
     :language: python
@@ -585,13 +586,13 @@ Inferred answers on organisms on which nothing was developed
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 **How often an inferred answer is right is established on human, mouse, pig and the two macaques, and not beyond
-them.** The rules of inferred links were developed on these five organisms. On six that were never used to set a
-rule, judged by sequence as above, the share of inferred answers that is exactly the sequence's gene is 92.8 % in
-chimpanzee and 93.2 % in mouse lemur, but 79.0 % in gorilla, and 68.1 % in marmoset, where the benchmark could not
-judge it (its instrument's controls fall short there, as in rat and rabbit); many of gorilla's and marmoset's inferred
-answers are ties that hold the right gene (:ref:`where inferred answers were judged <organisms-inferred>`). On these organisms, read an inferred answer
-with its notes, or ask with ``inference=False``, which answers from rows of Ensembl's tables alone (the record and the
-content).
+them.** The rules of inferred links were developed on these five organisms. On six that were never used to set a rule,
+judged by sequence as above, the share of inferred answers that is exactly the sequence's gene is 92.8 % in chimpanzee
+and 93.2 % in mouse lemur, but 79.0 % in gorilla, and 68.1 % in marmoset, where the benchmark could not judge it (its
+instrument's controls fall short there, as in rat and rabbit); many of gorilla's and marmoset's inferred answers are
+ties that hold the right gene (:ref:`where inferred answers were judged <organisms-inferred>`). On these organisms, read
+an inferred answer with its notes, or ask with ``inference=False``, which answers from rows of Ensembl's tables alone
+(the record and the content).
 
 A symbol of an old release answered with an LRG record
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -847,11 +848,11 @@ names are not found at 49 either (``MGI:2687328``):
 
 In the benchmarks, 79,786 mouse answers to names of release 49 are such accessions (and 16 cynomolgus answers to names
 that are accessions of another database), and 6 mouse lines of the comparison with other tools. The probe set ids of
-expression arrays are no identifiers of a graph either: Ensembl's tables attach them to transcripts at releases 48 to
-55 only (``AFFY_HG_U133_Plus_2`` and other array databases), and the shipped configurations do not select them. Read an
-array's table by the platform's column of gene ids or symbols (its annotation), not by the probe's own id. Ask by the primary
-accession, the symbol or the Ensembl id; to read another database of Ensembl, build a graph whose configuration selects
-it (:doc:`databases`).
+expression arrays are no identifiers of a graph either: Ensembl's tables attach them to transcripts at releases 48 to 55
+only (``AFFY_HG_U133_Plus_2`` and other array databases), and the shipped configurations do not select them. Read an
+array's table by the platform's column of gene ids or symbols (its annotation), not by the probe's own id. Ask by the
+primary accession, the symbol or the Ensembl id; to read another database of Ensembl, build a graph whose configuration
+selects it (:doc:`databases`).
 
 .. _limitation-no-cross-references:
 
@@ -1002,7 +1003,7 @@ is silent.
 Names that only NCBI used
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
-**Names that only one database used, most of them NCBI's placeholder names (``LOC`` and a number), are read right about
+**Names that only one database used, most of them NCBI's placeholder names (LOC and a number), are read right about
 half the time.** A ``LOC`` name is read as the NCBI gene id inside it (:ref:`reading-forms`), so it answers the genes
 Ensembl attached that id to. In the benchmark repository's experiment ``authority_record`` (held-out half), of the
 changed symbols of NCBI's era that the committee's current file does not read, IDTrack reads 49.5 % right (48.0 to
