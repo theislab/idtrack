@@ -10,6 +10,10 @@ joined = listed_only(human, 76, 84)[:25] + listed_only(human, 97, human.releases
 dated = human.date_list(joined)
 band = sorted(dated.by_kind["gene ids"].band)
 print("band:", band)
-print("range:", dated.range, "| releases of the range outside the band:",
-      [release for release in range(band[0], band[-1] + 1) if release not in band])
+print(
+    "range:",
+    dated.range,
+    "| releases of the range outside the band:",
+    [release for release in range(band[0], band[-1] + 1) if release not in band],
+)
 print(dated.sentence)

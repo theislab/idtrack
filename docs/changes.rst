@@ -127,8 +127,8 @@ not contiguous and the range of :py:meth:`idtrack.API.date_list` holds the relea
 10,568 lines where Ensembl's record names none and 0.1.3 answered nothing, which that truth cannot judge, and on 507
 lines a tie of the right gene and a second one (rule D of :ref:`concept-ranking`: an id still listed whose transcripts
 another gene holds more of). The view ``all`` lists, beside the answer, every gene a lower kind of statement names:
-judged as an exact set, it differs from 0.1.3's on 21,663 lines, and 21,260 of them hold every gene of the truth and
-more (:ref:`limitation-view-all`).
+judged as an exact set, it is no longer the truth's genes on 21,663 lines that 0.1.3 had right, and on 21,260 of them
+it holds every gene of the truth and more (:ref:`limitation-view-all`).
 
 **The default call answers what a string denotes, its other meanings listed** (:ref:`the two questions
 <reading-two-questions>`). With no release given, a string is read as before (at the target where the graph holds it

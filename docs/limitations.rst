@@ -454,9 +454,9 @@ The view ``all`` lists more genes than the answer
 so taken as a set it is more often not the truth's set than the answer is.** The answer (``result.targets()``, the view
 ``best``) comes from the first kind of statement that names a gene (:ref:`concept-ranking`); the view ``all`` adds the
 genes the other kinds name, with their rows of evidence, so that a reader sees what else the evidence points to. On the
-benchmark repository's modest set, the view ``all`` of this version differs from that of 0.1.3 on 21,663 lines; on
-21,260 of them it holds every gene of the truth and more, on 396 it lists genes where the truth expects none, and on 7
-it lacks the truth's genes; on the same lines the answer is right on 20,888. Of the gene ids whose history ends before
+benchmark repository's modest set, the view ``all`` that 0.1.3 had exactly right is not exactly the truth's genes in
+this version on 21,663 lines: on 21,260 of them it holds every gene of the truth and more, on 396 it lists genes where
+the truth expects none, and on 7 it lacks the truth's genes; on the same lines the answer is right on 20,888. Of the gene ids whose history ends before
 release 116 (above), those whose view ``all`` holds more genes than the answer:
 
 .. literalinclude:: examples/limitations/43_view_all.py
@@ -589,7 +589,7 @@ them.** The rules of inferred links were developed on these five organisms. On s
 rule, judged by sequence as above, the share of inferred answers that is exactly the sequence's gene is 92.8 % in
 chimpanzee and 93.2 % in mouse lemur, but 79.0 % in gorilla, and 68.1 % in marmoset, where the benchmark could not
 judge it (its instrument's controls fall short there, as in rat and rabbit); many of gorilla's and marmoset's inferred
-answers are ties that hold the right gene (:ref:`organisms-inferred`). On these organisms, read an inferred answer
+answers are ties that hold the right gene (:ref:`where inferred answers were judged <organisms-inferred>`). On these organisms, read an inferred answer
 with its notes, or ask with ``inference=False``, which answers from rows of Ensembl's tables alone (the record and the
 content).
 
