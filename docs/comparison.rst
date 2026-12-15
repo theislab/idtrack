@@ -513,8 +513,8 @@ by the exact test against Ensembl's record, the lines the truth cannot decide co
 
 IDTrack with recorded links only is 4.0 points behind the followed service (95 % interval 3.2 to 5.0, by a bootstrap
 over lineages). The gap is mostly lines the truth cannot decide: of the 3,508 lines whose gene record names no
-successor, IDTrack answers 424 with a gene, 371 of them by Ensembl's record of the gene's transcripts and translations,
-one tier below the gene record; the truth leaves 417 of the 424 undetermined (a gene lies at the old id's place) and
+successor, IDTrack answers 424 with a gene, 371 of them by the successor by transcripts, which IDTrack derives from
+Ensembl's events of the gene's transcripts and translations (:doc:`glossary`); the truth leaves 417 of the 424 undetermined (a gene lies at the old id's place) and
 judges 7 another gene. Where the truth decides, IDTrack is right on 99.7 % of the lines (9,209
 of 9,234) and the followed service on 99.9 % (9,597 of 9,608). Weighted by how many retired human ids each line of
 family A1 stands for (4,865 lines), IDTrack with recorded links only is right on 98.7 % and the followed service on
