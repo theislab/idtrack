@@ -288,7 +288,7 @@ The stable gene ids whose versions lie, on one assembly, on chromosomes of two n
 Where a move matters, convert with ``explain=True`` and read the ``places`` of the history steps.
 
 An id kept while its transcripts moved to another gene
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 **Where Ensembl keeps an id listed while the transcripts it had move to another gene, the reads once counted under
 the id belong to that other gene, and no answer by identifier places them.** With a release given and within one
@@ -302,7 +302,7 @@ answers 43 with such a tie and 7 with another gene. Only counting the reads agai
 places them. Keep such a tie as it is: the gene of the reads is among its genes.
 
 An id whose transcripts another gene holds as much as the id itself
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 **An id whose transcripts of the release read one other gene holds as much as the id itself gets no note.** The note
 ``id_kept_content_moved`` is given where one other gene holds strictly more of the id's transcripts of the release
@@ -472,7 +472,7 @@ answer.
 .. _limitation-spellings:
 
 A name in one letter case that another gene's link gives exactly so
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 **A string in one letter case that a link gives one gene exactly so as its name is read as that gene's name, not as the
 symbol that the name authority writes with the same letters in mixed case for another gene.** A string in one letter
@@ -595,7 +595,7 @@ an inferred answer with its notes, or ask with ``inference=False``, which answer
 (the record and the content).
 
 A symbol of an old release answered with an LRG record
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 **A human symbol read at an old release can be answered with an LRG record as its gene.** LRG records are listed
 apart from the genes of an answer (:ref:`reading-copies`), but where a symbol's genes' history ends and the record is
@@ -1086,7 +1086,7 @@ from the graph:
     :language: text
 
 A list read at a range of releases is converted once at every release of the range
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Read at a range (:ref:`dating-at-a-range`), each identifier is converted at every release of the range that the graph
 covers, also where its readings at those releases are the same: two releases at which a string reaches the same gene
